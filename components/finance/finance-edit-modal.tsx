@@ -602,14 +602,10 @@ export function FinanceEditModal(props: FinanceEditModalProps) {
       }
       closeFinanceModal({ force: true });
     } else {
-      if (!isFinanceModalDirty) {
-        if (documentWasChanged && financeInitialData?.id && financeModalOnSuccess) {
-          financeModalOnSuccess({ ...financeInitialData, dokument_id: formData.dokument_id });
-        }
-        closeFinanceModal();
-      } else {
-        closeFinanceModal();
+      if (!isFinanceModalDirty && documentWasChanged && financeInitialData?.id && financeModalOnSuccess) {
+        financeModalOnSuccess({ ...financeInitialData, dokument_id: formData.dokument_id });
       }
+      closeFinanceModal();
     }
   };
 
@@ -667,11 +663,17 @@ export function FinanceEditModal(props: FinanceEditModalProps) {
       return;
     }
 
+    const parsedBetrag = parseFloat(formData.betrag);
+    if (!Number.isFinite(parsedBetrag)) {
+      toast({ title: "Fehler", description: "Bitte geben Sie einen gültigen Betrag ein.", variant: "destructive" });
+      return;
+    }
+
     setIsSubmitting(true);
 
     const payload = {
       name: formData.name,
-      betrag: Math.round(parseFloat(formData.betrag) * 100) / 100,
+      betrag: Math.round(parsedBetrag * 100) / 100,
       ist_einnahmen: formData.ist_einnahmen,
       wohnung_id: formData.wohnung_id || null,
       datum: formData.datum || null,

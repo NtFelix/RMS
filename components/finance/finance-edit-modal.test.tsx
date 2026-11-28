@@ -307,6 +307,24 @@ describe('FinanceEditModal', () => {
       expect(mockServerAction).not.toHaveBeenCalled();
     });
 
+    it('shows validation error for non-numeric betrag', async () => {
+      const user = userEvent.setup();
+      render(<FinanceEditModal serverAction={mockServerAction} />);
+
+      await user.type(screen.getByLabelText('Bezeichnung'), 'Test Transaction');
+      fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: 'abc' } });
+
+      const submitButton = screen.getByRole('button', { name: 'Transaktion anlegen' });
+      await user.click(submitButton);
+
+      expect(mockToast).toHaveBeenCalledWith({
+        title: 'Fehler',
+        description: 'Bitte geben Sie einen gültigen Betrag ein.',
+        variant: 'destructive',
+      });
+      expect(mockServerAction).not.toHaveBeenCalled();
+    });
+
     it('shows success toast on successful submission', async () => {
       const user = userEvent.setup();
       mockServerAction.mockResolvedValue({ success: true, data: { id: 'new-id' } });
