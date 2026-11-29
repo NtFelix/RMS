@@ -28,16 +28,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CustomDropdown, CustomDropdownItem, CustomDropdownSeparator } from "@/components/ui/custom-dropdown";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { deleteFinanceAction } from "@/app/finanzen-actions";
 import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
@@ -344,42 +335,11 @@ function FinanceFormFields({
   );
 }
 
-function DeleteFinanceDialog({
-  open,
-  onOpenChange,
-  financeName,
-  isDeleting,
-  onDelete,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  financeName: string;
-  isDeleting: boolean;
-  onDelete: () => void;
-}) {
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Transaktion löschen?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Möchten Sie diese Transaktion &ldquo;{financeName}&rdquo; wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Abbrechen</AlertDialogCancel>
-          <AlertDialogAction onClick={(e) => { e.preventDefault(); onDelete(); }} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
-            {isDeleting ? "Löschen..." : "Löschen"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
 const STORAGE_KEY = "finance-modal-width";
 const DEFAULT_WIDTH = 600;
 const MIN_WIDTH = 360;
+const TEXTAREA_MIN_HEIGHT_PX = 80;
+const TEXTAREA_MAX_HEIGHT_PX = 150;
 
 function getStoredWidth(): number {
   if (typeof window === "undefined") return DEFAULT_WIDTH;
@@ -402,6 +362,126 @@ function setStoredWidth(width: number): void {
   } catch {
     // Ignore restricted localStorage access
   }
+}
+
+function useFinanceSheetResize() {
+  const [width, setWidth] = useState<number>(getStoredWidth);
+  const [isResizing, setIsResizing] = useState(false);
+  const widthRef = useRef(width);
+
+  useEffect(() => {
+    widthRef.current = width;
+  }, [width]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleResetWidth = () => {
+      setWidth(DEFAULT_WIDTH);
+      setStoredWidth(DEFAULT_WIDTH);
+    };
+    window.addEventListener("reset-finance-modal-width", handleResetWidth);
+    return () => {
+      window.removeEventListener("reset-finance-modal-width", handleResetWidth);
+    };
+  }, []);
+
+  const startResizing = (mouseDownEvent: React.MouseEvent) => {
+    mouseDownEvent.preventDefault();
+    setIsResizing(true);
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+
+    const handleMouseMove = (mouseMoveEvent: MouseEvent) => {
+      const newWidth = window.innerWidth - mouseMoveEvent.clientX;
+      const maxWidth = window.innerWidth * 0.9;
+      setWidth(Math.max(MIN_WIDTH, Math.min(newWidth, maxWidth)));
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      const finalWidth = widthRef.current;
+      if (typeof finalWidth === "number" && !isNaN(finalWidth) && finalWidth >= MIN_WIDTH) {
+        setStoredWidth(finalWidth);
+      }
+    };
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+
+    return () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [isResizing]);
+
+  return { width, setWidth, isResizing, startResizing };
+}
+
+function useTextareaResize() {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dragInfoRef = useRef({ startY: 0, startHeight: 0 });
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupRef.current?.();
+    };
+  }, []);
+
+  const initResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    dragInfoRef.current = {
+      startY: e.clientY,
+      startHeight: textarea.offsetHeight,
+    };
+
+    const { startY, startHeight } = dragInfoRef.current;
+    const textareaEl = textarea;
+
+    const doDrag = (moveEvent: MouseEvent) => {
+      const newHeight = Math.min(
+        TEXTAREA_MAX_HEIGHT_PX,
+        Math.max(TEXTAREA_MIN_HEIGHT_PX, startHeight + moveEvent.clientY - startY)
+      );
+      textareaEl.style.height = `${newHeight}px`;
+    };
+
+    const stopDrag = () => {
+      document.removeEventListener("mousemove", doDrag);
+      document.removeEventListener("mouseup", stopDrag);
+      cleanupRef.current = null;
+    };
+
+    cleanupRef.current = stopDrag;
+    document.addEventListener("mousemove", doDrag);
+    document.addEventListener("mouseup", stopDrag);
+  };
+
+  const handleTextareaResizeKeyDown = (e: React.KeyboardEvent) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      textarea.style.height = `${Math.min(TEXTAREA_MAX_HEIGHT_PX, textarea.offsetHeight + 10)}px`;
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      textarea.style.height = `${Math.max(TEXTAREA_MIN_HEIGHT_PX, textarea.offsetHeight - 10)}px`;
+    }
+  };
+
+  return { textareaRef, initResize, handleTextareaResizeKeyDown };
 }
 
 export function FinanceEditModal(props: FinanceEditModalProps) {
@@ -437,123 +517,8 @@ export function FinanceEditModal(props: FinanceEditModalProps) {
   const isPending = isSubmitting || isDeleting;
   const [documentWasChanged, setDocumentWasChanged] = useState(false);
 
-  const [width, setWidth] = useState<number>(getStoredWidth);
-  const [isResizing, setIsResizing] = useState(false);
-  const widthRef = useRef(width);
-
-  useEffect(() => {
-    widthRef.current = width;
-  }, [width]);
-
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const dragInfoRef = useRef({ startY: 0, startHeight: 0 });
-  const textareaCleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      textareaCleanupRef.current?.();
-    };
-  }, []);
-
-  const MIN_HEIGHT_PX = 80;
-  const MAX_HEIGHT_PX = 150;
-
-  const initResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    dragInfoRef.current = {
-      startY: e.clientY,
-      startHeight: textarea.offsetHeight,
-    };
-
-    const { startY, startHeight } = dragInfoRef.current;
-    const textareaEl = textarea;
-
-    const doDrag = (moveEvent: MouseEvent) => {
-      let newHeight = startHeight + moveEvent.clientY - startY;
-      newHeight = Math.max(MIN_HEIGHT_PX, newHeight);
-      newHeight = Math.min(MAX_HEIGHT_PX, newHeight);
-      textareaEl.style.height = `${newHeight}px`;
-    };
-
-    const stopDrag = () => {
-      document.removeEventListener("mousemove", doDrag);
-      document.removeEventListener("mouseup", stopDrag);
-      textareaCleanupRef.current = null;
-    };
-
-    textareaCleanupRef.current = stopDrag;
-    document.addEventListener("mousemove", doDrag);
-    document.addEventListener("mouseup", stopDrag);
-  };
-
-  const handleTextareaResizeKeyDown = (e: React.KeyboardEvent) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      const currentHeight = textarea.offsetHeight;
-      textarea.style.height = `${Math.min(MAX_HEIGHT_PX, currentHeight + 10)}px`;
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      const currentHeight = textarea.offsetHeight;
-      textarea.style.height = `${Math.max(MIN_HEIGHT_PX, currentHeight - 10)}px`;
-    }
-  };
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const handleResetWidth = () => {
-        setWidth(DEFAULT_WIDTH);
-        setStoredWidth(DEFAULT_WIDTH);
-      };
-      window.addEventListener("reset-finance-modal-width", handleResetWidth);
-      return () => {
-        window.removeEventListener("reset-finance-modal-width", handleResetWidth);
-      };
-    }
-  }, []);
-
-  const startResizing = (mouseDownEvent: React.MouseEvent) => {
-    mouseDownEvent.preventDefault();
-    setIsResizing(true);
-  };
-
-  useEffect(() => {
-    if (!isResizing) return;
-
-    document.body.style.cursor = "ew-resize";
-    document.body.style.userSelect = "none";
-
-    const handleMouseMove = (mouseMoveEvent: MouseEvent) => {
-      const newWidth = window.innerWidth - mouseMoveEvent.clientX;
-      const minWidth = MIN_WIDTH;
-      const maxWidth = window.innerWidth * 0.9;
-      setWidth(Math.max(minWidth, Math.min(newWidth, maxWidth)));
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-      const finalWidth = widthRef.current;
-      if (typeof finalWidth === "number" && !isNaN(finalWidth) && finalWidth >= MIN_WIDTH) {
-        setStoredWidth(finalWidth);
-      }
-    };
-
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseup", handleMouseUp);
-
-    return () => {
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-      document.removeEventListener("mousemove", handleMouseMove);
-      document.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [isResizing]);
+  const { width, setWidth, isResizing, startResizing } = useFinanceSheetResize();
+  const { textareaRef, initResize, handleTextareaResizeKeyDown } = useTextareaResize();
 
   const apartmentOptions: ComboboxOption[] = (financeModalWohnungen || []).map(w => ({ value: w.id, label: w.name }));
 
@@ -796,12 +761,17 @@ export function FinanceEditModal(props: FinanceEditModalProps) {
           </SheetFooter>
         </form>
 
-        <DeleteFinanceDialog
+        <DeleteConfirmDialog
           open={deleteDialogOpen}
           onOpenChange={setDeleteDialogOpen}
-          financeName={financeInitialData?.name || formData.name}
+          title="Transaktion löschen?"
+          description={
+            <>
+              Möchten Sie diese Transaktion &ldquo;{financeInitialData?.name || formData.name}&rdquo; wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.
+            </>
+          }
           isDeleting={isDeleting}
-          onDelete={handleDelete}
+          onConfirm={handleDelete}
         />
       </SheetContent>
     </Sheet>
