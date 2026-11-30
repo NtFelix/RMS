@@ -112,7 +112,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.10",
+    "@testing-library/user-event": "14.6.13",
     "@types/jest": "30.0.0",
     "@types/node": "^26",
     "@types/papaparse": "^5.5.2",
@@ -127,7 +127,7 @@
     "jest-axe": "10.0.0",
     "jest-environment-jsdom": "30.5.2",
     "jest-location-mock": "^3.0.0",
-    "postcss": "8.5.32",
+    "postcss": "8.5.33",
     "tailwindcss": "^4.3.0",
     "ts-jest": "29.4.15",
     "typescript": "^6",
@@ -146,7 +146,7 @@
     },
     "minimatch": "10.2.5",
     "axios": "1.15.2",
-    "postcss": "8.5.32",
+    "postcss": "8.5.33",
     "brace-expansion": "5.0.6",
     "protobufjs": "7.5.8"
   }
