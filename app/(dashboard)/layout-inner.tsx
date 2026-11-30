@@ -129,7 +129,6 @@ export default function DashboardInnerLayout({
         <Suspense fallback={null}>
           <EmailVerificationNotifier />
         </Suspense>
-        {/* <GlobalDragDropProvider> */}
         <CommandMenu />
         <DashboardLayout sidebarData={sidebarData}>{children}</DashboardLayout>
         {/* Render modals: They control their own open/close state via the store */}
@@ -246,8 +245,7 @@ export default function DashboardInnerLayout({
         <TenantMailTemplatesModal
           isOpen={isTenantMailTemplatesModalOpen}
           onClose={closeTenantMailTemplatesModal}
-          tenantName={tenantMailTemplatesModalData?.tenantName}
-          tenantEmail={tenantMailTemplatesModalData?.tenantEmail}
+          mieter={tenantMailTemplatesModalData}
         />
         {/* Tenant Payment Edit Modal */}
         <TenantPaymentEditModal />
