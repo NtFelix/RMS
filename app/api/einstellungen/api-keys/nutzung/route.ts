@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
         date_from: range.dateFrom,
         date_to: range.dateTo,
         granularity: range.granularity,
-        keys: buildApiKeyUsageReport(keys, buckets, orgId),
+        keys: buildApiKeyUsageReport(keys, buckets, orgId, range.granularity),
       },
       { headers: NO_CACHE_HEADERS }
     );

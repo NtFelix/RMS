@@ -4,7 +4,10 @@
  * Die Antwort enthält ausschließlich die Felder unten; Request-Metadaten wie IP-Adressen werden nie übernommen.
  */
 
-export const API_KEY_USAGE_GRANULARITIES = ['day', '8h'] as const;
+import { startOfIsoWeek } from './api-key-usage-chart';
+
+/** 'week' wird aus Tages-Buckets zusammengesetzt; der PostHog-Endpoint bekommt dafür 'day'. */
+export const API_KEY_USAGE_GRANULARITIES = ['day', '8h', 'week'] as const;
 export type ApiKeyUsageGranularity = (typeof API_KEY_USAGE_GRANULARITIES)[number];
 
 /** Längster Zeitraum, den die Auswertung in einer Anfrage umfasst (Tage). */
@@ -51,6 +54,8 @@ export interface ApiKeyUsageSeriesPoint {
   date: string;
   request_count: number;
   error_count: number;
+  rows_returned_sum: number;
+  query_count_sum: number;
 }
 
 export interface ApiKeyUsageKeyReport {
@@ -167,7 +172,7 @@ export async function fetchApiKeyUsageBuckets(params: FetchApiKeyUsageParams): P
           date_from: params.dateFrom,
           date_to: params.dateTo,
           org_id: params.orgId,
-          granularity: params.granularity,
+          granularity: params.granularity === 'week' ? 'day' : params.granularity,
         },
       }),
       signal: AbortSignal.timeout(15_000),
@@ -222,7 +227,8 @@ function emptyTotals(): ApiKeyUsageTotals {
 export function buildApiKeyUsageReport(
   keys: ApiKeyUsageKeyInput[],
   buckets: ApiKeyUsageBucketRow[],
-  orgId: string
+  orgId: string,
+  granularity: ApiKeyUsageGranularity = 'day'
 ): ApiKeyUsageKeyReport[] {
   const ownRows = buckets.filter((row) => row.org_id === orgId);
 
@@ -245,10 +251,20 @@ export function buildApiKeyUsageReport(
       totals.rows_returned_sum += row.rows_returned_sum;
       totals.query_count_sum += row.query_count_sum;
 
-      const point = seriesByDate.get(row.date) ?? { date: row.date, request_count: 0, error_count: 0 };
+      // Wochen entstehen aus Tages-Buckets: Montag der Woche ist das Datum des Buckets.
+      const bucketDate = granularity === 'week' ? startOfIsoWeek(row.date) : row.date;
+      const point = seriesByDate.get(bucketDate) ?? {
+        date: bucketDate,
+        request_count: 0,
+        error_count: 0,
+        rows_returned_sum: 0,
+        query_count_sum: 0,
+      };
       point.request_count += row.request_count;
       point.error_count += row.error_count;
-      seriesByDate.set(row.date, point);
+      point.rows_returned_sum += row.rows_returned_sum;
+      point.query_count_sum += row.query_count_sum;
+      seriesByDate.set(bucketDate, point);
     }
 
     totals.query_time_avg_ms = weightedAverage(

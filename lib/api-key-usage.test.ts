@@ -124,6 +124,11 @@ describe('parseApiKeyUsageRange', () => {
     expect(result).toMatchObject({ ok: true, granularity: '8h' });
   });
 
+  it('akzeptiert Wochen-Granularität', () => {
+    const result = parseApiKeyUsageRange(new URLSearchParams('granularity=week&date_from=2026-09-01&date_to=2026-12-01'), now);
+    expect(result).toMatchObject({ ok: true, granularity: 'week' });
+  });
+
   it('lehnt ungültige Datumsangaben ab, auch wenn sie nur formal passen', () => {
     expect(parseApiKeyUsageRange(new URLSearchParams('date_from=2026-02-30'), now).ok).toBe(false);
     expect(parseApiKeyUsageRange(new URLSearchParams('date_to=yesterday'), now).ok).toBe(false);

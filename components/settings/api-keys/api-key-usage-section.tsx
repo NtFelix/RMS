@@ -7,13 +7,19 @@ import { Activity } from "lucide-react";
 import { SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import type { ApiKeyUsageKeyReport, ApiKeyUsageTotals } from "@/lib/api-key-usage";
+import type { ApiKeyUsageGranularity, ApiKeyUsageKeyReport, ApiKeyUsageTotals } from "@/lib/api-key-usage";
+import { USAGE_METRICS, USAGE_METRIC_LABELS, type UsageMetric } from "@/lib/api-key-usage-chart";
 import { StatusBadge } from "./helpers";
 import type { ApiKeyItem } from "./types";
 
 const ApiKeyUsageChart = dynamic(
   () => import("./api-key-usage-chart").then((mod) => mod.ApiKeyUsageChart),
   { ssr: false }
+);
+
+const ApiKeyUsageOverviewChart = dynamic(
+  () => import("./api-key-usage-overview-chart").then((mod) => mod.ApiKeyUsageOverviewChart),
+  { ssr: false, loading: () => <Skeleton className="h-64 sm:h-80 w-full" /> }
 );
 
 type DatePreset = "7d" | "30d" | "90d";
@@ -35,8 +41,78 @@ function getDateRange(preset: DatePreset): { date_from: string; date_to: string 
   };
 }
 
-function getGranularity(preset: DatePreset): string {
-  return preset === "7d" ? "8h" : "day";
+/** Auflösungen je Zeitraum. Die erste Option ist der Standard. Wochen gibt es erst ab 30 Tagen. */
+function getGranularityOptions(preset: DatePreset): { value: ApiKeyUsageGranularity; label: string }[] {
+  return preset === "7d"
+    ? [
+        { value: "8h", label: "8 Std." },
+        { value: "day", label: "Tag" },
+      ]
+    : [
+        { value: "day", label: "Tag" },
+        { value: "week", label: "Woche" },
+      ];
+}
+
+/** Behält die gewählte Auflösung, solange der Zeitraum sie anbietet, sonst gilt der Standard. */
+function resolveGranularity(preset: DatePreset, chosen: ApiKeyUsageGranularity | null): ApiKeyUsageGranularity {
+  const options = getGranularityOptions(preset);
+  return options.find((o) => o.value === chosen)?.value ?? options[0].value;
+}
+
+const metricOptions: { value: UsageMetric; label: string }[] = USAGE_METRICS.map((value) => ({
+  value,
+  label: USAGE_METRIC_LABELS[value],
+}));
+
+function PillGroup<T extends string>({
+  options,
+  value,
+  onChange,
+  layoutId,
+  compact = false,
+  ariaLabel,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  layoutId: string;
+  compact?: boolean;
+  ariaLabel: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full sm:w-fit select-none"
+    >
+      {options.map((option) => (
+        <motion.button
+          key={option.value}
+          layout
+          onClick={() => onChange(option.value)}
+          type="button"
+          aria-pressed={value === option.value}
+          className={cn(
+            "flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full relative outline-none cursor-pointer font-medium transition-colors duration-300",
+            compact ? "h-8 px-4 text-xs" : "h-9 px-6 text-sm",
+            value === option.value
+              ? "text-gray-900 dark:text-gray-100 font-semibold"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {value === option.value && (
+            <motion.div
+              layoutId={layoutId}
+              className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
+              transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            />
+          )}
+          <span>{option.label}</span>
+        </motion.button>
+      ))}
+    </div>
+  );
 }
 
 function formatCount(n: number): string {
@@ -93,11 +169,25 @@ function KeyUsageRow({ report }: { report: ApiKeyUsageKeyReport }) {
 }
 
 interface UsageResponse {
+  date_from?: string;
+  date_to?: string;
+  granularity?: ApiKeyUsageGranularity;
   keys: ApiKeyUsageKeyReport[];
+}
+
+/** Zeitraum und Auflösung, mit denen die angezeigten Daten geladen wurden. */
+interface LoadedRange {
+  dateFrom: string;
+  dateTo: string;
+  granularity: ApiKeyUsageGranularity;
 }
 
 export default function ApiKeyUsageSection() {
   const [preset, setPreset] = useState<DatePreset>("30d");
+  const [chosenGranularity, setChosenGranularity] = useState<ApiKeyUsageGranularity | null>(null);
+  const [metric, setMetric] = useState<UsageMetric>("request_count");
+  const [loaded, setLoaded] = useState<LoadedRange | null>(null);
+  const granularity = resolveGranularity(preset, chosenGranularity);
   const [keys, setKeys] = useState<ApiKeyUsageKeyReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +201,7 @@ export default function ApiKeyUsageSection() {
       setError(null);
       try {
         const { date_from, date_to } = getDateRange(preset);
-        const params = new URLSearchParams({ date_from, date_to, granularity: getGranularity(preset) });
+        const params = new URLSearchParams({ date_from, date_to, granularity });
         const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`);
         if (!active) return;
 
@@ -126,6 +216,11 @@ export default function ApiKeyUsageSection() {
         const data: UsageResponse = await res.json();
         setForbidden(false);
         setKeys(Array.isArray(data.keys) ? data.keys : []);
+        setLoaded({
+          dateFrom: data.date_from ?? date_from,
+          dateTo: data.date_to ?? date_to,
+          granularity: data.granularity ?? granularity,
+        });
       } catch (err: unknown) {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Unbekannter Fehler.");
@@ -138,7 +233,7 @@ export default function ApiKeyUsageSection() {
     return () => {
       active = false;
     };
-  }, [preset]);
+  }, [preset, granularity]);
 
   // Ohne Recht zur API-Key-Verwaltung bleibt die Auswertung unsichtbar.
   if (forbidden) return null;
@@ -148,34 +243,29 @@ export default function ApiKeyUsageSection() {
       title="Nutzung je API-Key"
       description="Anfragen, Fehler und Antwortzeiten je Schlüssel im gewählten Zeitraum."
     >
-      <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full sm:w-fit select-none">
-        {datePresets.map(({ value, label }) => (
-          <motion.button
-            key={value}
-            layout
-            onClick={() => setPreset(value)}
-            type="button"
-            className={cn(
-              "flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full h-9 px-6 relative outline-none cursor-pointer text-sm font-medium transition-colors duration-300",
-              preset === value
-                ? "text-gray-900 dark:text-gray-100 font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {preset === value && (
-              <motion.div
-                layoutId="active-api-key-usage-tab-pill"
-                className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
-                transition={{ type: "spring", stiffness: 380, damping: 30 }}
-              />
-            )}
-            <span>{label}</span>
-          </motion.button>
-        ))}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+        <PillGroup
+          options={datePresets}
+          value={preset}
+          onChange={setPreset}
+          layoutId="active-api-key-usage-tab-pill"
+          ariaLabel="Zeitraum"
+        />
+        <PillGroup
+          options={getGranularityOptions(preset)}
+          value={granularity}
+          onChange={setChosenGranularity}
+          layoutId="active-api-key-usage-granularity-pill"
+          ariaLabel="Auflösung"
+        />
       </div>
 
       {loading ? (
         <div className="space-y-3">
+          <SettingsCard className="p-4 sm:p-5">
+            <Skeleton className="h-4 w-32 mb-4" />
+            <Skeleton className="h-64 sm:h-80 w-full" />
+          </SettingsCard>
           {Array.from({ length: 2 }).map((_, i) => (
             <SettingsCard key={i} className="p-4 sm:p-5">
               <Skeleton className="h-4 w-40 mb-4" />
@@ -192,6 +282,39 @@ export default function ApiKeyUsageSection() {
         </div>
       ) : (
         <div className="space-y-3">
+          {loaded && (
+            <SettingsCard className="p-4 sm:p-5 min-w-0">
+              <div className="space-y-4 min-w-0">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between min-w-0">
+                  <div className="min-w-0">
+                    <p className="font-medium">Verlauf aller Keys</p>
+                    <p className="text-xs text-muted-foreground">
+                      {loaded.granularity === "week"
+                        ? "Wochenweise, gestapelt nach API-Key."
+                        : loaded.granularity === "8h"
+                          ? "Alle 8 Stunden, gestapelt nach API-Key."
+                          : "Tagesweise, gestapelt nach API-Key."}
+                    </p>
+                  </div>
+                  <PillGroup
+                    options={metricOptions}
+                    value={metric}
+                    onChange={setMetric}
+                    layoutId="active-api-key-usage-metric-pill"
+                    ariaLabel="Kennzahl"
+                    compact
+                  />
+                </div>
+                <ApiKeyUsageOverviewChart
+                  keys={keys}
+                  metric={metric}
+                  granularity={loaded.granularity}
+                  dateFrom={loaded.dateFrom}
+                  dateTo={loaded.dateTo}
+                />
+              </div>
+            </SettingsCard>
+          )}
           {keys.map((report) => (
             <KeyUsageRow key={report.id} report={report} />
           ))}

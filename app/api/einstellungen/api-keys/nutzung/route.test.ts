@@ -126,6 +126,23 @@ describe('GET /api/einstellungen/api-keys/nutzung', () => {
     });
   });
 
+  it('fragt für Wochen Tages-Buckets ab und fasst sie je Kalenderwoche (Montag) zusammen', async () => {
+    mockEndpointOk();
+
+    const res = await GET(createRequest('?date_from=2026-10-26&date_to=2026-11-08&granularity=week'));
+
+    expect(res.status).toBe(200);
+    const body = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.variables.granularity).toBe('day');
+
+    const json = await res.json();
+    expect(json.granularity).toBe('week');
+    const keyA = json.keys.find((k: { id: string }) => k.id === 'key-a');
+    // 2026-11-01 ist ein Sonntag und gehört zur Woche ab Montag 2026-10-26, 2026-11-02 ist ein Montag.
+    expect(keyA.series.map((p: { date: string }) => p.date)).toEqual(['2026-10-26', '2026-11-02']);
+    expect(keyA.totals.request_count).toBe(40);
+  });
+
   it('übernimmt die Endpoint-ID aus der Umgebungsvariable, wenn gesetzt', async () => {
     process.env.POSTHOG_API_KEY_USAGE_ENDPOINT_ID = 'custom_usage_endpoint';
     mockEndpointOk();
@@ -150,8 +167,8 @@ describe('GET /api/einstellungen/api-keys/nutzung', () => {
     expect(byId['key-a'].totals.rows_returned_sum).toBe(800);
     expect(byId['key-a'].totals.query_count_sum).toBe(80);
     expect(byId['key-a'].series).toEqual([
-      { date: '2026-11-01', request_count: 10, error_count: 1 },
-      { date: '2026-11-02', request_count: 30, error_count: 0 },
+      { date: '2026-11-01', request_count: 10, error_count: 1, rows_returned_sum: expect.any(Number), query_count_sum: expect.any(Number) },
+      { date: '2026-11-02', request_count: 30, error_count: 0, rows_returned_sum: expect.any(Number), query_count_sum: expect.any(Number) },
     ]);
 
     expect(byId['key-b'].totals.request_count).toBe(0);
