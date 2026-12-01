@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
+import { LazyMotion, domMax, m } from "framer-motion";
 import { Activity } from "lucide-react";
 import { SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -87,7 +87,7 @@ function PillGroup<T extends string>({
       className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full sm:w-fit select-none"
     >
       {options.map((option) => (
-        <motion.button
+        <m.button
           key={option.value}
           layout
           onClick={() => onChange(option.value)}
@@ -102,14 +102,14 @@ function PillGroup<T extends string>({
           )}
         >
           {value === option.value && (
-            <motion.div
+            <m.div
               layoutId={layoutId}
               className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
             />
           )}
           <span>{option.label}</span>
-        </motion.button>
+        </m.button>
       ))}
     </div>
   );
@@ -182,22 +182,23 @@ interface LoadedRange {
   granularity: ApiKeyUsageGranularity;
 }
 
-export default function ApiKeyUsageSection() {
-  const [preset, setPreset] = useState<DatePreset>("30d");
-  const [chosenGranularity, setChosenGranularity] = useState<ApiKeyUsageGranularity | null>(null);
-  const [metric, setMetric] = useState<UsageMetric>("request_count");
+const GRANULARITY_SUBTITLES: Record<ApiKeyUsageGranularity, string> = {
+  week: "Wochenweise, gestapelt nach API-Key.",
+  "8h": "Alle 8 Stunden, gestapelt nach API-Key.",
+  day: "Tagesweise, gestapelt nach API-Key.",
+};
+
+function useApiKeyUsageData(preset: DatePreset, granularity: ApiKeyUsageGranularity) {
   const [loaded, setLoaded] = useState<LoadedRange | null>(null);
-  const granularity = resolveGranularity(preset, chosenGranularity);
   const [keys, setKeys] = useState<ApiKeyUsageKeyReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
   useEffect(() => {
-    let active = true;
     const controller = new AbortController();
 
-    const load = async () => {
+    async function fetchUsage() {
       setLoading(true);
       setError(null);
       try {
@@ -206,7 +207,7 @@ export default function ApiKeyUsageSection() {
         const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`, {
           signal: controller.signal,
         });
-        if (!active) return;
+        if (controller.signal.aborted) return;
 
         if (res.status === 403) {
           setForbidden(true);
@@ -214,11 +215,11 @@ export default function ApiKeyUsageSection() {
         }
         if (!res.ok) {
           const json = await res.json().catch(() => ({}));
-          if (!active) return;
+          if (controller.signal.aborted) return;
           throw new Error(json.error || "Die Nutzungsauswertung konnte nicht geladen werden.");
         }
         const data: UsageResponse = await res.json();
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setForbidden(false);
         setKeys(Array.isArray(data.keys) ? data.keys : []);
         setLoaded({
@@ -227,105 +228,134 @@ export default function ApiKeyUsageSection() {
           granularity: data.granularity ?? granularity,
         });
       } catch (err: unknown) {
-        if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
         setError(err instanceof Error ? err.message : "Unbekannter Fehler.");
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-    };
+    }
 
-    load();
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    fetchUsage();
+    return () => controller.abort();
   }, [preset, granularity]);
+
+  return { loaded, keys, loading, error, forbidden };
+}
+
+function UsageLoadingSkeleton() {
+  return (
+    <div className="space-y-3">
+      <SettingsCard className="p-4 sm:p-5">
+        <Skeleton className="h-4 w-32 mb-4" />
+        <Skeleton className="h-64 sm:h-80 w-full" />
+      </SettingsCard>
+      {Array.from({ length: 2 }).map((_, i) => (
+        <SettingsCard key={i} className="p-4 sm:p-5">
+          <Skeleton className="h-4 w-40 mb-4" />
+          <Skeleton className="h-12 w-full" />
+        </SettingsCard>
+      ))}
+    </div>
+  );
+}
+
+function UsageOverviewCard({
+  keys,
+  loaded,
+  metric,
+  onMetricChange,
+}: {
+  keys: ApiKeyUsageKeyReport[];
+  loaded: LoadedRange;
+  metric: UsageMetric;
+  onMetricChange: (metric: UsageMetric) => void;
+}) {
+  return (
+    <SettingsCard className="p-4 sm:p-5 min-w-0">
+      <div className="space-y-4 min-w-0">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between min-w-0">
+          <div className="min-w-0">
+            <p className="font-medium">Verlauf aller Keys</p>
+            <p className="text-xs text-muted-foreground">{GRANULARITY_SUBTITLES[loaded.granularity]}</p>
+          </div>
+          <PillGroup
+            options={metricOptions}
+            value={metric}
+            onChange={onMetricChange}
+            layoutId="active-api-key-usage-metric-pill"
+            ariaLabel="Kennzahl"
+            compact
+          />
+        </div>
+        <ApiKeyUsageOverviewChart
+          keys={keys}
+          metric={metric}
+          granularity={loaded.granularity}
+          dateFrom={loaded.dateFrom}
+          dateTo={loaded.dateTo}
+        />
+      </div>
+    </SettingsCard>
+  );
+}
+
+export default function ApiKeyUsageSection() {
+  const [preset, setPreset] = useState<DatePreset>("30d");
+  const [chosenGranularity, setChosenGranularity] = useState<ApiKeyUsageGranularity | null>(null);
+  const [metric, setMetric] = useState<UsageMetric>("request_count");
+  const granularity = resolveGranularity(preset, chosenGranularity);
+  const { loaded, keys, loading, error, forbidden } = useApiKeyUsageData(preset, granularity);
 
   // Ohne Recht zur API-Key-Verwaltung bleibt die Auswertung unsichtbar.
   if (forbidden) return null;
 
   return (
-    <SettingsSection
-      title="Nutzung je API-Key"
-      description="Anfragen, Fehler und Antwortzeiten je Schlüssel im gewählten Zeitraum."
-    >
-      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-        <PillGroup
-          options={datePresets}
-          value={preset}
-          onChange={setPreset}
-          layoutId="active-api-key-usage-tab-pill"
-          ariaLabel="Zeitraum"
-        />
-        <PillGroup
-          options={getGranularityOptions(preset)}
-          value={granularity}
-          onChange={setChosenGranularity}
-          layoutId="active-api-key-usage-granularity-pill"
-          ariaLabel="Auflösung"
-        />
-      </div>
+    <LazyMotion features={domMax}>
+      <SettingsSection
+        title="Nutzung je API-Key"
+        description="Anfragen, Fehler und Antwortzeiten je Schlüssel im gewählten Zeitraum."
+      >
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+          <PillGroup
+            options={datePresets}
+            value={preset}
+            onChange={setPreset}
+            layoutId="active-api-key-usage-tab-pill"
+            ariaLabel="Zeitraum"
+          />
+          <PillGroup
+            options={getGranularityOptions(preset)}
+            value={granularity}
+            onChange={setChosenGranularity}
+            layoutId="active-api-key-usage-granularity-pill"
+            ariaLabel="Auflösung"
+          />
+        </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          <SettingsCard className="p-4 sm:p-5">
-            <Skeleton className="h-4 w-32 mb-4" />
-            <Skeleton className="h-64 sm:h-80 w-full" />
-          </SettingsCard>
-          {Array.from({ length: 2 }).map((_, i) => (
-            <SettingsCard key={i} className="p-4 sm:p-5">
-              <Skeleton className="h-4 w-40 mb-4" />
-              <Skeleton className="h-12 w-full" />
-            </SettingsCard>
-          ))}
-        </div>
-      ) : error ? (
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-      ) : keys.length === 0 ? (
-        <div className="py-8 text-center text-muted-foreground space-y-2">
-          <Activity className="h-8 w-8 mx-auto text-muted-foreground/40" />
-          <p className="text-sm">Noch keine API-Keys für die Auswertung vorhanden.</p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {loaded && (
-            <SettingsCard className="p-4 sm:p-5 min-w-0">
-              <div className="space-y-4 min-w-0">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between min-w-0">
-                  <div className="min-w-0">
-                    <p className="font-medium">Verlauf aller Keys</p>
-                    <p className="text-xs text-muted-foreground">
-                      {loaded.granularity === "week"
-                        ? "Wochenweise, gestapelt nach API-Key."
-                        : loaded.granularity === "8h"
-                          ? "Alle 8 Stunden, gestapelt nach API-Key."
-                          : "Tagesweise, gestapelt nach API-Key."}
-                    </p>
-                  </div>
-                  <PillGroup
-                    options={metricOptions}
-                    value={metric}
-                    onChange={setMetric}
-                    layoutId="active-api-key-usage-metric-pill"
-                    ariaLabel="Kennzahl"
-                    compact
-                  />
-                </div>
-                <ApiKeyUsageOverviewChart
-                  keys={keys}
-                  metric={metric}
-                  granularity={loaded.granularity}
-                  dateFrom={loaded.dateFrom}
-                  dateTo={loaded.dateTo}
-                />
-              </div>
-            </SettingsCard>
-          )}
-          {keys.map((report) => (
-            <KeyUsageRow key={report.id} report={report} />
-          ))}
-        </div>
-      )}
-    </SettingsSection>
+        {loading && <UsageLoadingSkeleton />}
+        {!loading && error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {!loading && !error && keys.length === 0 && (
+          <div className="py-8 text-center text-muted-foreground space-y-2">
+            <Activity className="h-8 w-8 mx-auto text-muted-foreground/40" />
+            <p className="text-sm">Noch keine API-Keys für die Auswertung vorhanden.</p>
+          </div>
+        )}
+        {!loading && !error && keys.length > 0 && (
+          <div className="space-y-3">
+            {loaded && (
+              <UsageOverviewCard
+                keys={keys}
+                loaded={loaded}
+                metric={metric}
+                onMetricChange={setMetric}
+              />
+            )}
+            {keys.map((report) => (
+              <KeyUsageRow key={report.id} report={report} />
+            ))}
+          </div>
+        )}
+      </SettingsSection>
+    </LazyMotion>
   );
 }
