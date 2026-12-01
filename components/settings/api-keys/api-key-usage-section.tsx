@@ -195,6 +195,7 @@ export default function ApiKeyUsageSection() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     const load = async () => {
       setLoading(true);
@@ -202,7 +203,9 @@ export default function ApiKeyUsageSection() {
       try {
         const { date_from, date_to } = getDateRange(preset);
         const params = new URLSearchParams({ date_from, date_to, granularity });
-        const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`);
+        const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (!active) return;
 
         if (res.status === 403) {
@@ -211,9 +214,11 @@ export default function ApiKeyUsageSection() {
         }
         if (!res.ok) {
           const json = await res.json().catch(() => ({}));
+          if (!active) return;
           throw new Error(json.error || "Die Nutzungsauswertung konnte nicht geladen werden.");
         }
         const data: UsageResponse = await res.json();
+        if (!active) return;
         setForbidden(false);
         setKeys(Array.isArray(data.keys) ? data.keys : []);
         setLoaded({
@@ -222,7 +227,7 @@ export default function ApiKeyUsageSection() {
           granularity: data.granularity ?? granularity,
         });
       } catch (err: unknown) {
-        if (!active) return;
+        if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
         setError(err instanceof Error ? err.message : "Unbekannter Fehler.");
       } finally {
         if (active) setLoading(false);
@@ -232,6 +237,7 @@ export default function ApiKeyUsageSection() {
     load();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [preset, granularity]);
 

@@ -232,4 +232,21 @@ describe('GET /api/einstellungen/api-keys/nutzung', () => {
     expect(res.status).toBe(500);
     expect(mockFetch).not.toHaveBeenCalled();
   });
+
+  it('antwortet mit 500 bei leerer/whitespace-only POSTHOG_PROJECT_ID und normalisiert POSTHOG_HOST', async () => {
+    process.env.POSTHOG_PROJECT_ID = '   ';
+    const resMissing = await GET(createRequest());
+    expect(resMissing.status).toBe(500);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    process.env.POSTHOG_PROJECT_ID = ' 4242 ';
+    process.env.POSTHOG_HOST = 'https://posthog.example.test///';
+    mockEndpointOk();
+    const resOk = await GET(createRequest());
+    expect(resOk.status).toBe(200);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://posthog.example.test/api/projects/4242/endpoints/api_key_usage/run',
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
 });

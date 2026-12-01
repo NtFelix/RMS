@@ -150,14 +150,15 @@ export interface FetchApiKeyUsageParams {
  * ausschließlich aus Umgebungsvariablen und werden nicht geloggt.
  */
 export async function fetchApiKeyUsageBuckets(params: FetchApiKeyUsageParams): Promise<ApiKeyUsageBucketRow[]> {
-  const host = process.env.POSTHOG_HOST || 'https://eu.posthog.com';
-  const projectId = process.env.POSTHOG_PROJECT_ID;
-  const apiKey = process.env.POSTHOG_PERSONAL_API_KEY;
+  const host = (process.env.POSTHOG_HOST?.trim() || 'https://eu.posthog.com').replace(/\/+$/, '');
+  const projectId = process.env.POSTHOG_PROJECT_ID?.trim();
+  const apiKey = process.env.POSTHOG_PERSONAL_API_KEY?.trim();
   if (!projectId || !apiKey) {
     throw new ApiKeyUsageConfigError();
   }
 
-  const url = `${host}/api/projects/${projectId}/endpoints/${getApiKeyUsageEndpointId()}/run`;
+  const endpointId = getApiKeyUsageEndpointId().trim();
+  const url = `${host}/api/projects/${encodeURIComponent(projectId)}/endpoints/${encodeURIComponent(endpointId)}/run`;
 
   let response: Response;
   try {
