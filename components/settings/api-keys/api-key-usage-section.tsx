@@ -54,10 +54,13 @@ function getGranularityOptions(preset: DatePreset): { value: ApiKeyUsageGranular
       ];
 }
 
-/** Behält die gewählte Auflösung, solange der Zeitraum sie anbietet, sonst gilt der Standard. */
-function resolveGranularity(preset: DatePreset, chosen: ApiKeyUsageGranularity | null): ApiKeyUsageGranularity {
+/**
+ * Behält die gewählte Auflösung, solange der Zeitraum sie anbietet, sonst gilt der Standard des Zeitraums.
+ * Wird beim Wechsel des Zeitraums angewendet, damit die Auswahl nie unsichtbar „nachwirkt“.
+ */
+function resolveGranularity(preset: DatePreset, current: ApiKeyUsageGranularity): ApiKeyUsageGranularity {
   const options = getGranularityOptions(preset);
-  return options.find((o) => o.value === chosen)?.value ?? options[0].value;
+  return options.find((o) => o.value === current)?.value ?? options[0].value;
 }
 
 const metricOptions: { value: UsageMetric; label: string }[] = USAGE_METRICS.map((value) => ({
@@ -194,11 +197,13 @@ function useApiKeyUsageData(preset: DatePreset, granularity: ApiKeyUsageGranular
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function fetchUsage() {
+      // Bisherige Daten bleiben beim Nachladen stehen (gedimmt), damit Layout und Pillen nicht springen.
       setLoading(true);
       setError(null);
       try {
@@ -229,6 +234,9 @@ function useApiKeyUsageData(preset: DatePreset, granularity: ApiKeyUsageGranular
         });
       } catch (err: unknown) {
         if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
+        // Veraltete Daten dürfen nicht zu einer neuen Auswahl angezeigt werden.
+        setKeys([]);
+        setLoaded(null);
         setError(err instanceof Error ? err.message : "Unbekannter Fehler.");
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -237,9 +245,11 @@ function useApiKeyUsageData(preset: DatePreset, granularity: ApiKeyUsageGranular
 
     fetchUsage();
     return () => controller.abort();
-  }, [preset, granularity]);
+  }, [preset, granularity, reloadKey]);
 
-  return { loaded, keys, loading, error, forbidden };
+  const retry = () => setReloadKey((n) => n + 1);
+
+  return { loaded, keys, loading, error, forbidden, retry };
 }
 
 function UsageLoadingSkeleton() {
@@ -301,10 +311,15 @@ function UsageOverviewCard({
 
 export default function ApiKeyUsageSection() {
   const [preset, setPreset] = useState<DatePreset>("30d");
-  const [chosenGranularity, setChosenGranularity] = useState<ApiKeyUsageGranularity | null>(null);
+  const [granularity, setGranularity] = useState<ApiKeyUsageGranularity>(() => getGranularityOptions("30d")[0].value);
   const [metric, setMetric] = useState<UsageMetric>("request_count");
-  const granularity = resolveGranularity(preset, chosenGranularity);
-  const { loaded, keys, loading, error, forbidden } = useApiKeyUsageData(preset, granularity);
+  const { loaded, keys, loading, error, forbidden, retry } = useApiKeyUsageData(preset, granularity);
+
+  // Zeitraum und Auflösung ändern sich im selben Schritt, damit nur eine Anfrage entsteht.
+  const handlePresetChange = (next: DatePreset) => {
+    setPreset(next);
+    setGranularity((current) => resolveGranularity(next, current));
+  };
 
   // Ohne Recht zur API-Key-Verwaltung bleibt die Auswertung unsichtbar.
   if (forbidden) return null;
@@ -319,37 +334,50 @@ export default function ApiKeyUsageSection() {
           <PillGroup
             options={datePresets}
             value={preset}
-            onChange={setPreset}
+            onChange={handlePresetChange}
             layoutId="active-api-key-usage-tab-pill"
             ariaLabel="Zeitraum"
           />
           <PillGroup
             options={getGranularityOptions(preset)}
             value={granularity}
-            onChange={setChosenGranularity}
+            onChange={setGranularity}
             layoutId="active-api-key-usage-granularity-pill"
             ariaLabel="Auflösung"
           />
         </div>
 
-        {loading && <UsageLoadingSkeleton />}
-        {!loading && error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        {!loading && !error && keys.length === 0 && (
+        {/* Skeleton nur beim ersten Laden. Danach bleiben die Daten sichtbar, damit Pillen und Seitenhöhe stabil bleiben. */}
+        {loading && !loaded && <UsageLoadingSkeleton />}
+        {!loading && error && (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <p className="text-red-600 dark:text-red-400 min-w-0 break-words">{error}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
+            >
+              Erneut versuchen
+            </button>
+          </div>
+        )}
+        {!loading && !error && loaded && keys.length === 0 && (
           <div className="py-8 text-center text-muted-foreground space-y-2">
             <Activity className="h-8 w-8 mx-auto text-muted-foreground/40" />
             <p className="text-sm">Noch keine API-Keys für die Auswertung vorhanden.</p>
           </div>
         )}
-        {!loading && !error && keys.length > 0 && (
-          <div className="space-y-3">
-            {loaded && (
-              <UsageOverviewCard
-                keys={keys}
-                loaded={loaded}
-                metric={metric}
-                onMetricChange={setMetric}
-              />
-            )}
+        {loaded && !error && keys.length > 0 && (
+          <div
+            aria-busy={loading}
+            className={cn("space-y-3 transition-opacity duration-200", loading && "opacity-50 pointer-events-none")}
+          >
+            <UsageOverviewCard
+              keys={keys}
+              loaded={loaded}
+              metric={metric}
+              onMetricChange={setMetric}
+            />
             {keys.map((report) => (
               <KeyUsageRow key={report.id} report={report} />
             ))}
