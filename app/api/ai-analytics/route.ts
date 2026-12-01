@@ -4,10 +4,11 @@ import { requireAuthenticatedUserForApi } from '@/lib/server/route-access'
 import { evaluatePermission } from '@/lib/permissions-core'
 import { NO_CACHE_HEADERS } from '@/lib/constants/http'
 
-const POSTHOG_HOST = process.env.POSTHOG_HOST || 'https://eu.posthog.com'
-const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID
-const POSTHOG_PERSONAL_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY
+const DEFAULT_POSTHOG_HOST = 'https://eu.posthog.com'
 const ENDPOINT_ID = 'org_ai_analytics'
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+const ALLOWED_GRANULARITIES = new Set(['hour', '8h', 'day', 'week', 'month'])
+const POSTHOG_FETCH_TIMEOUT_MS = 15_000
 
 interface PostHogRow {
   date: string
@@ -34,7 +35,29 @@ export async function GET(request: NextRequest) {
     const dateTo = searchParams.get('date_to') || new Date().toISOString().split('T')[0]
     const granularity = searchParams.get('granularity') || 'day'
 
-    const { data: orgId } = await supabase.rpc('current_organisation_id')
+    if (!DATE_REGEX.test(dateFrom) || !DATE_REGEX.test(dateTo)) {
+      return NextResponse.json(
+        { error: 'Invalid date format' },
+        { status: 400, headers: NO_CACHE_HEADERS }
+      )
+    }
+
+    if (!ALLOWED_GRANULARITIES.has(granularity)) {
+      return NextResponse.json(
+        { error: 'Invalid granularity' },
+        { status: 400, headers: NO_CACHE_HEADERS }
+      )
+    }
+
+    const { data: orgId, error: orgError } = await supabase.rpc('current_organisation_id')
+
+    if (orgError) {
+      console.error('Failed to resolve current organisation:', orgError)
+      return NextResponse.json(
+        { error: 'Failed to resolve organization' },
+        { status: 500, headers: NO_CACHE_HEADERS }
+      )
+    }
 
     if (!orgId) {
       return NextResponse.json(
@@ -45,20 +68,24 @@ export async function GET(request: NextRequest) {
 
     const isAdmin = await evaluatePermission(supabase, user.id, orgId, 'organisation', 'verwalten')
 
-    if (!POSTHOG_PERSONAL_API_KEY || !POSTHOG_PROJECT_ID) {
+    const posthogHost = (process.env.POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST).replace(/\/+$/, '')
+    const posthogProjectId = process.env.POSTHOG_PROJECT_ID?.trim()
+    const posthogPersonalApiKey = process.env.POSTHOG_PERSONAL_API_KEY?.trim()
+
+    if (!posthogPersonalApiKey || !posthogProjectId) {
       return NextResponse.json(
         { error: 'PostHog not configured' },
         { status: 500, headers: NO_CACHE_HEADERS }
       )
     }
 
-    const posthogUrl = `${POSTHOG_HOST}/api/projects/${POSTHOG_PROJECT_ID}/endpoints/${ENDPOINT_ID}/run`
+    const posthogUrl = `${posthogHost}/api/projects/${encodeURIComponent(posthogProjectId)}/endpoints/${ENDPOINT_ID}/run`
 
     const posthogResponse = await fetch(posthogUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${POSTHOG_PERSONAL_API_KEY}`,
+        Authorization: `Bearer ${posthogPersonalApiKey}`,
       },
       body: JSON.stringify({
         variables: {
@@ -68,6 +95,7 @@ export async function GET(request: NextRequest) {
           granularity,
         },
       }),
+      signal: AbortSignal.timeout(POSTHOG_FETCH_TIMEOUT_MS),
     })
 
     if (!posthogResponse.ok) {
@@ -82,8 +110,8 @@ export async function GET(request: NextRequest) {
     const posthogResult = await posthogResponse.json()
 
     let rows: PostHogRow[] = []
-    if (Array.isArray(posthogResult.results)) {
-      const columns = posthogResult.columns || []
+    if (posthogResult && typeof posthogResult === 'object' && Array.isArray(posthogResult.results)) {
+      const columns = Array.isArray(posthogResult.columns) ? posthogResult.columns : []
       rows = posthogResult.results.map((row: unknown[]) => {
         const obj: Record<string, unknown> = {}
         columns.forEach((col: string, idx: number) => {
@@ -94,6 +122,8 @@ export async function GET(request: NextRequest) {
     } else if (Array.isArray(posthogResult)) {
       rows = posthogResult as PostHogRow[]
     }
+
+    rows = rows.filter((row) => !row.org_id || row.org_id === orgId)
 
     if (!isAdmin) {
       rows = rows.filter((row) => row.user_id === user.id)
