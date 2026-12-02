@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { updateSession } from "@/utils/supabase/middleware"
 import posthogProxyConfig from "@/lib/posthog-proxy"
+import { SECURITY_HEADERS } from "@/lib/security-headers"
 import { createServerClient } from "@supabase/ssr"
 import { evaluatePermission, type Modul } from "@/lib/permissions-core"
 import { getSupabasePublicEnv, sanitizeOrgId, getOrgCookieHeader } from "@/lib/supabase-env"
@@ -232,11 +233,11 @@ export async function proxy(request: NextRequest) {
   }
 
   // Add security headers to the response sent to the browser
-  finalResponse.headers.set('X-Frame-Options', 'DENY')
-  finalResponse.headers.set('X-Content-Type-Options', 'nosniff')
-  finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  finalResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()')
-  finalResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  // Gleiche Werte wie next.config.mjs headers() (lib/security-headers.js); hier gesetzt, damit sie auch bei
+  // Aenderungen am Proxy-Pfad garantiert auf App-Routen liegen. Next ueberschreibt gleichnamige Config-Header.
+  for (const { key, value } of SECURITY_HEADERS) {
+    finalResponse.headers.set(key, value)
+  }
   // Set CSP on response headers so the browser enforces it
   finalResponse.headers.set('Content-Security-Policy', csp);
 
