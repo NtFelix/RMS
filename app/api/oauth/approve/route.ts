@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 import { submitDecisionAction } from '@/app/oauth/consent/actions';
+import { getPublicBaseUrl } from '@/lib/public-base-url';
 
 export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const authorizationId = searchParams.get('authorization_id');
-    const baseUrl = new URL(request.url).origin;
+    const baseUrl = getPublicBaseUrl(request);
 
     if (!authorizationId) {
         return NextResponse.json({ error: 'Missing authorization_id' }, { status: 400, headers: NO_CACHE_HEADERS });

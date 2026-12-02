@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { ROUTES } from "@/lib/constants"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
+import { buildPublicUrl, getPublicBaseUrl } from "@/lib/public-base-url"
 
 
 export async function GET(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   const { data: { user }, error: authError } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return NextResponse.redirect(new URL("/auth/login", request.url))
+    return NextResponse.redirect(buildPublicUrl("/auth/login", request))
   }
 
   const clientId = process.env.OUTLOOK_CLIENT_ID
@@ -24,9 +25,9 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  // Dynamically derive redirect URI from the request URL
-  const origin = request.nextUrl.origin
-  const redirectUri = `${origin}${ROUTES.API_OUTLOOK_CALLBACK}`
+  // redirect_uri aus der festen, oeffentlichen Basis-URL bilden (nicht aus dem Request-Origin, der hinter dem
+  // Proxy die interne Bind-Adresse enthaelt). Muss exakt der bei Microsoft registrierten URI entsprechen.
+  const redirectUri = `${getPublicBaseUrl(request)}${ROUTES.API_OUTLOOK_CALLBACK}`
 
   // Store user ID in state parameter for callback
   const state = Buffer.from(JSON.stringify({ userId: user.id })).toString("base64")
