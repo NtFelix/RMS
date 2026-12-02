@@ -272,7 +272,7 @@ function FinanceFormFields({
           </div>
 
           <div className="sm:grid sm:gap-4 space-y-2 sm:space-y-0 min-w-0">
-            <div className="sm:grid sm:grid-cols-[140px_1fr] sm:items-start sm:gap-4 space-y-1 sm:space-y-0">
+            <div className="space-y-2 min-w-0">
               <PropertyHeader
                 icon={FileText}
                 label="Notiz"
@@ -288,7 +288,7 @@ function FinanceFormFields({
                   onChange={handleChange}
                   placeholder="Interne Notizen..."
                   disabled={isSubmitting}
-                  className="bg-transparent border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 hover:bg-muted/10 focus:bg-muted/20 px-2 py-1 -mx-2 rounded-lg transition-colors text-sm focus-visible:scale-100 resize-none min-h-[80px] pr-8"
+                  className="resize-none min-h-[80px] pr-8 text-sm focus-visible:scale-100 transition-colors"
                 />
                 <div
                   role="separator"
