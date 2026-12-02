@@ -14,12 +14,9 @@ jest.mock('next/dynamic', () => () => {
 });
 
 jest.mock('framer-motion', () => {
-  const React = require('react');
   const strip = ({ layout, layoutId, transition, ...rest }: Record<string, unknown>) => rest;
   return {
-    LazyMotion: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    domMax: {},
-    m: {
+    motion: {
       button: ({ children, ...props }: Record<string, unknown>) => <button {...strip(props)}>{children as React.ReactNode}</button>,
       div: ({ children, ...props }: Record<string, unknown>) => <div {...strip(props)}>{children as React.ReactNode}</div>,
     },

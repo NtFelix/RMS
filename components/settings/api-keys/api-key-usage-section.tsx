@@ -2,9 +2,9 @@
 
 import { useEffect, useReducer, useState } from "react";
 import dynamic from "next/dynamic";
-import { LazyMotion, domMax, m } from "framer-motion";
 import { Activity } from "lucide-react";
 import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ApiKeyUsageGranularity, ApiKeyUsageKeyReport, ApiKeyUsageTotals } from "@/lib/api-key-usage";
@@ -67,56 +67,6 @@ const metricOptions: { value: UsageMetric; label: string }[] = USAGE_METRICS.map
   value,
   label: USAGE_METRIC_LABELS[value],
 }));
-
-function PillGroup<T extends string>({
-  options,
-  value,
-  onChange,
-  layoutId,
-  compact = false,
-  ariaLabel,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  layoutId: string;
-  compact?: boolean;
-  ariaLabel: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full sm:w-fit select-none"
-    >
-      {options.map((option) => (
-        <m.button
-          key={option.value}
-          layout
-          onClick={() => onChange(option.value)}
-          type="button"
-          aria-pressed={value === option.value}
-          className={cn(
-            "flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full relative outline-none cursor-pointer font-medium transition-colors duration-300",
-            compact ? "h-8 px-4 text-xs" : "h-9 px-6 text-sm",
-            value === option.value
-              ? "text-gray-900 dark:text-gray-100 font-semibold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {value === option.value && (
-            <m.div
-              layoutId={layoutId}
-              className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
-            />
-          )}
-          <span>{option.label}</span>
-        </m.button>
-      ))}
-    </div>
-  );
-}
 
 function formatCount(n: number): string {
   return n.toLocaleString("de-DE", { maximumFractionDigits: 0 });
@@ -318,13 +268,13 @@ function UsageOverviewCard({
             <p className="font-medium">Verlauf aller Keys</p>
             <p className="text-xs text-muted-foreground">{GRANULARITY_SUBTITLES[loaded.granularity]}</p>
           </div>
-          <PillGroup
-            options={metricOptions}
-            value={metric}
-            onChange={onMetricChange}
+          <AnimatedPillToggle
+            tabs={metricOptions}
+            activeTab={metric}
+            onTabChange={onMetricChange}
             layoutId="active-api-key-usage-metric-pill"
             ariaLabel="Kennzahl"
-            compact
+            size="sm"
           />
         </div>
         <ApiKeyUsageOverviewChart
@@ -355,65 +305,63 @@ export default function ApiKeyUsageSection() {
   if (forbidden) return null;
 
   return (
-    <LazyMotion features={domMax}>
-      <SettingsSection
-        title="Nutzung je API-Key"
-        description="Anfragen, Fehler und Antwortzeiten je Schlüssel im gewählten Zeitraum."
-      >
-        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-          <PillGroup
-            options={datePresets}
-            value={preset}
-            onChange={handlePresetChange}
-            layoutId="active-api-key-usage-tab-pill"
-            ariaLabel="Zeitraum"
-          />
-          <PillGroup
-            options={getGranularityOptions(preset)}
-            value={granularity}
-            onChange={setGranularity}
-            layoutId="active-api-key-usage-granularity-pill"
-            ariaLabel="Auflösung"
-          />
-        </div>
+    <SettingsSection
+      title="Nutzung je API-Key"
+      description="Anfragen, Fehler und Antwortzeiten je Schlüssel im gewählten Zeitraum."
+    >
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+        <AnimatedPillToggle
+          tabs={datePresets}
+          activeTab={preset}
+          onTabChange={handlePresetChange}
+          layoutId="active-api-key-usage-tab-pill"
+          ariaLabel="Zeitraum"
+        />
+        <AnimatedPillToggle
+          tabs={getGranularityOptions(preset)}
+          activeTab={granularity}
+          onTabChange={setGranularity}
+          layoutId="active-api-key-usage-granularity-pill"
+          ariaLabel="Auflösung"
+        />
+      </div>
 
-        {/* Skeleton nur beim ersten Laden. Danach bleiben die Daten sichtbar, damit Pillen und Seitenhöhe stabil bleiben. */}
-        {loading && !loaded && <UsageLoadingSkeleton />}
-        {!loading && error && (
-          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-            <p className="text-red-600 dark:text-red-400 min-w-0 break-words">{error}</p>
-            <button
-              type="button"
-              onClick={retry}
-              className="font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
-            >
-              Erneut versuchen
-            </button>
-          </div>
-        )}
-        {!loading && !error && loaded && keys.length === 0 && (
-          <div className="py-8 text-center text-muted-foreground space-y-2">
-            <Activity className="h-8 w-8 mx-auto text-muted-foreground/40" />
-            <p className="text-sm">Noch keine API-Keys für die Auswertung vorhanden.</p>
-          </div>
-        )}
-        {loaded && !error && keys.length > 0 && (
-          <div
-            aria-busy={loading}
-            className={cn("space-y-3 transition-opacity duration-200", loading && "opacity-50 pointer-events-none")}
+      {/* Skeleton nur beim ersten Laden. Danach bleiben die Daten sichtbar, damit Pillen und Seitenhöhe stabil bleiben. */}
+      {loading && !loaded && <UsageLoadingSkeleton />}
+      {!loading && error && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <p className="text-red-600 dark:text-red-400 min-w-0 break-words">{error}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
           >
-            <UsageOverviewCard
-              keys={keys}
-              loaded={loaded}
-              metric={metric}
-              onMetricChange={setMetric}
-            />
-            {keys.map((report) => (
-              <KeyUsageRow key={report.id} report={report} />
-            ))}
-          </div>
-        )}
-      </SettingsSection>
-    </LazyMotion>
+            Erneut versuchen
+          </button>
+        </div>
+      )}
+      {!loading && !error && loaded && keys.length === 0 && (
+        <div className="py-8 text-center text-muted-foreground space-y-2">
+          <Activity className="h-8 w-8 mx-auto text-muted-foreground/40" />
+          <p className="text-sm">Noch keine API-Keys für die Auswertung vorhanden.</p>
+        </div>
+      )}
+      {loaded && !error && keys.length > 0 && (
+        <div
+          aria-busy={loading}
+          className={cn("space-y-3 transition-opacity duration-200", loading && "opacity-50 pointer-events-none")}
+        >
+          <UsageOverviewCard
+            keys={keys}
+            loaded={loaded}
+            metric={metric}
+            onMetricChange={setMetric}
+          />
+          {keys.map((report) => (
+            <KeyUsageRow key={report.id} report={report} />
+          ))}
+        </div>
+      )}
+    </SettingsSection>
   );
 }
