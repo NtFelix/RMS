@@ -61,6 +61,22 @@ describe('buildApiKeyUsageReport', () => {
     expect(beta.series).toEqual([]);
   });
 
+  it('fasst Tages-Buckets mit Zeitstempel je Tag zusammen, damit sie zur Zeitachse passen', () => {
+    const report = buildApiKeyUsageReport(
+      keys,
+      [
+        bucket({ date: '2026-11-01T00:00:00Z', request_count: 4 }),
+        bucket({ date: '2026-11-01', request_count: 6 }),
+      ],
+      'org-A',
+      'day'
+    );
+
+    expect(report.find((k) => k.id === 'key-a')!.series).toEqual([
+      { date: '2026-11-01', request_count: 10, error_count: 0, rows_returned_sum: 0, query_count_sum: 0 },
+    ]);
+  });
+
   it('verwirft Zeilen anderer Organisationen', () => {
     const report = buildApiKeyUsageReport(
       keys,

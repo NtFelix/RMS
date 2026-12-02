@@ -171,4 +171,23 @@ describe('ApiKeyUsageSection – Stabilität', () => {
     expect(await screen.findByText('Verlauf aller Keys')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('berechnet den Zeitraum in UTC, auch über eine Zeitumstellung hinweg', async () => {
+    // 26.10.2026 01:30 Berlin (Winterzeit): sieben Tage zurück liegt noch in der Sommerzeit. Lokale Datumsarithmetik
+    // ergäbe wegen der Stunde Unterschied den 18.10. statt des 19.10.
+    jest.useFakeTimers({
+      now: new Date('2026-10-26T00:30:00Z'),
+      doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance'],
+    });
+    try {
+      render(<ApiKeyUsageSection />);
+      await click('Zeitraum', '7 Tage');
+
+      const url = pending[pending.length - 1].url;
+      expect(url.searchParams.get('date_to')).toBe('2026-10-26');
+      expect(url.searchParams.get('date_from')).toBe('2026-10-19');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

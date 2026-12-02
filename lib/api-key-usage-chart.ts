@@ -31,6 +31,19 @@ export function startOfIsoWeek(date: string): string {
 }
 
 /**
+ * Einheitliches Bucket-Datum je Auflösung: Wochen und Tage als JJJJ-MM-TT (auch wenn der Endpoint Zeitstempel liefert),
+ * 8-Stunden-Buckets behalten ihre Uhrzeit. Unlesbare Werte kommen unverändert zurück.
+ */
+export function toBucketDate(date: string, granularity: ApiKeyUsageGranularity): string {
+  if (granularity === 'week') return startOfIsoWeek(date);
+  if (granularity === 'day') {
+    const t = parseDay(date);
+    return t === null ? date : toIsoDay(t);
+  }
+  return date;
+}
+
+/**
  * Lückenlose Zeitachse für Tage und Wochen. Bei 8-Stunden-Buckets ist das Zeitformat nicht festgelegt, deshalb bleibt
  * die Achse leer und es zählen nur Buckets, für die es Daten gibt.
  */

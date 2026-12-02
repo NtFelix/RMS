@@ -5,6 +5,7 @@ import {
   formatBucketLabel,
   MAX_STACKED_KEYS,
   startOfIsoWeek,
+  toBucketDate,
 } from './api-key-usage-chart';
 
 /** Fiktive Keys und Werte; nur Testdaten. */
@@ -43,6 +44,23 @@ describe('startOfIsoWeek', () => {
   it('akzeptiert Zeitangaben und gibt Unlesbares unverändert zurück', () => {
     expect(startOfIsoWeek('2026-11-04 16:00:00')).toBe('2026-11-02');
     expect(startOfIsoWeek('kein Datum')).toBe('kein Datum');
+  });
+});
+
+describe('toBucketDate', () => {
+  it('vereinheitlicht Tage auf JJJJ-MM-TT, auch wenn der Endpoint Zeitstempel liefert', () => {
+    expect(toBucketDate('2026-11-01', 'day')).toBe('2026-11-01');
+    expect(toBucketDate('2026-11-01T00:00:00Z', 'day')).toBe('2026-11-01');
+    expect(toBucketDate('2026-11-01 00:00:00', 'day')).toBe('2026-11-01');
+  });
+
+  it('setzt Wochen auf den Montag und lässt 8-Stunden-Buckets unverändert', () => {
+    expect(toBucketDate('2026-11-01T10:00:00Z', 'week')).toBe('2026-10-26');
+    expect(toBucketDate('2026-11-01 08:00:00', '8h')).toBe('2026-11-01 08:00:00');
+  });
+
+  it('gibt unlesbare Werte unverändert zurück', () => {
+    expect(toBucketDate('gestern', 'day')).toBe('gestern');
   });
 });
 

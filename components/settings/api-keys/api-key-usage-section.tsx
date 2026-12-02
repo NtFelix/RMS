@@ -33,8 +33,9 @@ const datePresets: { value: DatePreset; label: string }[] = [
 function getDateRange(preset: DatePreset): { date_from: string; date_to: string } {
   const now = new Date();
   const days = preset === "7d" ? 7 : preset === "30d" ? 30 : 90;
-  const from = new Date(now);
-  from.setDate(from.getDate() - days);
+  // Durchgängig in UTC rechnen, wie Route und Endpoint. Lokale Datumsarithmetik würde den Zeitraum bei
+  // Zeitumstellungen um einen Tag verschieben.
+  const from = new Date(now.getTime() - days * 86_400_000);
   return {
     date_from: from.toISOString().split("T")[0],
     date_to: now.toISOString().split("T")[0],

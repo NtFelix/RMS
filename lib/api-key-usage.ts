@@ -4,7 +4,7 @@
  * Die Antwort enthält ausschließlich die Felder unten; Request-Metadaten wie IP-Adressen werden nie übernommen.
  */
 
-import { startOfIsoWeek } from './api-key-usage-chart';
+import { toBucketDate } from './api-key-usage-chart';
 
 /** 'week' wird aus Tages-Buckets zusammengesetzt; der PostHog-Endpoint bekommt dafür 'day'. */
 export const API_KEY_USAGE_GRANULARITIES = ['day', '8h', 'week'] as const;
@@ -252,8 +252,9 @@ export function buildApiKeyUsageReport(
       totals.rows_returned_sum += row.rows_returned_sum;
       totals.query_count_sum += row.query_count_sum;
 
-      // Wochen entstehen aus Tages-Buckets: Montag der Woche ist das Datum des Buckets.
-      const bucketDate = granularity === 'week' ? startOfIsoWeek(row.date) : row.date;
+      // Wochen entstehen aus Tages-Buckets (Montag als Datum); Tage werden auf JJJJ-MM-TT vereinheitlicht,
+      // damit sie zur Zeitachse des Diagramms passen, auch wenn der Endpoint Zeitstempel liefert.
+      const bucketDate = toBucketDate(row.date, granularity);
       const point = seriesByDate.get(bucketDate) ?? {
         date: bucketDate,
         request_count: 0,

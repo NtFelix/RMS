@@ -167,8 +167,8 @@ describe('GET /api/einstellungen/api-keys/nutzung', () => {
     expect(byId['key-a'].totals.rows_returned_sum).toBe(800);
     expect(byId['key-a'].totals.query_count_sum).toBe(80);
     expect(byId['key-a'].series).toEqual([
-      { date: '2026-11-01', request_count: 10, error_count: 1, rows_returned_sum: expect.any(Number), query_count_sum: expect.any(Number) },
-      { date: '2026-11-02', request_count: 30, error_count: 0, rows_returned_sum: expect.any(Number), query_count_sum: expect.any(Number) },
+      { date: '2026-11-01', request_count: 10, error_count: 1, rows_returned_sum: 200, query_count_sum: 20 },
+      { date: '2026-11-02', request_count: 30, error_count: 0, rows_returned_sum: 600, query_count_sum: 60 },
     ]);
 
     expect(byId['key-b'].totals.request_count).toBe(0);
