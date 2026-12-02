@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import dynamic from "next/dynamic";
 import { LazyMotion, domMax, m } from "framer-motion";
 import { Activity } from "lucide-react";
@@ -191,65 +191,95 @@ const GRANULARITY_SUBTITLES: Record<ApiKeyUsageGranularity, string> = {
   day: "Tagesweise, gestapelt nach API-Key.",
 };
 
+interface UsageState {
+  loaded: LoadedRange | null;
+  keys: ApiKeyUsageKeyReport[];
+  loading: boolean;
+  error: string | null;
+  forbidden: boolean;
+}
+
+type UsageAction =
+  | { type: "START" }
+  | { type: "FORBIDDEN" }
+  | { type: "SUCCESS"; keys: ApiKeyUsageKeyReport[]; loaded: LoadedRange }
+  | { type: "ERROR"; error: string };
+
+function usageReducer(state: UsageState, action: UsageAction): UsageState {
+  switch (action.type) {
+    case "START":
+      // Bisherige Daten bleiben beim Nachladen stehen (gedimmt), damit Layout und Pillen nicht springen.
+      return { ...state, loading: true, error: null };
+    case "FORBIDDEN":
+      return { ...state, loading: false, forbidden: true };
+    case "SUCCESS":
+      return { loaded: action.loaded, keys: action.keys, loading: false, error: null, forbidden: false };
+    case "ERROR":
+      // Veraltete Daten dürfen nicht zu einer neuen Auswahl angezeigt werden.
+      return { loaded: null, keys: [], loading: false, error: action.error, forbidden: state.forbidden };
+  }
+}
+
+async function fetchApiKeyUsageAction(
+  preset: DatePreset,
+  granularity: ApiKeyUsageGranularity,
+  signal: AbortSignal
+): Promise<UsageAction | null> {
+  try {
+    const { date_from, date_to } = getDateRange(preset);
+    const params = new URLSearchParams({ date_from, date_to, granularity });
+    const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`, { signal });
+    if (signal.aborted) return null;
+
+    if (res.status === 403) {
+      return { type: "FORBIDDEN" };
+    }
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (signal.aborted) return null;
+      throw new Error(json.error || "Die Nutzungsauswertung konnte nicht geladen werden.");
+    }
+    const data: UsageResponse = await res.json();
+    if (signal.aborted) return null;
+    return {
+      type: "SUCCESS",
+      keys: Array.isArray(data.keys) ? data.keys : [],
+      loaded: {
+        dateFrom: data.date_from ?? date_from,
+        dateTo: data.date_to ?? date_to,
+        granularity: data.granularity ?? granularity,
+      },
+    };
+  } catch (err: unknown) {
+    if (signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return null;
+    return { type: "ERROR", error: err instanceof Error ? err.message : "Unbekannter Fehler." };
+  }
+}
+
 function useApiKeyUsageData(preset: DatePreset, granularity: ApiKeyUsageGranularity) {
-  const [loaded, setLoaded] = useState<LoadedRange | null>(null);
-  const [keys, setKeys] = useState<ApiKeyUsageKeyReport[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [forbidden, setForbidden] = useState(false);
+  const [state, dispatch] = useReducer(usageReducer, {
+    loaded: null,
+    keys: [],
+    loading: true,
+    error: null,
+    forbidden: false,
+  });
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-
-    async function fetchUsage() {
-      // Bisherige Daten bleiben beim Nachladen stehen (gedimmt), damit Layout und Pillen nicht springen.
-      setLoading(true);
-      setError(null);
-      try {
-        const { date_from, date_to } = getDateRange(preset);
-        const params = new URLSearchParams({ date_from, date_to, granularity });
-        const res = await fetch(`/api/einstellungen/api-keys/nutzung?${params.toString()}`, {
-          signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-
-        if (res.status === 403) {
-          setForbidden(true);
-          return;
-        }
-        if (!res.ok) {
-          const json = await res.json().catch(() => ({}));
-          if (controller.signal.aborted) return;
-          throw new Error(json.error || "Die Nutzungsauswertung konnte nicht geladen werden.");
-        }
-        const data: UsageResponse = await res.json();
-        if (controller.signal.aborted) return;
-        setForbidden(false);
-        setKeys(Array.isArray(data.keys) ? data.keys : []);
-        setLoaded({
-          dateFrom: data.date_from ?? date_from,
-          dateTo: data.date_to ?? date_to,
-          granularity: data.granularity ?? granularity,
-        });
-      } catch (err: unknown) {
-        if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-        // Veraltete Daten dürfen nicht zu einer neuen Auswahl angezeigt werden.
-        setKeys([]);
-        setLoaded(null);
-        setError(err instanceof Error ? err.message : "Unbekannter Fehler.");
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
+    dispatch({ type: "START" });
+    fetchApiKeyUsageAction(preset, granularity, controller.signal).then((action) => {
+      if (!controller.signal.aborted && action) {
+        dispatch(action);
       }
-    }
-
-    fetchUsage();
+    });
     return () => controller.abort();
   }, [preset, granularity, reloadKey]);
 
   const retry = () => setReloadKey((n) => n + 1);
 
-  return { loaded, keys, loading, error, forbidden, retry };
+  return { ...state, retry };
 }
 
 function UsageLoadingSkeleton() {
