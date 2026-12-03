@@ -13,11 +13,15 @@ export function DashboardSkeleton() {
     <>
       <SecondaryRail title="Dashboard">
         <RailSection label="Kennzahlen">
-          <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
+          <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-outer/40">
             {STAT_IDS.map((id) => (
-              <div key={id} className="flex h-10 items-center gap-2 px-3">
-                <Skeleton className="h-3 flex-1" />
-                <Skeleton className="h-4 w-14" />
+              // Wie RailStat mit Hint: Zeile mit Label und Wert, darunter die Hint-Zeile
+              <div key={id} className="flex flex-col gap-1 px-3 py-2.5">
+                <div className="flex h-5 items-center gap-2">
+                  <Skeleton className="h-3 flex-1" />
+                  <Skeleton className="h-4 w-14" />
+                </div>
+                <Skeleton className="h-3 w-2/3" />
               </div>
             ))}
           </div>
