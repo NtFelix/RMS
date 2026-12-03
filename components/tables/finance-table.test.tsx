@@ -87,6 +87,13 @@ describe('FinanceTable', () => {
     await user.keyboard('{Enter}');
 
     expect(onSortChange).toHaveBeenCalledWith('typ', 'asc');
+
+    // Leertaste sortiert genau einmal (keydown, damit die Seite nicht mitscrollt)
+    onSortChange.mockClear();
+    screen.getByRole('button', { name: /Betrag/ }).focus();
+    await user.keyboard(' ');
+    expect(onSortChange).toHaveBeenCalledTimes(1);
+    expect(onSortChange).toHaveBeenCalledWith('betrag', 'asc');
   });
 
   it('die Checkbox sitzt in einem Flex-Wrapper und die Zellen sind einzeilig mit Tooltip', () => {
