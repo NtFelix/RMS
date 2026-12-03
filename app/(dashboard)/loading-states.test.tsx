@@ -7,10 +7,12 @@ import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import DateienLoading from './dateien/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { DateienSkeleton } from './dateien/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
@@ -40,6 +42,7 @@ describe('route loading states', () => {
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['dateien', DateienLoading, DateienSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
@@ -72,6 +75,16 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  // Dokumente (neues Layout): Karten-Raster statt Tabelle, Speicher-Kennzahlen und Kategorien stehen in der Rail
+  it('Dokumente (neues Layout) announces itself and shows the rail instead of the old summary cards', () => {
+    render(<DateienSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Dokumente werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Dokumente' })).toBeInTheDocument();
+    expect(screen.getByText('Kategorien')).toBeInTheDocument();
+    expect(screen.queryByText('Dateien hochladen')).not.toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
