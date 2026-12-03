@@ -3,9 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,13 +33,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  PageTopBar,
+  ToolbarFilterMenu,
+  ToolbarSortMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+} from "@/components/dashboard/shell";
+import {
+  KONTAKT_SORT_OPTIONS,
+  KontakteTable,
+  sortiereKontakte,
+  type KontaktSortDirection,
+  type KontaktSortKey,
+} from "@/components/kontakte/kontakte-table";
+import { KontakteSkeleton } from "./skeleton";
 import { toast } from "@/hooks/use-toast";
 import { useKontakteFlagStatus } from "@/hooks/use-kontakte-flag";
 import { ROUTES } from "@/lib/constants";
@@ -95,6 +104,21 @@ function werteAusZeile(zeile: KontaktZeile): FormWerte {
   };
 }
 
+type RollenFilter = "alle" | "mieter" | "bewerber" | "keine";
+
+const ROLLEN_FILTER: { value: RollenFilter; label: string }[] = [
+  { value: "alle", label: "Alle Personen" },
+  { value: "mieter", label: "Mieter" },
+  { value: "bewerber", label: "Bewerber" },
+  { value: "keine", label: "Ohne Rolle" },
+];
+
+const passtZuRolle: Record<Exclude<RollenFilter, "alle">, (kontakt: KontaktZeile) => boolean> = {
+  mieter: (kontakt) => kontakt.istMieter,
+  bewerber: (kontakt) => kontakt.istBewerber,
+  keine: (kontakt) => !kontakt.istMieter && !kontakt.istBewerber,
+};
+
 const FEHLER_KLASSE = "rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300";
 
 export default function KontakteClientView({
@@ -108,6 +132,9 @@ export default function KontakteClientView({
   const flagStatus = useKontakteFlagStatus();
 
   const [suche, setSuche] = useState("");
+  const [rolle, setRolle] = useState<RollenFilter>("alle");
+  const [sortKey, setSortKey] = useState<KontaktSortKey>("name");
+  const [sortDirection, setSortDirection] = useState<KontaktSortDirection>("asc");
   // `null` = geschlossen; "neu" = Anlegen; sonst die Person, die bearbeitet wird.
   const [dialog, setDialog] = useState<{ modus: "neu" } | { modus: "bearbeiten"; zeile: KontaktZeile } | null>(null);
   const [form, setForm] = useState<FormWerte>(LEERE_WERTE);
@@ -115,30 +142,43 @@ export default function KontakteClientView({
   const [wirdGespeichert, setWirdGespeichert] = useState(false);
   const [zumLoeschen, setZumLoeschen] = useState<KontaktZeile | null>(null);
 
+  // Zähler der Rollen-Einträge: dasselbe Prädikat wie beim Filtern
+  const rollenZaehler = useMemo(() => ({
+    alle: initialKontakte.length,
+    mieter: initialKontakte.filter(passtZuRolle.mieter).length,
+    bewerber: initialKontakte.filter(passtZuRolle.bewerber).length,
+    keine: initialKontakte.filter(passtZuRolle.keine).length,
+  }), [initialKontakte]);
+
   const gefiltert = useMemo(() => {
     const q = suche.trim().toLowerCase();
-    if (!q) return initialKontakte;
-    return initialKontakte.filter((kontakt) =>
-      [kontakt.anzeigename, kontakt.email, kontakt.telefon, kontakt.ort]
-        .some((wert) => (wert ?? "").toLowerCase().includes(q))
-    );
-  }, [initialKontakte, suche]);
+    const nachRolle = rolle === "alle" ? initialKontakte : initialKontakte.filter(passtZuRolle[rolle]);
+    const nachSuche = !q
+      ? nachRolle
+      : nachRolle.filter((kontakt) =>
+          [kontakt.anzeigename, kontakt.email, kontakt.telefon, kontakt.ort]
+            .some((wert) => (wert ?? "").toLowerCase().includes(q))
+        );
+    return sortiereKontakte(nachSuche, sortKey, sortDirection);
+  }, [initialKontakte, suche, rolle, sortKey, sortDirection]);
 
-  // Vor dem Laden des Flags nichts anzeigen, damit kein Hinweis kurz aufblitzt.
+  // Vor dem Laden des Flags das Seiten-Skeleton zeigen, damit kein Hinweis kurz aufblitzt und nichts springt.
   if (flagStatus === undefined) {
-    return <div className="p-4 text-sm text-zinc-500 dark:text-zinc-400">Kontakte wird geladen …</div>;
+    return <KontakteSkeleton />;
   }
   if (flagStatus === false) {
     return (
-      <div className="flex flex-col gap-3 p-4 md:p-6">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Kontakte</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Dieser Bereich ist für Ihr Konto noch nicht verfügbar.
-        </p>
-        <div>
-          <Button asChild variant="outline">
-            <Link href={ROUTES.HOME}>Zurück zum Dashboard</Link>
-          </Button>
+      <div className="flex min-h-full flex-col">
+        <PageTopBar breadcrumbs={[{ label: "Objekte" }, { label: "Kontakte" }]} />
+        <div className="flex flex-col gap-3 p-4 sm:p-6">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Dieser Bereich ist für Ihr Konto noch nicht verfügbar.
+          </p>
+          <div>
+            <Button asChild variant="outline">
+              <Link href={ROUTES.HOME}>Zurück zum Dashboard</Link>
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -208,87 +248,84 @@ export default function KontakteClientView({
   const setFeld = (feld: keyof FormWerte) => (wert: string) => setForm((vorher) => ({ ...vorher, [feld]: wert }));
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Kontakte</h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Alle Personen der Organisation, unabhängig von Mietverhältnis oder Bewerbung.
-          </p>
-        </div>
-        {canCreate && (
-          <Button onClick={oeffneNeu}>
-            <Plus className="size-4" aria-hidden="true" />
-            Person anlegen
-          </Button>
-        )}
-      </div>
+    <div className="flex min-h-full flex-col">
+      <SecondaryRail title="Kontakte">
+        <RailSection label="Rollen">
+          {ROLLEN_FILTER.map(({ value, label }) => (
+            <RailNavItem
+              key={value}
+              data-testid={`filter-${value}`}
+              label={label}
+              active={rolle === value}
+              count={rollenZaehler[value]}
+              onClick={() => setRolle(value)}
+            />
+          ))}
+        </RailSection>
+      </SecondaryRail>
 
-      {ladeFehler && <div role="alert" className={FEHLER_KLASSE}>{ladeFehler}</div>}
-
-      <Input
-        type="search"
-        value={suche}
-        onChange={(e) => setSuche(e.target.value)}
-        placeholder="Name, E-Mail, Telefon oder Ort suchen"
-        aria-label="Kontakte durchsuchen"
+      <PageTopBar
+        breadcrumbs={[{ label: "Objekte" }, { label: "Kontakte" }]}
+        tools={
+          <>
+            <ToolbarFilterMenu
+              groups={[
+                {
+                  id: "rolle",
+                  label: "Rolle",
+                  options: ROLLEN_FILTER.filter((option) => option.value !== "alle").map((option) => ({
+                    ...option,
+                    count: rollenZaehler[option.value],
+                  })),
+                  selected: rolle === "alle" ? [] : [rolle],
+                  onChange: (selected) => setRolle((selected[0] as RollenFilter | undefined) ?? "alle"),
+                },
+              ]}
+              onReset={() => setRolle("alle")}
+            />
+            <ToolbarSortMenu
+              options={KONTAKT_SORT_OPTIONS}
+              sortKey={sortKey}
+              direction={sortDirection}
+              onChange={(key, direction) => {
+                setSortKey(key as KontaktSortKey);
+                setSortDirection(direction);
+              }}
+            />
+            <ToolbarSearch
+              data-testid="search-input"
+              placeholder="Name, E-Mail, Telefon oder Ort suchen"
+              value={suche}
+              onChange={setSuche}
+            />
+          </>
+        }
+        actions={
+          canCreate ? (
+            <ToolbarPrimaryButton id="create-kontakt-btn" icon={Plus} onClick={oeffneNeu}>
+              Person anlegen
+            </ToolbarPrimaryButton>
+          ) : undefined
+        }
       />
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Anrede</TableHead>
-              <TableHead>E-Mail</TableHead>
-              <TableHead>Telefon</TableHead>
-              <TableHead>Ort</TableHead>
-              <TableHead>Rollen</TableHead>
-              {(canEdit || canDelete) && <TableHead className="text-right">Aktionen</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {gefiltert.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={canEdit || canDelete ? 7 : 6} className="text-center text-zinc-500 dark:text-zinc-400">
-                  {initialKontakte.length === 0 ? "Noch keine Personen angelegt." : "Keine Personen gefunden."}
-                </TableCell>
-              </TableRow>
-            )}
-            {gefiltert.map((kontakt) => (
-              <TableRow key={kontakt.id}>
-                <TableCell className="font-medium">{kontakt.anzeigename || "—"}</TableCell>
-                <TableCell>{ANREDE_OPTIONEN.find((o) => o.value === kontakt.anrede)?.label ?? "—"}</TableCell>
-                <TableCell>{kontakt.email || "—"}</TableCell>
-                <TableCell>{kontakt.telefon || "—"}</TableCell>
-                <TableCell>{kontakt.ort || "—"}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {kontakt.istMieter && <Badge variant="secondary">Mieter</Badge>}
-                    {kontakt.istBewerber && <Badge variant="outline">Bewerber</Badge>}
-                    {!kontakt.istMieter && !kontakt.istBewerber && <span className="text-zinc-400">—</span>}
-                  </div>
-                </TableCell>
-                {(canEdit || canDelete) && (
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {canEdit && (
-                        <Button variant="ghost" size="icon" aria-label="Person bearbeiten" onClick={() => oeffneBearbeiten(kontakt)}>
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
-                      )}
-                      {canDelete && (
-                        <Button variant="ghost" size="icon" aria-label="Person löschen" onClick={() => setZumLoeschen(kontakt)}>
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
+        {ladeFehler && <div role="alert" className={FEHLER_KLASSE}>{ladeFehler}</div>}
+
+        <KontakteTable
+          kontakte={gefiltert}
+          hatPersonen={initialKontakte.length > 0}
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onSortChange={(key, direction) => {
+            setSortKey(key);
+            setSortDirection(direction);
+          }}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          onEdit={oeffneBearbeiten}
+          onDelete={setZumLoeschen}
+        />
       </div>
 
       <Dialog open={dialog !== null} onOpenChange={(offen) => !offen && schliesseDialog()}>
