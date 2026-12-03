@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
-import { ChevronsUpDown, ArrowUp, ArrowDown, Home, Ruler, Euro, Building2, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Gauge } from "lucide-react"
+import { ChevronsUpDown, ArrowUp, ArrowDown, Home, Ruler, Euro, Building2, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Gauge, TrendingUp } from "lucide-react"
 import { formatNumber } from "@/utils/format"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { useModalStore } from "@/hooks/use-modal-store"
@@ -45,12 +45,18 @@ export interface Apartment {
   tenantAccess?: boolean
 }
 
-type ApartmentSortKey = "name" | "groesse" | "miete" | "pricePerSqm" | "haus" | "status"
-type SortDirection = "asc" | "desc"
+export type ApartmentSortKey = "name" | "groesse" | "miete" | "pricePerSqm" | "haus" | "status"
+export type SortDirection = "asc" | "desc"
 
 interface ApartmentTableProps {
   filter: string
   searchQuery: string
+  /** Nur Wohnungen aus diesen Häusern anzeigen (Haus-IDs, leer = alle). */
+  houseFilter?: string[]
+  /** Kontrollierte Sortierung: alle drei Props gemeinsam setzen, sonst sortiert die Tabelle selbst. */
+  sortKey?: ApartmentSortKey
+  sortDirection?: SortDirection
+  onSortChange?: (key: ApartmentSortKey, direction: SortDirection) => void
   reloadRef?: MutableRefObject<(() => void) | null>
   onEdit?: (apt: Apartment) => void
   onTableRefresh?: () => Promise<void>
@@ -67,43 +73,63 @@ interface ApartmentTableProps {
 
 interface TableHeaderCellProps {
   sortKey?: ApartmentSortKey;
+  currentSortKey: ApartmentSortKey;
+  sortDirection: SortDirection;
   children: React.ReactNode;
   className?: string;
   icon: React.ElementType;
   sortable?: boolean;
   onSort?: (key: ApartmentSortKey) => void;
-  renderSortIcon?: (key: ApartmentSortKey) => React.ReactNode;
 }
 
-const TableHeaderCell = ({ 
-  sortKey, 
-  children, 
-  className, 
-  icon: Icon, 
+// Inaktive Spalten zeigen den Sortier-Hinweis nur beim Hover, die aktive Sortierung bleibt sichtbar
+function SortIcon({ active, sortDirection }: { active: boolean; sortDirection: SortDirection }) {
+  if (!active) {
+    return <ChevronsUpDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100" />
+  }
+  return sortDirection === "asc" ? (
+    <ArrowUp className="size-3.5 text-foreground" />
+  ) : (
+    <ArrowDown className="size-3.5 text-foreground" />
+  )
+}
+
+const TableHeaderCell = ({
+  sortKey,
+  currentSortKey,
+  sortDirection,
+  children,
+  className,
+  icon: Icon,
   sortable = true,
   onSort,
-  renderSortIcon
 }: TableHeaderCellProps) => {
+  const isSortable = sortable && !!sortKey
+  const isActive = isSortable && currentSortKey === sortKey
+  const inner = (
+    <>
+      <Icon className="size-3.5 text-muted-foreground" />
+      {children}
+      {isSortable && <SortIcon active={isActive} sortDirection={sortDirection} />}
+    </>
+  )
+  const innerClass = "-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1"
+
   return (
-    <TableHead className={cn("dark:text-[#f3f4f6] group/header", className)}>
-      {sortable && sortKey ? (
+    <TableHead
+      className={cn("group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent", className)}
+      aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+    >
+      {isSortable ? (
         <button
           onClick={() => onSort?.(sortKey)}
           type="button"
-          className={cn(
-            "flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm w-full text-left font-semibold",
-            "cursor-pointer"
-          )}
+          className={cn(innerClass, "cursor-pointer outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring")}
         >
-          <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-          {children}
-          {renderSortIcon?.(sortKey)}
+          {inner}
         </button>
       ) : (
-        <div className="flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6]">
-          <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-          {children}
-        </div>
+        <div className={innerClass}>{inner}</div>
       )}
     </TableHead>
   );
@@ -194,27 +220,46 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
         if (el) contextMenuRefs.current.set(apt.id, el)
         else contextMenuRefs.current.delete(apt.id)
       }}
-      className={`relative cursor-pointer transition-all duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998] ${isSelected
-        ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
-        : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
-        }`}
-      onClick={() => canEdit ? onEdit?.(apt) : undefined}
+      className={cn(
+        "relative transition-[background-color,transform] duration-200 ease-out transform",
+        canEdit && "cursor-pointer hover:scale-[1.005] active:scale-[0.998] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        isSelected
+          ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
+          : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
+      )}
+      onClick={canEdit ? () => onEdit?.(apt) : undefined}
+      // Tastatur: Enter öffnet die Wohnung; Tasten in Checkbox und Aktionen (Ziel != Zeile) bleiben unberührt
+      tabIndex={canEdit ? 0 : undefined}
+      onKeyDown={canEdit ? (event) => {
+        if (event.target === event.currentTarget && event.key === 'Enter') {
+          event.preventDefault()
+          onEdit?.(apt)
+        }
+      } : undefined}
     >
       <TableCell
         className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <Checkbox
-          aria-label={`Wohnung ${apt.name} auswählen`}
-          checked={isSelected}
-          onCheckedChange={(checked) => onSelect(apt.id, checked)}
-        />
+        {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+        <div className="flex items-center">
+          <Checkbox
+            aria-label={`Wohnung ${apt.name} auswählen`}
+            checked={isSelected}
+            onCheckedChange={(checked) => onSelect(apt.id, checked)}
+          />
+        </div>
       </TableCell>
-      <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>{apt.name}</TableCell>
-      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatNumber(apt.groesse)} m²</TableCell>
-      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatNumber(apt.miete)} €</TableCell>
-      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatNumber(apt.miete / apt.groesse)} €/m²</TableCell>
-      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{apt.Haeuser?.name || '-'}</TableCell>
+      {/* Einzeilig; lange Namen werden gekürzt, der volle Name steht im Tooltip */}
+      <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
+        <span className="block max-w-[14rem] truncate" title={apt.name}>{apt.name}</span>
+      </TableCell>
+      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.groesse)} m²</TableCell>
+      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.miete)} €</TableCell>
+      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.miete / apt.groesse)} €/m²</TableCell>
+      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
+        <span className="block max-w-[14rem] truncate" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
+      </TableCell>
       <TableCell className={`py-4`}>
         {apt.status === 'vermietet' ? (
           <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 dark:bg-green-900/30 dark:text-green-400">
@@ -315,6 +360,10 @@ function apartmentReducer(state: ApartmentState, action: ApartmentAction): Apart
 export function ApartmentTable({
   filter,
   searchQuery,
+  houseFilter,
+  sortKey: controlledSortKey,
+  sortDirection: controlledSortDirection,
+  onSortChange,
   reloadRef,
   onEdit,
   onTableRefresh,
@@ -337,6 +386,10 @@ export function ApartmentTable({
 
   const contextMenuRefs = React.useRef<Map<string, HTMLElement>>(new Map())
 
+  const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
+  const sortKey = isSortControlled ? controlledSortKey : state.sortKey
+  const sortDirection = isSortControlled ? controlledSortDirection : state.sortDirection
+
   const selectedApartments = externalSelectedApartments ?? state.internalSelectedApartments
   const setSelectedApartments = React.useCallback((next: Set<string>) => {
     if (onSelectionChange) onSelectionChange(next);
@@ -349,6 +402,11 @@ export function ApartmentTable({
     if (filter === 'free') result = result.filter(apt => apt.status === 'frei')
     else if (filter === 'rented') result = result.filter(apt => apt.status === 'vermietet')
 
+    if (houseFilter && houseFilter.length > 0) {
+      const houses = new Set(houseFilter)
+      result = result.filter(apt => !!apt.haus_id && houses.has(apt.haus_id))
+    }
+
     if (searchQuery) {
       const query = searchQuery.toLowerCase()
       result = result.filter(
@@ -360,18 +418,18 @@ export function ApartmentTable({
       )
     }
 
-    if (state.sortKey) {
+    if (sortKey) {
       result.sort((a, b) => {
         let valA, valB
-        if (state.sortKey === 'pricePerSqm') {
+        if (sortKey === 'pricePerSqm') {
           valA = a.miete / a.groesse
           valB = b.miete / b.groesse
-        } else if (state.sortKey === 'haus') {
+        } else if (sortKey === 'haus') {
           valA = a.Haeuser?.name || ''
           valB = b.Haeuser?.name || ''
         } else {
-          valA = a[state.sortKey]
-          valB = b[state.sortKey]
+          valA = a[sortKey]
+          valB = b[sortKey]
         }
         if (valA === undefined || valA === null) valA = ''
         if (valB === undefined || valB === null) valB = ''
@@ -380,18 +438,18 @@ export function ApartmentTable({
         const numB = typeof valB === 'number' ? valB : parseFloat(String(valB));
 
         if (!isNaN(numA) && !isNaN(numB)) {
-          if (numA < numB) return state.sortDirection === "asc" ? -1 : 1;
-          if (numA > numB) return state.sortDirection === "asc" ? 1 : -1;
+          if (numA < numB) return sortDirection === "asc" ? -1 : 1;
+          if (numA > numB) return sortDirection === "asc" ? 1 : -1;
           return 0;
         } else {
           const strA = String(valA);
           const strB = String(valB);
-          return state.sortDirection === "asc" ? strA.localeCompare(strB) : strB.localeCompare(strA);
+          return sortDirection === "asc" ? strA.localeCompare(strB) : strB.localeCompare(strA);
         }
       })
     }
     return result
-  }, [initialApartments, filter, searchQuery, state.sortKey, state.sortDirection])
+  }, [initialApartments, filter, houseFilter, searchQuery, sortKey, sortDirection])
 
   const visibleApartmentIds = useMemo(() => sortedAndFilteredData.map((apt) => apt.id), [sortedAndFilteredData])
   const allSelected = visibleApartmentIds.length > 0 && visibleApartmentIds.every((id) => selectedApartments.has(id))
@@ -412,16 +470,11 @@ export function ApartmentTable({
   }, [selectedApartments, setSelectedApartments])
 
   const handleSort = React.useCallback((key: ApartmentSortKey) => {
-    dispatch({ 
-      type: 'SET_SORT', 
-      payload: { key, direction: state.sortKey === key && state.sortDirection === "asc" ? "desc" : "asc" } 
-    });
-  }, [state.sortKey, state.sortDirection])
-
-  const renderSortIcon = (key: ApartmentSortKey) => {
-    if (state.sortKey !== key) return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-    return state.sortDirection === "asc" ? <ArrowUp className="h-4 w-4 dark:text-[#f3f4f6]" /> : <ArrowDown className="h-4 w-4 dark:text-[#f3f4f6]" />
-  }
+    // Gleiche Umschalt-Logik für kontrollierte und interne Sortierung
+    const direction: SortDirection = sortKey === key && sortDirection === "asc" ? "desc" : "asc"
+    if (isSortControlled) onSortChange(key, direction)
+    else dispatch({ type: 'SET_SORT', payload: { key, direction } })
+  }, [isSortControlled, onSortChange, sortKey, sortDirection])
 
   const handleBulkDelete = async () => {
     if (selectedApartments.size === 0) return;
@@ -476,9 +529,11 @@ export function ApartmentTable({
     const csvContent = [csvHeader, ...csvRows].join('\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
+    const url = URL.createObjectURL(blob)
+    link.href = url
     link.download = `wohnungen_export_${new Date().toISOString().split('T')[0]}.csv`
     link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 0)
     toast({ title: "Export erfolgreich", description: `${selectedApartments.size} Wohnungen exportiert.`, variant: "success" })
   }
 
@@ -493,12 +548,13 @@ export function ApartmentTable({
           canDelete={canDelete}
         />
       )}
-      <div className="overflow-x-auto -mx-4 sm:mx-0 min-h-[600px]">
+      <div className="overflow-x-auto -mx-4 sm:mx-0">
         <div className="inline-block min-w-full align-middle">
           <Table className="min-w-full">
             <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-[#22272e] dark:text-[#f3f4f6] hover:bg-gray-50 dark:hover:bg-[#22272e] transition-all duration-200 ease-out transform hover:scale-[1.002] active:scale-[0.998] first:[&:hover_th]:rounded-tl-lg last:[&:hover_th]:rounded-tr-lg">
-                <TableHead className="w-12 pl-0 pr-0 -ml-2">
+              {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+              <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
                     <Checkbox
                       aria-label="Alle Wohnungen auswählen"
@@ -508,18 +564,18 @@ export function ApartmentTable({
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="name" className="w-[200px]" icon={Home} onSort={handleSort} renderSortIcon={renderSortIcon}>Wohnung</TableHeaderCell>
-                <TableHeaderCell sortKey="groesse" className="w-[120px]" icon={Ruler} onSort={handleSort} renderSortIcon={renderSortIcon}>Größe</TableHeaderCell>
-                <TableHeaderCell sortKey="miete" className="w-[110px]" icon={Euro} onSort={handleSort} renderSortIcon={renderSortIcon}>Miete</TableHeaderCell>
-                <TableHeaderCell sortKey="pricePerSqm" className="w-[130px]" icon={Euro} onSort={handleSort} renderSortIcon={renderSortIcon}>€/m²</TableHeaderCell>
-                <TableHeaderCell sortKey="haus" icon={Building2} onSort={handleSort} renderSortIcon={renderSortIcon}>Haus</TableHeaderCell>
-                <TableHeaderCell sortKey="status" className="w-[110px]" icon={CheckCircle2} onSort={handleSort} renderSortIcon={renderSortIcon}>Status</TableHeaderCell>
-                <TableHeaderCell className="w-[80px] pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
+                <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[200px]" icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
+                <TableHeaderCell sortKey="groesse" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[120px]" icon={Ruler} onSort={handleSort}>Größe</TableHeaderCell>
+                <TableHeaderCell sortKey="miete" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[110px]" icon={Euro} onSort={handleSort}>Miete</TableHeaderCell>
+                <TableHeaderCell sortKey="pricePerSqm" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[130px]" icon={TrendingUp} onSort={handleSort}>€/m²</TableHeaderCell>
+                <TableHeaderCell sortKey="haus" currentSortKey={sortKey} sortDirection={sortDirection} icon={Building2} onSort={handleSort}>Haus</TableHeaderCell>
+                <TableHeaderCell sortKey="status" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[110px]" icon={CheckCircle2} onSort={handleSort}>Status</TableHeaderCell>
+                <TableHeaderCell currentSortKey={sortKey} sortDirection={sortDirection} className="w-[80px] pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedAndFilteredData.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="h-[400px] text-center">Keine Wohnungen gefunden.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="h-24 text-center">Keine Wohnungen gefunden.</TableCell></TableRow>
               ) : (
                 sortedAndFilteredData.map((apt, index) => (
                   <ApartmentTableRowItem
