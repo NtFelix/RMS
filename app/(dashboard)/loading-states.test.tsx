@@ -7,10 +7,12 @@ import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import BetriebskostenLoading from './betriebskosten/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { BetriebskostenSkeleton } from './betriebskosten/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
@@ -40,6 +42,7 @@ describe('route loading states', () => {
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['betriebskosten', BetriebskostenLoading, BetriebskostenSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
@@ -72,6 +75,14 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  it('Betriebskosten (neues Layout) announces itself with its own rail, without the old tab and button skeleton', () => {
+    render(<BetriebskostenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Betriebskosten werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {

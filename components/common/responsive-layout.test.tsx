@@ -181,11 +181,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<BetriebskostenClientView {...props} />);
 
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      // Auf dem Handy nur das Icon, der Name bleibt als Text für Screenreader erhalten
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Todos page adapts to mobile layout', () => {
@@ -310,7 +312,6 @@ describe('Responsive Layout Tests', () => {
       const components = [
         { component: WohnungenClientView, props: { initialWohnungenData: [], housesData: [], serverApartmentCount: 0, serverApartmentLimit: 10, serverUserIsEligibleToAdd: true, serverLimitReason: 'none' as const } },
         { component: MieterClientView, props: { initialTenants: [], initialWohnungen: [], serverAction: jest.fn() } },
-        { component: BetriebskostenClientView, props: { initialNebenkosten: [], initialHaeuser: [], ownerName: 'Test' } },
       ];
 
       components.forEach(({ component: Component, props }) => {

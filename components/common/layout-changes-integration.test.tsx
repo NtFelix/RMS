@@ -144,15 +144,12 @@ describe('Layout Changes Integration Tests', () => {
         ownerName: 'Test Owner',
       };
 
-      const { container } = render(<BetriebskostenClientView {...props} />);
+      render(<BetriebskostenClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row');
-      expect(headerContainer).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Betriebskosten');
+      expect(screen.getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
+      expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
     });
 
     it('Todos page has correct inline header-button layout', async () => {
