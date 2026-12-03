@@ -622,10 +622,11 @@ export function CloudStorage({
     const hasItems = sortedFolders.length > 0 || sortedFiles.length > 0
 
     return (
+        <>
         <CloudStorageDropZone
             onFiles={handleUploadWithFiles}
-            disabled={isUploadDisabled}
-            disabledMessage={hasNoStorageAccess ? NO_STORAGE_MESSAGE : STORAGE_FULL_MESSAGE}
+            disabled={addDisabled}
+            disabledMessage={addDisabledMessage}
         >
             <CloudStorageRail
                 orgId={orgId}
@@ -748,21 +749,28 @@ export function CloudStorage({
                             <FolderOpen className="size-12 text-muted-foreground" />
                         </div>
                         <h3 className="text-xl font-semibold mb-2">
-                            {searchQuery ? 'Keine Ergebnisse gefunden' : 'Noch keine Dateien'}
+                            {searchQuery || activeFilter !== 'all' ? 'Keine Ergebnisse gefunden' : 'Noch keine Dateien'}
                         </h3>
                         <p className="text-muted-foreground mb-8 max-w-md mx-auto">
                             {searchQuery
                                 ? `Keine Dateien oder Ordner entsprechen "${searchQuery}"`
-                                : 'Laden Sie Ihre ersten Dateien hoch, um zu beginnen.'
+                                : activeFilter !== 'all'
+                                    ? 'In diesem Ordner gibt es nichts in dieser Kategorie.'
+                                    : 'Laden Sie Ihre ersten Dateien hoch, um zu beginnen.'
                             }
                         </p>
-                        {!searchQuery && (
+                        {!searchQuery && activeFilter !== 'all' && (
+                            <Button variant="outline" onClick={() => setActiveFilter('all')}>
+                                Filter zurücksetzen
+                            </Button>
+                        )}
+                        {!searchQuery && activeFilter === 'all' && (
                             <div className="flex items-center justify-center gap-3">
-                                <Button onClick={handleUpload}>
+                                <Button onClick={handleUpload} disabled={isUploadDisabled}>
                                     <Upload className="size-4 mr-2" />
                                     Dateien hochladen
                                 </Button>
-                                <Button variant="outline" onClick={handleCreateFolder}>
+                                <Button variant="outline" onClick={handleCreateFolder} disabled={isUploadDisabled}>
                                     <Plus className="size-4 mr-2" />
                                     Ordner erstellen
                                 </Button>
@@ -853,13 +861,15 @@ export function CloudStorage({
                     Löschen
                 </SelectionPillAction>
             </SelectionPill>
-
-            <DeleteConfirmationDialog
-                isOpen={isBulkDeleteOpen}
-                onOpenChange={setIsBulkDeleteOpen}
-                onConfirm={handleBulkDelete}
-                itemCount={selectedItems.size}
-            />
         </CloudStorageDropZone>
+
+        {/* Outside of the drop zone: events of a dialog bubble through the React tree, a drop on it must not upload */}
+        <DeleteConfirmationDialog
+            isOpen={isBulkDeleteOpen}
+            onOpenChange={setIsBulkDeleteOpen}
+            onConfirm={handleBulkDelete}
+            itemCount={selectedItems.size}
+        />
+        </>
     )
 }

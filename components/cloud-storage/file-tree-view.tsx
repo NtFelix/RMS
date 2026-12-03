@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useCallback, useMemo } from "react"
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Home, Building, Users, FileText, AlertCircle, Archive, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -29,7 +29,6 @@ interface TreeNode {
 }
 
 export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTreeViewProps) {
-  const [treeData, setTreeData] = useState<TreeNode[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(['root', 'private']))
   const [filterQuery, setFilterQuery] = useState('')
 
@@ -39,19 +38,22 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
     setFolders
   } = useCloudStorageStore()
 
-  // Helper function to get file count from cloud storage folders data
-  const getFileCountFromStore = (path: string): number => {
-    const folder = folders.find(f => f.path === path)
-    return folder?.fileCount || 0
-  }
   const { handleFolderClick, isNavigating } = useFolderNavigation(orgId)
   const { isDirectoryActive, getDirectoryActiveClasses } = useDirectoryActiveState()
 
   // Fetch real data from API
   const { houses, apartments, tenants, isLoading, error, errorKind, refetch } = usePropertyHierarchy()
 
-  // Build tree structure from data
-  useEffect(() => {
+  // Tree structure derived from the loaded lists and the folders of the store (no effect, no extra render)
+  const treeData = useMemo<TreeNode[]>(() => {
+    if (isLoading || error) return []
+
+    // File count from the folders of the cloud storage store
+    const getFileCountFromStore = (path: string): number => {
+      const folder = folders.find(f => f.path === path)
+      return folder?.fileCount || 0
+    }
+
     const buildTreeStructure = (): TreeNode[] => {
       const rootNode: TreeNode = {
         id: 'root',
@@ -225,9 +227,7 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
       return [rootNode]
     }
 
-    if (!isLoading && !error) {
-      setTreeData(buildTreeStructure())
-    }
+    return buildTreeStructure()
   }, [orgId, userId, houses, apartments, tenants, isLoading, error, folders])
 
   // Generate breadcrumbs from current path; names come from the loaded lists, never raw IDs
@@ -255,19 +255,6 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
       console.error('Navigation failed in file tree:', error)
       // Error handling is managed by the navigation interceptor
     }
-  }
-
-  // Handle node expansion
-  const handleNodeExpand = (nodeId: string) => {
-    setExpandedNodes(prev => {
-      const newSet = new Set(prev)
-      if (newSet.has(nodeId)) {
-        newSet.delete(nodeId)
-      } else {
-        newSet.add(nodeId)
-      }
-      return newSet
-    })
   }
 
   const handleCollapseAll = useCallback(() => {
@@ -311,20 +298,31 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
     return filterNodes(treeData)
   }, [treeData, filterQuery])
 
-  // Automatic expansion when searching
-  useEffect(() => {
-    if (filterQuery.trim()) {
-      const allIds = new Set<string>()
-      const collectIds = (nodes: TreeNode[]) => {
-        nodes.forEach(n => {
-          allIds.add(n.id)
-          if (n.children.length > 0) collectIds(n.children)
-        })
-      }
-      collectIds(filteredTreeData)
-      setExpandedNodes(allIds)
+  // While searching every match is shown expanded; the manual state applies again once the filter is cleared
+  const effectiveExpandedNodes = useMemo(() => {
+    if (!filterQuery.trim()) return expandedNodes
+    const allIds = new Set<string>()
+    const collectIds = (nodes: TreeNode[]) => {
+      nodes.forEach(n => {
+        allIds.add(n.id)
+        if (n.children.length > 0) collectIds(n.children)
+      })
     }
-  }, [filterQuery, filteredTreeData])
+    collectIds(filteredTreeData)
+    return allIds
+  }, [filterQuery, filteredTreeData, expandedNodes])
+
+  // Handle node expansion
+  const handleNodeExpand = (nodeId: string) => {
+    // Base is what is shown (all matches while searching), so a toggle during the search takes effect
+    const newSet = new Set(effectiveExpandedNodes)
+    if (newSet.has(nodeId)) {
+      newSet.delete(nodeId)
+    } else {
+      newSet.add(nodeId)
+    }
+    setExpandedNodes(newSet)
+  }
 
   // Tastatur: Enter/Leertaste öffnet den Ordner, Pfeil rechts/links klappt auf und zu (nur wenn die Zeile selbst den Fokus hat)
   const handleNodeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>, node: TreeNode, isExpanded: boolean) => {
@@ -344,7 +342,7 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
   // Render tree node
   const renderTreeNode = (node: TreeNode, level: number = 0): React.ReactNode => {
     const hasChildren = node.children.length > 0
-    const isExpanded = expandedNodes.has(node.id)
+    const isExpanded = effectiveExpandedNodes.has(node.id)
     const isSelected = currentPath === node.path
     const isActiveDirectory = isDirectoryActive(node.path)
     const Icon = node.icon

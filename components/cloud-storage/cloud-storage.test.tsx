@@ -106,6 +106,8 @@ describe('CloudStorage: a folder that failed to load', () => {
     expect(mockOpenCreateFolderModal).not.toHaveBeenCalled()
     expect(mockOpenCreateFileModal).not.toHaveBeenCalled()
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ description: REFUSED, variant: 'destructive' }))
+    // only the reason is shown, never "wird hochgeladen"
+    expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('hochgeladen') }))
     expect(screen.getByTestId('upload-disabled')).toHaveTextContent('true')
     expect(screen.getByTestId('disabled-message')).toHaveTextContent(REFUSED)
   })
