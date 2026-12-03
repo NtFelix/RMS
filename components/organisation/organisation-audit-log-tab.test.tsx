@@ -14,8 +14,6 @@ jest.mock('@/hooks/use-toast', () => ({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const FIXED_NOW_MS = new Date('2026-10-14T12:00:00.000Z').getTime();
-
 function logAt(daysAgo: number) {
   return {
     id: 'log-1',
@@ -41,15 +39,9 @@ async function openDetails(detail: ReturnType<typeof logAt> & { alte_daten: unkn
 }
 
 describe('OrganisationAuditLogTab Detailansicht', () => {
-  let dateSpy: jest.SpyInstance;
-
+  // Kein eingefrorenes Datum: Die Einträge liegen relativ zu jetzt, und der Zeitraumfilter der Liste liest die echte Uhr
   beforeEach(() => {
     jest.clearAllMocks();
-    dateSpy = jest.spyOn(Date, 'now').mockReturnValue(FIXED_NOW_MS);
-  });
-
-  afterEach(() => {
-    dateSpy.mockRestore();
   });
 
   it('zeigt bei einem alten Eintrag ohne Payloads den Aufbewahrungshinweis statt "Keine Feldänderungen"', async () => {
@@ -71,5 +63,45 @@ describe('OrganisationAuditLogTab Detailansicht', () => {
 
     render(<OrganisationAuditLogTab />);
     expect(await screen.findByText(/Einträge werden nach 90 Tagen gelöscht/)).toBeInTheDocument();
+  });
+});
+
+describe('OrganisationAuditLogTab Tabelle im neuen Layout', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getAuditLogsAction as jest.Mock).mockResolvedValue({ success: true, data: [logAt(1)] });
+  });
+
+  it('öffnet die Details auch per Tastatur auf der fokussierten Zeile', async () => {
+    (getAuditLogDetailsAction as jest.Mock).mockResolvedValue({
+      success: true,
+      data: { ...logAt(1), alte_daten: null, neue_daten: null },
+    });
+    render(<OrganisationAuditLogTab />);
+
+    const row = (await screen.findByText('Häuser')).closest('tr') as HTMLElement;
+    expect(row).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(row, { key: 'Enter' });
+
+    await waitFor(() => expect(getAuditLogDetailsAction).toHaveBeenCalledWith('log-1'));
+  });
+
+  it('zeigt die Auswahl als Pille mit Export und Kopieren statt in der Tabellenkopfzeile', async () => {
+    render(<OrganisationAuditLogTab />);
+    await screen.findByText('Häuser');
+
+    expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Zeile auswählen: Häuser' }));
+
+    const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' });
+    expect(pill).toHaveTextContent('1 Eintrag ausgewählt');
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kopieren' })).toBeInTheDocument();
+    // Klick auf die Checkbox öffnet nicht zusätzlich die Details
+    expect(getAuditLogDetailsAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+    expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
   });
 });
