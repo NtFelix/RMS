@@ -11,6 +11,7 @@ export function BetriebskostenSkeleton() {
         { label: "Kennzahlen", stats: 4 },
         { label: "Filter", items: 3 },
       ]}
+      rowClassName="h-[55px]"
     />
   )
 }

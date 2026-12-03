@@ -832,6 +832,14 @@ export default function BetriebskostenClientView({
 
   const handleClearSelection = useCallback(() => setSelectedItems(new Set()), []);
 
+  // Auswahl nur über die sichtbaren Zeilen: nach Filter, Suche oder Löschen zählt die Pille keine unsichtbaren Einträge
+  // und der Massen-Löschvorgang trifft nur, was in der Tabelle steht.
+  const visibleSelectedItems = useMemo(() => {
+    if (selectedItems.size === 0) return selectedItems;
+    const visibleIds = new Set(filteredNebenkosten.map(item => item.id));
+    return new Set([...selectedItems].filter(id => visibleIds.has(id)));
+  }, [selectedItems, filteredNebenkosten]);
+
   const handleOpenCreateModal = useCallback((templateType: 'blank' | 'previous' | 'default' = 'blank') => {
     // Pass initialHaeuser and a success callback (e.g., to refresh data)
     openBetriebskostenModal(
@@ -2040,7 +2048,7 @@ export default function BetriebskostenClientView({
 
       {!isOverview && (
         <OperatingCostsBulkActionBar
-          selectedItems={selectedItems}
+          selectedItems={visibleSelectedItems}
           nebenkosten={filteredNebenkosten}
           onClearSelection={handleClearSelection}
           canDelete={canDelete}
