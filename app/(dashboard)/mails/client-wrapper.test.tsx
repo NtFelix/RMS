@@ -50,7 +50,7 @@ describe('MailsClientView', () => {
     render(<MailsClientView initialMails={MAILS} userId="u-1" />);
 
     expect(screen.getByRole('button', { name: 'Posteingang' })).toHaveAttribute('aria-pressed', 'true');
-    for (const name of ['Entwürfe', 'Gesendet', 'Favoriten', 'Archiv']) {
+    for (const name of [/^Entwürfe/, /^Gesendet/, /^Favoriten/, /^Archiv/]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
     }
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
@@ -62,6 +62,17 @@ describe('MailsClientView', () => {
     expect(screen.getByText('E-Mails gesamt')).toBeInTheDocument();
     expect(await screen.findByText('12')).toBeInTheDocument();
     expect(screen.getByText('4 / 1')).toBeInTheDocument();
+  });
+
+  it('shows server counts at the folders that map one to one', async () => {
+    render(<MailsClientView initialMails={MAILS} userId="u-1" />);
+
+    // Entwürfe: 1, Favoriten: 2, Archiv: 0; Posteingang und Gesendet bleiben ohne Zahl
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Favoriten/ })).toHaveTextContent('2'));
+    expect(screen.getByRole('button', { name: /^Entwürfe/ })).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /^Archiv/ })).toHaveTextContent('0');
+    expect(screen.getByRole('button', { name: 'Posteingang' })).toHaveTextContent(/^Posteingang$/);
+    expect(screen.getByRole('button', { name: 'Gesendet' })).toHaveTextContent(/^Gesendet$/);
   });
 
   it('renders the compose action in the top bar', async () => {
@@ -80,9 +91,9 @@ describe('MailsClientView', () => {
     expect(screen.getByText('Betreff Eingang')).toBeInTheDocument();
     expect(screen.getByText('Posteingang', { selector: '[aria-current="page"]' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Entwürfe' }));
+    await user.click(screen.getByRole('button', { name: /^Entwürfe/ }));
 
-    expect(screen.getByRole('button', { name: 'Entwürfe' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Entwürfe/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Entwürfe', { selector: '[aria-current="page"]' })).toBeInTheDocument();
     expect(screen.getByText('Betreff Entwurf')).toBeInTheDocument();
     expect(screen.queryByText('Betreff Eingang')).not.toBeInTheDocument();

@@ -382,6 +382,11 @@ export default function MailsClientView({
 
   const activeFolder = FOLDERS.find((folder) => folder.id === activeTab) ?? FOLDERS[0];
 
+  // Nur Ordner mit eindeutiger Server-Zahl: Posteingang und Gesendet weichen von der Listenlogik ab (siehe convertToLegacyMail),
+  // und solange die Summary nicht geladen ist (total 0) bleibt der Zähler weg statt kurz "0" zu zeigen.
+  const folderCounts: Partial<Record<(typeof FOLDERS)[number]["id"], number>> =
+    summary.total > 0 ? { drafts: summary.drafts, favorites: summary.favorites, archive: summary.archive } : {};
+
   return (
     <div className="flex flex-col min-h-full">
       <SecondaryRail title="E-Mails">
@@ -392,6 +397,7 @@ export default function MailsClientView({
               icon={folder.icon}
               label={folder.label}
               active={activeTab === folder.id}
+              count={folderCounts[folder.id]}
               onClick={() => setActiveTab(folder.id)}
             />
           ))}
