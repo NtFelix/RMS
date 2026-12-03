@@ -295,7 +295,7 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
     >
       <div
         onClick={() => sortable && onSort(sortKey)}
-        onKeyUp={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) onSort(sortKey) }}
+        onKeyDown={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSort(sortKey) } }}
         role={sortable ? 'button' : undefined}
         tabIndex={sortable ? 0 : undefined}
         className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring ${sortable ? 'cursor-pointer transition-colors hover:bg-muted' : ''}`}
