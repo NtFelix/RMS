@@ -7,10 +7,12 @@ import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { TodosSkeleton } from './todos/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
@@ -40,6 +42,7 @@ describe('route loading states', () => {
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['todos', TodosLoading, TodosSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
@@ -72,6 +75,13 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  // Aufgaben (neues Layout): Hauptbereich ist ein Kalender, die Kennzahlen stehen in der Secondary Rail
+  it('Aufgaben (neues Layout) announces itself as a busy status', () => {
+    render(<TodosSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Aufgaben werden geladen' })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
