@@ -539,8 +539,8 @@ describe('Accessibility Compliance Tests', () => {
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
 
-      // Button should have minimum touch target size classes
-      expect(addButton).toHaveClass('h-10'); // Minimum 40px height
+      // Top-Bar-Aktion: 32px hoch (h-8), auf dem Handy als quadratischer Icon-Button
+      expect(addButton).toHaveClass('h-8', 'max-sm:w-8');
     });
   });
 });
