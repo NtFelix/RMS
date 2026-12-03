@@ -681,15 +681,18 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
         actions={<AddTaskButton onAdd={() => handleAddTask()} canCreate={canCreate} />}
       />
 
-      <div className="min-h-0 flex-1 p-4 sm:p-6">
-        <TaskCalendar
-          tasks={visibleTasks}
-          currentMonth={currentMonth}
-          onMonthChange={handleMonthChange}
-          onDayClick={handleDayClick}
-          selectedDate={selectedDate}
-          onTaskClick={handleTaskClick}
-        />
+      {/* absolute inset-0: die Kalenderhöhe ist unabhängig von der Flex-Auflösung definit */}
+      <div className="relative min-h-0 flex-1">
+        <div className="absolute inset-0 overflow-hidden p-4 sm:p-6">
+          <TaskCalendar
+            tasks={visibleTasks}
+            currentMonth={currentMonth}
+            onMonthChange={handleMonthChange}
+            onDayClick={handleDayClick}
+            selectedDate={selectedDate}
+            onTaskClick={handleTaskClick}
+          />
+        </div>
       </div>
 
       {selectedDate && (

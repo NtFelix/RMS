@@ -48,8 +48,8 @@ export function TodosSkeleton() {
             <Skeleton className="h-8 w-8 rounded-full sm:w-32" />
           </div>
         </div>
-        <div className="min-h-0 flex-1 p-4 sm:p-6" aria-hidden="true">
-          <div className="flex h-full flex-col">
+        <div className="relative min-h-0 flex-1" aria-hidden="true">
+          <div className="absolute inset-0 flex flex-col overflow-hidden p-4 sm:p-6">
             <div className="mb-6 flex shrink-0 items-center justify-between gap-4 px-1">
               <div className="flex items-center gap-2">
                 <Skeleton className="h-8 w-16 rounded-md" />
