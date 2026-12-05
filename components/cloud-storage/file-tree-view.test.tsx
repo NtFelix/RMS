@@ -265,4 +265,46 @@ describe('FileTreeView', () => {
     // Verify that handleFolderClick was called with the correct path
     expect(mockHandleFolderClick).toHaveBeenCalledWith('org_org-1/shared')
   })
+
+  describe('keyboard and rail usage', () => {
+    const loaded = () =>
+      mockUsePropertyHierarchy.mockReturnValue({
+        houses: [{ id: '1', name: 'Haus A', strasse: 'Musterstraße 1', ort: 'Musterstadt' }],
+        apartments: [],
+        tenants: [],
+        isLoading: false,
+        error: null,
+        errorKind: null,
+        refetch: jest.fn(),
+      })
+
+    it('opens a folder with Enter and expands or collapses with the arrow keys', async () => {
+      loaded()
+      render(<FileTreeView orgId="org-1" userId="user-1" />)
+      await waitFor(() => expect(screen.getByText('Gemeinsam')).toBeInTheDocument())
+
+      const item = screen.getByRole('treeitem', { name: /Gemeinsam/ })
+      fireEvent.keyDown(item, { key: 'Enter' })
+      expect(mockHandleFolderClick).toHaveBeenCalledWith('org_org-1/shared')
+
+      expect(item).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.keyDown(item, { key: 'ArrowRight' })
+      expect(item).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('Haus A')).toBeInTheDocument()
+      fireEvent.keyDown(item, { key: 'ArrowLeft' })
+      expect(item).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('hands the chosen folder to onFolderClick instead of the navigation interceptor', async () => {
+      loaded()
+      const onFolderClick = jest.fn()
+      render(<FileTreeView orgId="org-1" userId="user-1" onFolderClick={onFolderClick} />)
+      await waitFor(() => expect(screen.getByText('Gemeinsam')).toBeInTheDocument())
+
+      fireEvent.click(screen.getByText('Gemeinsam'))
+
+      expect(onFolderClick).toHaveBeenCalledWith('org_org-1/shared')
+      expect(mockHandleFolderClick).not.toHaveBeenCalled()
+    })
+  })
 })

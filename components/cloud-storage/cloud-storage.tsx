@@ -8,13 +8,14 @@ import {
     FolderOpen,
     Plus,
     ArrowUp,
-    Image,
-    File,
-    AlertCircle
+    AlertCircle,
+    Download,
+    Trash2,
+    Grid3X3,
+    List
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useCloudStorageStore, StorageObject, VirtualFolder, BreadcrumbItem, isFolderDeletable } from "@/hooks/use-cloud-storage-store"
 import { useCloudStorageNavigationStore } from "@/hooks/use-cloud-storage-navigation"
 import { useRouter } from "next/navigation"
@@ -25,14 +26,40 @@ import { cancelAllPendingLoads } from "@/lib/file-loader"
 import type { LoadResult } from "@/lib/file-loader"
 import { FileGridSkeleton } from "@/components/cloud-storage/storage-loading-states"
 import { useNavigation } from "@/lib/navigation-controller"
-import { CloudStorageQuickActions } from "@/components/cloud-storage/cloud-storage-quick-actions"
 import { CloudStorageItemCard } from "@/components/cloud-storage/cloud-storage-item-card"
-import { DocumentsSummaryCards } from "@/components/common/documents-summary-cards"
+import { CloudStorageAddButton } from "@/components/cloud-storage/cloud-storage-add-button"
+import { CloudStorageDropZone } from "@/components/cloud-storage/cloud-storage-drop-zone"
+import { CloudStorageRail } from "@/components/cloud-storage/cloud-storage-rail"
+import {
+    CATEGORY_OPTIONS,
+    DEFAULT_SORT_DIRECTION,
+    SORT_OPTIONS,
+    compareItems,
+    fileMatchesFilter,
+    folderMatchesFilter,
+    isDocumentFile,
+    isImageFile,
+    recentCutoff,
+    type FilterType,
+    type SortKey,
+    type ViewMode
+} from "@/components/cloud-storage/storage-view-options"
+import {
+    PageTopBar,
+    SelectionPill,
+    SelectionPillAction,
+    ToolbarFilterMenu,
+    ToolbarIconButton,
+    ToolbarSearch,
+    ToolbarSortMenu,
+    type SortDirection
+} from "@/components/dashboard/shell"
+import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
 import { useStorageUsage } from "@/hooks/use-storage-usage"
 import { getStorageUsageState, NO_STORAGE_MESSAGE, STORAGE_FULL_MESSAGE } from "@/lib/storage-usage"
 import { useUserProfile } from "@/hooks/use-user-profile"
 import { orgRoot } from "@/lib/storage-paths"
-import { storagePathFromUrl, storageUrlFor } from "@/lib/storage-navigation"
+import { storagePathFromUrl, storageUrlFor, buildFallbackBreadcrumbs } from "@/lib/storage-navigation"
 
 interface CloudStorageProps {
     userId: string
@@ -46,10 +73,6 @@ interface CloudStorageProps {
     /** Error text of the server-side first load (refused or unavailable folder), shown instead of an empty folder */
     initialError?: string
 }
-
-type ViewMode = 'grid' | 'list'
-type SortBy = 'name' | 'date' | 'size' | 'type'
-type FilterType = 'all' | 'folders' | 'images' | 'documents' | 'recent'
 
 /**
  * Cloud Storage Component without circular dependencies
@@ -84,7 +107,8 @@ export function CloudStorage({
         limit: storageLimit,
         isLoading: isLoadingLimit,
     } = useStorageUsage(user, initialTotalSize)
-    const { isOverLimit: isUploadDisabled, hasNoStorageAccess } = getStorageUsageState(totalFileSize, storageLimit)
+    const usageLimit = storageLimit ?? initialStorageLimit
+    const { isOverLimit: isUploadDisabled, hasNoStorageAccess } = getStorageUsageState(totalFileSize, usageLimit)
 
     // Centralized navigation management
     const {
@@ -119,10 +143,11 @@ export function CloudStorage({
 
     // UI state
     const [viewMode, setViewMode] = useState<ViewMode>('grid')
-    const [sortBy, setSortBy] = useState<SortBy>('name')
+    const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: 'name', direction: 'asc' })
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set())
     const [activeFilter, setActiveFilter] = useState<FilterType>('all')
+    const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false)
 
     // Track initialization
     const isInitialized = useRef(false)
@@ -326,101 +351,46 @@ export function CloudStorage({
      */
     const { filteredFiles, filteredFolders } = useMemo(() => {
         const query = searchQuery.toLowerCase()
-        const weekAgo = new Date()
-        weekAgo.setDate(weekAgo.getDate() - 7)
-        
-        const fFiles = files.filter(file => {
-            const matchesSearch = !query || file.name.toLowerCase().includes(query)
-            if (!matchesSearch) return false
+        const cutoff = recentCutoff()
 
-            switch (activeFilter) {
-                case 'folders':
-                    return false
-                case 'images': {
-                    const ext = file.name.split('.').pop()?.toLowerCase()
-                    return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext || '')
-                }
-                case 'documents': {
-                    const ext = file.name.split('.').pop()?.toLowerCase()
-                    return ['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt'].includes(ext || '')
-                }
-                case 'recent': {
-                    return new Date(file.updated_at) > weekAgo
-                }
-                default:
-                    return true
-            }
-        })
-
-        const fFolders = folders.filter(folder => {
-            const matchesSearch = !query || folder.name.toLowerCase().includes(query)
-            if (!matchesSearch) return false
-
-            if (activeFilter === 'all' || activeFilter === 'folders' || activeFilter === 'recent') {
-                return true
-            }
-            return false
-        })
+        const fFiles = files.filter(file =>
+            (!query || file.name.toLowerCase().includes(query)) && fileMatchesFilter(file, activeFilter, cutoff)
+        )
+        const fFolders = folderMatchesFilter(activeFilter)
+            ? folders.filter(folder => !query || folder.name.toLowerCase().includes(query))
+            : []
 
         return { filteredFiles: fFiles, filteredFolders: fFolders }
     }, [files, folders, searchQuery, activeFilter])
 
-    /**
-     * Sort items
-     */
-    const sortItems = useCallback(<T extends { name: string; updated_at?: string; size?: number }>(items: T[]): T[] => {
-        return [...items].sort((a, b) => {
-            switch (sortBy) {
-                case 'name':
-                    return a.name.localeCompare(b.name)
-                case 'date':
-                    return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
-                case 'size':
-                    return (b.size || 0) - (a.size || 0)
-                case 'type':
-                    const aExt = a.name.split('.').pop() || ''
-                    const bExt = b.name.split('.').pop() || ''
-                    return aExt.localeCompare(bExt)
-                default:
-                    return 0
-            }
-        })
-    }, [sortBy])
-
-    const sortedFiles = useMemo(() => sortItems(filteredFiles), [sortItems, filteredFiles])
-    const sortedFolders = useMemo(() =>
-        sortItems(filteredFolders.map(f => ({ ...f, updated_at: '', size: 0 }))),
-        [sortItems, filteredFolders]
+    const sortedFiles = useMemo(
+        () => [...filteredFiles].sort((a, b) => compareItems(a, b, sort.key, sort.direction)),
+        [filteredFiles, sort]
+    )
+    const sortedFolders = useMemo(
+        () => [...filteredFolders].sort((a, b) => compareItems(a, b, sort.key, sort.direction)),
+        [filteredFolders, sort]
     )
 
-    const documentStats = useMemo(() => {
-        const totalFiles = files.length
-        
-        // Count of each file type
-        const pdfCount = files.filter(doc => (doc.name || '').toLowerCase().endsWith('.pdf')).length
-        
-        // spreadsheet count
-        const spreadsheetCount = files.filter(doc => {
-            const ext = (doc.name || '').split('.').pop()?.toLowerCase()
-            return ['xls', 'xlsx', 'csv', 'ods'].includes(ext || '')
-        }).length
-        
-        // image count
-        const imageCount = files.filter(doc => {
-            const ext = (doc.name || '').split('.').pop()?.toLowerCase()
-            return ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext || '')
-        }).length
-        
-        const otherCount = totalFiles - (pdfCount + spreadsheetCount + imageCount)
-        
+    // Zähler der Kategorien im aktuellen Ordner (unabhängig von Suche und gewähltem Filter)
+    const categoryCounts = useMemo<Record<FilterType, number>>(() => {
+        const cutoff = recentCutoff()
         return {
-            totalFiles,
-            pdfCount,
-            spreadsheetCount,
-            imageCount,
-            otherCount
+            all: files.length + folders.length,
+            folders: folders.length,
+            images: files.filter(file => isImageFile(file.name)).length,
+            documents: files.filter(file => isDocumentFile(file.name)).length,
+            recent: files.filter(file => fileMatchesFilter(file, 'recent', cutoff)).length
         }
-    }, [files])
+    }, [files, folders])
+
+    const handleSortChange = useCallback((key: string, direction: SortDirection) => {
+        setSort(prev => {
+            const nextKey = key as SortKey
+            // Neuer Schlüssel: dessen übliche Richtung; sonst die im Menü gewählte
+            return nextKey === prev.key ? { key: nextKey, direction } : { key: nextKey, direction: DEFAULT_SORT_DIRECTION[nextKey] }
+        })
+    }, [])
 
     /**
      * Handle item selection
@@ -436,6 +406,8 @@ export function CloudStorage({
             return newSelection
         })
     }, [])
+
+    const clearSelection = useCallback(() => setSelectedItems(new Set()), [])
 
     /**
      * Handle bulk operations
@@ -619,258 +591,285 @@ export function CloudStorage({
     // Determine loading and error states
     const showLoading = isNavigating || isPending
 
+    // Brotkrumen: Antwort des Servers, sonst der Pfad der Seite (ohne Namen der Häuser, Wohnungen und Mieter)
+    const crumbs = useMemo(
+        () => breadcrumbs.length > 0 ? breadcrumbs : initialBreadcrumbs.length > 0 ? initialBreadcrumbs : buildFallbackBreadcrumbs(currentPath || initialPath),
+        [breadcrumbs, initialBreadcrumbs, currentPath, initialPath]
+    )
+    const topBarBreadcrumbs = useMemo(
+        () => crumbs.map(crumb => ({ label: crumb.name, href: storageUrlFor(crumb.path) })),
+        [crumbs]
+    )
+    const crumbByHref = useMemo(
+        () => new Map(crumbs.map(crumb => [storageUrlFor(crumb.path), crumb] as const)),
+        [crumbs]
+    )
+
+    // Die Brotkrumen der Top-Bar sind Links (Neuer-Tab, Kontextmenü funktionieren). Ein einfacher Klick lädt den
+    // Ordner wie bisher ohne Seitenwechsel; Klicks mit Zusatztaste gehen unverändert an den Link.
+    const handleCrumbClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        const anchor = (e.target as HTMLElement).closest('a[href]')
+        const crumb = anchor ? crumbByHref.get(anchor.getAttribute('href') ?? '') : undefined
+        if (!crumb) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (!isNavigating) handleBreadcrumbClick(crumb)
+    }, [crumbByHref, isNavigating, handleBreadcrumbClick])
+
+    const addDisabled = isUploadDisabled || !!displayError
+    const addDisabledMessage = displayError ?? (hasNoStorageAccess ? NO_STORAGE_MESSAGE : STORAGE_FULL_MESSAGE)
+    const hasItems = sortedFolders.length > 0 || sortedFiles.length > 0
+
     return (
-        <div className="absolute inset-0 flex flex-col p-4 sm:p-6 min-h-0 overflow-hidden gap-6">
-            
-            {/* Top Row: Full-width Summary Cards Container */}
-            <div className="shrink-0">
-                <DocumentsSummaryCards
-                    totalSize={totalFileSize}
-                    storageLimit={storageLimit ?? initialStorageLimit}
-                    isLoadingLimit={isLoadingLimit}
-                    onUpload={handleUploadWithFiles}
-                    onCreateFolder={handleCreateFolder}
+        <>
+        <CloudStorageDropZone
+            onFiles={handleUploadWithFiles}
+            disabled={addDisabled}
+            disabledMessage={addDisabledMessage}
+        >
+            <CloudStorageRail
+                orgId={orgId}
+                userId={userId}
+                onNavigate={handleNavigate}
+                activeFilter={activeFilter}
+                onFilterChange={setActiveFilter}
+                counts={categoryCounts}
+                fileCount={files.length}
+                folderCount={folders.length}
+                totalSize={totalFileSize}
+                storageLimit={usageLimit}
+                isLoadingLimit={isLoadingLimit}
+            />
+
+            {/* display: contents: die Top-Bar bleibt sticky, der Wrapper fängt nur die Klicks auf die Brotkrumen ab */}
+            <div className="contents" onClickCapture={handleCrumbClickCapture}>
+                <PageTopBar
+                    breadcrumbs={topBarBreadcrumbs}
+                    tools={
+                        <>
+                            {crumbs.length > 1 && (
+                                <ToolbarIconButton
+                                    icon={ArrowUp}
+                                    label="Ordner nach oben"
+                                    onClick={handleNavigateUp}
+                                    disabled={isNavigating}
+                                />
+                            )}
+                            <ToolbarFilterMenu
+                                groups={[
+                                    {
+                                        id: 'kategorie',
+                                        label: 'Kategorie',
+                                        options: CATEGORY_OPTIONS.map(option => ({ ...option, count: categoryCounts[option.value] })),
+                                        selected: activeFilter === 'all' ? [] : [activeFilter],
+                                        onChange: (selected) => setActiveFilter((selected[0] as FilterType | undefined) ?? 'all')
+                                    }
+                                ]}
+                                onReset={() => setActiveFilter('all')}
+                            />
+                            <ToolbarSortMenu
+                                options={SORT_OPTIONS}
+                                sortKey={sort.key}
+                                direction={sort.direction}
+                                onChange={handleSortChange}
+                            />
+                            <ToolbarIconButton
+                                icon={viewMode === 'grid' ? List : Grid3X3}
+                                label={viewMode === 'grid' ? 'Als Liste anzeigen' : 'Als Kacheln anzeigen'}
+                                onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
+                            />
+                            <ToolbarSearch
+                                data-testid="search-input"
+                                placeholder="Dateien und Ordner suchen…"
+                                value={searchQuery}
+                                onChange={setSearchQuery}
+                            />
+                        </>
+                    }
+                    actions={
+                        <CloudStorageAddButton
+                            onUpload={handleUpload}
+                            onCreateFolder={handleCreateFolder}
+                            onCreateFile={handleCreateFile}
+                            disabled={addDisabled}
+                            disabledMessage={addDisabledMessage}
+                        />
+                    }
                 />
             </div>
 
-            {/* Main Explorer Panel */}
-            <div className="flex-1 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] h-full flex flex-col min-h-0 overflow-hidden">
-                {/* Header */}
-                <div className="border-b border-gray-200 dark:border-gray-700 shrink-0">
-                    <div className="p-6">
-                        <div className="flex flex-row items-start justify-between mb-6">
-                            <div>
-                                <h1 className="text-2xl font-semibold">Dateien</h1>
-                                <p className="text-sm text-muted-foreground mt-1">Verwalten Sie hier alle Ihre Dateien und Ordner</p>
+            <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+                {/* Unter sm blendet die Top-Bar den Pfad aus: der aktuelle Pfad steht hier */}
+                {crumbs.length > 1 && (
+                    <p className="truncate text-sm text-muted-foreground sm:hidden">
+                        {crumbs.map(crumb => crumb.name).join(' / ')}
+                    </p>
+                )}
+
+                {/* Loading State - Premium Skeleton Loading */}
+                {showLoading && (
+                    <div className="animate-in fade-in duration-300">
+                        {stats.retryCount > 0 && isNavigating && (
+                            <div className="flex items-center justify-center gap-2 text-amber-600 mb-6 bg-amber-50 dark:bg-amber-900/10 py-3 rounded-xl border border-amber-100 dark:border-amber-900/20 animate-pulse">
+                                <RefreshCw className="size-4 animate-spin" />
+                                <span className="text-sm font-medium">
+                                    Verbindungsproblem. Erneuter Versuch ({stats.retryCount}/{MAX_RETRIES})...
+                                </span>
                             </div>
+                        )}
+                        <FileGridSkeleton
+                            viewMode={viewMode}
+                            count={files.length > 0 ? Math.max(files.length + folders.length, 8) : 12}
+                        />
+                    </div>
+                )}
+
+                {/* Error State */}
+                {displayError && !showLoading && (
+                    <div className="text-center py-16">
+                        <div className="bg-destructive/10 rounded-full p-4 size-16 mx-auto mb-4 flex items-center justify-center">
+                            <AlertCircle className="size-8 text-destructive" />
                         </div>
-
-                                {/* Quick Actions */}
-                                <CloudStorageQuickActions
-                                    onUpload={handleUpload}
-                                    onCreateFolder={handleCreateFolder}
-                                    onCreateFile={handleCreateFile}
-                                    onSearch={setSearchQuery}
-                                    onSort={(sortBy: string) => setSortBy(sortBy as SortBy)}
-                                    onViewMode={setViewMode}
-                                    onFilter={(filter: string) => setActiveFilter(filter as FilterType)}
-                                    viewMode={viewMode}
-                                    searchQuery={searchQuery}
-                                    selectedCount={selectedItems.size}
-                                    onBulkDownload={selectedItems.size > 0 ? handleBulkDownload : undefined}
-                                    onBulkDelete={selectedItems.size > 0 ? handleBulkDelete : undefined}
-                                    isUploadDisabled={isUploadDisabled || !!displayError}
-                                    storageDisabledMessage={displayError ?? (hasNoStorageAccess ? NO_STORAGE_MESSAGE : STORAGE_FULL_MESSAGE)}
-                                />
-
-                                {/* Breadcrumb Navigation */}
-                                <nav className="flex items-center gap-1 text-base mt-4" aria-label="Breadcrumb">
-                                    <ol className="flex items-center gap-1">
-                                        {breadcrumbs.map((breadcrumb, index) => {
-                                            const isLast = index === breadcrumbs.length - 1
-
-                                            return (
-                                                <li key={breadcrumb.path} className="flex items-center">
-                                                    {index > 0 && (
-                                                        <span className="mx-2.5 text-muted-foreground/50">/</span>
-                                                    )}
-
-                                                    {isLast ? (
-                                                        <span
-                                                            className={cn(
-                                                                "flex items-center px-2.5 py-1.5 rounded-md transition-colors",
-                                                                "text-foreground font-medium cursor-default"
-                                                            )}
-                                                            aria-current="page"
-                                                        >
-                                                            {breadcrumb.type === 'root' && (
-                                                                <FolderOpen className="size-4 mr-1.5" />
-                                                            )}
-                                                            <span className="truncate max-w-[120px] sm:max-w-[200px]">
-                                                                {breadcrumb.name}
-                                                            </span>
-                                                        </span>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleBreadcrumbClick(breadcrumb)}
-                                                            disabled={isNavigating}
-                                                            className={cn(
-                                                                "flex items-center px-2.5 py-1.5 rounded-md transition-colors",
-                                                                "text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-pointer",
-                                                                "disabled:opacity-50 disabled:cursor-not-allowed"
-                                                            )}
-                                                        >
-                                                            {breadcrumb.type === 'root' && (
-                                                                <FolderOpen className="size-4 mr-1.5" />
-                                                            )}
-                                                            <span className="truncate max-w-[120px] sm:max-w-[200px]">
-                                                                {breadcrumb.name}
-                                                            </span>
-                                                        </button>
-                                                    )}
-                                                </li>
-                                            )
-                                        })}
-
-                                        {/* Navigate Up Button */}
-                                        {breadcrumbs.length > 1 && (
-                                            <li className="flex items-center ml-4">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={handleNavigateUp}
-                                                    disabled={isNavigating}
-                                                    className="h-8 px-2"
-                                                >
-                                                    <ArrowUp className="size-4" />
-                                                </Button>
-                                            </li>
-                                        )}
-                                    </ol>
-                                </nav>
-                            </div>
-                        </div>
-
-                        {/* Content Area */}
-                        <div className="flex-1 overflow-auto">
-                            <div className="p-6">
-
-                                {/* Loading State - Premium Skeleton Loading */}
-                                {showLoading && (
-                                    <div className="animate-in fade-in duration-300">
-                                        {stats.retryCount > 0 && isNavigating && (
-                                            <div className="flex items-center justify-center gap-2 text-amber-600 mb-6 bg-amber-50 dark:bg-amber-900/10 py-3 rounded-xl border border-amber-100 dark:border-amber-900/20 animate-pulse">
-                                                <RefreshCw className="size-4 animate-spin" />
-                                                <span className="text-sm font-medium">
-                                                    Verbindungsproblem. Erneuter Versuch ({stats.retryCount}/{MAX_RETRIES})...
-                                                </span>
-                                            </div>
-                                        )}
-                                        <FileGridSkeleton
-                                            viewMode={viewMode}
-                                            count={files.length > 0 ? Math.max(files.length + folders.length, 8) : 12}
-                                        />
-                                    </div>
-                                )}
-
-                                {/* Error State */}
-                                {displayError && !showLoading && (
-                                    <div className="text-center py-16">
-                                        <div className="bg-destructive/10 rounded-full p-4 size-16 mx-auto mb-4 flex items-center justify-center">
-                                            <AlertCircle className="size-8 text-destructive" />
-                                        </div>
-                                        <h3 className="text-lg font-semibold mb-2">Fehler beim Laden</h3>
-                                        <p className="text-muted-foreground mb-4 max-w-md mx-auto">{displayError}</p>
-                                        <div className="flex items-center justify-center gap-3">
-                                            <Button onClick={() => handleRefresh(true)}>
-                                                <RefreshCw className="size-4 mr-2" />
-                                                Erneut versuchen
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Empty State */}
-                                {!showLoading && !displayError && sortedFolders.length === 0 && sortedFiles.length === 0 && (
-                                    <div className="text-center py-16">
-                                        <div className="bg-muted/50 rounded-full p-6 size-24 mx-auto mb-6 flex items-center justify-center">
-                                            <FolderOpen className="size-12 text-muted-foreground" />
-                                        </div>
-                                        <h3 className="text-xl font-semibold mb-2">
-                                            {searchQuery ? 'Keine Ergebnisse gefunden' : 'Noch keine Dateien'}
-                                        </h3>
-                                        <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-                                            {searchQuery
-                                                ? `Keine Dateien oder Ordner entsprechen "${searchQuery}"`
-                                                : 'Laden Sie Ihre ersten Dateien hoch, um zu beginnen.'
-                                            }
-                                        </p>
-                                        {!searchQuery && (
-                                            <div className="flex items-center justify-center gap-3">
-                                                <Button onClick={handleUpload}>
-                                                    <Upload className="size-4 mr-2" />
-                                                    Dateien hochladen
-                                                </Button>
-                                                <Button variant="outline" onClick={handleCreateFolder}>
-                                                    <Plus className="size-4 mr-2" />
-                                                    Ordner erstellen
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Content Grid/List */}
-                                {!showLoading && !displayError && (sortedFolders.length > 0 || sortedFiles.length > 0) && (
-                                    <div className={cn(
-                                        "gap-4",
-                                        viewMode === 'grid'
-                                            ? "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
-                                            : "flex flex-col gap-2"
-                                    )}>
-                                        {/* Render Folders */}
-                                        {sortedFolders.map((folder) => (
-                                            <CloudStorageItemCard
-                                                key={folder.path}
-                                                item={folder}
-                                                type="folder"
-                                                viewMode={viewMode}
-                                                isSelected={selectedItems.has(folder.path)}
-                                                onSelect={(selected) => handleItemSelect(folder.path, !!selected)}
-                                                onOpen={() => handleFolderClick(folder)}
-                                                onDelete={isFolderDeletable(folder) ? () => handleFolderDelete(folder) : undefined}
-                                                onMove={() => {
-                                                    const { openFileMoveModal } = useModalStore.getState()
-                                                    openFileMoveModal({
-                                                        item: folder,
-                                                        itemType: 'folder',
-                                                        currentPath: currentPath,
-                                                        userId,
-                                                        onMove: async (targetPath: string) => {
-                                                            const { moveFolder } = await import('@/lib/storage-service')
-                                                            const targetFolderPath = `${targetPath}/${folder.name}`
-                                                            await moveFolder(folder.path, targetFolderPath)
-                                                            handleRefresh(false)
-                                                        }
-                                                    })
-                                                }}
-                                            />
-                                        ))}
-
-                                        {/* Render Files */}
-                                        {sortedFiles.map((file) => (
-                                            <CloudStorageItemCard
-                                                key={file.id}
-                                                item={file}
-                                                type="file"
-                                                viewMode={viewMode}
-                                                isSelected={selectedItems.has(file.id)}
-                                                onSelect={(selected) => handleItemSelect(file.id, !!selected)}
-                                                onDownload={() => handleFileDownload(file)}
-                                                onDelete={() => handleFileDelete(file)}
-                                                onMove={() => {
-                                                    const { openFileMoveModal } = useModalStore.getState()
-                                                    openFileMoveModal({
-                                                        item: file,
-                                                        itemType: 'file',
-                                                        currentPath: currentPath,
-                                                        userId,
-                                                        onMove: async (targetPath: string) => {
-                                                            const { moveFile } = await import('@/lib/storage-service')
-                                                            const targetFilePath = `${targetPath}/${file.name}`
-                                                            await moveFile(`${currentPath}/${file.name}`, targetFilePath)
-                                                            handleRefresh(false)
-                                                        }
-                                                    })
-                                                }}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
+                        <h3 className="text-lg font-semibold mb-2">Fehler beim Laden</h3>
+                        <p className="text-muted-foreground mb-4 max-w-md mx-auto">{displayError}</p>
+                        <div className="flex items-center justify-center gap-3">
+                            <Button onClick={() => handleRefresh(true)}>
+                                <RefreshCw className="size-4 mr-2" />
+                                Erneut versuchen
+                            </Button>
                         </div>
                     </div>
-                </div>
+                )}
+
+                {/* Empty State */}
+                {!showLoading && !displayError && !hasItems && (
+                    <div className="text-center py-16">
+                        <div className="bg-muted/50 rounded-full p-6 size-24 mx-auto mb-6 flex items-center justify-center">
+                            <FolderOpen className="size-12 text-muted-foreground" />
+                        </div>
+                        <h3 className="text-xl font-semibold mb-2">
+                            {searchQuery || activeFilter !== 'all' ? 'Keine Ergebnisse gefunden' : 'Noch keine Dateien'}
+                        </h3>
+                        <p className="text-muted-foreground mb-8 max-w-md mx-auto">
+                            {searchQuery
+                                ? `Keine Dateien oder Ordner entsprechen "${searchQuery}"`
+                                : activeFilter !== 'all'
+                                    ? 'In diesem Ordner gibt es nichts in dieser Kategorie.'
+                                    : 'Laden Sie Ihre ersten Dateien hoch, um zu beginnen.'
+                            }
+                        </p>
+                        {!searchQuery && activeFilter !== 'all' && (
+                            <Button variant="outline" onClick={() => setActiveFilter('all')}>
+                                Filter zurücksetzen
+                            </Button>
+                        )}
+                        {!searchQuery && activeFilter === 'all' && (
+                            <div className="flex items-center justify-center gap-3">
+                                <Button onClick={handleUpload} disabled={isUploadDisabled}>
+                                    <Upload className="size-4 mr-2" />
+                                    Dateien hochladen
+                                </Button>
+                                <Button variant="outline" onClick={handleCreateFolder} disabled={isUploadDisabled}>
+                                    <Plus className="size-4 mr-2" />
+                                    Ordner erstellen
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* Content Grid/List */}
+                {!showLoading && !displayError && hasItems && (
+                    <div className={cn(
+                        "gap-4",
+                        viewMode === 'grid'
+                            ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8"
+                            : "flex flex-col gap-2"
+                    )}>
+                        {/* Render Folders */}
+                        {sortedFolders.map((folder) => (
+                            <CloudStorageItemCard
+                                key={folder.path}
+                                item={folder}
+                                type="folder"
+                                viewMode={viewMode}
+                                isSelected={selectedItems.has(folder.path)}
+                                onSelect={(selected) => handleItemSelect(folder.path, !!selected)}
+                                onOpen={() => handleFolderClick(folder)}
+                                onDelete={isFolderDeletable(folder) ? () => handleFolderDelete(folder) : undefined}
+                                onMove={() => {
+                                    const { openFileMoveModal } = useModalStore.getState()
+                                    openFileMoveModal({
+                                        item: folder,
+                                        itemType: 'folder',
+                                        currentPath: currentPath,
+                                        userId,
+                                        onMove: async (targetPath: string) => {
+                                            const { moveFolder } = await import('@/lib/storage-service')
+                                            const targetFolderPath = `${targetPath}/${folder.name}`
+                                            await moveFolder(folder.path, targetFolderPath)
+                                            handleRefresh(false)
+                                        }
+                                    })
+                                }}
+                            />
+                        ))}
+
+                        {/* Render Files */}
+                        {sortedFiles.map((file) => (
+                            <CloudStorageItemCard
+                                key={file.id}
+                                item={file}
+                                type="file"
+                                viewMode={viewMode}
+                                isSelected={selectedItems.has(file.id)}
+                                onSelect={(selected) => handleItemSelect(file.id, !!selected)}
+                                onDownload={() => handleFileDownload(file)}
+                                onDelete={() => handleFileDelete(file)}
+                                onMove={() => {
+                                    const { openFileMoveModal } = useModalStore.getState()
+                                    openFileMoveModal({
+                                        item: file,
+                                        itemType: 'file',
+                                        currentPath: currentPath,
+                                        userId,
+                                        onMove: async (targetPath: string) => {
+                                            const { moveFile } = await import('@/lib/storage-service')
+                                            const targetFilePath = `${targetPath}/${file.name}`
+                                            await moveFile(`${currentPath}/${file.name}`, targetFilePath)
+                                            handleRefresh(false)
+                                        }
+                                    })
+                                }}
+                            />
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            <SelectionPill count={selectedItems.size} noun={["Element", "Elemente"]} onClear={clearSelection}>
+                <SelectionPillAction icon={Download} onClick={handleBulkDownload}>
+                    Herunterladen
+                </SelectionPillAction>
+                <SelectionPillAction
+                    icon={Trash2}
+                    variant="destructive"
+                    onClick={() => setIsBulkDeleteOpen(true)}
+                    aria-label={`Löschen (${selectedItems.size})`}
+                >
+                    Löschen
+                </SelectionPillAction>
+            </SelectionPill>
+        </CloudStorageDropZone>
+
+        {/* Outside of the drop zone: events of a dialog bubble through the React tree, a drop on it must not upload */}
+        <DeleteConfirmationDialog
+            isOpen={isBulkDeleteOpen}
+            onOpenChange={setIsBulkDeleteOpen}
+            onConfirm={handleBulkDelete}
+            itemCount={selectedItems.size}
+        />
+        </>
     )
 }
