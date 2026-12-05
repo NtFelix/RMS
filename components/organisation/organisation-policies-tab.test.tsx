@@ -63,7 +63,7 @@ describe('OrganisationPoliciesTab Component', () => {
 
     expect(screen.getByText('Standard Mitarbeiter')).toBeInTheDocument();
     expect(screen.getByText('Finanzverwalter')).toBeInTheDocument();
-    expect(screen.getByText('Erstellen')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neue Richtlinie erstellen' })).toBeInTheDocument();
   });
 
   it('filters policies based on search query', () => {
@@ -75,7 +75,9 @@ describe('OrganisationPoliciesTab Component', () => {
       />
     );
 
-    const searchInput = screen.getByPlaceholderText('Suchen nach Richtlinien...');
+    // Die Suche in der Top-Bar ist ein Icon, das sich erst auf Klick zum Feld öffnet
+    fireEvent.click(screen.getByRole('button', { name: 'Suchen' }));
+    const searchInput = screen.getByPlaceholderText('Richtlinien suchen…');
     fireEvent.change(searchInput, { target: { value: 'Finanz' } });
 
     expect(screen.getByText('Finanzverwalter')).toBeInTheDocument();
@@ -91,8 +93,38 @@ describe('OrganisationPoliciesTab Component', () => {
       />
     );
 
-    expect(screen.queryByText('Erstellen')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Neue Richtlinie erstellen' })).not.toBeInTheDocument();
     expect(screen.getByText('Standard Mitarbeiter')).toBeInTheDocument();
   });
-});
 
+  it('legt die Liste in den Rail-Container, wenn die Seite einen übergibt', () => {
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+
+    render(
+      <OrganisationPoliciesTab
+        hasVerwaltenPermission={true}
+        initialPolicies={mockPolicies}
+        initialHaeuser={mockHaeuser}
+        railSlot={slot}
+      />
+    );
+
+    expect(slot).toHaveTextContent('Standard Mitarbeiter');
+    expect(slot).toHaveTextContent('Finanzverwalter');
+    slot.remove();
+  });
+
+  it('wartet mit der Liste, bis der Rail-Container gemountet ist (null)', () => {
+    render(
+      <OrganisationPoliciesTab
+        hasVerwaltenPermission={true}
+        initialPolicies={mockPolicies}
+        initialHaeuser={mockHaeuser}
+        railSlot={null}
+      />
+    );
+
+    expect(screen.queryByText('Standard Mitarbeiter')).not.toBeInTheDocument();
+  });
+});

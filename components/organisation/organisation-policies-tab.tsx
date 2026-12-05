@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { HausWithWohnungen, OrganisationPolicy, PolicyBerechtigungen } from "@/lib/organisation-types";
 import {
   getPolicyAction,
@@ -13,8 +14,14 @@ import { ModulePermissionEditor } from "./module-permission-editor";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { SearchInput } from "@/components/ui/search-input";
+import {
+  PageTopBar,
+  RailNavItem,
+  RailSection,
+  ToolbarPrimaryButton,
+  ToolbarSearch,
+  useSecondaryRail,
+} from "@/components/dashboard/shell";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -25,7 +32,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel
 } from "@/components/ui/alert-dialog";
-import { Shield, PlusCircle, AlertTriangle, Trash, Plus, Minus, Pencil } from "lucide-react";
+import { Shield, AlertTriangle, Plus, Minus, Pencil, PanelLeft } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { PolicyDetailsSkeleton } from "./organisation-loading-skeletons";
@@ -37,13 +44,20 @@ interface OrganisationPoliciesTabProps {
   initialHaeuser: HausWithWohnungen[];
   organisationId?: string;
   initialMcpZugriffAktiviert?: boolean;
+  /**
+   * Container in the secondary rail that receives the policy list (the page portals it there). `null` while the rail
+   * is not mounted yet; without the prop (standalone use, tests) the list renders inline.
+   */
+  railSlot?: HTMLElement | null;
 }
 
 export function OrganisationPoliciesTab({
   hasVerwaltenPermission,
   initialPolicies,
   initialHaeuser,
+  railSlot,
 }: OrganisationPoliciesTabProps) {
+  const { setDrawerOpen } = useSecondaryRail();
   const [policies, setPolicies] = useState<OrganisationPolicy[]>(initialPolicies);
   const haeuser = initialHaeuser;
   const [isDetailLoading, setIsDetailLoading] = useState(false);
@@ -426,113 +440,73 @@ export function OrganisationPoliciesTab({
     });
   };
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-        {/* Left Pane: Unified Policies Navigation List */}
-        <Card className="md:col-span-1 rounded-[2rem] border border-zinc-200/50 dark:border-zinc-800/50 shadow-xs overflow-hidden h-[calc(100vh-180px)] flex flex-col md:sticky md:top-24">
-        <div className="p-4 border-b border-zinc-200/50 dark:border-zinc-800/50 flex flex-col gap-3 shrink-0">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-lg text-zinc-800 dark:text-zinc-200">Richtlinien</h3>
-            {hasVerwaltenPermission && (
-              <Button
-                size="sm"
-                onClick={handleCreateNewTemplate}
-                className="rounded-xl bg-primary hover:bg-primary/95 text-white flex items-center gap-1.5 h-8 text-xs font-semibold px-3"
-              >
-                <PlusCircle className="size-3.5" />
-                <span>Erstellen</span>
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <SearchInput
-              aria-label="Richtlinien durchsuchen"
-              placeholder="Suchen nach Richtlinien..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 text-xs rounded-xl"
-              wrapperClassName="w-full"
+  // Same guard for the rail list: unsaved edits block switching to another policy
+  const handleListItemClick = (policy: OrganisationPolicy, isSelected: boolean) => {
+    if (isDirty && editingPolicy && (isSelected || editingPolicy.id !== policy.id)) {
+      toast({
+        title: "Ungespeicherte Änderungen",
+        description: "Bitte speichern oder verwerfen Sie die aktuellen Änderungen.",
+        variant: "destructive",
+      });
+      return;
+    }
+    handleSelectPolicy(isSelected ? null : policy);
+  };
+
+  const policyList = (
+    <RailSection label="Richtlinien">
+      {filteredPolicies.length === 0 ? (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">Keine Richtlinien gefunden.</p>
+      ) : (
+        filteredPolicies.map((policy) => {
+          const isSelected = editingPolicy?.id === policy.id && originalPolicy !== null;
+          const housesCount = policy.berechtigungen.objekte?.haeuser?.length || 0;
+          const housesText = housesCount === 0
+            ? "Alle Häuser"
+            : `${housesCount} ${housesCount === 1 ? 'Haus' : 'Häuser'}`;
+          const activeModulesCount = Object.values(policy.berechtigungen.module || {}).filter(
+            actions => actions && actions.length > 0
+          ).length;
+          const modulesText = `${activeModulesCount} ${activeModulesCount === 1 ? 'Modul' : 'Module'}`;
+
+          return (
+            <RailNavItem
+              key={policy.id}
+              icon={Shield}
+              label={policy.name}
+              title={`${policy.name}: ${modulesText} · ${housesText}`}
+              active={isSelected}
+              onClick={() => handleListItemClick(policy, isSelected)}
             />
-          </div>
-        </div>
+          );
+        })
+      )}
+    </RailSection>
+  );
 
-        {/* Scrollable list */}
-        <div className="flex-1 overflow-y-auto p-2 space-y-1 bg-zinc-50/30 dark:bg-zinc-950/10">
-          {filteredPolicies.length === 0 ? (
-            <div className="text-center text-xs text-muted-foreground py-8">
-              Keine Richtlinien gefunden.
-            </div>
-          ) : (
-            filteredPolicies.map((policy) => {
-              const isSelected = editingPolicy?.id === policy.id && originalPolicy !== null;
-              const initials = policy.name
-                ? policy.name.split(" ").map(n => n.charAt(0)).join("").toUpperCase().slice(0, 2)
-                : "RL";
+  return (
+    <>
+      {railSlot === undefined ? policyList : railSlot && createPortal(policyList, railSlot)}
 
-              const isUnrestricted = !policy.berechtigungen.objekte?.haeuser || policy.berechtigungen.objekte.haeuser.length === 0;
-              const housesCount = policy.berechtigungen.objekte?.haeuser?.length || 0;
-              const housesText = isUnrestricted
-                ? "Alle Häuser"
-                : `${housesCount} ${housesCount === 1 ? 'Haus' : 'Häuser'}`;
+      <PageTopBar
+        breadcrumbs={[{ label: "Organisation" }, { label: "Richtlinien" }]}
+        tools={
+          <ToolbarSearch
+            placeholder="Richtlinien suchen…"
+            value={searchQuery}
+            onChange={setSearchQuery}
+          />
+        }
+        actions={
+          hasVerwaltenPermission && (
+            <ToolbarPrimaryButton icon={Plus} aria-label="Neue Richtlinie erstellen" onClick={handleCreateNewTemplate}>
+              Neue Richtlinie
+            </ToolbarPrimaryButton>
+          )
+        }
+      />
 
-              const activeModulesCount = Object.values(policy.berechtigungen.module || {}).filter(
-                actions => actions && actions.length > 0
-              ).length;
-              const modulesText = `${activeModulesCount} ${activeModulesCount === 1 ? 'Modul' : 'Module'}`;
-
-              return (
-                <div
-                  key={policy.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (isDirty && editingPolicy && (isSelected || editingPolicy.id !== policy.id)) {
-                      toast({
-                        title: "Ungespeicherte Änderungen",
-                        description: "Bitte speichern oder verwerfen Sie die aktuellen Änderungen.",
-                        variant: "destructive",
-                      });
-                      return;
-                    }
-                    handleSelectPolicy(isSelected ? null : policy);
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (isDirty && editingPolicy) { if (isSelected || editingPolicy.id !== policy.id) { toast({ title: "Ungespeicherte Änderungen", description: "Bitte speichern oder verwerfen Sie die aktuellen Änderungen.", variant: "destructive" }); return; } } handleSelectPolicy(isSelected ? null : policy); } }}
-                  className={cn(
-                    "p-3 rounded-2xl flex items-center justify-between gap-3 cursor-pointer transition-all duration-200 border border-transparent",
-                    isSelected
-                      ? "bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200/50 dark:border-zinc-700/50 shadow-xs"
-                      : "hover:bg-zinc-50 dark:hover:bg-zinc-900/30"
-                  )}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="h-9 w-9 border border-zinc-200/20 shrink-0">
-                      <AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-semibold text-sm text-zinc-800 dark:text-zinc-200 truncate">
-                        {policy.name}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground truncate">
-                        {modulesText} · {housesText}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 mr-1 bg-zinc-100 dark:bg-zinc-800 p-1.5 rounded-lg text-zinc-500">
-                    <Shield className="size-3.5" />
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Card>
-
-      {/* Right Pane: Policy Editor Detail Panel */}
-      <div className="md:col-span-2 h-[calc(100vh-180px)] overflow-y-auto pr-1 md:sticky md:top-24 scrollbar-thin">
+      <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6">
         {isDetailLoading ? (
           <PolicyDetailsSkeleton />
         ) : editingPolicy ? (
@@ -703,7 +677,7 @@ export function OrganisationPoliciesTab({
           </div>
         ) : (
           /* Empty state matching Mitglied empty state */
-          <Card className="rounded-[2rem] border border-dashed border-zinc-200 dark:border-zinc-800 shadow-xs p-12 text-center text-zinc-500 h-full flex flex-col items-center justify-center gap-4">
+          <Card className="rounded-[2rem] border border-dashed border-zinc-200 dark:border-zinc-800 shadow-xs p-12 text-center text-zinc-500 flex-1 flex flex-col items-center justify-center gap-4">
             <div className="bg-zinc-100 dark:bg-zinc-900 p-4 rounded-full text-zinc-400 dark:text-zinc-600">
               <Shield className="size-10" />
             </div>
@@ -713,6 +687,11 @@ export function OrganisationPoliciesTab({
                 Wählen Sie eine Richtlinie aus der Liste aus oder erstellen Sie eine neue, um Berechtigungen anzuzeigen oder Einstellungen zu verwalten.
               </p>
             </div>
+            {/* Below lg the list lives in the rail drawer */}
+            <Button variant="outline" className="rounded-xl lg:hidden" onClick={() => setDrawerOpen(true)}>
+              <PanelLeft className="size-4" aria-hidden="true" />
+              Richtlinien anzeigen
+            </Button>
           </Card>
         )}
       </div>
@@ -749,7 +728,6 @@ export function OrganisationPoliciesTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      </div>
-    </div>
+    </>
   );
 }
