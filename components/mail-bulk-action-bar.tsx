@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { X, Download, Trash2, Archive, Star, Eye, EyeOff, Loader2, FolderInput } from "lucide-react"
+import { SelectionPill, SelectionPillAction } from "@/components/dashboard/shell"
+import { Download, Trash2, Archive, Star, Eye, EyeOff, Loader2, FolderInput } from "lucide-react"
 import type { LegacyMail } from "@/types/Mail"
 import {
   Dialog,
@@ -62,7 +62,7 @@ export function MailBulkActionBar({
       }
       setIsReadStatusDialogOpen(false)
       setSelectedReadStatus("read")
-    } catch (error) {
+    } catch {
       toast({ title: "Fehler beim Aktualisieren des Lesestatus", variant: "destructive" })
     } finally {
       setIsProcessing(false)
@@ -81,7 +81,7 @@ export function MailBulkActionBar({
       setIsMoveDialogOpen(false)
       setSelectedFolder("inbox")
       toast({ title: `${selectedMails.size} E-Mails verschoben` })
-    } catch (error) {
+    } catch {
       toast({ title: "Fehler beim Verschieben der E-Mails", variant: "destructive" })
     } finally {
       setIsProcessing(false)
@@ -94,7 +94,7 @@ export function MailBulkActionBar({
       await onDeletePermanently()
       setIsDeleteDialogOpen(false)
       toast({ title: `${selectedMails.size} E-Mails endgültig gelöscht` })
-    } catch (error) {
+    } catch {
       toast({ title: "Fehler beim Löschen der E-Mails", variant: "destructive" })
     } finally {
       setIsProcessing(false)
@@ -112,84 +112,26 @@ export function MailBulkActionBar({
 
   return (
     <>
-      <div className="p-4 bg-primary/10 dark:bg-primary/20 border border-primary/20 rounded-lg flex items-center justify-between animate-in slide-in-from-top-2 duration-200">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              checked={true}
-              onCheckedChange={onClearSelection}
-              className="data-[state=checked]:bg-primary"
-            />
-            <span className="font-medium text-sm">
-              {selectedMails.size} {selectedMails.size === 1 ? 'E-Mail' : 'E-Mails'} ausgewählt
-            </span>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClearSelection}
-            className="h-8 px-2 hover:bg-primary/20"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsReadStatusDialogOpen(true)}
-            className="h-8 gap-2"
-          >
-            <Eye className="h-4 w-4" />
-            Lesestatus
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleFavorite}
-            className="h-8 gap-2"
-          >
-            <Star className="h-4 w-4" />
-            Favorit
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsMoveDialogOpen(true)}
-            className="h-8 gap-2"
-          >
-            <FolderInput className="h-4 w-4" />
-            Verschieben
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onArchive}
-            className="h-8 gap-2"
-          >
-            <Archive className="h-4 w-4" />
-            Archivieren
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onExport}
-            className="h-8 gap-2"
-          >
-            <Download className="h-4 w-4" />
-            Exportieren
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDeleteDialogOpen(true)}
-            className="h-8 gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-          >
-            <Trash2 className="h-4 w-4" />
-            Löschen
-          </Button>
-        </div>
-      </div>
+      <SelectionPill count={selectedMails.size} noun={["E-Mail", "E-Mails"]} onClear={onClearSelection}>
+        <SelectionPillAction icon={Eye} onClick={() => setIsReadStatusDialogOpen(true)}>
+          Lesestatus
+        </SelectionPillAction>
+        <SelectionPillAction icon={Star} onClick={onToggleFavorite}>
+          Favorit
+        </SelectionPillAction>
+        <SelectionPillAction icon={FolderInput} onClick={() => setIsMoveDialogOpen(true)}>
+          Verschieben
+        </SelectionPillAction>
+        <SelectionPillAction icon={Archive} onClick={onArchive}>
+          Archivieren
+        </SelectionPillAction>
+        <SelectionPillAction icon={Download} onClick={onExport}>
+          Exportieren
+        </SelectionPillAction>
+        <SelectionPillAction icon={Trash2} variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+          Löschen
+        </SelectionPillAction>
+      </SelectionPill>
 
       {/* Read Status Dialog */}
       <Dialog open={isReadStatusDialogOpen} onOpenChange={setIsReadStatusDialogOpen}>
