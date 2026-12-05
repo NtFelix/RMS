@@ -16,7 +16,7 @@ export function SecondaryRail({
   children,
   className,
 }: {
-  /** Page title at the top of the rail, on one line with the PageTopBar. */
+  /** Name of the page: heading for screen readers (the head of the rail shows the organisation switch). */
   title?: string
   action?: React.ReactNode
   children: React.ReactNode
@@ -28,11 +28,17 @@ export function SecondaryRail({
   // Layout effect: the column appears in the same frame as the page, not one frame later.
   useLayoutEffect(() => registerRail?.(), [registerRail])
 
-  const header = (title || action) && (
-    <div className="box-content flex h-shell-bar shrink-0 items-center justify-between gap-2 border-b border-border-subtle pl-4 pr-shell-bar-inset">
-      {title && <h2 className="truncate text-[15px] font-semibold tracking-tight">{title}</h2>}
-      {action}
-    </div>
+  // Kopf: Organisations-Wechsler statt Titel; der Seitenname bleibt als Überschrift für Screenreader
+  const header = (
+    <>
+      {title && <h2 className="sr-only">{title}</h2>}
+      {(shell?.orgSwitch || action) && (
+        <div className="flex h-shell-bar shrink-0 items-center justify-between gap-2 pl-4 pr-shell-bar-inset">
+          {shell?.orgSwitch}
+          {action}
+        </div>
+      )}
+    </>
   )
 
   if (!shell) return <>{header}{children}</>
@@ -62,7 +68,7 @@ export function RailSection({
     <section className={cn("flex flex-col gap-1", className)}>
       {(label || action) && (
         <div className="flex h-6 items-center justify-between gap-2 px-2">
-          <h3 className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</h3>
+          <h3 className="truncate text-xs font-medium text-muted-foreground">{label}</h3>
           {action}
         </div>
       )}
@@ -139,10 +145,53 @@ export function RailStat({
   )
 }
 
+/**
+ * One measure as a thin bar (e.g. occupancy): label and value on one line, the share below. Sits right under the
+ * rail title, above the sections, in a bordered card like RailStats. Height is fixed (see RailMeterSkeleton in the page skeleton).
+ */
+export function RailMeter({
+  label,
+  value,
+  valueLabel,
+  className,
+}: {
+  label: string
+  /** Share between 0 and 1. */
+  value: number
+  /** Text on the right, defaults to the rounded percentage. */
+  valueLabel?: string
+  className?: string
+}) {
+  const share = Math.min(1, Math.max(0, value))
+  const percent = Math.round(share * 100)
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={valueLabel ?? `${percent} %`}
+      className={cn("mx-1 flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-container px-3 py-2", className)}
+    >
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="truncate text-muted-foreground">{label}</span>
+        <span className="shrink-0 font-semibold tabular-nums">{valueLabel ?? `${percent} %`}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-smooth motion-reduce:transition-none"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
 /** Compact KPI block: one card, one row per RailStat. */
 export function RailStats({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-outer/40">
+    <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-container">
       {children}
     </div>
   )

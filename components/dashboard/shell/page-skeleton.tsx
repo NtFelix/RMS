@@ -13,6 +13,7 @@ type RailSectionSkeleton = { label: string; items?: number; stats?: number }
 export function ShellPageSkeleton({
   label,
   title,
+  meter = false,
   rail,
   rowClassName = "h-[65px]",
   avatar = false,
@@ -22,6 +23,8 @@ export function ShellPageSkeleton({
   label: string
   /** Title of the secondary rail, the same as on the loaded page. */
   title: string
+  /** The page has a RailMeter under the title. */
+  meter?: boolean
   rail: RailSectionSkeleton[]
   /** Height of a table row of the loaded page. */
   rowClassName?: string
@@ -30,7 +33,16 @@ export function ShellPageSkeleton({
 }) {
   return (
     <>
-      <SecondaryRail title={title}>
+      <SecondaryRail title={title} className={meter ? "pt-0" : undefined}>
+        {meter && (
+          <div className="mx-1 flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-container px-3 py-2" aria-hidden="true">
+            <div className="flex h-4 items-center justify-between">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-3 w-8" />
+            </div>
+            <Skeleton className="h-1.5 w-full rounded-full" />
+          </div>
+        )}
         {rail.map((section) => (
           <RailSection key={section.label} label={section.label}>
             {section.stats ? (

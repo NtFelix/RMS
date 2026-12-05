@@ -10,6 +10,11 @@ jest.mock('next/dynamic', () => () => () => null)
 jest.mock('@/components/dashboard/shell/primary-rail', () => ({
   PrimaryRail: () => <nav aria-label="Hauptnavigation" />,
 }))
+jest.mock('@/components/dashboard/sidebar-shared', () => ({
+  useSidebarOrganisations: () => ({ organisations: [], currentOrgId: null }),
+  useOrganisationSwitch: () => ({ switchOrganisation: jest.fn(), isSwitching: false }),
+  OrganisationMenuItems: () => null,
+}))
 jest.mock('@/components/tasks/task-dnd-provider', () => ({
   TaskDndProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
@@ -58,6 +63,7 @@ describe('DashboardLayout', () => {
 
     expect(rail).not.toHaveClass('hidden')
     expect(rail).toContainElement(screen.getByRole('button', { name: 'Alle Häuser' }))
+    expect(rail).toContainElement(screen.getByRole('button', { name: 'Organisation wechseln' }))
     expect(screen.getByRole('main')).toContainElement(screen.getByText('Tabelle'))
   })
 

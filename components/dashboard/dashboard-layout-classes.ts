@@ -22,11 +22,12 @@ export const DASHBOARD_RAIL_NAV_TILE_CLASS =
 
 export const DASHBOARD_RAIL_NAV_LABEL_CLASS = "w-full truncate text-center text-[10px] leading-tight max-sm:sr-only"
 
-// Spacing between the container and the viewport edge (none on the left, the rail provides it).
-export const DASHBOARD_FRAME_CLASS = "min-w-0 flex-1 py-2 pr-2"
+// Spacing between the container and the viewport edge: top and right only. Left the rail provides it, at the bottom
+// the container ends flush with the viewport (no gap, square bottom corners, no bottom border).
+export const DASHBOARD_FRAME_CLASS = "min-w-0 flex-1 pt-2 pr-2"
 
 export const DASHBOARD_CONTAINER_CLASS =
-  "relative flex h-full overflow-hidden rounded-shell border border-border-subtle bg-surface-container shadow-sm"
+  "relative flex h-full overflow-hidden rounded-t-shell border border-b-0 border-border-subtle bg-surface-container shadow-sm"
 
 // Slim bar on top of the work area (PageTopBar and the page skeletons share it, so loading does not shift the content).
 // box-content: the height is the bar's content box, the bottom border comes on top.

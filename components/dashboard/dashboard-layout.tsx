@@ -12,6 +12,8 @@ import {
   DASHBOARD_ROOT_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
 import { PrimaryRail } from "@/components/dashboard/shell/primary-rail"
+import { OrganisationSwitch } from "@/components/dashboard/shell/organisation-switch"
+import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
 // Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
 import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
@@ -39,6 +41,8 @@ export function DashboardLayout({
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
+  // Loaded once here, not per page: the switch in the head of the rail remounts with every page
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
 
   // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
   if (!mounted) {
@@ -47,7 +51,11 @@ export function DashboardLayout({
 
   return (
     <TaskDndProvider>
-      <SecondaryRailProvider>
+      <SecondaryRailProvider
+        orgSwitch={
+          <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
+        }
+      >
         <div className={DASHBOARD_ROOT_CLASS}>
           <PrimaryRail sidebarData={sidebarData} />
 
@@ -120,7 +128,7 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         id={SECONDARY_RAIL_ID}
         aria-label="Kontextnavigation"
         className={cn(
-          "flex-col border-r border-border-subtle bg-surface-container",
+          "flex-col border-r border-border-subtle bg-surface-rail",
           hasRail ? "flex" : "hidden",
           // >= lg: fixed column next to main
           "lg:w-[248px] lg:shrink-0",

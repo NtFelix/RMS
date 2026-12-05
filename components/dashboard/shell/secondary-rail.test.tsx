@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { PageTopBar, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
+import { PageTopBar, RailMeter, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
 import { ShellPageSkeleton } from './page-skeleton'
 
 // Minimal stand-in for the shell: host element, drawer state
@@ -235,5 +235,21 @@ describe('PageTopBar', () => {
 
     expect(screen.getByTestId('host')).toHaveAttribute('data-drawer-open', 'true')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+describe('RailMeter', () => {
+  it('exposes the share as a meter with rounded percentage', () => {
+    render(<RailMeter label="Belegung" value={5 / 14} />)
+
+    const meter = screen.getByRole('meter', { name: 'Belegung' })
+    expect(meter).toHaveAttribute('aria-valuenow', '36')
+    expect(meter).toHaveTextContent('36 %')
+  })
+
+  it('clamps values outside 0 to 1', () => {
+    render(<RailMeter label="Belegung" value={1.4} />)
+
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '100')
   })
 })

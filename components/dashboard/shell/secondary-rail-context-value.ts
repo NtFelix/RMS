@@ -15,6 +15,8 @@ export interface SecondaryRailContextValue {
   /** Drawer state below `lg`. */
   drawerOpen: boolean
   setDrawerOpen: (open: boolean) => void
+  /** Organisation switch for the head of the rail (built by the layout); null without one. */
+  orgSwitch: React.ReactNode
 }
 
 /** id of the rail host; the drawer toggle points at it via aria-controls. */
@@ -31,4 +33,5 @@ export const NO_SHELL: SecondaryRailContextValue = {
   registerHold: () => () => {},
   drawerOpen: false,
   setDrawerOpen: () => {},
+  orgSwitch: null,
 }
