@@ -147,12 +147,13 @@ export function RailStat({
 
 /**
  * One measure as a thin bar (e.g. occupancy): label and value on one line, the share below. Sits right under the
- * rail title, above the sections, in a bordered card like RailStats. Height is fixed (see RailMeterSkeleton in the page skeleton).
+ * rail title, above the sections, as its own card or as the last row of RailStats. Height is fixed (see RailMeterSkeleton in the page skeleton).
  */
 export function RailMeter({
   label,
   value,
   valueLabel,
+  embedded = false,
   className,
 }: {
   label: string
@@ -160,6 +161,8 @@ export function RailMeter({
   value: number
   /** Text on the right, defaults to the rounded percentage. */
   valueLabel?: string
+  /** As a row inside RailStats (no card of its own). */
+  embedded?: boolean
   className?: string
 }) {
   const share = Math.min(1, Math.max(0, value))
@@ -172,7 +175,11 @@ export function RailMeter({
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-valuetext={valueLabel ?? `${percent} %`}
-      className={cn("mx-1 flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-container px-3 py-2", className)}
+      className={cn(
+        "flex flex-col gap-1.5 px-3 py-2",
+        !embedded && "mx-1 rounded-lg border border-border-subtle bg-surface-container",
+        className,
+      )}
     >
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="truncate text-muted-foreground">{label}</span>

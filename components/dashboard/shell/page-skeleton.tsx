@@ -13,7 +13,7 @@ type RailSectionSkeleton = { label: string; items?: number; stats?: number }
 export function ShellPageSkeleton({
   label,
   title,
-  meter = false,
+  summary,
   rail,
   rowClassName = "h-[65px]",
   avatar = false,
@@ -23,8 +23,8 @@ export function ShellPageSkeleton({
   label: string
   /** Title of the secondary rail, the same as on the loaded page. */
   title: string
-  /** The page has a RailMeter under the title. */
-  meter?: boolean
+  /** The page has a stats card (with an optional RailMeter as last row) right under the head of the rail. */
+  summary?: { label: string; stats: number; meter?: boolean }
   rail: RailSectionSkeleton[]
   /** Height of a table row of the loaded page. */
   rowClassName?: string
@@ -33,15 +33,27 @@ export function ShellPageSkeleton({
 }) {
   return (
     <>
-      <SecondaryRail title={title} className={meter ? "pt-0" : undefined}>
-        {meter && (
-          <div className="mx-1 flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-container px-3 py-2" aria-hidden="true">
-            <div className="flex h-4 items-center justify-between">
-              <Skeleton className="h-3 w-16" />
-              <Skeleton className="h-3 w-8" />
+      <SecondaryRail title={title}>
+        {summary && (
+          <RailSection label={summary.label}>
+            <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-container" aria-hidden="true">
+              {Array.from({ length: summary.stats }).map((_, i) => (
+                <div key={i} className="flex h-10 items-center gap-2 px-3">
+                  <Skeleton className="h-3 flex-1" />
+                  <Skeleton className="h-4 w-8" />
+                </div>
+              ))}
+              {summary.meter && (
+                <div className="flex flex-col gap-1.5 px-3 py-2">
+                  <div className="flex h-4 items-center justify-between">
+                    <Skeleton className="h-3 w-16" />
+                    <Skeleton className="h-3 w-8" />
+                  </div>
+                  <Skeleton className="h-1.5 w-full rounded-full" />
+                </div>
+              )}
             </div>
-            <Skeleton className="h-1.5 w-full rounded-full" />
-          </div>
+          </RailSection>
         )}
         {rail.map((section) => (
           <RailSection key={section.label} label={section.label}>

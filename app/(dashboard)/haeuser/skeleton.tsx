@@ -6,10 +6,9 @@ export function HaeuserSkeleton() {
     <ShellPageSkeleton
       label="Häuser werden geladen"
       title="Häuser"
-      meter
+      summary={{ label: "Übersicht", stats: 3, meter: true }}
       rail={[
         { label: "Ansichten", items: 2 },
-        { label: "Kennzahlen", stats: 3 },
         { label: "Filter", items: 3 },
       ]}
     />

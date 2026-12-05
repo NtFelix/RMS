@@ -852,29 +852,8 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
 
   return (
     <div className="flex flex-col min-h-full">
-      <SecondaryRail title="Häuser" className="pt-0">
-        {summary.totalApartments > 0 && (
-          <RailMeter
-            label="Belegung"
-            value={(summary.totalApartments - summary.freeApartments) / summary.totalApartments}
-          />
-        )}
-        <RailSection label="Ansichten">
-          <RailNavItem
-            icon={Building2}
-            label="Häuser"
-            active={currentTab === "houses"}
-            onClick={() => setCurrentTab("houses")}
-          />
-          <RailNavItem
-            icon={BarChart3}
-            label="Übersicht"
-            active={currentTab === "overview"}
-            onClick={() => setCurrentTab("overview")}
-          />
-        </RailSection>
-
-        <RailSection label="Kennzahlen">
+      <SecondaryRail title="Häuser">
+        <RailSection label="Übersicht">
           <RailStats>
             <RailStat
               label="Häuser gesamt"
@@ -891,7 +870,29 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
               value={summary.freeApartments}
               icon={<Key className="size-4 text-muted-foreground" />}
             />
+            {summary.totalApartments > 0 && (
+              <RailMeter
+                embedded
+                label="Belegung"
+                value={(summary.totalApartments - summary.freeApartments) / summary.totalApartments}
+              />
+            )}
           </RailStats>
+        </RailSection>
+
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Building2}
+            label="Häuser"
+            active={currentTab === "houses"}
+            onClick={() => setCurrentTab("houses")}
+          />
+          <RailNavItem
+            icon={BarChart3}
+            label="Übersicht"
+            active={currentTab === "overview"}
+            onClick={() => setCurrentTab("overview")}
+          />
         </RailSection>
 
         {currentTab === "houses" && (
