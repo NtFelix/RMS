@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -124,6 +124,8 @@ jest.mock('@/components/finance/finance-visualization', () => ({
 
 // Mock the toaster to prevent toast-related errors
 jest.mock('@/hooks/use-toast', () => ({
+  // Seiten wie Mieter rufen toast() auch direkt auf, nicht nur über den Hook
+  toast: jest.fn(),
   useToast: () => ({
     toast: jest.fn(),
     toasts: []
@@ -252,9 +254,10 @@ describe('Accessibility Compliance Tests', () => {
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
 
-      // CardTitle should be rendered as a heading
-      const title = screen.getByText('Hausverwaltung');
-      expect(title).toBeInTheDocument();
+      // Rail-Layout: Die Top-Bar ist der Kopfbereich, der Breadcrumb markiert die aktuelle Seite
+      const banner = screen.getByRole('banner');
+      expect(banner).toHaveTextContent('Häuser');
+      expect(within(banner).getByText('Häuser')).toHaveAttribute('aria-current', 'page');
     });
 
     it('tables have proper labels', async () => {
