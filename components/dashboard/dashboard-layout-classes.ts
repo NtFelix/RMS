@@ -7,20 +7,28 @@
 
 export const DASHBOARD_ROOT_CLASS = "flex h-dvh w-full max-w-full overflow-hidden bg-surface-outer"
 
-export const DASHBOARD_RAIL_CLASS = "flex h-full w-[60px] shrink-0 flex-col items-center py-2.5 sm:w-[68px]"
+export const DASHBOARD_RAIL_CLASS = "flex h-full w-[60px] shrink-0 flex-col items-center py-2.5"
+
+// Rail with labels is a bit wider (from sm on; on phones it stays narrow either way)
+export const DASHBOARD_RAIL_LABELS_CLASS = "sm:w-[68px]"
 
 export const DASHBOARD_RAIL_ITEM_CLASS = "flex size-10 shrink-0 items-center justify-center rounded-xl"
 
-// Navigation entry: a rounded rectangle tile around the icon (hover and active state) with a small label below it.
+// Navigation entry: a rounded rectangle tile around the icon (hover and active state), optionally with a small label
+// below it (user setting, off by default). Without the label it is only the tile; the label stays for screen readers.
 // On phones the rail stays narrow (icon only, label for screen readers) so the work area keeps its width.
-export const DASHBOARD_RAIL_NAV_ITEM_CLASS =
-  "group flex shrink-0 flex-col items-center justify-center outline-none sm:w-16 sm:gap-1 sm:py-1"
+export const DASHBOARD_RAIL_NAV_ITEM_CLASS = "group flex shrink-0 flex-col items-center justify-center outline-none"
+
+export const DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS = "sm:w-16 sm:gap-1 sm:py-1"
 
 // Square tile with a small fixed radius (the theme's rounded-lg is 16px and would turn it into a pill)
 export const DASHBOARD_RAIL_NAV_TILE_CLASS =
   "flex size-10 items-center justify-center rounded-[10px] group-focus-visible:ring-2 group-focus-visible:ring-ring"
 
 export const DASHBOARD_RAIL_NAV_LABEL_CLASS = "w-full truncate text-center text-[10px] leading-tight max-sm:sr-only"
+
+// Label of the rail without labels: only for screen readers
+export const DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS = "sr-only"
 
 // Spacing between the container and the viewport edge: top and right only. Left the rail provides it, at the bottom
 // the container ends flush with the viewport (no gap, square bottom corners, no bottom border).
