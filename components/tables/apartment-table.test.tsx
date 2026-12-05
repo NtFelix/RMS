@@ -197,6 +197,103 @@ describe('ApartmentTable Sorting', () => {
   })
 })
 
+describe('ApartmentTable layout', () => {
+  it('marks the sorted column with aria-sort and toggles the direction', () => {
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} />)
+
+    expect(screen.getByRole('columnheader', { name: 'Wohnung' })).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.getByRole('columnheader', { name: 'Größe' })).not.toHaveAttribute('aria-sort')
+
+    fireEvent.click(screen.getByText('Wohnung'))
+    expect(screen.getByRole('columnheader', { name: 'Wohnung' })).toHaveAttribute('aria-sort', 'descending')
+  })
+
+  it('follows a controlled sort and reports header clicks instead of sorting itself', () => {
+    const onSortChange = jest.fn()
+    render(
+      <ApartmentTable
+        filter="all"
+        searchQuery=""
+        initialApartments={mockApartments}
+        sortKey="miete"
+        sortDirection="desc"
+        onSortChange={onSortChange}
+      />
+    )
+
+    const rows = screen.getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('Apartment B')
+    expect(rows[3]).toHaveTextContent('Apartment A')
+    expect(screen.getByRole('columnheader', { name: 'Miete' })).toHaveAttribute('aria-sort', 'descending')
+
+    fireEvent.click(screen.getByText('Miete'))
+    expect(onSortChange).toHaveBeenCalledWith('miete', 'asc')
+    fireEvent.click(screen.getByText('Größe'))
+    expect(onSortChange).toHaveBeenCalledWith('groesse', 'asc')
+    // The order only changes when the parent passes new props
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('Apartment B')
+  })
+
+  it('shows only apartments of the selected houses', () => {
+    const withIds = mockApartments.map((a, i) => ({ ...a, haus_id: i === 1 ? 'h2' : 'h1' }))
+    const { rerender } = render(<ApartmentTable filter="all" searchQuery="" initialApartments={withIds} houseFilter={['h2']} />)
+
+    expect(screen.queryByText('Apartment A')).not.toBeInTheDocument()
+    expect(screen.getByText('Apartment B')).toBeInTheDocument()
+
+    rerender(<ApartmentTable filter="all" searchQuery="" initialApartments={withIds} houseFilter={[]} />)
+    expect(screen.getByText('Apartment A')).toBeInTheDocument()
+  })
+
+  it('keeps the checkbox centred by a flex wrapper, not by the cell', () => {
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} />)
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Wohnung Apartment A auswählen' })
+    expect(checkbox.parentElement).toHaveClass('flex', 'items-center')
+    expect(checkbox.closest('td')).not.toHaveClass('flex')
+  })
+
+  it('shortens long values to one line and keeps the full text as tooltip', () => {
+    const longName = 'Dachgeschosswohnung mit sehr langem Namen für den Test'
+    render(
+      <ApartmentTable
+        filter="all"
+        searchQuery=""
+        initialApartments={[{ ...mockApartments[0], name: longName, Haeuser: { name: 'Haus mit einem ebenfalls sehr langen Namen' } }]}
+      />
+    )
+
+    expect(screen.getByText(longName)).toHaveClass('truncate')
+    expect(screen.getByText(longName)).toHaveAttribute('title', longName)
+    expect(screen.getByTitle('Haus mit einem ebenfalls sehr langen Namen')).toHaveClass('truncate')
+  })
+
+  it('opens an apartment with Enter on the focused row, but not for keys inside its controls', () => {
+    const onEdit = jest.fn()
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} onEdit={onEdit} />)
+
+    const row = screen.getAllByRole('row')[1]
+    expect(row).toHaveAttribute('tabindex', '0')
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }))
+
+    onEdit.mockClear()
+    fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Wohnung Apartment A auswählen' }), { key: 'Enter' })
+    expect(onEdit).not.toHaveBeenCalled()
+  })
+
+  it('does not make rows focusable or clickable without edit permission', () => {
+    const onEdit = jest.fn()
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} onEdit={onEdit} canEdit={false} />)
+
+    const row = screen.getAllByRole('row')[1]
+    expect(row).not.toHaveAttribute('tabindex')
+    fireEvent.click(row)
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect(onEdit).not.toHaveBeenCalled()
+  })
+})
+
 // Löschen mehrerer Wohnungen (GH-6, Kautionsmanagement): Eine Wohnung kann abgelehnt werden, wenn ein Mieter darin eine
 // hinterlegte Kaution hat. Die Route meldet den Teilerfolg mit den Gründen, die Meldung nennt sie.
 describe('ApartmentTable bulk delete', () => {

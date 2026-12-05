@@ -20,7 +20,7 @@ const ROUTES = [
   { path: '/mieter', skeleton: 'Mieter werden geladen', heading: 'Mieterverwaltung' },
   // Neues Layout: kein Card-Titel mehr, die Kennzahl in der Secondary Rail erscheint erst mit den Daten
   { path: '/haeuser', skeleton: 'Häuser werden geladen', heading: 'Häuser gesamt' },
-  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungsverwaltung' },
+  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungen gesamt' },
 ];
 
 test.describe('Instant navigation: dashboard list routes', () => {

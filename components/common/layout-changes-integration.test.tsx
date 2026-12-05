@@ -92,15 +92,12 @@ describe('Layout Changes Integration Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container } = render(<WohnungenClientView {...props} />);
+      render(<WohnungenClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
       expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
     });
 
     it('Häuser page has correct inline header-button layout', async () => {
@@ -265,8 +262,9 @@ describe('Layout Changes Integration Tests', () => {
 
       render(<WohnungenClientView {...props} />);
 
+      // Auf dem Handy nur das Icon, ab sm bestimmt das Label die Breite
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('px-3.5', 'max-sm:w-8');
     });
   });
 

@@ -32,6 +32,12 @@ jest.mock('@/utils/supabase/client', () => ({
   }))
 }));
 
+// Der echte Hook liest die URL über den (hier statischen) useSearchParams-Mock und würde den Tab sofort zurücksetzen
+jest.mock('@/hooks/use-tab-params', () => {
+  const { useState } = jest.requireActual('react');
+  return { useTabParams: (defaultValue: string) => useState(defaultValue) };
+});
+
 // Mock fetch globally
 global.fetch = jest.fn();
 
@@ -84,52 +90,161 @@ describe('WohnungenClientView - Layout Changes', () => {
   });
 
   describe('New Layout Structure', () => {
-    it('renders without redundant page header section', () => {
+    it('renders without the old card header and page title', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
-      // Should NOT have the old page header structure
       expect(screen.queryByRole('heading', { level: 1, name: 'Wohnungen' })).not.toBeInTheDocument();
-      expect(screen.queryByText('Verwalten Sie Ihre Wohnungen und Apartments')).not.toBeInTheDocument();
+      expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
+      expect(screen.queryByText('Verwalten Sie hier alle Ihre Wohnungen')).not.toBeInTheDocument();
     });
 
-    it('renders card with inline header-button layout', () => {
+    it('shows breadcrumb and add button in the top bar', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
-      // Should have the new card-based layout
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
+      const bar = screen.getByRole('banner');
+      expect(bar).toHaveTextContent('Objekte');
+      expect(bar).toHaveTextContent('Wohnungen');
+      expect(bar).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
     });
 
-    it('positions add button inline with management title', () => {
+    it('keeps the onboarding id of the add button', () => {
       const { container } = render(<WohnungenClientView {...defaultProps} />);
 
-      // Find the header container with flex layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-
-      // Verify the title and button are in the same container
-      const title = screen.getByText('Wohnungsverwaltung');
-      const button = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      
-      // Check that both elements exist and are positioned correctly
-      expect(title).toBeInTheDocument();
-      expect(button).toBeInTheDocument();
-      expect(headerContainer).toBeInTheDocument();
+      expect(container.querySelector('#create-unit-btn')).toBe(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
     });
 
-    it('removes redundant CardDescription', () => {
-      render(<WohnungenClientView {...defaultProps} />);
+    it('renders the table without a card wrapper', () => {
+      const { container } = render(<WohnungenClientView {...defaultProps} />);
 
-      // Should not have redundant description in card
-      expect(screen.queryByText('Hier können Sie Ihre Wohnungen verwalten')).not.toBeInTheDocument();
-    });
-
-    it('maintains proper card structure', () => {
-      render(<WohnungenClientView {...defaultProps} />);
-
-      // Verify CardHeader and CardContent exist by looking for their content
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
       expect(screen.getByRole('table')).toBeInTheDocument();
+      expect(container.querySelector('[class*="rounded-[2rem]"]')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Secondary Rail', () => {
+    it('shows views, key figures and quick filters with counts', () => {
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Übersicht' })).toBeInTheDocument();
+
+      expect(screen.getByText('Wohnungen gesamt')).toBeInTheDocument();
+      expect(screen.getByText('Frei / Vermietet')).toBeInTheDocument();
+      expect(screen.getByText('1 / 1')).toBeInTheDocument();
+      expect(screen.getByText('Ø Miete')).toBeInTheDocument();
+      expect(screen.getByText('Ø Preis pro m²')).toBeInTheDocument();
+
+      expect(screen.getByTestId('filter-all')).toHaveTextContent('2');
+      expect(screen.getByTestId('filter-free')).toHaveTextContent('1');
+      expect(screen.getByTestId('filter-rented')).toHaveTextContent('1');
+    });
+
+    it('filters the table by the quick filters', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByTestId('filter-free'));
+      expect(screen.getByText('Apartment A')).toBeInTheDocument();
+      expect(screen.queryByText('Apartment B')).not.toBeInTheDocument();
+
+      await user.click(screen.getByTestId('filter-rented'));
+      expect(screen.queryByText('Apartment A')).not.toBeInTheDocument();
+      expect(screen.getByText('Apartment B')).toBeInTheDocument();
+
+      await user.click(screen.getByTestId('filter-all'));
+      expect(screen.getByText('Apartment A')).toBeInTheDocument();
+      expect(screen.getByText('Apartment B')).toBeInTheDocument();
+    });
+
+    it('switches to the overview and back', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByRole('button', { name: 'Übersicht' }));
+      expect(screen.getByRole('banner')).toHaveTextContent('Übersicht');
+      expect(screen.getByText('Leerstandsquote')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      // Quick filters belong to the list view only
+      expect(screen.queryByTestId('filter-free')).not.toBeInTheDocument();
+      // The add button stays available
+      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Wohnungen' }));
+      expect(screen.getByRole('table')).toBeInTheDocument();
+    });
+  });
+
+  describe('Top bar tools', () => {
+    const twoHouses = [{ id: 'h1', name: 'House 1' }, { id: 'h2', name: 'House 2' }];
+
+    it('filters by house', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} housesData={twoHouses} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      await user.click(await screen.findByRole('menuitemcheckbox', { name: /House 2/ }));
+
+      expect(screen.queryByText('Apartment A')).not.toBeInTheDocument();
+      expect(screen.getByText('Apartment B')).toBeInTheDocument();
+    });
+
+    it('sorts by the sort menu and keeps the column headers in sync', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByRole('button', { name: /Sortiert nach Name/ }));
+      await user.click(await screen.findByRole('menuitemradio', { name: 'Absteigend' }));
+
+      const rows = screen.getAllByRole('row');
+      expect(rows[1]).toHaveTextContent('Apartment B');
+      expect(rows[2]).toHaveTextContent('Apartment A');
+      expect(screen.getByRole('columnheader', { name: 'Wohnung' })).toHaveAttribute('aria-sort', 'descending');
+    });
+
+    it('sorts via a column header and shows it in the sort menu', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByRole('button', { name: /^Miete/ }));
+      expect(screen.getByRole('button', { name: 'Sortiert nach Miete' })).toBeInTheDocument();
+    });
+
+    it('searches via the expanding search field', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      await user.click(screen.getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByTestId('search-input'), 'Apartment B');
+
+      expect(screen.queryByText('Apartment A')).not.toBeInTheDocument();
+      expect(screen.getByText('Apartment B')).toBeInTheDocument();
+    });
+  });
+
+  describe('Selection pill', () => {
+    it('shows assign, export and delete for the selection and opens the assign dialog', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      expect(screen.queryByRole('button', { name: /^Löschen/ })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Wohnung Apartment A auswählen' }));
+
+      expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toHaveTextContent('1 Wohnung ausgewählt');
+      expect(screen.getByRole('button', { name: 'Exportieren' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Löschen (1)' })).toBeEnabled();
+
+      await user.click(screen.getByRole('button', { name: 'Haus zuweisen' }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Haus zuweisen');
+    });
+
+    it('disables delete without permission', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} canDelete={false} />);
+
+      await user.click(screen.getByRole('checkbox', { name: 'Wohnung Apartment A auswählen' }));
+
+      expect(screen.getByRole('button', { name: 'Löschen (1)' })).toBeDisabled();
     });
   });
 
@@ -163,19 +278,27 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(addButton).toBeDisabled();
     });
 
-    it('shows tooltip when button is disabled', () => {
-      const disabledProps = {
-        ...defaultProps,
-        serverUserIsEligibleToAdd: false,
-      };
-
-      render(<WohnungenClientView {...disabledProps} />);
+    it('explains why the button is disabled in a tooltip', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} serverApartmentCount={10} serverApartmentLimit={10} serverLimitReason="trial" />);
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
       expect(addButton).toBeDisabled();
-      
-      // The button should be disabled and have tooltip functionality
+
+      // Disabled buttons fire no pointer events: the tooltip hangs on the wrapper
+      await user.hover(addButton.parentElement as HTMLElement);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Maximale Anzahl an Wohnungen (10) für Ihre Testphase erreicht.');
+    });
+
+    it('disables the button without permission to create', async () => {
+      const user = userEvent.setup();
+      render(<WohnungenClientView {...defaultProps} canCreate={false} />);
+
+      const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
       expect(addButton).toBeDisabled();
+
+      await user.hover(addButton.parentElement as HTMLElement);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Keine Berechtigung zum Erstellen');
     });
 
     it('handles subscription limit correctly', () => {
@@ -194,39 +317,26 @@ describe('WohnungenClientView - Layout Changes', () => {
   });
 
   describe('Responsive Design', () => {
-    it('has responsive layout classes', () => {
+    it('fills the work area instead of padding the page itself', () => {
       const { container } = render(<WohnungenClientView {...defaultProps} />);
 
-      // Main container should have responsive padding
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
     });
 
-    it('button has responsive width classes', () => {
+    it('collapses the add button to its icon on narrow screens', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
-    });
-
-    it('header layout adapts for different screen sizes', () => {
-      const { container } = render(<WohnungenClientView {...defaultProps} />);
-
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-      
-      // Should have responsive flex classes
-      expect(headerContainer).toHaveClass('flex-row', 'items-center', 'justify-between');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
   });
 
   describe('Accessibility', () => {
-    it('maintains proper heading hierarchy', () => {
+    it('names the page in the secondary rail', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
-      // CardTitle should be properly structured
-      const title = screen.getByText('Wohnungsverwaltung');
-      expect(title).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
     });
 
     it('button has proper accessibility attributes', () => {
@@ -284,7 +394,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(mockFetch).not.toHaveBeenCalled();
       
       // Component should render successfully
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
     });
   });
 
@@ -297,7 +407,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
       // Component should render without errors even if fetch would fail
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
       
       // No fetch should be called on initial render
       expect(mockFetch).not.toHaveBeenCalled();
@@ -323,7 +433,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(consoleSpy).toHaveBeenCalledWith('Error opening wohnung modal:', expect.any(Error));
       
       // Component should still be functional
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
       
       consoleSpy.mockRestore();
     });
