@@ -63,6 +63,9 @@ export const ToolbarIconButton = forwardRef<HTMLButtonElement, ToolbarIconButton
   )
 })
 
+// Dauer des Auf-/Zuklappens; das Eingabefeld bleibt so lange im DOM, bis das Zuklappen fertig ist
+const SEARCH_TRANSITION_MS = 280
+
 /** Search as an icon that expands into a field; stays open while it holds a value. */
 export function ToolbarSearch({
   value,
@@ -81,6 +84,15 @@ export function ToolbarSearch({
   // Nach Escape kommt der Fokus auf das Icon zurück (statt auf <body>); beim Blur hat ihn der Nutzer selbst weitergegeben
   const restoreFocus = useRef(false)
   const expanded = open || value !== ""
+  // Feld bleibt nach dem Zuklappen noch eingehängt, damit es ausblendet statt zu verschwinden
+  const [fieldMounted, setFieldMounted] = useState(expanded)
+  if (expanded && !fieldMounted) setFieldMounted(true)
+
+  useEffect(() => {
+    if (expanded || !fieldMounted) return
+    const timer = window.setTimeout(() => setFieldMounted(false), SEARCH_TRANSITION_MS)
+    return () => window.clearTimeout(timer)
+  }, [expanded, fieldMounted])
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
@@ -93,43 +105,62 @@ export function ToolbarSearch({
     }
   }, [expanded])
 
-  if (!expanded) {
-    return <ToolbarIconButton ref={iconRef} icon={Search} label="Suchen" onClick={() => setOpen(true)} />
-  }
-
   return (
-    <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-muted px-3 sm:w-52 sm:flex-none">
-      <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <input
-        ref={inputRef}
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => value === "" && setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape") return
-          restoreFocus.current = true
-          onChange("")
-          setOpen(false)
-        }}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        data-testid={testId}
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-      />
-      {value !== "" && (
-        <button
-          type="button"
-          aria-label="Suche leeren"
-          className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onChange("")
-            inputRef.current?.focus()
-          }}
-        >
-          <X className="size-3.5" />
-        </button>
+    // Die Breite wächst über flex-basis (Desktop 2rem → 13rem) bzw. flex-grow (Handy: füllt die Zeile), beides animierbar
+    <div
+      className={cn(
+        "flex h-8 basis-8 items-center overflow-hidden rounded-full",
+        "transition-[flex-basis,flex-grow,background-color] duration-[280ms] ease-smooth motion-reduce:transition-none",
+        expanded ? "min-w-0 grow bg-muted sm:grow-0 sm:basis-52" : "shrink-0 grow-0 bg-transparent",
+      )}
+    >
+      {expanded ? (
+        // Gleiche Box wie der Icon-Button, damit die Lupe beim Aufklappen an ihrer Stelle bleibt
+        <span className="flex size-8 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true">
+          <Search className="size-4" />
+        </span>
+      ) : (
+        <ToolbarIconButton ref={iconRef} icon={Search} label="Suchen" onClick={() => setOpen(true)} />
+      )}
+      {fieldMounted && (
+        <>
+          <input
+            ref={inputRef}
+            type="search"
+            value={value}
+            tabIndex={expanded ? undefined : -1}
+            onChange={(e) => onChange(e.target.value)}
+            onBlur={() => value === "" && setOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return
+              restoreFocus.current = true
+              onChange("")
+              setOpen(false)
+            }}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            data-testid={testId}
+            className={cn(
+              "min-w-0 flex-1 bg-transparent pr-3 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden",
+              "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
+              expanded ? "opacity-100 delay-75" : "opacity-0",
+            )}
+          />
+          {value !== "" && (
+            <button
+              type="button"
+              aria-label="Suche leeren"
+              className="mr-2 shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground animate-in fade-in-0 zoom-in-75 duration-150"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange("")
+                inputRef.current?.focus()
+              }}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </>
       )}
     </div>
   )
