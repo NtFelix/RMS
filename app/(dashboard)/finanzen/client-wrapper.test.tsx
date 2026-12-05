@@ -1,9 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FinanzenClientWrapper from './client-wrapper';
 import { useModalStore } from '@/hooks/use-modal-store';
 
-// Mock dependencies
+// Alle Daten sind synthetisch.
 const mockRpc = jest.fn(() => Promise.resolve({
   data: [{ total_balance: 9600, total_income: 12000, total_expenses: 2400 }],
   error: null
@@ -11,17 +11,6 @@ const mockRpc = jest.fn(() => Promise.resolve({
 
 jest.mock('@supabase/ssr', () => ({
   createBrowserClient: jest.fn(() => ({
-    auth: {
-      signInWithPassword: jest.fn(),
-      signUp: jest.fn(),
-      resetPasswordForEmail: jest.fn(),
-    },
-    from: jest.fn(() => ({
-      select: jest.fn(() => Promise.resolve({ data: [], error: null })),
-      insert: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      update: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      delete: jest.fn(() => Promise.resolve({ data: null, error: null })),
-    })),
     rpc: mockRpc,
   })),
 }));
@@ -30,13 +19,31 @@ jest.mock('@/hooks/use-modal-store');
 jest.mock('@/hooks/use-debounce', () => ({
   useDebounce: (value: string) => value,
 }));
+// Der echte Hook liest die URL über den (hier statischen) useSearchParams-Mock und würde den Tab sofort zurücksetzen
+jest.mock('@/hooks/use-tab-params', () => {
+  const { useState } = jest.requireActual('react');
+  return { useTabParams: (defaultValue: string) => useState(defaultValue) };
+});
 
-// Mock fetch globally
+// Die Tabelle hat eigene Tests; hier zählt, welche Props die Seite ihr gibt
+jest.mock('@/components/tables/finance-table', () => ({
+  FinanceTable: ({ finances, sortKey, sortDirection, onSortChange, onEdit, onSelectionChange }: any) => (
+    <div data-testid="finance-table">
+      <div data-testid="sort-value">{`${sortKey}:${sortDirection}`}</div>
+      <div data-testid="rows-count">{finances.length}</div>
+      <button onClick={() => onSortChange?.('betrag', 'asc')}>Header sort</button>
+      <button onClick={() => onEdit?.(finances[0])}>Edit first</button>
+      <button onClick={() => onSelectionChange?.(new Set([finances[0].id]))}>Select first</button>
+    </div>
+  ),
+}));
+jest.mock('@/components/finance/finance-visualization', () => ({
+  FinanceVisualization: () => <div data-testid="finance-visualization">Finance Visualization</div>,
+}));
+
 global.fetch = jest.fn();
 
-const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
-
-describe('FinanzenClientWrapper - Layout Changes', () => {
+describe('FinanzenClientWrapper (Rail-Layout)', () => {
   const mockOpenFinanceModal = jest.fn();
   const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>;
 
@@ -85,315 +92,274 @@ describe('FinanzenClientWrapper - Layout Changes', () => {
     summaryData: mockSummaryData,
   };
 
+  const financeCalls = () =>
+    mockFetch.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith('/api/finanzen?'));
+
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseModalStore.mockReturnValue({
-      getState: () => ({
-        openFinanceModal: mockOpenFinanceModal,
-      }),
-    } as any);
+    // Die Seite nutzt den statischen Zugriff useModalStore.getState()
+    (useModalStore as unknown as { getState: jest.Mock }).getState = jest.fn(() => ({
+      openFinanceModal: mockOpenFinanceModal,
+    }));
 
-    // Mock successful API responses
     mockFetch.mockImplementation((url: string | Request | URL) => {
       const urlString = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString();
-      if (urlString.includes('/api/finanzen/years')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve([2023, 2024]),
-        } as Response);
-      }
-      if (urlString.includes('/api/finanzen/balance')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ totalBalance: 9600 }),
-        } as Response);
-      }
-      if (urlString.includes('/api/finanzen/summary')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockSummaryData),
-        } as Response);
-      }
       if (urlString.includes('/api/finanzen/analytics')) {
         if (urlString.includes('action=summary')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve(mockSummaryData),
-          } as Response);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(mockSummaryData) } as Response);
         }
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve([2023, 2024]),
-        } as Response);
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([2023, 2024]) } as Response);
       }
       if (urlString.includes('/api/finanzen')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve(mockFinances),
-          headers: {
-            get: (header: string) => header === 'X-Total-Count' ? '2' : null,
-          },
-        } as Response);
+          headers: { get: (header: string) => (header === 'X-Total-Count' ? '2' : null) },
+        } as unknown as Response);
       }
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve([]),
-      } as Response);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response);
     });
   });
 
-  describe('Special Finanzen Layout Structure', () => {
-    it('renders without redundant page header section', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
+  describe('Layout', () => {
+    it('füllt den Hauptbereich ohne Seitenüberschrift, Card-Kopf und Pill-Umschalter', async () => {
+      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
 
-      // Should NOT have the old page header structure
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.queryByText('Finanzverwaltung')).not.toBeInTheDocument();
+      expect(screen.queryByText('Verwalten Sie hier alle Ihre Einnahmen und Ausgaben')).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Finanzen', level: 1 })).not.toBeInTheDocument();
-      expect(screen.queryByText('Verwalten Sie Ihre Finanzen und Transaktionen')).not.toBeInTheDocument();
+      // Die Tabelle steht direkt im Arbeitsbereich
+      expect(await screen.findByTestId('finance-table')).toBeInTheDocument();
     });
 
-    it('renders summary cards at the top', () => {
+    it('zeigt Breadcrumb und Aktion in der Top-Bar', () => {
       render(<FinanzenClientWrapper {...defaultProps} />);
 
-      // Should have summary cards
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatliche Ausgaben')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatlicher Cashflow')).toBeInTheDocument();
-      expect(screen.getByText('Jahresprognose')).toBeInTheDocument();
+      const bar = screen.getByRole('banner');
+      expect(bar).toHaveTextContent('Finanzen');
+      expect(bar).toHaveTextContent('Transaktionen');
+      expect(within(bar).getByRole('button', { name: 'Filter' })).toBeInTheDocument();
+      expect(within(bar).getByRole('button', { name: /Sortiert nach Datum/ })).toBeInTheDocument();
+      expect(within(bar).getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
+      expect(within(bar).getByRole('button', { name: 'Transaktion hinzufügen' })).toBeInTheDocument();
     });
 
-    it('positions saldo display between chart and table', async () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
+    it('zeigt den Hinweis zum Ausweichjahr nur, wenn das aktuelle Jahr keine Daten hat', () => {
+      const { rerender } = render(<FinanzenClientWrapper {...defaultProps} />);
+      expect(screen.queryByText(/Daten aus 2022 werden angezeigt/)).not.toBeInTheDocument();
 
-      await waitFor(() => {
-        // Should have saldo card positioned separately
-        expect(screen.getByText('Aktueller Saldo')).toBeInTheDocument();
-      });
-
-      // Verify the saldo is not in the old position (top header area)
-      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
-      const summaryCards = container.querySelector('div[class*="grid-cols-4"]');
-      const saldoCards = screen.getAllByText('Aktueller Saldo');
-      // Find the saldo card that's in a Card component (not in skeleton)
-      let saldoCard = null;
-      for (const card of saldoCards) {
-        const cardElement = card.closest('[class*="summary-card"]');
-        if (cardElement) {
-          saldoCard = cardElement;
-          break;
-        }
-      }
-
-      // If we still don't find it, just use the first one's closest card
-      if (!saldoCard && saldoCards.length > 0) {
-        saldoCard = saldoCards[0].closest('div[class*="Card"], div[class*="card"]');
-      }
-
-      // Saldo should not be in the summary cards grid
-      expect(summaryCards).not.toContainElement(saldoCard as HTMLElement);
-    });
-
-    it('maintains proper layout flow: summary cards -> chart -> saldo -> transactions', () => {
-      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
-
-      const mainContainer = container.firstChild as HTMLElement;
-      const children = Array.from(mainContainer.children);
-
-      // Switcher is first
-      expect(children[0]).toHaveClass('flex', 'items-center');
-      // Summary cards grid is second
-      expect(children[1]).toHaveClass('flex-col', 'sm:grid');
-
-      // Should have proper gap between sections
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'sm:gap-8');
-    });
-
-    it('removes add transaction button from header area', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      // Find the add button and verify it is inside the card
-      const addButton = screen.getByRole('button', { name: /Transaktion hinzufügen/i });
-      expect(addButton.closest('div[class*="Card"], div[class*="card"]')).toBeInTheDocument();
-      // Should not have any other page-level button
-      expect(screen.getAllByRole('button', { name: /Transaktion hinzufügen/i }).length).toBe(1);
+      rerender(<FinanzenClientWrapper {...defaultProps} isUsingFallbackYear initialYear={2022} currentYear={2023} />);
+      expect(screen.getByText('Daten aus 2022 werden angezeigt')).toBeInTheDocument();
+      expect(screen.getByText(/Für das aktuelle Jahr \(2023\)/)).toBeInTheDocument();
     });
   });
 
-  describe('Summary Cards Functionality', () => {
-    it('displays correct summary data', () => {
+  describe('Secondary Rail', () => {
+    it('nennt die Ansichten und markiert die aktive', () => {
       render(<FinanzenClientWrapper {...defaultProps} />);
 
-      // Check if summary values are displayed (formatted)
-      expect(screen.getAllByText('1.000,00 €').length).toBeGreaterThanOrEqual(1); // Average monthly income
-      expect(screen.getAllByText('200,00 €').length).toBeGreaterThanOrEqual(1); // Average monthly expenses
-      expect(screen.getAllByText('800,00 €').length).toBeGreaterThanOrEqual(1); // Average monthly cashflow
-      expect(screen.getAllByText('9.600,00 €').length).toBeGreaterThanOrEqual(1); // Yearly projection
+      expect(screen.getByRole('heading', { name: 'Finanzen', level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Transaktionen' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Diagramme' })).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('button', { name: 'Übersicht' })).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('shows loading state for summary cards', () => {
-      const loadingProps = {
-        ...defaultProps,
-        summaryData: null,
-      };
-
-      render(<FinanzenClientWrapper {...loadingProps} />);
-
-      // Should show skeleton loading state
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-    });
-
-    it('handles summary data updates', async () => {
+    it('zeigt die Jahreskennzahlen aus den Server-Daten', () => {
       render(<FinanzenClientWrapper {...defaultProps} />);
 
-      const matches = await screen.findAllByText('1.000,00 €');
-      expect(matches.length).toBeGreaterThanOrEqual(1);
-    });
-  });
+      const monthly = screen.getByText('Ø pro Monat').closest('section') as HTMLElement;
+      expect(within(monthly).getByText('Einnahmen').parentElement).toHaveTextContent(/1\.000\s€/);
+      expect(within(monthly).getByText('Ausgaben').parentElement).toHaveTextContent(/200\s€/);
+      expect(within(monthly).getByText('Cashflow').parentElement).toHaveTextContent(/800\s€/);
 
-  describe('Saldo Display', () => {
-    it('renders saldo card with correct styling', async () => {
+      const forecast = screen.getByText('Prognose').closest('section') as HTMLElement;
+      expect(within(forecast).getByText('Jahresgewinn').parentElement).toHaveTextContent(/9\.600\s€/);
+    });
+
+    it('fehlende Server-Daten zählen als 0', () => {
+      render(<FinanzenClientWrapper {...defaultProps} summaryData={null} />);
+
+      const monthly = screen.getByText('Ø pro Monat').closest('section') as HTMLElement;
+      expect(within(monthly).getByText('Einnahmen').parentElement).toHaveTextContent(/0\s€/);
+    });
+
+    it('zeigt die gefilterten Summen, sobald die Abfrage geantwortet hat', async () => {
       render(<FinanzenClientWrapper {...defaultProps} />);
 
+      const filtered = screen.getByText('Gefiltert').closest('section') as HTMLElement;
       await waitFor(() => {
-        const saldoCard = screen.getByText('Aktueller Saldo');
-        expect(saldoCard).toBeInTheDocument();
+        expect(mockRpc).toHaveBeenCalledWith('get_filtered_financial_summary', expect.any(Object));
+        expect(within(filtered).getByText('Saldo').parentElement).toHaveTextContent(/9\.600\s€/);
       });
+      expect(within(filtered).getByText('Einnahmen').parentElement).toHaveTextContent(/12\.000\s€/);
+      expect(within(filtered).getByText('Ausgaben').parentElement).toHaveTextContent(/2\.400\s€/);
     });
 
-    it('shows loading state for saldo', () => {
+    it('der Typ-Schnellfilter lädt die Transaktionen mit dem gewählten Typ neu', async () => {
+      const user = userEvent.setup();
       render(<FinanzenClientWrapper {...defaultProps} />);
 
-      // Initially should show loading state
-      expect(screen.getByText('Aktueller Saldo')).toBeInTheDocument();
-    });
+      expect(screen.getByTestId('filter-all')).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByTestId('filter-income'));
 
-    it('updates saldo when filters change', async () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
+      expect(screen.getByTestId('filter-income')).toHaveAttribute('aria-pressed', 'true');
       await waitFor(() => {
-        expect(mockRpc).toHaveBeenCalledWith(
-          'get_filtered_financial_summary',
-          expect.any(Object)
-        );
+        expect(financeCalls().some((url) => url.includes('selectedType=Einnahme'))).toBe(true);
       });
     });
   });
 
-  describe('Responsive Design', () => {
-    it('has responsive layout classes', () => {
-      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
+  describe('Filter, Sortierung und Suche in der Top-Bar', () => {
+    it('das Filtermenü bietet Typ, Jahr, Wohnung und Tags an und setzt Jahr und Wohnung', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} initialAvailableYears={[2024, 2023]} />);
 
-      // Main container should have responsive padding
-      const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
-    });
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      const menu = await screen.findByRole('menu');
+      ['Typ', 'Jahr', 'Wohnung', 'Tags'].forEach((label) => expect(within(menu).getByText(label)).toBeInTheDocument());
+      expect(within(menu).getByRole('menuitemcheckbox', { name: /Miete/ })).toBeInTheDocument();
 
-    it('summary cards have responsive grid layout', () => {
-      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
-
-      const summaryGrid = container.querySelector('div[class*="grid-cols-4"]');
-      expect(summaryGrid).toBeInTheDocument();
-      expect(summaryGrid).toHaveClass('sm:grid-cols-2', 'md:grid-cols-4');
-    });
-
-    it('maintains responsive spacing between sections', () => {
-      const { container } = render(<FinanzenClientWrapper {...defaultProps} />);
-
-      const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('sm:gap-8');
-    });
-  });
-
-  describe('Accessibility', () => {
-    it('maintains proper heading hierarchy', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      // Summary card titles should be properly structured
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Aktueller Saldo')).toBeInTheDocument();
-    });
-
-    it('has proper ARIA labels for summary cards', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      // Cards should have proper structure for screen readers
-      const incomeCard = screen.getByText('Ø Monatliche Einnahmen').closest('[role]');
-      expect(incomeCard).toBeInTheDocument();
-    });
-
-    it('provides meaningful descriptions for summary data', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      expect(screen.getByText('Durchschnittliche monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Durchschnittliche monatliche Ausgaben')).toBeInTheDocument();
-      expect(screen.getByText('Durchschnittlicher monatlicher Überschuss')).toBeInTheDocument();
-      expect(screen.getByText('Geschätzter Jahresgewinn')).toBeInTheDocument();
-    });
-  });
-
-  describe('Data Integration', () => {
-    it('handles empty finances data', () => {
-      const emptyProps = {
-        ...defaultProps,
-        finances: [],
-      };
-
-      render(<FinanzenClientWrapper {...emptyProps} />);
-
-      // Should still render layout
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-    });
-
-    it('handles missing summary data', () => {
-      const noSummaryProps = {
-        ...defaultProps,
-        summaryData: null,
-      };
-
-      render(<FinanzenClientWrapper {...noSummaryProps} />);
-
-      // Should show default values (0)
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-    });
-
-    it('deduplicates finance data correctly', () => {
-      const duplicateFinances = [
-        ...mockFinances,
-        mockFinances[0], // Duplicate
-      ];
-
-      const duplicateProps = {
-        ...defaultProps,
-        finances: duplicateFinances,
-      };
-
-      render(<FinanzenClientWrapper {...duplicateProps} />);
-
-      // Should handle duplicates without crashing
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-    });
-  });
-
-  describe('Error Handling', () => {
-    it('handles API errors gracefully', async () => {
-      mockFetch.mockRejectedValueOnce(new Error('API Error'));
-
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => { });
-
-      render(<FinanzenClientWrapper {...defaultProps} />);
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: '2023' }));
+      await user.click(within(menu).getByRole('menuitemcheckbox', { name: /Apartment 2/ }));
 
       await waitFor(() => {
-        expect(consoleSpy).toHaveBeenCalled();
+        const url = financeCalls().at(-1) ?? '';
+        expect(url).toContain('selectedYear=2023');
+        expect(url).toContain('selectedApartment=Apartment+2');
       });
-
-      consoleSpy.mockRestore();
+      // Bei offenem Menü ist der Rest der Seite für Hilfstechnik ausgeblendet
+      await user.keyboard('{Escape}');
+      expect(await screen.findByRole('button', { name: 'Filter' })).toHaveTextContent('2');
     });
 
-    it('handles balance fetch errors', async () => {
+    it('"Filter zurücksetzen" nimmt alle Filter zurück', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByTestId('filter-expense'));
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      const menu = await screen.findByRole('menu');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Filter zurücksetzen' }));
+
+      expect(screen.getByTestId('filter-all')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('Toolbar-Sortierung und Spaltenköpfe teilen sich den Zustand', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      expect(await screen.findByTestId('sort-value')).toHaveTextContent('datum:desc');
+
+      await user.click(screen.getByRole('button', { name: /Sortiert nach Datum/ }));
+      await user.click(await screen.findByRole('menuitemradio', { name: 'Betrag' }));
+      expect(screen.getByTestId('sort-value')).toHaveTextContent('betrag:desc');
+
+      await user.click(screen.getByRole('button', { name: 'Header sort' }));
+      expect(screen.getByTestId('sort-value')).toHaveTextContent('betrag:asc');
+      expect(screen.getByRole('button', { name: /Sortiert nach Betrag/ })).toBeInTheDocument();
+    });
+
+    it('die Suche öffnet sich als Feld und löst das Neuladen mit dem Suchbegriff aus', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByTestId('search-input'), 'Miete');
+
+      await waitFor(() => {
+        expect(financeCalls().at(-1)).toContain('searchQuery=Miete');
+      });
+    });
+  });
+
+  describe('Aktionen', () => {
+    it('öffnet das Transaktions-Modal über den primären Button', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Transaktion hinzufügen' }));
+
+      expect(mockOpenFinanceModal).toHaveBeenCalledWith(undefined, mockWohnungen, expect.any(Function));
+    });
+
+    it('der primäre Button ist ohne Berechtigung deaktiviert', () => {
+      render(<FinanzenClientWrapper {...defaultProps} canCreate={false} />);
+
+      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toBeDisabled();
+    });
+
+    it('auf dem Handy bleibt vom primären Button nur das Icon', () => {
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+    });
+
+    it('zeigt die Auswahl-Pille mit den Massenaktionen, sobald Zeilen gewählt sind', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
+      await user.click(await screen.findByRole('button', { name: 'Select first' }));
+
+      const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' });
+      expect(pill).toHaveTextContent('1 Transaktion ausgewählt');
+      ['Wohnung zuweisen', 'Typ ändern', 'Exportieren', 'Löschen'].forEach((name) =>
+        expect(within(pill).getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
+      );
+    });
+  });
+
+  describe('Ansichten', () => {
+    it('Diagramme ersetzt die Tabelle durch die Auswertung ohne Tabellen-Werkzeuge', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Diagramme' }));
+
+      expect(await screen.findByTestId('finance-visualization')).toBeInTheDocument();
+      expect(screen.queryByTestId('finance-table')).not.toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Diagramme');
+      expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument();
+      // Die Jahreskennzahlen gehören zu den Diagrammen, die Filter-Summen zur Tabelle
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(screen.queryByText('Gefiltert')).not.toBeInTheDocument();
+    });
+
+    it('Übersicht zeigt die Kennzahlen der Transaktionen in der Rail statt als Karten', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Übersicht' }));
+
+      const rail = screen.getByText('Kennzahlen').closest('section') as HTMLElement;
+      expect(within(rail).getByText('Netto-Cashflow').parentElement).toHaveTextContent(/800\s€/);
+      expect(within(rail).getByText('Ø pro Buchung')).toBeInTheDocument();
+      expect(screen.getByText('Flow-Quote')).toBeInTheDocument();
+      expect(screen.queryByText('Ø pro Transaktion')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Daten', () => {
+    it('entfernt doppelte Transaktionen', async () => {
+      render(<FinanzenClientWrapper {...defaultProps} finances={[...mockFinances, mockFinances[0]]} />);
+
+      expect(await screen.findByTestId('rows-count')).toHaveTextContent('2');
+    });
+
+    it('rendert auch ohne Transaktionen', async () => {
+      render(<FinanzenClientWrapper {...defaultProps} finances={[]} />);
+
+      expect(await screen.findByTestId('rows-count')).toHaveTextContent('0');
+    });
+
+    it('meldet Fehler beim Laden der gefilterten Summen in der Konsole', async () => {
       mockRpc.mockImplementationOnce(() => Promise.resolve({
         data: null,
         error: { message: 'Balance API Error' }
       } as any));
-
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => { });
 
       render(<FinanzenClientWrapper {...defaultProps} />);
@@ -401,59 +367,7 @@ describe('FinanzenClientWrapper - Layout Changes', () => {
       await waitFor(() => {
         expect(consoleSpy).toHaveBeenCalledWith('Failed to fetch balance:', expect.any(Error));
       });
-
       consoleSpy.mockRestore();
-    });
-
-    it('handles summary data fetch errors', async () => {
-      mockFetch.mockImplementation((url: string | Request | URL) => {
-        const urlString = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString();
-        if (urlString.includes('/api/finanzen/summary')) {
-          return Promise.reject(new Error('Summary API Error'));
-        }
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve([]),
-        } as Response);
-      });
-
-      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => { });
-
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      // Should still render without crashing
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-
-      consoleSpy.mockRestore();
-    });
-  });
-
-  describe('Performance', () => {
-    it('debounces search queries correctly', () => {
-      render(<FinanzenClientWrapper {...defaultProps} />);
-
-      // Should use debounced search
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-    });
-
-    it('handles large datasets efficiently', () => {
-      const largeFinances = Array.from({ length: 1000 }, (_, i) => ({
-        id: `${i}`,
-        name: `Transaction ${i}`,
-        betrag: 100,
-        ist_einnahmen: i % 2 === 0,
-        datum: '2023-01-01',
-      }));
-
-      const largeProps = {
-        ...defaultProps,
-        finances: largeFinances,
-      };
-
-      render(<FinanzenClientWrapper {...largeProps} />);
-
-      // Should render without performance issues
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
     });
   });
 });

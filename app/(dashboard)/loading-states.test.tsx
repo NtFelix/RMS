@@ -81,23 +81,19 @@ describe('list route skeletons', () => {
   });
 });
 
-// Finanzen opens on the "Finanzen" tab, whose summary cards are SummaryCards: the skeleton shows their static
-// title and description right away and only holds the number back.
+// Finanzen (neues Layout) opens on the "Transaktionen" view: the skeleton shows the rail sections and the table
+// rows, the figures themselves are not held back as cards any more.
 describe('finanzen skeleton', () => {
-  it('announces itself and shows all summary cards with their static texts', () => {
+  it('announces itself and shows the rail sections without the old summary cards', () => {
     render(<FinanzenSkeleton />);
 
     expect(screen.getByRole('status', { name: 'Finanzen werden geladen' })).toHaveAttribute('aria-busy', 'true');
-    [
-      'Ø Monatliche Einnahmen',
-      'Ø Monatliche Ausgaben',
-      'Ø Monatlicher Cashflow',
-      'Jahresprognose',
-      'Gefilterte Einnahmen',
-      'Gefilterte Ausgaben',
-      'Aktueller Saldo',
-    ].forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
-    expect(screen.getByText('Geschätzter Jahresgewinn')).toBeInTheDocument();
+    ['Ansichten', 'Ø pro Monat', 'Prognose', 'Gefiltert', 'Typ'].forEach((label) =>
+      expect(screen.getByText(label)).toBeInTheDocument()
+    );
+    ['Ø Monatliche Einnahmen', 'Jahresprognose', 'Gefilterte Einnahmen', 'Aktueller Saldo'].forEach((title) =>
+      expect(screen.queryByText(title)).not.toBeInTheDocument()
+    );
   });
 
   it('SummaryCardPlaceholder has the same card classes as SummaryCard and holds only the value back', () => {
