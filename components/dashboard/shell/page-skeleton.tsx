@@ -10,6 +10,36 @@ import { RailSection, SecondaryRail } from "./secondary-rail"
 
 type RailSectionSkeleton = { label: string; items?: number; stats?: number }
 
+/** Placeholder of PageTopBar (title, tool buttons, primary action); also shown by the shell skeleton on rail routes. */
+export function ShellTopBarSkeleton() {
+  return (
+    <div className={SHELL_BAR_CLASS} aria-hidden="true">
+      <Skeleton className="h-4 w-32" />
+      <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-0.5">
+          <Skeleton className="size-8 rounded-full" />
+          <Skeleton className="size-8 rounded-full" />
+          <Skeleton className="size-8 rounded-full" />
+        </div>
+        <Skeleton className="h-8 w-8 rounded-full sm:w-28" />
+      </div>
+    </div>
+  )
+}
+
+// One RailStat row: the same padding and line height as the real row (py-2.5 around a 20 px line). A fixed h-10
+// would include the divider line of divide-y and make each row 1 px shorter than the real one.
+function RailStatSkeleton() {
+  return (
+    <div className="flex items-center gap-2 px-3 py-2.5">
+      <div className="flex h-5 min-w-0 flex-1 items-center">
+        <Skeleton className="h-3 w-full" />
+      </div>
+      <Skeleton className="h-4 w-8" />
+    </div>
+  )
+}
+
 export function ShellPageSkeleton({
   label,
   title,
@@ -38,10 +68,7 @@ export function ShellPageSkeleton({
           <RailSection label={summary.label}>
             <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-container" aria-hidden="true">
               {Array.from({ length: summary.stats }).map((_, i) => (
-                <div key={i} className="flex h-10 items-center gap-2 px-3">
-                  <Skeleton className="h-3 flex-1" />
-                  <Skeleton className="h-4 w-8" />
-                </div>
+                <RailStatSkeleton key={i} />
               ))}
               {summary.meter && (
                 <div className="flex flex-col gap-1.5 px-3 py-2">
@@ -60,10 +87,7 @@ export function ShellPageSkeleton({
             {section.stats ? (
               <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
                 {Array.from({ length: section.stats }).map((_, i) => (
-                  <div key={i} className="flex h-10 items-center gap-2 px-3">
-                    <Skeleton className="h-3 flex-1" />
-                    <Skeleton className="h-4 w-8" />
-                  </div>
+                  <RailStatSkeleton key={i} />
                 ))}
               </div>
             ) : (
@@ -78,35 +102,28 @@ export function ShellPageSkeleton({
       </SecondaryRail>
 
       <div className="flex min-h-full flex-col" role="status" aria-busy="true" aria-label={label}>
-        <div className={SHELL_BAR_CLASS} aria-hidden="true">
-          <Skeleton className="h-4 w-32" />
-          <div className="ml-auto flex items-center gap-2">
-            <div className="flex items-center gap-0.5">
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="size-8 rounded-full" />
-            </div>
-            <Skeleton className="h-8 w-8 rounded-full sm:w-28" />
-          </div>
-        </div>
+        <ShellTopBarSkeleton />
         <div className="flex flex-col p-4 sm:p-6" aria-hidden="true">
-          <div className="flex h-10 items-center gap-4 border-b border-foreground/15 md:h-12">
-            <Skeleton className="size-4 rounded" />
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="hidden h-3.5 w-16 sm:block" />
-            <Skeleton className="hidden h-3.5 w-16 md:block" />
-            <Skeleton className="ml-auto h-3.5 w-16" />
-          </div>
-          {Array.from({ length: rows }).map((_, i) => (
-            <div key={i} className={cn("flex items-center gap-4 border-b", rowClassName)}>
+          {/* Like the real tables (overflow wrapper with -mx-4 sm:mx-0): rows reach the edge of main on phones */}
+          <div className="-mx-4 flex flex-col sm:mx-0">
+            <div className="flex h-10 items-center gap-4 border-b border-foreground/15 md:h-12">
               <Skeleton className="size-4 rounded" />
-              {avatar && <Skeleton className="size-9 rounded-full" />}
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="hidden h-4 w-24 sm:block" />
-              <Skeleton className="hidden h-4 w-20 md:block" />
-              <Skeleton className="ml-auto size-8 rounded-full" />
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="hidden h-3.5 w-16 sm:block" />
+              <Skeleton className="hidden h-3.5 w-16 md:block" />
+              <Skeleton className="ml-auto h-3.5 w-16" />
             </div>
-          ))}
+            {Array.from({ length: rows }).map((_, i) => (
+              <div key={i} className={cn("flex items-center gap-4 border-b", rowClassName)}>
+                <Skeleton className="size-4 rounded" />
+                {avatar && <Skeleton className="size-9 rounded-full" />}
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="hidden h-4 w-24 sm:block" />
+                <Skeleton className="hidden h-4 w-20 md:block" />
+                <Skeleton className="ml-auto size-8 rounded-full" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </>
