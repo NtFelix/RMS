@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
 import { SidebarUserData } from '@/lib/server/user-data'
+import { useRailLabelsStore } from '@/hooks/use-rail-labels-store'
 
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
@@ -47,13 +48,14 @@ describe('PrimaryRail', () => {
   beforeEach(() => {
     mockUsePathname.mockReturnValue('/dashboard')
     sessionStorage.clear()
+    useRailLabelsStore.setState({ showLabels: false })
   })
 
   afterEach(() => {
     jest.clearAllMocks()
   })
 
-  it('renders all navigation entries as one list with visible labels, without groups', () => {
+  it('renders all navigation entries as one list, without groups', () => {
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
@@ -65,11 +67,26 @@ describe('PrimaryRail', () => {
     ])
     expect(screen.queryAllByRole('group')).toHaveLength(0)
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
-    // Die Beschriftung steht sichtbar unter dem Icon und ist der zugängliche Name
-    // Kurze Rail-Beschriftung sichtbar und als Name, der volle Titel im Tooltip
+    // Kurze Rail-Beschriftung als zugänglicher Name (auch ohne sichtbare Beschriftung), der volle Titel im Tooltip
     const betriebskosten = screen.getByRole('link', { name: 'Abrechnung' })
     expect(betriebskosten).toHaveAttribute('href', '/betriebskosten')
     expect(betriebskosten).toHaveAttribute('title', 'Betriebskosten')
+  })
+
+  it('shows only the icons by default, the label stays for screen readers', () => {
+    render(<PrimaryRail sidebarData={sidebarData} />)
+
+    const label = screen.getByRole('link', { name: 'Abrechnung' }).querySelector('span:not([data-slot])')
+    expect(label).toHaveClass('sr-only')
+  })
+
+  it('shows the label under each icon when the user turns it on', () => {
+    useRailLabelsStore.setState({ showLabels: true })
+    render(<PrimaryRail sidebarData={sidebarData} />)
+
+    const label = screen.getByRole('link', { name: 'Abrechnung' }).querySelector('span:not([data-slot])')
+    expect(label).not.toHaveClass('sr-only')
+    expect(label).toHaveClass('text-[10px]')
   })
 
   it('keeps the ids the onboarding tour looks for', () => {

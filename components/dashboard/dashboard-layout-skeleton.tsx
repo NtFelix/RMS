@@ -11,7 +11,7 @@ import {
   DASHBOARD_RAIL_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
-  DASHBOARD_RAIL_NAV_LABEL_CLASS,
+  DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
   DASHBOARD_ROOT_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
@@ -48,7 +48,7 @@ export function DashboardLayoutSkeleton() {
                 <span className={DASHBOARD_RAIL_NAV_TILE_CLASS}>
                   <item.icon className="size-5 shrink-0" aria-hidden="true" />
                 </span>
-                <span className={`${DASHBOARD_RAIL_NAV_LABEL_CLASS} font-medium`}>{item.railLabel ?? item.title}</span>
+                <span className={`${DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS} font-medium`}>{item.railLabel ?? item.title}</span>
               </div>
             ))}
           </div>
