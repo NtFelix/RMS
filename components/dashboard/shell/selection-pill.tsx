@@ -92,7 +92,7 @@ function SelectionPillFrame({
         >
           <X className="size-4" />
         </button>
-        <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+        <span className="mx-1 h-5 w-0 shrink-0 border-l border-border" aria-hidden="true" />
         <div
           ref={scrollRef}
           onScroll={updateFade}
