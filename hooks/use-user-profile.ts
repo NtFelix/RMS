@@ -20,8 +20,11 @@ export function useUserProfile(initialData?: Partial<UserProfile>) {
   });
 
   const supabase = useMemo(() => createClient(), []);
+  // Server data given (e.g. the sidebar gets it from the layout gate): no second auth lookup from the browser
+  const hasInitialData = initialData !== undefined;
 
   useEffect(() => {
+    if (hasInitialData) return;
     const fetchUserData = async () => {
       try {
         const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -59,7 +62,7 @@ export function useUserProfile(initialData?: Partial<UserProfile>) {
     };
 
     fetchUserData();
-  }, [supabase]);
+  }, [supabase, hasInitialData]);
 
   return {
     user: state.user,

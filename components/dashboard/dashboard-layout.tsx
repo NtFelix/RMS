@@ -42,7 +42,7 @@ export function DashboardLayout({
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
   // Loaded once here, not per page: the switch in the head of the rail remounts with every page
-  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id, sidebarData.organisations)
 
   // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
   if (!mounted) {

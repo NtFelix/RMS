@@ -12,7 +12,7 @@ import {
   type SidebarNavGroupType,
 } from "@/components/dashboard/sidebar-nav-config"
 import type { OrganisationItem } from "@/components/common/user-settings"
-import type { SidebarUserData } from "@/lib/server/user-data"
+import type { SidebarOrganisations, SidebarUserData } from "@/lib/server/user-data"
 import { getMyOrganisationsAction, switchOrganisationAction } from "@/app/organisation-actions"
 import { useToast } from "@/hooks/use-toast"
 import {
@@ -73,14 +73,23 @@ function organisationsCacheKey(userId?: string) {
   return userId ? `cached_organisations:${userId}` : "cached_organisations:v1"
 }
 
-// Organisations of the user and the active one: first from the session cache, then from the server.
-export function useSidebarOrganisations(userId?: string) {
+// Organisations of the user and the active one. With `initial` (loaded by the layout gate, see DashboardGate) they are
+// used as they are, with no request from the client. Without it (the gate could not load them): first from the
+// session cache, then from the server via getMyOrganisationsAction, as before.
+export function useSidebarOrganisations(userId?: string, initial?: SidebarOrganisations | null) {
   const [state, setState] = useState<{ organisations: OrganisationItem[]; currentOrgId: string | null }>({
     organisations: [],
     currentOrgId: null,
   })
+  const hasInitial = !!initial
+  // Follows new server data directly (a new render of the gate, e.g. router.refresh), without a state round trip
+  const fromServer = useMemo(
+    () => (initial ? { organisations: initial.organisations as OrganisationItem[], currentOrgId: initial.currentOrgId } : null),
+    [initial],
+  )
 
   useEffect(() => {
+    if (hasInitial) return
     let ignore = false
     const cacheKey = organisationsCacheKey(userId)
 
@@ -108,9 +117,9 @@ export function useSidebarOrganisations(userId?: string) {
     return () => {
       ignore = true
     }
-  }, [userId])
+  }, [userId, hasInitial])
 
-  return state
+  return fromServer ?? state
 }
 
 export function useOrganisationSwitch(currentOrgId: string | null, userId?: string) {

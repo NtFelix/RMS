@@ -103,7 +103,7 @@ export function DashboardSidebar({ sidebarData }: { sidebarData: SidebarUserData
   const { isRouteActive, getActiveStateClasses } = useSidebarActiveState()
   const { setOpen } = useCommandMenu()
   const featureFlags = useSidebarFeatureFlags()
-  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id, sidebarData.organisations)
 
   return (
     <LazyMotion features={domAnimation}>
