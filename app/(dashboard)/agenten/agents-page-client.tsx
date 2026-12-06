@@ -1,10 +1,28 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Bot, ListChecks, Plus } from 'lucide-react';
 import { AgentList } from '@/components/agent-builder/AgentList';
 import { AgentBuilder } from '@/components/agent-builder/AgentBuilder';
 import { AgentItem } from '@/components/agent-builder/AgentCard';
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  PageTopBar,
+  ToolbarFilterMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+} from '@/components/dashboard/shell';
 import { useToast } from '@/hooks/use-toast';
+
+type StatusFilter = 'all' | AgentItem['status'];
+
+const STATUS_OPTIONS: { value: AgentItem['status']; label: string }[] = [
+  { value: 'aktiv', label: 'Aktiv' },
+  { value: 'pausiert', label: 'Pausiert' },
+  { value: 'entwurf', label: 'Entwurf' },
+];
 
 export function AgentsPageClient() {
   const { toast } = useToast();
@@ -12,6 +30,8 @@ export function AgentsPageClient() {
   const [editingAgentId, setEditingAgentId] = useState<string | null>(null);
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   const fetchAgents = async (signal?: AbortSignal) => {
     try {
@@ -106,31 +126,137 @@ export function AgentsPageClient() {
     }
   };
 
-  if (mode === 'builder') {
-    return (
-      <div className="p-8">
-        <AgentBuilder
-          agentId={editingAgentId}
-          onClose={() => setMode('list')}
-          onSuccess={() => {
-            setMode('list');
-            fetchAgents();
-          }}
-        />
-      </div>
+  const statusCounts = useMemo(
+    () => ({
+      aktiv: agents.filter((a) => a.status === 'aktiv').length,
+      pausiert: agents.filter((a) => a.status === 'pausiert').length,
+      entwurf: agents.filter((a) => a.status === 'entwurf').length,
+    }),
+    [agents],
+  );
+
+  const filteredAgents = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return agents.filter(
+      (agent) =>
+        (statusFilter === 'all' || agent.status === statusFilter) &&
+        (!term ||
+          agent.name.toLowerCase().includes(term) ||
+          (agent.beschreibung?.toLowerCase().includes(term) ?? false)),
     );
-  }
+  }, [agents, searchTerm, statusFilter]);
+
+  // Counts only once the list is loaded, so the rail does not show a misleading 0 first
+  const countFor = (value: StatusFilter) => {
+    if (isLoading) return undefined;
+    return value === 'all' ? agents.length : statusCounts[value];
+  };
+
+  const isBuilder = mode === 'builder';
 
   return (
-    <div className="p-8">
-      <AgentList
-        agents={agents}
-        onCreateNew={handleCreateNew}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onRun={handleRun}
-        isLoading={isLoading}
-      />
+    <div className="flex min-h-full flex-col">
+      <SecondaryRail title="KI-Agenten">
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Bot}
+            label="Agenten"
+            active
+            count={countFor('all')}
+            onClick={() => setMode('list')}
+          />
+          <RailNavItem icon={ListChecks} label="Ergebnisse" href="/agenten/results" />
+        </RailSection>
+
+        {!isBuilder && (
+          <RailSection label="Status">
+            <RailNavItem
+              data-testid="filter-all"
+              label="Alle"
+              active={statusFilter === 'all'}
+              count={countFor('all')}
+              onClick={() => setStatusFilter('all')}
+            />
+            {STATUS_OPTIONS.map(({ value, label }) => (
+              <RailNavItem
+                key={value}
+                data-testid={`filter-${value}`}
+                label={label}
+                active={statusFilter === value}
+                count={countFor(value)}
+                onClick={() => setStatusFilter(value)}
+              />
+            ))}
+          </RailSection>
+        )}
+      </SecondaryRail>
+
+      {isBuilder ? (
+        <>
+          <PageTopBar
+            breadcrumbs={[
+              { label: 'KI-Agenten' },
+              { label: 'Agenten' },
+              { label: editingAgentId ? 'Agent bearbeiten' : 'Neuer Agent' },
+            ]}
+          />
+          <div className="p-4 sm:p-6">
+            <AgentBuilder
+              agentId={editingAgentId}
+              onClose={() => setMode('list')}
+              onSuccess={() => {
+                setMode('list');
+                fetchAgents();
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          <PageTopBar
+            breadcrumbs={[{ label: 'KI-Agenten' }, { label: 'Agenten' }]}
+            tools={
+              <>
+                <ToolbarFilterMenu
+                  groups={[
+                    {
+                      id: 'status',
+                      label: 'Status',
+                      options: STATUS_OPTIONS.map((o) => ({ ...o, count: countFor(o.value) })),
+                      selected: statusFilter === 'all' ? [] : [statusFilter],
+                      onChange: (selected) =>
+                        setStatusFilter(STATUS_OPTIONS.find((o) => o.value === selected[0])?.value ?? 'all'),
+                    },
+                  ]}
+                  onReset={() => setStatusFilter('all')}
+                />
+                <ToolbarSearch
+                  data-testid="search-input"
+                  placeholder="Agenten suchen…"
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                />
+              </>
+            }
+            actions={
+              <ToolbarPrimaryButton id="create-agent-btn" icon={Plus} onClick={handleCreateNew}>
+                Neuer Agent
+              </ToolbarPrimaryButton>
+            }
+          />
+          <div className="p-4 sm:p-6">
+            <AgentList
+              agents={filteredAgents}
+              onCreateNew={handleCreateNew}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onRun={handleRun}
+              isLoading={isLoading}
+              isFiltered={searchTerm.trim() !== '' || statusFilter !== 'all'}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

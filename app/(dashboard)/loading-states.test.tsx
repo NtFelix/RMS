@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import AgentenLoading from './agenten/loading';
+import AgentErgebnisseLoading from './agenten/results/loading';
+import { AgentenSkeleton, AgentErgebnisseSkeleton } from './agenten/skeleton';
 import EinstellungenLoading from './einstellungen/loading';
 import SucheLoading from './suche/loading';
 import MieterLoading from './mieter/loading';
@@ -20,7 +22,6 @@ import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary
 describe('route loading states', () => {
   it.each([
     ['suche', SucheLoading],
-    ['agenten', AgentenLoading],
   ])('%s announces itself as a busy status', (_name, Loading) => {
     render(<Loading />);
 
@@ -107,5 +108,23 @@ describe('finanzen skeleton', () => {
     expect(placeholder.firstElementChild?.className).toBe(real.firstElementChild?.className);
     expect(placeholder.querySelector('.text-2xl .animate-pulse')).toBeInTheDocument();
     expect(placeholder.textContent).toBe('SaldoText');
+  });
+});
+
+// KI-Agenten (neues Layout): loading.tsx der Routen ist das Skeleton mit eigener Rail, ohne die alte Überschrift
+describe('agenten skeletons', () => {
+  it('loading.tsx of both routes is the skeleton of the page', () => {
+    expect(AgentenLoading).toBe(AgentenSkeleton);
+    expect(AgentErgebnisseLoading).toBe(AgentErgebnisseSkeleton);
+  });
+
+  it.each([
+    ['Agenten', AgentenSkeleton, 'Agenten werden geladen'],
+    ['Ergebnisse', AgentErgebnisseSkeleton, 'Ergebnisse werden geladen'],
+  ])('%s announces itself as a busy status', (_name, Skeleton, label) => {
+    render(<Skeleton />);
+
+    expect(screen.getByRole('status', { name: label })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('KI-Agenten Overview')).not.toBeInTheDocument();
   });
 });

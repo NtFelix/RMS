@@ -46,7 +46,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
               {agent.icon || '🤖'}
             </span>
             <div>
-              <CardTitle className="text-base font-semibold truncate max-w-[180px]">{agent.name}</CardTitle>
+              <CardTitle className="text-base font-semibold truncate max-w-[180px]" title={agent.name}>{agent.name}</CardTitle>
               <div className="mt-1">{getStatusBadge(agent.status)}</div>
             </div>
           </div>
@@ -83,6 +83,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
             size="icon"
             variant="ghost"
             onClick={() => onEdit(agent)}
+            aria-label={`Agent ${agent.name} bearbeiten`}
             className="w-8 h-8 text-muted-foreground hover:text-foreground"
           >
             <Edit3 className="w-4 h-4" />
@@ -92,6 +93,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
             size="icon"
             variant="ghost"
             onClick={() => onDelete(agent.id)}
+            aria-label={`Agent ${agent.name} löschen`}
             className="w-8 h-8 text-destructive/80 hover:text-destructive"
           >
             <Trash2 className="w-4 h-4" />
