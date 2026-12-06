@@ -20,4 +20,22 @@ describe('TableRow', () => {
       expect(row).not.toHaveClass(cls);
     }
   });
+
+  it('keeps the former touch-feedback side effects (no text selection / tap highlight / callout)', () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow data-testid="row">
+            <TableCell>x</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    );
+
+    expect(screen.getByTestId('row')).toHaveClass(
+      'select-none',
+      '[-webkit-tap-highlight-color:transparent]',
+      '[-webkit-touch-callout:none]'
+    );
+  });
 });
