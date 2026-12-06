@@ -8,7 +8,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { Edit, Eye, Home, Trash2 } from "lucide-react"
+import { Edit, Trash2 } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,12 +21,13 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { deleteHouseAction } from "@/app/(dashboard)/haeuser/actions"; // Added import
-import { useModalStore } from "@/hooks/use-modal-store"
+import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen"
 
 export interface House {
   id: string
   name: string
   strasse?: string
+  plz?: number | string | null
   ort: string
   size?: string
   rent?: string
@@ -53,13 +54,6 @@ export function HouseContextMenu({
 }: HouseContextMenuProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
-  const { openHausOverviewModal } = useModalStore()
-
-  const handleOverview = () => {
-    setTimeout(() => {
-      openHausOverviewModal(house.id);
-    }, 0);
-  };
 
   const handleDelete = async () => {
     try {
@@ -95,15 +89,15 @@ export function HouseContextMenu({
     }
   };
 
+  // Zuerst die Auswirkung laden, dann EIN Dialog: ohne gebuchte Kaution die übliche Frage, sonst die Übersicht (ersetzt die Frage).
+  const handleDeleteStart = () =>
+    void starteLoeschenMitKautionen("Haeuser", [house.id], { einfach: () => setDeleteDialogOpen(true), loeschen: handleDelete });
+
   return (
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent className="w-64">
-          <ContextMenuItem onClick={handleOverview} className="flex items-center gap-2 cursor-pointer">
-            <Eye className="h-4 w-4" />
-            <span>Übersicht</span>
-          </ContextMenuItem>
           <ContextMenuItem 
             onClick={() => {
               setTimeout(() => {
@@ -118,7 +112,7 @@ export function HouseContextMenu({
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem 
-            onClick={() => setDeleteDialogOpen(true)}
+            onClick={handleDeleteStart}
             disabled={!canDelete}
             className="flex items-center gap-2 cursor-pointer text-red-600 focus:text-red-600"
           >
@@ -138,7 +132,7 @@ export function HouseContextMenu({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => handleDelete()} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
               {isDeleting ? "Löschen..." : "Löschen"}
             </AlertDialogAction>
           </AlertDialogFooter>

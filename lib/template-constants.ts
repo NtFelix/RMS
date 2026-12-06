@@ -98,7 +98,7 @@ export interface MentionVariable {
   id: string;
   label: string;
   description: string;
-  category?: 'mieter' | 'wohnung' | 'haus' | 'datum' | 'vermieter';
+  category?: 'mieter' | 'wohnung' | 'haus' | 'datum' | 'vermieter' | 'eigentuemer';
   keywords?: string[]; // Additional search terms for better discoverability
   icon?: string; // Optional icon for visual distinction
 }
@@ -144,6 +144,22 @@ export const MENTION_VARIABLES: MentionVariable[] = [
     category: 'mieter',
     keywords: ['telefon', 'phone', 'nummer', 'kontakt', 'handy', 'mobil'],
     icon: 'Phone'
+  },
+  {
+    id: 'mieter.anrede',
+    label: 'Mieter.Anrede',
+    description: 'Frau oder Herr',
+    category: 'mieter',
+    keywords: ['anrede', 'frau', 'herr', 'titel', 'anredeform', 'salutation', 'mr', 'mrs'],
+    icon: 'User'
+  },
+  {
+    id: 'mieter.anrede_voll',
+    label: 'Mieter.AnredeVoll',
+    description: 'Komplette Briefanrede, z. B. „Sehr geehrte Frau Muster“ oder „Guten Tag Max Muster“',
+    category: 'mieter',
+    keywords: ['anrede', 'anrede voll', 'briefanrede', 'anrede komplett', 'begrüßung', 'sehr geehrte', 'guten tag', 'brief', 'anfang'],
+    icon: 'User'
   },
 
   // Wohnung (Apartment) variables

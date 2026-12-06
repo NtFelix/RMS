@@ -1,22 +1,15 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { LogOut, Settings, FileText, Check, Trash2 } from "lucide-react"
+import { useState } from "react"
+import { LogOut, Settings, FileText, Trash2, MessageCircle } from "lucide-react"
 import { createClient } from "@/utils/supabase/client"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { m } from "framer-motion"
 import { trackLogout } from "@/lib/posthog-auth-events"
-import { getMyOrganisationsAction, switchOrganisationAction } from "@/app/organisation-actions"
-import { useToast } from "@/hooks/use-toast"
-
-const layoutTransition = {
-  type: "spring",
-  stiffness: 400,
-  damping: 38,
-  mass: 0.8
-} as const;
+import { POSTHOG_FEATURE_FLAGS } from "@/lib/constants"
+import { useSupportStore } from "@/hooks/use-support-store"
 
 const triggerVariants = {
   expanded: {
@@ -27,12 +20,7 @@ const triggerVariants = {
     paddingRight: "12px",
     paddingTop: "10px",
     paddingBottom: "10px",
-    transition: {
-      type: "spring",
-      stiffness: 400,
-      damping: 38,
-      mass: 0.8
-    }
+    transition: { duration: 0 }
   },
   collapsed: {
     width: "40px",
@@ -42,12 +30,7 @@ const triggerVariants = {
     paddingRight: "0px",
     paddingTop: "0px",
     paddingBottom: "0px",
-    transition: {
-      type: "spring",
-      stiffness: 400,
-      damping: 38,
-      mass: 0.8
-    }
+    transition: { duration: 0 }
   }
 } as const;
 
@@ -66,90 +49,34 @@ import {
   CustomDropdownSeparator,
 } from "@/components/ui/custom-dropdown"
 
+export interface OrganisationItem {
+  organisation_id: string;
+  owner_id: string;
+  rolle: 'owner' | 'admin' | 'mitarbeiter';
+  name: string;
+}
+
+const DEFAULT_ORGANISATIONS: OrganisationItem[] = [];
+
 export function UserSettings({ 
   collapsed,
-  initialData 
+  initialData,
+  organisations = DEFAULT_ORGANISATIONS,
+  currentOrgId = null
 }: { 
   collapsed?: boolean;
   initialData: SidebarUserData;
+  organisations?: OrganisationItem[];
+  currentOrgId?: string | null;
 }) {
-  const { toast } = useToast()
   const router = useRouter()
   const [isLoadingLogout, setIsLoadingLogout] = useState(false)
   const supabase = createClient()
   const { openTemplatesModal, openTrashBinModal } = useModalStore()
   const templateModalEnabled = useFeatureFlagEnabled('template-modal-enabled')
-
-  interface OrganisationItem {
-    organisation_id: string;
-    owner_id: string;
-    rolle: 'owner' | 'admin' | 'mitarbeiter';
-    name: string;
-  }
-
-  const [organisations, setOrganisations] = useState<OrganisationItem[]>([])
-  const [currentOrgId, setCurrentOrgId] = useState<string | null>(null)
-  const [isSwitchingOrg, setIsSwitchingOrg] = useState(false)
-
-  useEffect(() => {
-    const loadOrganisations = async () => {
-      try {
-        const res = await getMyOrganisationsAction()
-        if (res.success && res.data) {
-          setOrganisations(res.data)
-          setCurrentOrgId(res.currentOrgId ?? null)
-          sessionStorage.setItem("cached_organisations:v1", JSON.stringify({
-            orgs: res.data,
-            currentOrgId: res.currentOrgId
-          }))
-        }
-      } catch (e) {
-        console.error("Failed to load organisations:", e)
-      }
-    }
-
-    const cached = sessionStorage.getItem("cached_organisations:v1")
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached)
-        setOrganisations(parsed.orgs)
-        if (parsed.currentOrgId !== undefined) {
-          setCurrentOrgId(parsed.currentOrgId ?? null)
-        }
-      } catch {
-        sessionStorage.removeItem("cached_organisations:v1")
-      }
-    }
-
-    loadOrganisations()
-  }, [])
-
-  const handleSwitchOrg = async (orgId: string | null) => {
-    if (orgId === currentOrgId) return;
-    setIsSwitchingOrg(true);
-    try {
-      const res = await switchOrganisationAction(orgId);
-      if (res.success) {
-        window.location.reload();
-      } else {
-        console.error("Failed to switch organisation:", res.error?.message);
-        toast({
-          variant: "destructive",
-          title: "Fehler beim Wechseln",
-          description: res.error?.message || "Die Organisation konnte nicht gewechselt werden.",
-        });
-      }
-    } catch (e) {
-      console.error("Exception switching organisation:", e);
-      toast({
-        variant: "destructive",
-        title: "Fehler",
-        description: "Ein unerwarteter Fehler ist aufgetreten.",
-      });
-    } finally {
-      setIsSwitchingOrg(false);
-    }
-  };
+  const supportButtonEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SUPPORT_BUTTON)
+  const openSupport = useSupportStore((state) => state.openSupport)
+  const supportUnreadCount = useSupportStore((state) => state.unreadCount)
 
 
   // Use custom hooks for data fetching
@@ -160,8 +87,12 @@ export function UserSettings({
     isLoading: isLoadingUser
   } = useUserProfile(initialData)
 
-  const activeOrg = organisations.find(o => o.organisation_id === currentOrgId);
-  const isOrgAdminOrOwner = currentOrgId === null || (activeOrg && (activeOrg.rolle === 'owner' || activeOrg.rolle === 'admin'));
+  const activeOrg = currentOrgId ? organisations.find(o => o.organisation_id === currentOrgId) : null;
+  const isOrgAdminOrOwner = currentOrgId === null 
+    ? true 
+    : activeOrg 
+    ? (activeOrg.rolle === 'owner' || activeOrg.rolle === 'admin') 
+    : (organisations.length > 0 ? false : initialData.hasOrganisationPermission);
 
   const {
     count: apartmentCount,
@@ -221,15 +152,14 @@ export function UserSettings({
           <m.div
             variants={triggerVariants}
             animate={collapsed ? "collapsed" : "expanded"}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="flex items-center cursor-pointer transition-all duration-200 select-none outline-none border border-zinc-200/20 dark:border-zinc-800/30 hover:border-zinc-200/50 dark:hover:border-zinc-800/50 hover:shadow-md bg-zinc-100/50 dark:bg-zinc-900/50 hover:bg-white dark:hover:bg-zinc-900/90 rounded-2xl"
+            className={cn(
+              "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg rounded-xl",
+              collapsed ? "justify-center p-0" : "pl-1 pr-2 p-1 w-full justify-start"
+            )}
             aria-label="User menu"
           >
             <m.div 
-              layout
-              transition={layoutTransition}
               className="relative shrink-0"
             >
               <Avatar className="size-10 border border-zinc-200/40 dark:border-zinc-800/40 shadow-xs">
@@ -237,63 +167,42 @@ export function UserSettings({
                   {isLoadingUser ? "" : userInitials}
                 </AvatarFallback>
               </Avatar>
-            </m.div>
-            <m.div
-              initial={false}
-              variants={{
-                expanded: {
-                  opacity: 1,
-                  width: "auto",
-                  marginLeft: "12px",
-                  display: "flex",
-                  transition: {
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 38,
-                    mass: 0.8
-                  }
-                },
-                collapsed: {
-                  opacity: 0,
-                  width: 0,
-                  marginLeft: "0px",
-                  transition: {
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 38,
-                    mass: 0.8
-                  },
-                  transitionEnd: { display: "none" }
-                }
-              }}
-              animate={collapsed ? "collapsed" : "expanded"}
-              className="flex flex-col flex-1 text-left min-w-0 overflow-hidden shrink-0"
-            >
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                {isLoadingUser ? "Lade..." : userName}
-              </span>
-              {!isLoadingUser && !isLoadingApartmentData && apartmentLimit !== null && apartmentLimit !== Infinity && (
-                <div className="flex flex-col gap-1 mt-1 w-full">
-                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                    <span className="truncate">{apartmentCount} / {apartmentLimit} Wohnungen</span>
-                  </div>
-                  <Progress
-                    value={progressPercentage}
-                    className="h-1.5 bg-gray-200 dark:bg-gray-700 [&>div]:bg-accent"
-                  />
-                </div>
+              {supportButtonEnabled && supportUnreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-white dark:ring-[#181818]" />
               )}
-              {!isLoadingUser && !isLoadingApartmentData && (apartmentLimit === null || apartmentLimit === Infinity) && (
-                <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  Unbegrenzte Wohnungen
+            </m.div>
+            {!collapsed && (
+              <m.div
+                initial={false}
+                animate="expanded"
+                className="flex flex-col flex-1 text-left min-w-0 overflow-hidden shrink-0 ml-3"
+              >
+                <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                  {isLoadingUser ? "Lade..." : userName}
                 </span>
-              )}
-              {(isLoadingUser || isLoadingApartmentData) && (
-                <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full mt-1.5 w-full">
-                  <div className="h-full bg-gray-300 dark:bg-gray-600 rounded-full animate-pulse w-1/2"></div>
-                </div>
-              )}
-            </m.div>
+                {!isLoadingUser && !isLoadingApartmentData && apartmentLimit !== null && apartmentLimit !== Infinity && (
+                  <div className="flex flex-col gap-1 mt-1 w-full">
+                    <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                      <span className="truncate">{apartmentCount} / {apartmentLimit} Wohnungen</span>
+                    </div>
+                    <Progress
+                      value={progressPercentage}
+                      className="h-1.5 bg-gray-200 dark:bg-gray-700 [&>div]:bg-accent"
+                    />
+                  </div>
+                )}
+                {!isLoadingUser && !isLoadingApartmentData && (apartmentLimit === null || apartmentLimit === Infinity) && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    Unbegrenzte Wohnungen
+                  </span>
+                )}
+                {(isLoadingUser || isLoadingApartmentData) && (
+                  <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full mt-1.5 w-full">
+                    <div className="h-full bg-gray-300 dark:bg-gray-600 rounded-full animate-pulse w-1/2"></div>
+                  </div>
+                )}
+              </m.div>
+            )}
           </m.div>
         }
       >
@@ -318,52 +227,18 @@ export function UserSettings({
             <span>Papierkorb</span>
           </CustomDropdownItem>
         )}
-        <CustomDropdownSeparator />
-        <CustomDropdownLabel className="text-xs text-gray-500 font-semibold uppercase tracking-wider px-3 py-1">
-          Organisationen:
-        </CustomDropdownLabel>
-        <CustomDropdownItem
-          onClick={() => handleSwitchOrg(null)}
-          disabled={isSwitchingOrg}
-          className="flex items-center cursor-pointer"
-        >
-          {currentOrgId === null ? (
-            <Check className="mr-2 size-4 text-emerald-500 shrink-0" />
-          ) : (
-            <div className="mr-2 size-4 shrink-0" />
-          )}
-          <span className={cn(currentOrgId === null && "font-medium text-emerald-600 dark:text-emerald-400")}>
-            Privat
-          </span>
-        </CustomDropdownItem>
-        {organisations.map((org) => {
-          const isActive = currentOrgId === org.organisation_id;
-          const roleLabel =
-            org.rolle === 'owner' ? 'Owner' :
-            org.rolle === 'admin' ? 'Admin' :
-            'Mitarbeiter';
-
-          return (
-            <CustomDropdownItem
-              key={org.organisation_id}
-              onClick={() => handleSwitchOrg(org.organisation_id)}
-              disabled={isSwitchingOrg}
-              className="flex items-center cursor-pointer"
-            >
-              {isActive ? (
-                <Check className="mr-2 size-4 text-emerald-500 shrink-0" />
-              ) : (
-                <div className="mr-2 size-4 shrink-0" />
-              )}
-              <span className={cn(
-                "truncate",
-                isActive && "font-medium text-emerald-600 dark:text-emerald-400"
-              )}>
-                {org.name} <span className="text-xs text-gray-400 font-normal">({roleLabel})</span>
+        {supportButtonEnabled && (
+          // Defer so the dropdown finishes dismissing before the support sheet mounts (avoids conflicting DismissableLayers).
+          <CustomDropdownItem onClick={() => setTimeout(openSupport, 0)}>
+            <MessageCircle className="mr-2 size-4" />
+            <span>Support</span>
+            {supportUnreadCount > 0 && (
+              <span className="ml-auto text-[10px] font-semibold bg-accent text-accent-foreground px-1.5 py-0.5 rounded-full">
+                {supportUnreadCount > 99 ? '99+' : supportUnreadCount} neu
               </span>
-            </CustomDropdownItem>
-          )
-        })}
+            )}
+          </CustomDropdownItem>
+        )}
         <CustomDropdownSeparator />
         <CustomDropdownItem
           onClick={handleLogout}

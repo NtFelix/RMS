@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useMemo, useReducer } from "react";
+import { useTabParams } from "@/hooks/use-tab-params";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ResponsiveButtonWithTooltip } from "@/components/ui/responsive-button";
 import { ResponsiveFilterButton } from "@/components/ui/responsive-filter-button";
@@ -9,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { STAT_CARD_ROW_CLASS } from "@/components/skeletons/stat-cards-skeleton";
 import { StatCard } from "@/components/common/stat-card";
 import { HouseTable, House } from "@/components/tables/house-table";
+import { formatPlzOrt } from "@/lib/address";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
@@ -19,6 +22,8 @@ import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { HousesDonutChart } from "@/components/dashboard/dashboard-charts";
 import { cn } from "@/lib/utils";
 import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
+import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
+import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
 
 const safeParseFloat = (val: unknown): number => {
   if (typeof val === "number") return val;
@@ -177,7 +182,7 @@ function SummaryStats({ summary }: { summary: {
   freeApartments: number;
 } }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4 animate-in fade-in duration-300">
+    <div className={`${STAT_CARD_ROW_CLASS} animate-in fade-in duration-300`}>
       <StatCard
         title="Häuser gesamt"
         value={summary.totalHouses}
@@ -441,10 +446,10 @@ function PropertyDistributionCard({ enrichedHaeuser, summary }: { enrichedHaeuse
                     <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 block group-hover:text-accent transition-colors duration-200">
                       {h.name}
                     </span>
-                    {h.ort && (
+                    {formatPlzOrt(h.plz, h.ort) && (
                       <span className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                         <MapPin className="size-3 shrink-0 text-muted-foreground/70" />
-                        {h.ort}
+                        {formatPlzOrt(h.plz, h.ort)}
                       </span>
                     )}
                   </div>
@@ -661,9 +666,11 @@ function EfficiencyCard({ efficiencyMetrics }: { efficiencyMetrics: {
   );
 }
 
+const VALID_HAEUSER_TABS = ["houses", "overview"] as const;
+
 export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, canEdit = true, canDelete = true }: HaeuserClientViewProps) {
   const router = useRouter();
-  const [currentTab, setCurrentTab] = useState<Tab>("houses");
+  const [currentTab, setCurrentTab] = useTabParams<Tab>("houses", VALID_HAEUSER_TABS);
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [{ selectedHouses, showBulkDeleteConfirm, isBulkDeleting }, dispatchBulk] = useReducer(bulkReducer, {
@@ -691,12 +698,12 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
   const handleEdit = useCallback(
     (house: House) => {
       try {
-        openHouseModal(house, refreshTable);
+        openHouseModal(house, refreshTable, canDelete);
       } catch (error) {
         console.error('Error opening house modal:', error);
       }
     },
-    [openHouseModal, refreshTable]
+    [openHouseModal, refreshTable, canDelete]
   );
 
   const summary = useMemo(() => {
@@ -784,7 +791,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
           size: sizeNum,
           rentPerSqm,
           percentageOfTarget: Math.min(Math.round((rentPerSqm / TARGET_SQM_RENT) * 100), 100),
-          ort: h.ort,
+          ort: formatPlzOrt(h.plz, h.ort),
           totalApartments: h.totalApartments || 0,
           freeApartments: h.freeApartments || 0
         });
@@ -831,7 +838,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     const csvRows = selectedHousesData.map(h => {
       const row = [
         h.name,
-        h.ort || '',
+        formatPlzOrt(h.plz, h.ort),
         h.size || '',
         h.rent || '',
         h.pricePerSqm || '',
@@ -880,11 +887,12 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
         throw new Error(errorData.error || 'Fehler beim Löschen der Häuser.');
       }
 
-      const { successCount } = await response.json();
+      // Teilerfolg (z. B. ein Mieter mit hinterlegter Kaution im Haus): die Route nennt die Gründe der abgelehnten Löschungen.
+      const { successCount, reasons = [] } = await response.json();
 
       toast({
         title: "Erfolg",
-        description: `${successCount} Häuser erfolgreich gelöscht.`,
+        description: `${successCount} Häuser erfolgreich gelöscht${formatBulkDeleteSuffix(selectedIds.length - successCount, reasons)}`,
         variant: "success",
       });
 
@@ -902,6 +910,15 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     }
   }, [selectedHouses, router, refreshTable]);
 
+  // Zuerst die Auswirkung laden, dann EIN Dialog: ohne gebuchte Kaution die übliche Frage, sonst die Übersicht (ersetzt die Frage).
+  // Abbruch der Übersicht löscht nichts und lässt die Auswahl erhalten.
+  const handleBulkDeleteClick = useCallback(() => {
+    void starteLoeschenMitKautionen("Haeuser", Array.from(selectedHouses), {
+      einfach: () => dispatchBulk({ type: "TOGGLE_BULK_DELETE_CONFIRM", payload: true }),
+      loeschen: handleBulkDelete,
+    });
+  }, [selectedHouses, handleBulkDelete]);
+
   return (
     <div className="flex flex-col gap-6 sm:gap-8 p-4 sm:p-8">
       <TabToggle currentTab={currentTab} onTabChange={setCurrentTab} />
@@ -918,7 +935,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
           onSelectionChange={(selected) => dispatchBulk({ type: "SET_SELECTED", payload: selected })}
           onClearSelection={() => dispatchBulk({ type: "SET_SELECTED", payload: new Set() })}
           onBulkExport={handleBulkExport}
-          onBulkDeleteClick={() => dispatchBulk({ type: "TOGGLE_BULK_DELETE_CONFIRM", payload: true })}
+          onBulkDeleteClick={handleBulkDeleteClick}
           flags={{ isBulkDeleting, canCreate, canEdit, canDelete }}
           onAdd={handleAdd}
           onEdit={handleEdit}
@@ -944,7 +961,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isBulkDeleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} disabled={isBulkDeleting} className="bg-red-600 hover:bg-red-700">
+            <AlertDialogAction onClick={() => handleBulkDelete()} disabled={isBulkDeleting} className="bg-red-600 hover:bg-red-700">
               {isBulkDeleting ? "Lösche..." : `${selectedHouses.size} Häuser löschen`}
             </AlertDialogAction>
           </AlertDialogFooter>

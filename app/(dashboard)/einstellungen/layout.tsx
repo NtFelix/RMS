@@ -1,13 +1,15 @@
-import type { Metadata } from "next"
-import { SettingsLayoutClient } from "./settings-layout-client"
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { SettingsLayoutSkeleton } from "@/components/settings/settings-layout-skeleton";
+import { privateNoindexMetadata } from "@/lib/seo";
+import { SettingsLayoutGate } from "./settings-layout-gate";
 
-export const metadata: Metadata = {
-  robots: {
-    index: false,
-    follow: false,
-  },
-}
+export const metadata: Metadata = privateNoindexMetadata;
 
 export default function EinstellungenLayout({ children }: { children: React.ReactNode }) {
-  return <SettingsLayoutClient>{children}</SettingsLayoutClient>
+  return (
+    <Suspense fallback={<SettingsLayoutSkeleton />}>
+      <SettingsLayoutGate>{children}</SettingsLayoutGate>
+    </Suspense>
+  );
 }

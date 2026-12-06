@@ -3,22 +3,25 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import { useTabParams } from "@/hooks/use-tab-params";
 import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveButtonWithTooltip } from "@/components/ui/responsive-button";
 import { ButtonWithTooltip } from "@/components/ui/button-with-tooltip";
 import { ResponsiveFilterButton } from "@/components/ui/responsive-filter-button";
 import { useModalStore } from "@/hooks/use-modal-store";
+import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen";
 import { PlusCircle, Users, BadgeCheck, Euro, Search, Building2, BarChart3 } from "lucide-react";
 import { StatCard } from "@/components/common/stat-card";
 import { TenantTable } from "@/components/tables/tenant-table";
 import { TenantBulkActionBar } from "@/components/tenants/tenant-bulk-action-bar";
 import { SearchInput } from "@/components/ui/search-input";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
-import { deleteTenantAction, deleteAllApplicantsAction } from "@/app/mieter-actions";
+import { bewerberLadenAction, bewerberAlleLoeschenAction, type BewerberListenEintrag } from "@/app/bewerber-actions";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
+import { STAT_CARD_ROW_CLASS } from "@/components/skeletons/stat-cards-skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -86,6 +89,11 @@ interface MieterClientViewProps {
   canCreate?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
+  /**
+   * Modulrecht `kautionen: ansehen` (GH-6). Ohne dieses Recht gibt es keine Kautionskarte und keine Menüeinträge
+   * "Kaution". Nur UX: Der Kautionsdialog bekommt seine Rechte vom Server, die Datenbank prüft erneut.
+   */
+  canViewKautionen?: boolean;
 }
 
 // Internal AddTenantButton (could be kept from previous step if preferred)
@@ -93,6 +101,11 @@ interface MieterClientViewProps {
 
 // This is the new main client component, previously MieterPageClientComponent in page.tsx
 import { useFeatureFlagEnabled } from "posthog-js/react";
+import { useKautionFlagGeladen, useKautionenSichtbar } from "@/hooks/use-kaution-flag";
+import { KautionKarteSkeleton } from "@/components/kaution/kaution-karte-skeleton";
+
+const VALID_MIETER_TABS_DEFAULT = ["mieter", "overview"] as const;
+const VALID_MIETER_TABS_WITH_BEWERBER = ["mieter", "overview", "bewerber"] as const;
 
 export default function MieterClientView({
   initialTenants,
@@ -101,26 +114,54 @@ export default function MieterClientView({
   canCreate = true,
   canEdit = true,
   canDelete = true,
+  canViewKautionen: kautionsrecht = false,
 }: MieterClientViewProps) {
   const router = useRouter()
+  // Kaution (GH-6): Modulrecht UND Feature Flag `advanced-kautionsmanagment` (siehe lib/kautionen-flag.ts).
+  const canViewKautionen = useKautionenSichtbar(kautionsrecht);
+  // Solange das Flag lädt, hält ein Skeleton den Platz der Kautionskarte frei (kein Layout-Sprung).
+  const kautionFlagGeladen = useKautionFlagGeladen();
+  const kautionKarteLaedt = kautionsrecht && !kautionFlagGeladen && !canViewKautionen;
+  const rawFlag = useFeatureFlagEnabled('applicants-tab');
+  const showApplicantsTab = !!rawFlag;
+  const validTabs = showApplicantsTab ? VALID_MIETER_TABS_WITH_BEWERBER : VALID_MIETER_TABS_DEFAULT;
   const [filter, setFilter] = useState<"current" | "previous" | "all">("current");
-  const [currentTab, setCurrentTab] = useState<"mieter" | "bewerber" | "overview">("mieter");
+  const [currentTab, setCurrentTab] = useTabParams<"mieter" | "bewerber" | "overview">("mieter", validTabs);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedTenants, setSelectedTenants] = useState<Set<string>>(new Set());
-  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
-  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
-  const { openTenantModal, openKautionModal } = useModalStore();
+  const { openTenantModal } = useModalStore();
+  // Mehrere Kautionen eines Mieters: zuerst die Auswahl (hooks/use-kaution-oeffnen.ts).
+  const oeffneKaution = useKautionOeffnen();
   const [depositSearch, setDepositSearch] = useState<string>("");
   const [depositFilter, setDepositFilter] = useState<"all" | "Erhalten" | "Zurückgezahlt" | "Ausstehend">("all");
   const [applicantSearch, setApplicantSearch] = useState<string>("");
   const [applicantFilter, setApplicantFilter] = useState<"all" | "A-Fit" | "B-Fit" | "C-Fit">("all");
-  const rawFlag = useFeatureFlagEnabled('applicants-tab');
-  const showApplicantsTab = !!rawFlag;
   const applicantsMailImportFlag = useFeatureFlagEnabled('applicants-mail-import');
   const [nebenkostenTimeframe, setNebenkostenTimeframe] = useState<"1" | "2" | "5">("1");
+  // Bewerber liegen in der Tabelle "Bewerber" und kommen über bewerberLadenAction, nicht in initialTenants (Mieter).
+  const [bewerber, setBewerber] = useState<BewerberListenEintrag[]>([]);
+
+  const ladeBewerber = useCallback(async () => {
+    const result = await bewerberLadenAction();
+    if (result.success) {
+      setBewerber(result.data);
+    } else {
+      toast({
+        title: "Fehler",
+        description: result.error || "Die Bewerber konnten nicht geladen werden.",
+        variant: "destructive",
+      });
+    }
+  }, []);
+
+  // Neu laden, wenn die Seite neue Daten bekommt (router.refresh) oder der Bewerber-Tab verfügbar wird.
+  useEffect(() => {
+    if (!showApplicantsTab) return;
+    void ladeBewerber();
+  }, [showApplicantsTab, initialTenants, ladeBewerber]);
 
   // Fallback to "mieter" if applicants tab is disabled and user is on "bewerber"
   useEffect(() => {
@@ -135,7 +176,8 @@ export default function MieterClientView({
       return {
         total: 0,
         activeCount: 0,
-        applicantCount: 0,
+        // Bewerber kommen aus eigener Quelle und zählen auch ohne Mieter.
+        applicantCount: bewerber.length,
         pastCount: 0,
         totalDeposit: 0,
         depositReceived: 0,
@@ -144,9 +186,10 @@ export default function MieterClientView({
       }
     }
 
-    let activeCount = 0
-    let applicantCount = 0
-    let pastCount = 0
+    // initialTenants enthält nur Mieter; Bewerber kommen aus bewerber.
+    const activeCount = initialTenants.length
+    const applicantCount = bewerber.length
+    const pastCount = 0
 
     let totalDeposit = 0
     let depositReceived = 0
@@ -154,15 +197,6 @@ export default function MieterClientView({
     const depositStatusCount: Record<string, number> = {}
 
     initialTenants.forEach(t => {
-      const status = t.status || 'mieter'
-      if (status === 'mieter') {
-        activeCount++
-      } else if (status === 'bewerber') {
-        applicantCount++
-      } else {
-        pastCount++
-      }
-
       if (t.kaution) {
         const amount = typeof t.kaution.amount === 'string'
           ? parseFloat(t.kaution.amount)
@@ -194,14 +228,14 @@ export default function MieterClientView({
       depositOutstanding,
       depositStatusCount,
     }
-  }, [initialTenants])
+  }, [initialTenants, bewerber])
 
   // Compute occupancy rate
   const occupancyRate = useMemo(() => {
     if (!initialWohnungen || initialWohnungen.length === 0) return 0;
     const today = new Date();
     const activeTenantWohnungIds = initialTenants.reduce((acc, t) => {
-      if ((t.status || 'mieter') === 'mieter' && (!t.auszug || new Date(t.auszug) > today) && t.wohnung_id) {
+      if ((!t.auszug || new Date(t.auszug) > today) && t.wohnung_id) {
         acc.add(t.wohnung_id);
       }
       return acc;
@@ -223,7 +257,6 @@ export default function MieterClientView({
     const today = new Date();
 
     initialTenants.forEach(t => {
-      if ((t.status || 'mieter') !== 'mieter') return;
       if (!t.einzug) return;
 
       const startDate = new Date(t.einzug);
@@ -266,8 +299,6 @@ export default function MieterClientView({
     }> = [];
 
     initialTenants.forEach(t => {
-      if ((t.status || 'mieter') !== 'mieter') return;
-      
       const wohnungName = t.wohnung_id ? wohnungsMap[t.wohnung_id] : undefined;
 
       if (t.einzug) {
@@ -316,18 +347,16 @@ export default function MieterClientView({
     let low = 0;  // < 60
     let totalWithScore = 0;
 
-    initialTenants.forEach(t => {
-      if (t.status === 'bewerber') {
-        const score = t.bewerbung_score ?? 0;
-        if (score >= 80) high++;
-        else if (score >= 60) good++;
-        else low++;
-        totalWithScore++;
-      }
+    bewerber.forEach(t => {
+      const score = t.bewerbung_score ?? 0;
+      if (score >= 80) high++;
+      else if (score >= 60) good++;
+      else low++;
+      totalWithScore++;
     });
 
     return { high, good, low, totalWithScore };
-  }, [initialTenants]);
+  }, [bewerber]);
 
   // Compute tenant fluctuation data (monthly einzüge vs auszüge) - last 12 months
   const tenantFluctuationData = useMemo(() => {
@@ -432,8 +461,6 @@ export default function MieterClientView({
       const distribution: Array<{ tenantName: string; amount: number }> = [];
 
       initialTenants.forEach(t => {
-        if (t.status === 'bewerber') return;
-
         // Parse move-in date
         let einzugKey = "";
         if (t.einzug) {
@@ -534,28 +561,29 @@ export default function MieterClientView({
   }, [initialTenants]);
 
   // Filter tenants based on tab
+  // Mieter-Liste: jede Zeile in initialTenants ist ein Mieter. Bewerber-Liste: bewerber (Tabelle "Bewerber").
   const filteredTenantsByTab = useMemo(() => {
-    return initialTenants.filter(t => {
-      // Default to "mieter" if status is missing (migration fallback)
-      const status = t.status || 'mieter';
-      // If current tab is overview, we don't strictly filter list records since overview shows stats,
-      // but let's fall back to mieter to prevent errors in list bindings
-      const activeFilterTab = currentTab === 'overview' ? 'mieter' : currentTab;
-      return status === activeFilterTab;
-    });
-  }, [initialTenants, currentTab]);
+    return currentTab === 'bewerber' ? bewerber : initialTenants;
+  }, [initialTenants, bewerber, currentTab]);
 
   // Calculate stats based on the CURRENT TAB
   const summary = useMemo(() => {
     const tenantsInTab = filteredTenantsByTab;
     const total = tenantsInTab.length;
-    const today = new Date();
+
+    // Get today's date in YYYY-MM-DD format in local time
+    const now = new Date()
+    const todayStr = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ].join('-')
 
     // For "mieter" tab, we distinguish active vs former
     // For "bewerber" tab, activeCount/formerCount doesn't make as much sense with current definitions,
     // so we might just show Total and maybe "With Email" or similar.
     // But to keep it simple, we reuse the logic:
-    const activeCount = tenantsInTab.filter(t => !t.auszug || new Date(t.auszug) > today).length;
+    const activeCount = tenantsInTab.filter(t => !t.auszug || t.auszug > todayStr).length;
     const formerCount = total - activeCount;
 
     // Average utility cost (use last nebenkosten entry of each tenant if available)
@@ -563,7 +591,7 @@ export default function MieterClientView({
       if (t.nebenkosten && t.nebenkosten.length > 0) {
         // Find latest entry by date (ISO string)
         const latestEntry = t.nebenkosten.reduce((latest, current) => {
-          return new Date(current.date) > new Date(latest.date) ? current : latest;
+          return current.date > latest.date ? current : latest;
         });
         const val = parseFloat(latestEntry.amount);
         if (!isNaN(val)) {
@@ -595,13 +623,19 @@ export default function MieterClientView({
 
   const handleEditTenantInTable = useCallback((tenant: Tenant) => {
     // Find the full tenant data if only partial data is passed by the table event
-    const tenantToEdit = initialTenants.find(t => t.id === tenant.id);
+    const tenantToEdit = tenant.status === 'bewerber'
+      ? bewerber.find(t => t.id === tenant.id)
+      : initialTenants.find(t => t.id === tenant.id);
     if (tenantToEdit) {
       // Format data as expected by TenantEditModal's useEffect for parsing Nebenkosten
       const formattedInitialData = {
         id: tenantToEdit.id,
         wohnung_id: tenantToEdit.wohnung_id || "",
         name: tenantToEdit.name,
+        // GH-30: Personenfelder mitgeben, sonst setzt der Dialog beim Speichern Anrede/Vorname/Nachname zurueck
+        anrede: tenantToEdit.anrede,
+        vorname: tenantToEdit.vorname,
+        nachname: tenantToEdit.nachname,
         einzug: tenantToEdit.einzug || "",
         auszug: tenantToEdit.auszug || "",
         email: tenantToEdit.email || "",
@@ -619,7 +653,7 @@ export default function MieterClientView({
       console.error("Tenant not found for editing:", tenant.id);
       // Optionally, show a toast message
     }
-  }, [initialTenants, initialWohnungen, openTenantModal]);
+  }, [initialTenants, bewerber, initialWohnungen, openTenantModal]);
 
 
 
@@ -635,7 +669,7 @@ export default function MieterClientView({
   }, [])
 
   const handleBulkExport = useCallback(() => {
-    const selectedTenantsData = initialTenants.filter(t => selectedTenants.has(t.id))
+    const selectedTenantsData = [...initialTenants, ...bewerber].filter(t => selectedTenants.has(t.id))
 
     // Create CSV header
     const headers = ['Name', 'Email', 'Telefon', 'Wohnung', 'Einzug', 'Auszug', 'Status']
@@ -668,63 +702,12 @@ export default function MieterClientView({
       description: `${selectedTenants.size} Einträge exportiert.`,
       variant: "success",
     })
-  }, [selectedTenants, initialTenants, wohnungsMap, escapeCsvValue])
-
-  const handleBulkDelete = useCallback(async () => {
-    if (selectedTenants.size === 0) {
-      toast({
-        title: "Keine Einträge ausgewählt",
-        description: "Bitte wählen Sie mindestens einen Eintrag zum Löschen aus.",
-        variant: "destructive",
-      })
-      return
-    }
-
-    setIsBulkDeleting(true)
-
-    try {
-      const response = await fetch('/api/mieter/bulk-delete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ids: Array.from(selectedTenants)
-        }),
-      })
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.error || 'Fehler beim Löschen der Einträge')
-      }
-
-      setShowBulkDeleteConfirm(false)
-      setSelectedTenants(new Set())
-
-      toast({
-        title: "Erfolg",
-        description: `${result.successCount} Einträge erfolgreich gelöscht.`,
-        variant: "success",
-      })
-
-      router.refresh()
-    } catch (error) {
-      console.error('Bulk delete error:', error)
-      toast({
-        title: "Fehler",
-        description: error instanceof Error ? error.message : "Fehler beim Löschen der Einträge",
-        variant: "destructive",
-      })
-    } finally {
-      setIsBulkDeleting(false)
-    }
-  }, [selectedTenants, router]);
+  }, [selectedTenants, initialTenants, bewerber, wohnungsMap, escapeCsvValue])
 
   const handleDeleteAllApplicants = async () => {
     setIsDeletingAll(true);
     try {
-      const result = await deleteAllApplicantsAction();
+      const result = await bewerberAlleLoeschenAction();
       if (!result.success) {
         throw new Error(result.error?.message || "Fehler beim Löschen aller Bewerber");
       }
@@ -734,6 +717,7 @@ export default function MieterClientView({
         description: "Alle Bewerber wurden gelöscht.",
         variant: "success",
       });
+      await ladeBewerber();
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -769,7 +753,7 @@ export default function MieterClientView({
 
         {currentTab !== "overview" ? (
           <>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4 animate-in fade-in duration-300">
+            <div className={`${STAT_CARD_ROW_CLASS} animate-in fade-in duration-300`}>
               <StatCard
                 title={currentTab === 'mieter' ? "Mieter gesamt" : "Bewerber gesamt"}
                 value={summary.total}
@@ -898,9 +882,10 @@ export default function MieterClientView({
                     wohnungsMap={wohnungsMap}
                     onClearSelection={() => setSelectedTenants(new Set())}
                     onExport={handleBulkExport}
-                    onDelete={() => setShowBulkDeleteConfirm(true)}
+                    onUpdate={() => router.refresh()}
                     canEdit={canEdit}
                     canDelete={canDelete}
+                    modus={currentTab === "bewerber" ? "bewerber" : "mieter"}
                   />
                 </div>
                 <TenantTable
@@ -915,6 +900,7 @@ export default function MieterClientView({
                   mode={currentTab === "mieter" ? "tenants" : "applicants"}
                   canEdit={canEdit}
                   canDelete={canDelete}
+                  canViewKautionen={canViewKautionen}
                 />
               </CardContent>
             </Card>
@@ -1085,7 +1071,10 @@ export default function MieterClientView({
 
             {/* Grid 2: Deposits Details & Applicant Suitability Funnel */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Enhanced Deposits Details Card */}
+              {/* Enhanced Deposits Details Card: nur mit Modulrecht `kautionen: ansehen` (ohne Recht ist `kaution` ohnehin
+                  leer, die Karte würde "Keine Kautionsdaten erfasst" melden, was irreführend wäre) */}
+              {kautionKarteLaedt && <KautionKarteSkeleton />}
+              {canViewKautionen && (
               <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
                 <div>
                   <CardHeader className="px-0 pt-0">
@@ -1151,7 +1140,7 @@ export default function MieterClientView({
                         {/* Scrollable list */}
                         <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
                           {initialTenants
-                            .filter((t) => t.status === "mieter" && t.kaution && t.kaution.amount !== undefined)
+                            .filter((t) => t.kaution && t.kaution.amount !== undefined)
                             .map((t) => {
                               const amount = typeof t.kaution?.amount === 'string'
                                 ? parseFloat(t.kaution.amount)
@@ -1192,8 +1181,19 @@ export default function MieterClientView({
                               return (
                                 <div
                                   key={t.id || idx}
-                                  onClick={() => openKautionModal(t, t.kaution)}
-                                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-all duration-200 cursor-pointer select-none"
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`Kaution von ${t.name} öffnen`}
+                                  onClick={() => void oeffneKaution(t)}
+                                  onKeyDown={(event) => {
+                                    // Nur Tastendrücke der Zeile selbst (nicht von Elementen darin); Leertaste ohne Seitenscroll.
+                                    if (event.target !== event.currentTarget) return;
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                      event.preventDefault();
+                                      void oeffneKaution(t);
+                                    }
+                                  }}
+                                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
                                 >
                                   <div className="flex items-center gap-3">
                                     <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
@@ -1228,7 +1228,7 @@ export default function MieterClientView({
                                 </div>
                               );
                             })}
-                          {initialTenants.filter((t) => t.status === "mieter" && t.kaution && t.kaution.amount !== undefined).length === 0 && (
+                          {initialTenants.filter((t) => t.kaution && t.kaution.amount !== undefined).length === 0 && (
                             <div className="flex flex-col items-center justify-center py-6 text-center bg-zinc-100/50 dark:bg-zinc-800/10 rounded-2xl border border-zinc-200/20 dark:border-zinc-800/40">
                               <span className="text-xs text-muted-foreground">Keine Kautionsdaten erfasst</span>
                             </div>
@@ -1259,15 +1259,17 @@ export default function MieterClientView({
                       </div>
                       <p className="text-[10px] text-muted-foreground mt-1">
                         Verhältnis der zurückgezahlten Kautionen zum Gesamtkautionsvolumen.
+                        Die Beträge entsprechen dem vereinbarten Soll-Betrag, nicht dem aktuellen Kontostand der Kaution.
                       </p>
                     </div>
 
                   </CardContent>
                 </div>
               </Card>
+              )}
 
               {/* Applicant Fit Distribution / Score Funnel Card */}
-              <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+              <Card className={cn(canViewKautionen || kautionKarteLaedt ? "lg:col-span-5" : "lg:col-span-12", "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between")}>
                 <div>
                   <CardHeader className="px-0 pt-0">
                     <CardTitle className="text-base font-semibold">
@@ -1359,8 +1361,7 @@ export default function MieterClientView({
 
                           {/* Scrollable list */}
                           <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
-                            {initialTenants
-                              .filter((t) => t.status === 'bewerber')
+                            {bewerber
                               .filter((t) => {
                                 // Search filter
                                 const matchesSearch = t.name.toLowerCase().includes(applicantSearch.toLowerCase());
@@ -1564,23 +1565,6 @@ export default function MieterClientView({
         )}
       </div>
 
-      <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mehrere Einträge löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Möchten Sie wirklich {selectedTenants.size} Einträge löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isBulkDeleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} disabled={isBulkDeleting} className="bg-red-600 hover:bg-red-700">
-              {isBulkDeleting ? "Lösche..." : `${selectedTenants.size} Einträge löschen`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1599,7 +1583,11 @@ export default function MieterClientView({
       </AlertDialog>
       <ApplicantImportModal
         open={showImportModal}
-        onOpenChange={setShowImportModal}
+        onOpenChange={(offen) => {
+          setShowImportModal(offen);
+          // Nach dem Import (Fenster schließen) die Bewerberliste neu laden.
+          if (!offen) void ladeBewerber();
+        }}
       />
       <ApplicantScoreModal />
       <MailPreviewModal />

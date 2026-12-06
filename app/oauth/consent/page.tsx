@@ -1,11 +1,24 @@
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import ConsentUI from './ConsentUI';
-import { getAuthorizationDetailsAction, type AuthorizationDetails } from './actions';
+import { createSupabaseServerClient } from "@/lib/supabase-server";
+import ConsentUI, { ConsentLoading } from './ConsentUI';
+import {
+    getAuthorizationDetailsAction,
+    getUserMcpOrganisationsAction,
+    type AuthorizationDetails,
+    type UserMcpOrganisationItem
+} from './actions';
+
+export const metadata: Metadata = {
+    title: 'OAuth Autorisierung | Mietevo',
+    robots: {
+        index: false,
+        follow: false,
+    },
+};
 
 
-export const runtime = 'edge';
 
 interface PageProps {
     searchParams: Promise<{
@@ -15,7 +28,16 @@ interface PageProps {
     }>;
 }
 
-export default async function ConsentPage({ searchParams }: PageProps) {
+// Static shell: searchParams is passed down un-awaited so the shell is not blocked by request data.
+export default function ConsentPage({ searchParams }: PageProps) {
+    return (
+        <Suspense fallback={<ConsentLoading />}>
+            <ConsentContent searchParams={searchParams} />
+        </Suspense>
+    );
+}
+
+async function ConsentContent({ searchParams }: PageProps) {
     const params = await searchParams;
     const authorizationId = params.authorization_id;
     const error = params.error;
@@ -37,22 +59,8 @@ export default async function ConsentPage({ searchParams }: PageProps) {
         />;
     }
 
-    // Create Supabase server client
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-            cookies: {
-                getAll: () => cookieStore.getAll(),
-                setAll: (cookiesToSet) => {
-                    cookiesToSet.forEach(({ name, value, options }) =>
-                        cookieStore.set(name, value, options)
-                    );
-                },
-            },
-        }
-    );
+    // Create Supabase server client safely
+    const supabase = await createSupabaseServerClient();
 
     // Check if user is authenticated
     const { data: { user } } = await supabase.auth.getUser();
@@ -108,12 +116,22 @@ export default async function ConsentPage({ searchParams }: PageProps) {
         );
     }
 
+    // Load initial user organisations for the consent screen
+    let initialOrganisations: UserMcpOrganisationItem[] = [];
+    if (user && success) {
+        const orgsResult = await getUserMcpOrganisationsAction(data?.client?.id);
+        if (orgsResult.success && orgsResult.data) {
+            initialOrganisations = orgsResult.data;
+        }
+    }
+
     return (
         <ConsentUI
             type="consent"
             authorizationId={authorizationId}
             initialData={success ? (data || undefined) : undefined}
             initialError={!success ? (fetchError || undefined) : undefined}
+            initialOrganisations={initialOrganisations}
         />
     );
 }

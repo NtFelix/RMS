@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { AuditLogDetailSkeleton } from "./organisation-loading-skeletons";
 import { MODULE_CONFIG, ACTION_CONFIG, getTableIcon } from "@/lib/organisation/permission-utils";
+import { AUDIT_MASKED_PLACEHOLDER, isMaskedAuditValue } from "@/lib/organisation/audit-masking";
+import { AUDIT_PAYLOAD_RETENTION_DAYS, AUDIT_ROW_RETENTION_DAYS, isAuditPayloadPurged } from "@/lib/organisation/audit-retention";
 
 interface AuditLogSummary {
   id: string;
@@ -55,6 +57,8 @@ const TABLE_NAME_MAP: Record<string, string> = {
   Haeuser: "Häuser",
   Wohnungen: "Wohnungen",
   Mieter: "Mieter",
+  Personen: "Personen",
+  Bewerber: "Bewerber",
   Finanzen: "Finanzen",
   Dokumente_Metadaten: "Dokumente",
   Aufgaben: "Aufgaben",
@@ -69,6 +73,12 @@ const TABLE_NAME_MAP: Record<string, string> = {
   Organisation_Mitglieder_Policies: "Mitarbeiter-Richtlinien",
   Organisation_Mitglieder_Overrides: "Mitarbeiter-Abweichungen",
   Organisation_Einladungen: "Einladungen",
+  Kautionen: "Kautionen",
+  Kautionen_Raten: "Kautionsraten",
+  Kautionen_Zinsstaffel: "Kautions-Zinsstaffel",
+  Kautionen_Bewegungen: "Kautionsbuchungen",
+  Mieter_Mietverhaeltnisse: "Mietverhältnisse",
+  Mieter_Mietverhaeltnisse_Mieten: "Miethistorie",
 };
 
 const FRIENDLY_COLUMN_MAP: Record<string, string> = {
@@ -86,10 +96,17 @@ const FRIENDLY_COLUMN_MAP: Record<string, string> = {
   nebenkosten: "Nebenkosten",
   telefon: "Telefonnummer",
   email: "E-Mail-Adresse",
+  anrede: "Anrede",
+  vorname: "Vorname",
+  nachname: "Nachname",
+  person_id: "Person",
+  bewerbung_score: "Bewerbungsscore",
+  bewerbung_mail_id: "Bewerbungs-E-Mail",
   rolle: "Rolle",
   status: "Status",
   erstellt_am: "Erstellt am",
   geaendert_am: "Geändert am",
+  erklaert_am: "Erklärt am",
   einstellungen: "Einstellungen",
   einheiten: "Einheiten",
   zaehlernummer: "Zählernummer",
@@ -110,6 +127,54 @@ const FRIENDLY_COLUMN_MAP: Record<string, string> = {
   module: "Module",
   objekte: "Objektzugriff",
   policy_id: "Richtlinie",
+  // Kautionsmanagement (Kautionen, Kautionen_Bewegungen, Kautionen_Raten, Kautionen_Zinsstaffel)
+  mieter_id: "Mieter",
+  kaution_id: "Kaution",
+  kautionsart: "Kautionsart",
+  soll_betrag: "Soll-Betrag",
+  miete_bei_vertragsschluss: "Miete bei Vertragsschluss",
+  interne_notiz: "Interne Notiz",
+  quelle: "Quelle",
+  bewegungsart: "Bewegungsart",
+  wertstellung: "Wertstellung",
+  kategorie: "Kategorie",
+  grund: "Grund",
+  empfaenger: "Empfänger",
+  idempotenz_schluessel: "Idempotenzschlüssel",
+  storniert_am: "Storniert am",
+  storniert_von: "Storniert von",
+  storno_grund: "Storno-Grund",
+  rate_id: "Rate",
+  dokument_id: "Beleg",
+  rate_nr: "Rate Nr.",
+  faelligkeitsdatum: "Fälligkeit",
+  gueltig_ab: "Gültig ab",
+  zinssatz_prozent: "Zinssatz (% p. a.)",
+  zinsmethode: "Zinsmethode",
+  zinszeitraum_von: "Zinszeitraum von",
+  zinszeitraum_bis: "Zinszeitraum bis",
+  berechnungsgrundlage: "Berechnungsgrundlage",
+  kontoinhaber: "Kontoinhaber",
+  iban: "IBAN",
+  bic: "BIC",
+  bank: "Bank",
+  getrennt_angelegt: "Getrennt angelegt",
+  buerge: "Bürge / Versicherer",
+  buerge_versicherer: "Bürge / Versicherer",
+  urkundennummer: "Urkundennummer",
+  einbehalt_grund: "Einbehalt (Grund)",
+  einbehalt_seit: "Einbehalt seit",
+  // Mietverhältnis und Miethistorie (GH-17)
+  vertragsbeginn: "Vertragsbeginn",
+  vertragsende: "Vertragsende",
+  befristet_bis: "Befristet bis",
+  kuendigung_eingang_am: "Kündigung eingegangen am",
+  kuendigung_zum: "Kündigung zum",
+  kuendigung_durch: "Kündigung durch",
+  abrechnungsmodus: "Abrechnungsmodus",
+  vertrag_dokument_id: "Vertragsdokument",
+  mietverhaeltnis_id: "Mietverhältnis",
+  aenderungsart: "Änderungsart",
 };
 
 
@@ -432,9 +497,20 @@ function SimpleDiff({ aktion, alteDaten, neueDaten }: { aktion: string; alteDate
     }
 
     // Primitive value
-    const displayVal = (val: any) => {
+    const displayVal = (val: any): React.ReactNode => {
       if (val === null || val === undefined) return "NULL";
       if (typeof val === "boolean") return val ? "Ja" : "Nein";
+      // Von der Datenbank maskierte Werte (z. B. IBAN, Kontoinhaber) als solche kennzeichnen.
+      if (isMaskedAuditValue(key, val)) {
+        return (
+          <span title="Aus Datenschutzgründen maskiert">
+            {val !== AUDIT_MASKED_PLACEHOLDER && <span className="mr-1.5">{val}</span>}
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+              maskiert
+            </span>
+          </span>
+        );
+      }
       return String(val);
     };
 
@@ -1028,6 +1104,9 @@ Audit-Log
                   <TableCell colSpan={6} className="h-36 text-center text-xs text-muted-foreground">
                     <Info className="size-6 mx-auto mb-1.5 text-zinc-400 stroke-1" />
                     Keine Logs gefunden.
+                    <span className="block mt-1 text-[11px] text-muted-foreground/70">
+                      Einträge werden nach {AUDIT_ROW_RETENTION_DAYS} Tagen gelöscht.
+                    </span>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1223,11 +1302,21 @@ Audit-Log
                       <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-muted-foreground/50 uppercase tracking-widest">
                         Änderungen
                       </div>
-                      <SimpleDiff 
-                        aktion={detailedLog.aktion} 
-                        alteDaten={detailedLog.alte_daten} 
-                        neueDaten={detailedLog.neue_daten} 
-                      />
+                      {isAuditPayloadPurged(detailedLog) ? (
+                        <div className="flex items-start gap-2 p-4 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 text-sm text-muted-foreground/70">
+                          <Info className="size-4 shrink-0 mt-0.5 text-muted-foreground/40" />
+                          <span>
+                            Die geänderten Feldwerte werden nach {AUDIT_PAYLOAD_RETENTION_DAYS} Tagen aus Datenschutzgründen entfernt und sind für diesen Eintrag nicht mehr verfügbar.
+                            Wer wann welchen Datensatz geändert hat, bleibt weiterhin nachvollziehbar.
+                          </span>
+                        </div>
+                      ) : (
+                        <SimpleDiff
+                          aktion={detailedLog.aktion}
+                          alteDaten={detailedLog.alte_daten}
+                          neueDaten={detailedLog.neue_daten}
+                        />
+                      )}
                     </div>
                   </div>
                 ) : (

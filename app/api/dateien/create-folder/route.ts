@@ -1,8 +1,8 @@
-import { createClient } from '@/utils/supabase/server'
+import { resolveChildPath } from "@/lib/storage-access"
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from 'next/server'
 import { NO_CACHE_HEADERS } from '@/lib/constants/http'
 
-export const runtime = 'edge'
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const supabase = await createClient()
+    const supabase = await createSupabaseServerClient()
 
     // Verify user authentication
     const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -44,19 +44,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate that the path belongs to the user
-    if (!folderPath.startsWith(`user_${user.id}`)) {
-      return NextResponse.json(
-        { error: 'Invalid path' },
-        {
-          status: 403,
-          headers: NO_CACHE_HEADERS,
-        }
-      )
+    // Validate the name and check write access on the TARGET path (never on the parent alone)
+    const target = await resolveChildPath(supabase, user.id, folderPath, folderName, { mode: 'write' })
+    if ('error' in target) {
+      return NextResponse.json({ error: target.error }, { status: target.status, headers: NO_CACHE_HEADERS })
     }
-
-    // Create the full path for the new folder
-    const newFolderPath = `${folderPath}/${folderName}`
+    const newFolderPath = target.path
 
     // Check if folder already exists by trying to list it
     const { data: existingFolder } = await supabase.storage
@@ -103,8 +96,8 @@ export async function POST(request: NextRequest) {
           dateipfad: newFolderPath,
           dateiname: '.keep',
           dateigroesse: 0,
-          mime_type: 'text/plain',
-          user_id: user.id
+          mime_type: 'text/plain'
+          // organisation_id and erstellt_von are set by column defaults
         })
 
       if (dbInsertError) {

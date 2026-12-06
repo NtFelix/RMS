@@ -24,6 +24,7 @@ import {
   AlertCircle
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { TENANT_NO_ACCESS_LABEL } from "@/lib/tenant-access"
 import { Badge } from "@/components/ui/badge"
 
 interface SearchResultItemProps {
@@ -167,6 +168,12 @@ const renderMetadata = (result: SearchResult) => {
               <span className="truncate font-medium">{metadata.current_tenant.name}</span>
             </div>
           )}
+          {!metadata?.current_tenant && metadata?.tenant_access === false && metadata?.status === 'rented' && (
+            <div className="flex items-center gap-1.5 min-w-0 col-span-2 text-muted-foreground">
+              <Users className="h-3! w-3!" />
+              <span className="truncate">{TENANT_NO_ACCESS_LABEL}</span>
+            </div>
+          )}
         </>
       )
 
@@ -268,8 +275,8 @@ export function SearchResultItem({ result, onSelect, onAction }: SearchResultIte
 
             {/* Status Badges */}
             {result.type === 'tenant' && result.metadata?.status && (
-              <Badge variant={result.metadata.status === 'active' ? 'outline' : 'secondary'} className={cn("text-[10px] h-5 px-1.5 font-normal", result.metadata.status === 'active' && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20")}>
-                {result.metadata.status === 'active' ? 'Aktiv' : 'Ausgezogen'}
+              <Badge variant={result.metadata.status === 'active' || result.metadata.status === 'applicant' ? 'outline' : 'secondary'} className={cn("text-[10px] h-5 px-1.5 font-normal", result.metadata.status === 'active' && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20")}>
+                {result.metadata.status === 'applicant' ? 'Bewerber' : result.metadata.status === 'active' ? 'Aktiv' : 'Ausgezogen'}
               </Badge>
             )}
             {result.type === 'apartment' && result.metadata?.status && (

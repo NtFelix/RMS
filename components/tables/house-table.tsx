@@ -19,14 +19,16 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
-import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Eye } from "lucide-react"
-import { useModalStore } from "@/hooks/use-modal-store"
+import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil } from "lucide-react"
 import { ActionMenu } from "@/components/ui/action-menu"
+import { formatPlzOrt } from "@/lib/address"
+import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
 
 export interface House {
   id: string
   name: string
   strasse?: string
+  plz?: number | string | null
   ort: string
   size?: string
   rent?: string
@@ -319,11 +321,11 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             contextMenuRefs.current.delete(house.id)
           }
         }}
-        className={`relative cursor-pointer transition-all duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998] ${isSelected
+        className={`relative transition-all duration-200 ease-out transform ${flags.canEdit ? 'cursor-pointer hover:scale-[1.005] active:scale-[0.998]' : ''} ${isSelected
           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
         }`}
-        onClick={() => flags.canEdit ? onEdit(house) : useModalStore.getState().openHausOverviewModal(house.id)}
+        onClick={flags.canEdit ? () => onEdit(house) : undefined}
       >
         <TableCell
           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
@@ -336,7 +338,7 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
           />
         </TableCell>
         <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>{house.name}</TableCell>
-        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.ort}</TableCell>
+        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatPlzOrt(house.plz, house.ort) || '-'}</TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.size ? `${house.size} m²` : "-"}</TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.rent ? `${house.rent} €` : "-"}</TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.pricePerSqm ? `${house.pricePerSqm} €/m²` : "-"}</TableCell>
@@ -372,13 +374,6 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
                 variant: 'primary',
                 disabled: !flags.canEdit,
                 tooltip: !flags.canEdit ? "Keine Berechtigung zum Bearbeiten" : undefined,
-              },
-              {
-                id: `overview-${house.id}`,
-                icon: Eye,
-                label: "Übersicht",
-                onClick: () => useModalStore.getState().openHausOverviewModal(house.id),
-                variant: 'default',
               },
               {
                 id: `more-${house.id}`,
@@ -651,7 +646,8 @@ function useHouseTable({ filter, searchQuery, reloadRef, initialHouses, selected
         throw new Error(errorData.error || 'Fehler beim Löschen der Häuser.');
       }
 
-      const { successCount } = await response.json();
+      // Teilerfolg (z. B. ein Mieter mit hinterlegter Kaution im Haus): die Route nennt die Gründe der abgelehnten Löschungen.
+      const { successCount, reasons = [] } = await response.json();
       const failedCount = selectedIds.length - successCount;
 
       dispatchDialog({ type: "CLOSE_BULK_DELETE" });
@@ -660,7 +656,7 @@ function useHouseTable({ filter, searchQuery, reloadRef, initialHouses, selected
       if (successCount > 0) {
         toast({
           title: "Erfolg",
-          description: `${successCount} Häuser erfolgreich gelöscht${failedCount > 0 ? `, ${failedCount} fehlgeschlagen` : ''}.`,
+          description: `${successCount} Häuser erfolgreich gelöscht${formatBulkDeleteSuffix(failedCount, reasons)}`,
           variant: "success",
         });
 

@@ -114,11 +114,15 @@ jest.mock('next/navigation', () => ({
     replace: jest.fn(),
     refresh: jest.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
   redirect: jest.fn(),
+  unstable_rethrow: jest.fn(),
 }));
 
 jest.mock('@/lib/permissions', () => ({
   hasPermission: jest.fn().mockResolvedValue(true),
+  checkPermission: jest.fn().mockResolvedValue('allowed'),
   requirePermission: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -130,8 +134,8 @@ jest.mock('@/lib/object-scope', () => ({
 
 jest.mock('@/lib/auth-utils', () => ({
   ensureAuth: jest.fn().mockImplementation(async () => {
-    const { createClient } = require('@/utils/supabase/server');
-    const supabase = await createClient();
+    const { createSupabaseServerClient } = require('@/lib/supabase-server');
+    const supabase = await createSupabaseServerClient();
     if (supabase && supabase.auth && typeof supabase.auth.getUser === 'function') {
       try {
         const res = await supabase.auth.getUser();
@@ -154,6 +158,38 @@ jest.mock('@/lib/auth-utils', () => ({
       supabase,
     };
   }),
+  resolveUserAndOrg: jest.fn().mockImplementation(async (req) => {
+    const { createSupabaseServerClient } = require('@/lib/supabase-server');
+    const supabase = await createSupabaseServerClient();
+    if (supabase && supabase.auth && typeof supabase.auth.getUser === 'function') {
+      try {
+        const res = await supabase.auth.getUser();
+        if (res && (res.error || (res.data && res.data.user === null))) {
+          return { errorResponse: new Response(JSON.stringify({ error: 'Nicht authentifiziert' }), { status: 401 }) };
+        }
+        if (res && res.data && res.data.user) {
+          return {
+            user: res.data.user,
+            supabase,
+            orgId: 'test-org-id',
+            userJwt: 'test-jwt',
+          };
+        }
+      } catch (e) {
+        // fall through to default
+      }
+    }
+    return {
+      user: { id: 'test-user-id', email: 'test@example.com' },
+      orgId: 'test-org-id',
+      userJwt: 'test-jwt',
+      supabase,
+    };
+  }),
+}));
+
+jest.mock('@/lib/ai-service-proxy', () => ({
+  proxyToAiService: jest.fn().mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 })),
 }));
 
 jest.mock('next/server', () => ({
@@ -185,7 +221,8 @@ if (typeof window !== 'undefined') {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: jest.fn().mockImplementation(query => ({
-      matches: false,
+      // Count-up animations are off in tests so values render synchronously.
+      matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
       onchange: null,
       addListener: jest.fn(), // deprecated

@@ -1,6 +1,8 @@
 // Types for data fetching - can be imported by both client and server components
 import { NebenkostenEntry } from "../types/Tenant";
 import type { LucideIcon } from "lucide-react";
+import type { Rechenbasis } from "@/utils/rechentage";
+import type { Anrede, Person } from "./personen";
 
 export type Wohnung = {
     id: string;
@@ -11,9 +13,18 @@ export type Wohnung = {
     haus_id: string | null;
 };
 
+/** House name and address as embedded in Nebenkosten / settlement data. plz is numeric in the DB. */
+export type HaeuserAddress = {
+    name: string;
+    strasse?: string | null;
+    plz?: number | string | null;
+    ort?: string | null;
+};
+
 export type Haus = {
     id: string;
     ort: string | null;
+    plz?: number | string | null;
     name: string;
     erstellt_von: string;
     strasse: string | null;
@@ -23,17 +34,42 @@ export type Haus = {
 export type Mieter = {
     id: string;
     wohnung_id: string | null;
+    /**
+     * Verknüpfte Person (Tabelle "Personen", GH-30). Name, E-Mail und Telefon stehen dort; die Felder unten sind
+     * daraus abgeleitet (`mitPersonenfeldern` in `lib/personen.ts`).
+     */
+    person_id?: string | null;
+    /** Eingebettete Person (Select-Schlüssel `person`); nur gesetzt, wenn die Abfrage sie eingebettet hat. */
+    person?: Person | null;
+    /** Abgeleitet aus der Person: Anzeigename "Vorname Nachname" (bisheriges Feld `name`). */
     name: string;
+    anrede?: Anrede;
+    vorname?: string | null;
+    nachname?: string | null;
     einzug: string | null;
     auszug: string | null;
+    /** Abgeleitet aus der Person (bisheriges Feld). */
     email: string | null;
+    /** Abgeleitet aus der Person (bisheriges Feld `telefonnummer`, Quelle `Personen.telefon`). */
     telefonnummer: string | null;
     notiz: string | null;
     nebenkosten: NebenkostenEntry[] | null;
     erstellt_von: string;
+    /** Tenancy of the tenant (GH-17). Set only where the Abrechnung needs it (see `utils/abrechnung-mietverhaeltnis.ts`). */
+    mietverhaeltnis_id?: string | null;
+    /**
+     * Contract area in m² of the tenancy that applied in the billing period (incl. the agreed share of common areas; flat share
+     * with single contracts). Set only by the Abrechnung loader; see `computeWgFactorsByTenant` for the effect.
+     */
+    vertragsflaeche?: number | null;
     Wohnungen?: {
         name: string;
         groesse: number;
+        /**
+         * Remaining area option of the apartment (`Wohnungen.restflaeche_verteilen`, GH-17). Set only by the Abrechnung loader,
+         * and only when contract areas are entered; see `analysiereWgVerteilung` for the effect.
+         */
+        restflaeche_verteilen?: boolean;
     } | null;
 };
 
@@ -66,12 +102,13 @@ export type Nebenkosten = {
     zaehlerverbrauch: Record<string, number> | null;
     haeuser_id: string;
     erstellt_von: string;
-    Haeuser?: { name: string } | null;
+    Haeuser?: HaeuserAddress | null;
     Rechnungen?: RechnungSql[] | null;
     gesamtFlaeche?: number;
     anzahlWohnungen?: number;
     anzahlMieter?: number;
     vorauszahlungs_art?: 'soll' | 'ist'; // 'soll' (default) or 'ist' (actual payments)
+    rechenbasis?: Rechenbasis; // 'kalendertage' (default) or '360_tage' (30-day months)
 };
 
 export type NebenkostenChartData = {

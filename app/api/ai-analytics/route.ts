@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { unstable_rethrow } from 'next/navigation'
 import { requireAuthenticatedUserForApi } from '@/lib/server/route-access'
 import { evaluatePermission } from '@/lib/permissions-core'
 import { NO_CACHE_HEADERS } from '@/lib/constants/http'
 
 const POSTHOG_HOST = process.env.POSTHOG_HOST || 'https://eu.posthog.com'
-const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID || '76914'
+const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID
 const POSTHOG_PERSONAL_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY
 const ENDPOINT_ID = 'org_ai_analytics'
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
 
     const isAdmin = await evaluatePermission(supabase, user.id, orgId, 'organisation', 'verwalten')
 
-    if (!POSTHOG_PERSONAL_API_KEY) {
+    if (!POSTHOG_PERSONAL_API_KEY || !POSTHOG_PROJECT_ID) {
       return NextResponse.json(
         { error: 'PostHog not configured' },
         { status: 500, headers: NO_CACHE_HEADERS }
@@ -112,6 +113,7 @@ export async function GET(request: NextRequest) {
       { headers: NO_CACHE_HEADERS }
     )
   } catch (error) {
+    unstable_rethrow(error)
     console.error('AI analytics error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },
