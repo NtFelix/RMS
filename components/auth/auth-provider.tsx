@@ -34,10 +34,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const currentUserId = useRef<string | null>(null)
 
   useEffect(() => {
+    // Ein Auth-Event, das vor der Antwort von getUser() eintrifft, ist neuer als diese Antwort: sonst würde ein
+    // verspätetes getUser() nach Abmelden/Nutzerwechsel wieder den alten Nutzer (und dessen ID im Ref) setzen.
+    let getUserSuperseded = false
+
     const getUser = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      if (getUserSuperseded) return
       currentUserId.current = user?.id ?? null
       setAuthState({ user, isLoading: false })
     }
@@ -48,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
+        getUserSuperseded = true
         setAuthState({ user: session.user, isLoading: false })
         // Server-Komponenten nur neu laden, wenn sich der angemeldete Nutzer wirklich geändert hat
         if (currentUserId.current !== session.user.id) {
@@ -55,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           router.refresh()
         }
       } else if (event === "SIGNED_OUT") {
+        getUserSuperseded = true
         // Drop the previous user's support identity/widget session so the next login starts clean.
         resetSupportIdentity(posthog)
         useSupportStore.getState().reset()
@@ -65,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })
 
     return () => {
+      getUserSuperseded = true
       subscription.unsubscribe()
     }
   }, [supabase, router])

@@ -93,4 +93,53 @@ describe("AuthProvider: router.refresh() bei SIGNED_IN", () => {
     act(() => mockAuthCallback!("SIGNED_IN", sessionOf("user-1")))
     expect(mockRefresh).toHaveBeenCalledTimes(2)
   })
+
+  describe("getUser() antwortet erst nach einem Auth-Event", () => {
+    function renderWithPendingGetUser() {
+      let resolveGetUser!: (id: string | null) => void
+      mockGetUser.mockReturnValue(
+        new Promise((resolve) => {
+          resolveGetUser = (id) => resolve({ data: { user: id ? { id } : null } })
+        }),
+      )
+      render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>,
+      )
+      return resolveGetUser
+    }
+
+    it("Hard-Load: initiales SIGNED_IN vor getUser lädt einmal neu, die spätere Antwort ändert nichts", async () => {
+      const resolveGetUser = renderWithPendingGetUser()
+
+      act(() => mockAuthCallback!("SIGNED_IN", sessionOf("user-1")))
+      await act(async () => resolveGetUser("user-1"))
+      act(() => mockAuthCallback!("SIGNED_IN", sessionOf("user-1")))
+
+      expect(mockRefresh).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId("user")).toHaveTextContent("user-1")
+    })
+
+    it("eine verspätete getUser-Antwort setzt nach Abmelden nicht wieder den alten Nutzer", async () => {
+      const resolveGetUser = renderWithPendingGetUser()
+
+      act(() => mockAuthCallback!("SIGNED_OUT", null))
+      await act(async () => resolveGetUser("user-1"))
+
+      expect(screen.getByTestId("user")).toHaveTextContent("none")
+      // Erneuter Login desselben Nutzers muss neu laden (Ref darf nicht auf dem alten Nutzer stehen)
+      act(() => mockAuthCallback!("SIGNED_IN", sessionOf("user-1")))
+      expect(mockRefresh).toHaveBeenCalledTimes(2)
+    })
+
+    it("eine verspätete getUser-Antwort überschreibt einen Nutzerwechsel nicht", async () => {
+      const resolveGetUser = renderWithPendingGetUser()
+
+      act(() => mockAuthCallback!("SIGNED_IN", sessionOf("user-2")))
+      await act(async () => resolveGetUser("user-1"))
+
+      expect(screen.getByTestId("user")).toHaveTextContent("user-2")
+    })
+  })
 })
