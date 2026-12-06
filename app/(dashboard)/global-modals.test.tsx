@@ -128,4 +128,26 @@ describe("GlobalModals", () => {
       delete window.requestIdleCallback
     }
   })
+
+  it.each([
+    ["meters/zaehler-modal", { isZaehlerModalOpen: true }],
+    ["meters/ablesungen-modal", { isAblesungenModalOpen: true }],
+    ["cloud-storage/file-upload-modal", { isUploadModalOpen: true }],
+    ["templates/templates-modal", { isTemplatesModalOpen: true }],
+    ["tenants/tenant-mail-templates-modal", { isTenantMailTemplatesModalOpen: true }],
+    ["tenants/tenant-payment-edit-modal", { isTenantPaymentEditModalOpen: true }],
+    ["tenants/tenant-payment-overview-modal", { isTenantPaymentOverviewModalOpen: true }],
+  ] as const)("lädt %s erst beim ersten Öffnen", (module, open) => {
+    render(<GlobalModals />)
+    expect(mounted(module)).toBeNull()
+    act(() => {
+      useModalStore.setState(open)
+    })
+    expect(mounted(module)).not.toBeNull()
+  })
+
+  it("rendert ohne geöffnetes Fenster keines der globalen Fenster", () => {
+    render(<GlobalModals />)
+    expect(screen.queryAllByTestId(/^dyn:/)).toHaveLength(0)
+  })
 })

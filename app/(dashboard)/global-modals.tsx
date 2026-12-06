@@ -196,9 +196,13 @@ export function GlobalModals() {
         <BetriebskostenEditModal />
       </WhenOpened>
       {/* ZaehlerModal - Manages all meter types (water, gas, electricity, heat) */}
-      <ZaehlerModal />
+      <WhenOpened select={(s) => s.isZaehlerModalOpen}>
+        <ZaehlerModal />
+      </WhenOpened>
       {/* AblesungenModal - Manages meter readings for all meter types */}
-      <AblesungenModal />
+      <WhenOpened select={(s) => s.isAblesungenModalOpen}>
+        <AblesungenModal />
+      </WhenOpened>
       {/* KautionDialog - Kautionsmanagement (GH-6); lädt seine Daten selbst über die Server Actions in app/kautionen-actions.ts */}
       <KautionDialogGate>
         {/* KautionAuswahlDialog - bei mehreren Kautionen eines Mieters: welche soll geöffnet werden (GH-6) */}
@@ -208,7 +212,9 @@ export function GlobalModals() {
       {/* Übersicht "Kautionen werden mitgelöscht": erscheint beim Löschen von Haus/Wohnung/Mieter mit gebuchter Kaution (lib/kautionen-loeschen.ts) */}
       {loeschUebersichtGeladen && <KautionLoeschUebersichtSheet />}
       {/* FileUploadModal - Global file upload modal */}
-      <FileUploadModal />
+      <WhenOpened select={(s) => s.isUploadModalOpen}>
+        <FileUploadModal />
+      </WhenOpened>
       {/* FileRenameModal - Global file rename modal */}
       {isFileRenameModalOpen && fileRenameData && (
         <FileRenameModal
@@ -281,21 +287,30 @@ export function GlobalModals() {
         />
       )}
       {/* TemplatesModal - Global templates management modal */}
-      <TemplatesModal
-        isOpen={isTemplatesModalOpen}
-        onClose={closeTemplatesModal}
-        initialCategory={templatesModalInitialCategory}
-      />
+      {/* Pulls in the TipTap editor: loads only when the templates are opened */}
+      <LazyOnFirstOpen open={isTemplatesModalOpen}>
+        <TemplatesModal
+          isOpen={isTemplatesModalOpen}
+          onClose={closeTemplatesModal}
+          initialCategory={templatesModalInitialCategory}
+        />
+      </LazyOnFirstOpen>
       {/* TenantMailTemplatesModal - Read-only mail templates for tenants */}
-      <TenantMailTemplatesModal
-        isOpen={isTenantMailTemplatesModalOpen}
-        onClose={closeTenantMailTemplatesModal}
-        mieter={tenantMailTemplatesModalData}
-      />
+      <LazyOnFirstOpen open={isTenantMailTemplatesModalOpen}>
+        <TenantMailTemplatesModal
+          isOpen={isTenantMailTemplatesModalOpen}
+          onClose={closeTenantMailTemplatesModal}
+          mieter={tenantMailTemplatesModalData}
+        />
+      </LazyOnFirstOpen>
       {/* Tenant Payment Edit Modal */}
-      <TenantPaymentEditModal />
+      <WhenOpened select={(s) => s.isTenantPaymentEditModalOpen}>
+        <TenantPaymentEditModal />
+      </WhenOpened>
       {/* Tenant Payment Overview Modal */}
-      <TenantPaymentOverviewModal />
+      <WhenOpened select={(s) => s.isTenantPaymentOverviewModalOpen}>
+        <TenantPaymentOverviewModal />
+      </WhenOpened>
       {/* Operating Costs Overview Modal */}
       {isOperatingCostsOverviewModalOpen && operatingCostsOverviewData && (
         <OperatingCostsOverviewModal
