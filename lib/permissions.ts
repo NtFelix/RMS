@@ -1,9 +1,26 @@
 import { ensureAuth } from "@/lib/auth-utils";
 import { isNotAuthenticatedError } from "@/lib/auth-errors";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { cache } from "react";
 
 import { evaluatePermission, evaluatePermissionResult, type Modul, type Aktion, type PermissionCheckResult } from "./permissions-core";
 export { evaluatePermission, type Modul, type Aktion };
+
+/**
+ * Per-request access context: the signed-in user (one auth lookup) and the active organisation (one
+ * `current_organisation_id` call) are resolved once per Server Components render and shared by all checks of that
+ * render (layout gate, page, canViewKautionen). The member rights are shared in permissions-core (memberAccessSlot).
+ *
+ * SECURITY: React `cache()` only memoizes inside one render; in Server Actions (run before rendering), Route Handlers
+ * and tests every call runs again, exactly as before. Nothing is shared between requests or users. A failed or
+ * rejected lookup is shared within the render as well, so every check of that render fails closed the same way.
+ * Logging stays with the callers (one line per failed check, with module and action), as before.
+ */
+const ensureAuthForRequest = cache(() => ensureAuth());
+// `async` matters: a Supabase query builder runs its request again on every `then`, so the memo must hold a Promise
+const currentOrganisationIdForRequest = cache(async (supabase: Awaited<ReturnType<typeof ensureAuth>>["supabase"]) =>
+  await supabase.rpc('current_organisation_id')
+);
 
 /**
  * Checks the permission of the current authenticated user for a module and action and tells "the right is missing"
@@ -21,7 +38,7 @@ export async function checkPermission(modul: Modul, aktion: Aktion): Promise<Per
   try {
     let auth: Awaited<ReturnType<typeof ensureAuth>>;
     try {
-      auth = await ensureAuth();
+      auth = await ensureAuthForRequest();
     } catch (authError) {
       unstable_rethrow(authError);
       if (isNotAuthenticatedError(authError)) return 'denied';
@@ -31,7 +48,7 @@ export async function checkPermission(modul: Modul, aktion: Aktion): Promise<Per
     const { supabase, user } = auth;
 
     // Resolve current organisation ID
-    const { data: orgId, error: orgError } = await supabase.rpc('current_organisation_id');
+    const { data: orgId, error: orgError } = await currentOrganisationIdForRequest(supabase);
     if (orgError) {
       console.error(`Permission check ${modul}:${aktion} failed (current_organisation_id lookup):`, orgError);
       return 'error';
@@ -82,7 +99,7 @@ export async function checkOrgAdminOrOwner(): Promise<PermissionCheckResult> {
   try {
     let auth: Awaited<ReturnType<typeof ensureAuth>>;
     try {
-      auth = await ensureAuth();
+      auth = await ensureAuthForRequest();
     } catch (authError) {
       unstable_rethrow(authError);
       if (isNotAuthenticatedError(authError)) return 'denied';
@@ -91,7 +108,7 @@ export async function checkOrgAdminOrOwner(): Promise<PermissionCheckResult> {
     }
     // The database function returns false without an active organisation, but a personal account has full access
     // there (as in checkPermission and the settings UI): it is its own admin, so the check ends here for it.
-    const { data: orgId, error: orgError } = await auth.supabase.rpc('current_organisation_id');
+    const { data: orgId, error: orgError } = await currentOrganisationIdForRequest(auth.supabase);
     if (orgError) {
       console.error("Error checking isOrgAdminOrOwner (current_organisation_id lookup):", orgError);
       return 'error';
