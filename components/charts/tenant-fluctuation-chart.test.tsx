@@ -54,29 +54,37 @@ describe("TenantFluctuationChart", () => {
 
   const last = () => barProps[barProps.length - 1];
 
-  it("animiert beim ersten Erscheinen und danach nicht mehr", () => {
+  it("animiert beim ersten Erscheinen und danach nicht mehr", async () => {
     render(<TenantFluctuationChart data={data} />);
     expect(last().isAnimationActive).toBe(true);
 
-    act(() => (last().onAnimationEnd as () => void)());
+    await act(async () => {
+      (last().onAnimationEnd as () => void)();
+      await Promise.resolve();
+    });
     expect(last().isAnimationActive).toBe(false);
   });
 
-  it("rendert bei gleichem tickCount nicht erneut (kein No-op-Commit pro Resize-Schritt)", () => {
+  it("leitet tickCount aus der Containerhöhe ab (mindestens 3) und rendert bei gleichem Wert nicht neu", () => {
     render(<TenantFluctuationChart data={data} />);
+    const tick = () => yAxisProps[yAxisProps.length - 1].tickCount;
 
     act(() => resizeCallback!([{ contentRect: { height: 400 } }]));
-    expect(yAxisProps[yAxisProps.length - 1].tickCount).toBe(8);
+    expect(tick()).toBe(8);
     const rendersAfterFirst = barChartRenders;
 
-    // Höhen 400..449 ergeben alle floor(h/50) = 8
+    // Höhen 401..449 ergeben alle floor(h/50) = 8: React bricht den No-op-setState ab,
+    // das ist Verhalten von React, nicht des Guards (der Guard ist nur kosmetisch).
     for (let h = 401; h < 450; h += 12) {
       act(() => resizeCallback!([{ contentRect: { height: h } }]));
     }
     expect(barChartRenders).toBe(rendersAfterFirst);
 
     act(() => resizeCallback!([{ contentRect: { height: 500 } }]));
-    expect(yAxisProps[yAxisProps.length - 1].tickCount).toBe(10);
+    expect(tick()).toBe(10);
     expect(barChartRenders).toBeGreaterThan(rendersAfterFirst);
+
+    act(() => resizeCallback!([{ contentRect: { height: 80 } }]));
+    expect(tick()).toBe(3);
   });
 });
