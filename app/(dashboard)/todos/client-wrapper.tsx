@@ -1,20 +1,18 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useReducer } from "react";
-import { format } from "date-fns";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ResponsiveButtonWithTooltip } from "@/components/ui/responsive-button";
-import { 
-  PlusCircle, 
-  Calendar as CalendarIcon, 
-  GripVertical, 
-  CheckCircle2, 
-  Circle, 
-  ChevronRight, 
-  Clock, 
+import { addDays, format } from "date-fns";
+import {
+  Plus,
+  GripVertical,
+  CheckCircle2,
+  Circle,
+  ChevronRight,
+  Clock,
   CalendarOff,
   CheckCircle,
   TrendingUp,
+  ListChecks,
 } from "lucide-react";
 import { TaskCalendar } from "@/components/tasks/task-calendar";
 import { TaskDayModal } from "@/components/tasks/task-day-modal";
@@ -27,14 +25,72 @@ import { useTaskDnd } from "@/components/tasks/task-dnd-provider";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  RailStats,
+  RailStat,
+  PageTopBar,
+  ToolbarFilterMenu,
+  ToolbarSortMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+  useSecondaryRail,
+  type SortDirection,
+} from "@/components/dashboard/shell";
+
+
+const dueDateFormatter = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' });
+const nameCollator = new Intl.Collator('de-DE', { sensitivity: 'base', numeric: true });
+
+function formatDueDate(dateStr: string) {
+  try {
+    const date = new Date(dateStr + 'T00:00:00');
+    return dueDateFormatter.format(date);
+  } catch {
+    return dateStr;
+  }
+}
+
+type StatusFilter = 'all' | 'open' | 'overdue' | 'done';
+type TaskSortKey = 'faelligkeit' | 'name' | 'erstellt';
+type TaskGroup = 'overdue' | 'upcoming' | 'later' | 'noDate' | 'done';
+
+const SORT_OPTIONS: { value: TaskSortKey; label: string }[] = [
+  { value: 'faelligkeit', label: 'Fälligkeit' },
+  { value: 'name', label: 'Name' },
+  { value: 'erstellt', label: 'Erstellt' },
+];
+
+const timeOf = (value?: string | null) => new Date(value ?? 0).getTime();
+
+// Standardreihenfolge je Gruppe bei Sortierung nach Fälligkeit (aufsteigend)
+const DEFAULT_GROUP_ORDER: Record<TaskGroup, (a: TaskBoardTask, b: TaskBoardTask) => number> = {
+  overdue: (a, b) => (a.faelligkeitsdatum ?? '').localeCompare(b.faelligkeitsdatum ?? ''),
+  upcoming: (a, b) => (a.faelligkeitsdatum ?? '').localeCompare(b.faelligkeitsdatum ?? ''),
+  later: (a, b) => (a.faelligkeitsdatum ?? '').localeCompare(b.faelligkeitsdatum ?? ''),
+  noDate: (a, b) => timeOf(b.erstellungsdatum) - timeOf(a.erstellungsdatum),
+  done: (a, b) => timeOf(b.aenderungsdatum ?? b.erstellungsdatum) - timeOf(a.aenderungsdatum ?? a.erstellungsdatum),
+};
+
+function sortGroup(list: TaskBoardTask[], group: TaskGroup, key: TaskSortKey, direction: SortDirection) {
+  const compare =
+    key === 'name'
+      ? (a: TaskBoardTask, b: TaskBoardTask) => nameCollator.compare(a.name, b.name)
+      : key === 'erstellt'
+        ? (a: TaskBoardTask, b: TaskBoardTask) => timeOf(a.erstellungsdatum) - timeOf(b.erstellungsdatum)
+        : DEFAULT_GROUP_ORDER[group];
+  const sorted = [...list].sort(compare);
+  return direction === 'desc' ? sorted.reverse() : sorted;
+}
 
 interface DraggableTaskRowProps {
   task: TaskBoardTask;
   onTaskClick: (task: TaskBoardTask) => void;
   onTaskToggle: (taskId: string, completed: boolean) => void;
-  formatDueDate: (dateStr: string) => string;
   canEdit?: boolean;
 }
 
@@ -42,7 +98,6 @@ function DraggableTaskRow({
   task,
   onTaskClick,
   onTaskToggle,
-  formatDueDate,
   canEdit = true,
 }: DraggableTaskRowProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -57,14 +112,14 @@ function DraggableTaskRow({
       {...listeners}
       {...attributes}
       className={cn(
-        "flex items-center gap-2 p-2 rounded-xl transition-all duration-200 group border border-transparent",
-        "hover:bg-primary/5 hover:border-primary/10 dark:hover:bg-primary/10",
+        "group flex items-center gap-2 rounded-md px-2 py-1.5 transition-[background-color,opacity,transform] duration-150",
+        "hover:bg-muted/60",
         canEdit ? "cursor-grab active:cursor-grabbing select-none" : "cursor-default select-none",
-        isDragging && "opacity-40 scale-95 cursor-grabbing bg-primary/5",
+        isDragging && "opacity-40 scale-95 cursor-grabbing bg-muted",
         task.ist_erledigt && "opacity-60"
       )}
     >
-      <GripVertical className="size-3 text-muted-foreground/30 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+      <GripVertical className="size-3 shrink-0 text-muted-foreground/40 opacity-0 transition-opacity group-hover:opacity-100" />
       <Checkbox
         checked={task.ist_erledigt}
         onCheckedChange={(checked) => onTaskToggle(task.id, checked as boolean)}
@@ -72,30 +127,53 @@ function DraggableTaskRow({
         onPointerDown={(e) => e.stopPropagation()}
         className="shrink-0"
         disabled={!canEdit}
+        aria-label={task.ist_erledigt ? `${task.name} als offen markieren` : `${task.name} als erledigt markieren`}
       />
       <div
-        className="flex-1 min-w-0"
+        className="min-w-0 flex-1"
         onClick={(e) => { e.stopPropagation(); if (canEdit) onTaskClick(task); }}
         onKeyUp={(e) => { if (canEdit && (e.key === 'Enter' || e.key === ' ')) { e.stopPropagation(); onTaskClick(task); } }}
         role={canEdit ? 'button' : undefined}
         tabIndex={canEdit ? 0 : undefined}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <p draggable={false} className={cn("text-xs font-medium truncate pointer-events-none", task.ist_erledigt && "line-through text-muted-foreground")}>
+        <p draggable={false} title={task.name} className={cn("pointer-events-none truncate text-sm", task.ist_erledigt && "line-through text-muted-foreground")}>
           {task.name}
         </p>
         {task.faelligkeitsdatum && (
-          <p draggable={false} className="text-[10px] text-muted-foreground mt-0.5 pointer-events-none">
+          <p draggable={false} className="pointer-events-none text-xs text-muted-foreground">
             {formatDueDate(task.faelligkeitsdatum)}
           </p>
         )}
       </div>
-      {task.ist_erledigt ? (
-        <CheckCircle2 className="size-3.5 text-emerald-500 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-      ) : (
-        <Circle className="size-3.5 text-muted-foreground shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-      )}
     </div>
+  );
+}
+
+// Gruppenkopf der Aufgabenliste: gleiche Geometrie wie RailNavItem (2rem hoch, Zähler rechts)
+const GROUP_TRIGGER_CLASS =
+  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-muted/60";
+
+function GroupTriggerContent({
+  open,
+  icon,
+  label,
+  count,
+  labelClassName,
+}: {
+  open: boolean;
+  icon: React.ReactNode;
+  label: string;
+  count: number;
+  labelClassName?: string;
+}) {
+  return (
+    <>
+      <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-90")} aria-hidden="true" />
+      {icon}
+      <span className={cn("min-w-0 flex-1 truncate font-medium", labelClassName)}>{label}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>
+    </>
   );
 }
 
@@ -111,49 +189,41 @@ function DroppableNoDateTrigger({
     <CollapsibleTrigger
       ref={setNodeRef}
       className={cn(
-        "flex items-center justify-between w-full p-2 rounded-xl transition-all duration-200 border group/trigger",
-        isOver
-          ? "bg-primary/8 border-primary/30 dark:bg-primary/10 dark:border-primary/40 shadow-sm"
-          : "border-transparent hover:bg-zinc-100/50 dark:hover:bg-zinc-800/30"
+        GROUP_TRIGGER_CLASS,
+        isOver && "bg-primary/10 ring-1 ring-primary/40"
       )}
     >
-      <div className="flex items-center gap-1.5">
-        <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform duration-200", noDateOpen && "rotate-90")} />
-        <CalendarOff className={cn("h-3.5 w-3.5 transition-colors", isOver ? "text-primary" : "text-muted-foreground")} />
-        <span className={cn("text-xs font-semibold transition-colors", isOver && "text-primary")}>Ohne Datum</span>
-        {isOver && <span className="text-[9px] font-bold text-primary animate-pulse">– Datum entfernen</span>}
-      </div>
-      <Badge variant="outline" className="h-4.5 px-1.5 text-[10px]">{noDateCount}</Badge>
+      <GroupTriggerContent
+        open={noDateOpen}
+        icon={<CalendarOff className={cn("size-3.5 shrink-0", isOver ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />}
+        label={isOver ? "Ohne Datum – Datum entfernen" : "Ohne Datum"}
+        count={noDateCount}
+        labelClassName={cn(isOver && "text-primary")}
+      />
     </CollapsibleTrigger>
   );
 }
 
-const dueDateFormatter = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' });
-
-function formatDueDate(dateStr: string) {
-  try {
-    const date = new Date(dateStr + 'T00:00:00');
-    return dueDateFormatter.format(date);
-  } catch {
-    return dateStr;
-  }
-}
-
 interface SidebarTaskListProps {
   tasks: TaskBoardTask[];
-  setTasks: React.Dispatch<React.SetStateAction<TaskBoardTask[]>>;
+  todayStr: string;
+  nextWeekStr: string;
+  sortKey: TaskSortKey;
+  sortDirection: SortDirection;
+  /** Es gibt Aufgaben, aber keine passt zu Filter/Suche. */
+  hasActiveFilter: boolean;
   onTaskClick: (task: TaskBoardTask) => void;
   onTaskToggle: (taskId: string, completed: boolean) => void;
   canEdit?: boolean;
 }
 
-type CollapsibleKey = 'upcoming' | 'noDate' | 'overdue' | 'later' | 'done';
+type CollapsibleKey = TaskGroup;
 
 function collapsibleReducer(state: Record<CollapsibleKey, boolean>, action: { key: CollapsibleKey; open: boolean }) {
   return { ...state, [action.key]: action.open };
 }
 
-function SidebarTaskList({ tasks, setTasks, onTaskClick, onTaskToggle, canEdit = true }: SidebarTaskListProps) {
+function SidebarTaskList({ tasks, todayStr, nextWeekStr, sortKey, sortDirection, hasActiveFilter, onTaskClick, onTaskToggle, canEdit = true }: SidebarTaskListProps) {
   const [collapsibleState, dispatchCollapsible] = useReducer(collapsibleReducer, {
     upcoming: true,
     noDate: true,
@@ -161,29 +231,6 @@ function SidebarTaskList({ tasks, setTasks, onTaskClick, onTaskToggle, canEdit =
     later: false,
     done: false,
   });
-
-  const { addDateChangeListener, removeDateChangeListener } = useTaskDnd();
-  useEffect(() => {
-    const handler = (taskId: string, date: string | null) => {
-      setTasks(prev => prev.map(t => t.id === taskId ? { ...t, faelligkeitsdatum: date } : t));
-    };
-    addDateChangeListener(handler);
-    return () => removeDateChangeListener(handler);
-  }, [addDateChangeListener, removeDateChangeListener, setTasks]);
-
-  const today = useMemo(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }, []);
-  const nextWeek = useMemo(() => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + 7);
-    return d;
-  }, [today]);
-
-  const todayStr = useMemo(() => today.toISOString().split('T')[0], [today]);
-  const nextWeekStr = useMemo(() => nextWeek.toISOString().split('T')[0], [nextWeek]);
 
   const { upcomingTasks, noDateTasks, overdueTasks, laterTasks, doneTasks } = useMemo(() => {
     const upcoming: TaskBoardTask[] = [];
@@ -208,100 +255,102 @@ function SidebarTaskList({ tasks, setTasks, onTaskClick, onTaskToggle, canEdit =
       }
     });
 
-    upcoming.sort((a, b) => (a.faelligkeitsdatum ?? '').localeCompare(b.faelligkeitsdatum ?? ''));
-    overdue.sort((a, b) => (b.faelligkeitsdatum ?? '').localeCompare(a.faelligkeitsdatum ?? ''));
-    later.sort((a, b) => (a.faelligkeitsdatum ?? '').localeCompare(b.faelligkeitsdatum ?? ''));
-    noDate.sort((a, b) => new Date(b.erstellungsdatum ?? 0).getTime() - new Date(a.erstellungsdatum ?? 0).getTime());
-    done.sort((a, b) => new Date(b.aenderungsdatum ?? b.erstellungsdatum ?? 0).getTime() - new Date(a.aenderungsdatum ?? a.erstellungsdatum ?? 0).getTime());
+    return {
+      upcomingTasks: sortGroup(upcoming, 'upcoming', sortKey, sortDirection),
+      noDateTasks: sortGroup(noDate, 'noDate', sortKey, sortDirection),
+      overdueTasks: sortGroup(overdue, 'overdue', sortKey, sortDirection),
+      laterTasks: sortGroup(later, 'later', sortKey, sortDirection),
+      doneTasks: sortGroup(done, 'done', sortKey, sortDirection),
+    };
+  }, [tasks, todayStr, nextWeekStr, sortKey, sortDirection]);
 
-    return { upcomingTasks: upcoming, noDateTasks: noDate, overdueTasks: overdue, laterTasks: later, doneTasks: done };
-  }, [tasks, todayStr, nextWeekStr]);
-
-  const totalOpen = overdueTasks.length + upcomingTasks.length + laterTasks.length + noDateTasks.length;
+  const isEmpty = tasks.length === 0;
 
   return (
-    <div className="space-y-1 mt-4">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-1 pb-1">Aufgabenliste</div>
-
-      {totalOpen === 0 && doneTasks.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-8 text-center">
-          <CheckCircle className="size-8 text-emerald-400 mb-2" />
-          <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Keine Aufgaben vorhanden</p>
+    <div className="flex flex-col gap-0.5">
+      {isEmpty && (
+        <div className="flex flex-col items-center justify-center py-6 text-center">
+          <CheckCircle className="mb-2 size-7 text-emerald-500" aria-hidden="true" />
+          <p className="text-xs font-medium text-muted-foreground">
+            {hasActiveFilter ? "Keine Aufgaben gefunden" : "Keine Aufgaben vorhanden"}
+          </p>
         </div>
       )}
 
       {overdueTasks.length > 0 && (
         <Collapsible open={collapsibleState.overdue} onOpenChange={(open) => dispatchCollapsible({ key: 'overdue', open })}>
-          <CollapsibleTrigger className="flex items-center justify-between w-full p-2 rounded-xl transition-all duration-200 hover:bg-red-50/50 dark:hover:bg-red-950/20 border border-transparent group/trigger">
-            <div className="flex items-center gap-1.5">
-              <ChevronRight className={cn("size-3.5 text-red-500 transition-transform duration-200", collapsibleState.overdue && "rotate-90")} />
-              <Clock className="size-3.5 text-red-500" />
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400">Überfällig</span>
-            </div>
-            <Badge variant="destructive" className="h-4.5 px-1.5 text-[10px]">{overdueTasks.length}</Badge>
+          <CollapsibleTrigger className={GROUP_TRIGGER_CLASS}>
+            <GroupTriggerContent
+              open={collapsibleState.overdue}
+              icon={<Clock className="size-3.5 shrink-0 text-red-500" aria-hidden="true" />}
+              label="Überfällig"
+              count={overdueTasks.length}
+              labelClassName="text-red-600 dark:text-red-400"
+            />
           </CollapsibleTrigger>
-          <CollapsibleContent className="mt-0.5 space-y-0.5 pl-1">
+          <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5">
             {overdueTasks.map(task => (
-              <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} formatDueDate={formatDueDate} canEdit={canEdit} />
+              <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} canEdit={canEdit} />
             ))}
           </CollapsibleContent>
         </Collapsible>
       )}
 
       <Collapsible open={collapsibleState.upcoming} onOpenChange={(open) => dispatchCollapsible({ key: 'upcoming', open })}>
-        <CollapsibleTrigger className="flex items-center justify-between w-full p-2 rounded-xl transition-all duration-200 hover:bg-orange-50/50 dark:hover:bg-orange-950/20 border border-transparent group/trigger">
-          <div className="flex items-center gap-1.5">
-            <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform duration-200", collapsibleState.upcoming && "rotate-90")} />
-            <Clock className="size-3.5 text-yellow-600" />
-            <span className="text-xs font-semibold">Anstehend</span>
-          </div>
-          <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">{upcomingTasks.length}</Badge>
+        <CollapsibleTrigger className={GROUP_TRIGGER_CLASS}>
+          <GroupTriggerContent
+            open={collapsibleState.upcoming}
+            icon={<Clock className="size-3.5 shrink-0 text-yellow-600" aria-hidden="true" />}
+            label="Anstehend"
+            count={upcomingTasks.length}
+          />
         </CollapsibleTrigger>
-        <CollapsibleContent className="mt-0.5 space-y-0.5 pl-1">
+        <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5">
           {upcomingTasks.map(task => (
-            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} formatDueDate={formatDueDate} canEdit={canEdit} />
+            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} canEdit={canEdit} />
           ))}
         </CollapsibleContent>
       </Collapsible>
 
       <Collapsible open={collapsibleState.later} onOpenChange={(open) => dispatchCollapsible({ key: 'later', open })}>
-        <CollapsibleTrigger className="flex items-center justify-between w-full p-2 rounded-xl transition-all duration-200 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 border border-transparent group/trigger">
-          <div className="flex items-center gap-1.5">
-            <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform duration-200", collapsibleState.later && "rotate-90")} />
-            <Clock className="size-3.5 text-blue-500" />
-            <span className="text-xs font-semibold">Später</span>
-          </div>
-          <Badge variant="outline" className="h-4.5 px-1.5 text-[10px]">{laterTasks.length}</Badge>
+        <CollapsibleTrigger className={GROUP_TRIGGER_CLASS}>
+          <GroupTriggerContent
+            open={collapsibleState.later}
+            icon={<Clock className="size-3.5 shrink-0 text-blue-500" aria-hidden="true" />}
+            label="Später"
+            count={laterTasks.length}
+          />
         </CollapsibleTrigger>
-        <CollapsibleContent className="mt-0.5 space-y-0.5 pl-1">
+        <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5">
           {laterTasks.map(task => (
-            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} formatDueDate={formatDueDate} canEdit={canEdit} />
+            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} canEdit={canEdit} />
           ))}
         </CollapsibleContent>
       </Collapsible>
 
       <Collapsible open={collapsibleState.noDate} onOpenChange={(open) => dispatchCollapsible({ key: 'noDate', open })}>
         <DroppableNoDateTrigger noDateOpen={collapsibleState.noDate} noDateCount={noDateTasks.length} />
-        <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5 pl-1">
+        <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5">
           {noDateTasks.map(task => (
-            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} formatDueDate={formatDueDate} canEdit={canEdit} />
+            <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} canEdit={canEdit} />
           ))}
         </CollapsibleContent>
       </Collapsible>
 
       {doneTasks.length > 0 && (
         <Collapsible open={collapsibleState.done} onOpenChange={(open) => dispatchCollapsible({ key: 'done', open })}>
-          <CollapsibleTrigger className="flex items-center justify-between w-full p-2 rounded-xl transition-all duration-200 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 border border-transparent group/trigger">
-            <div className="flex items-center gap-1.5">
-              <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform duration-200", collapsibleState.done && "rotate-90")} />
-              <CheckCircle2 className="size-3.5 text-emerald-500" />
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Erledigt</span>
-            </div>
-            <Badge variant="outline" className="h-4.5 px-1.5 text-[10px]">{doneTasks.length}</Badge>
+          <CollapsibleTrigger className={GROUP_TRIGGER_CLASS}>
+            <GroupTriggerContent
+              open={collapsibleState.done}
+              icon={<CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />}
+              label="Erledigt"
+              count={doneTasks.length}
+              labelClassName="text-emerald-600 dark:text-emerald-400"
+            />
           </CollapsibleTrigger>
-          <CollapsibleContent className="mt-0.5 space-y-0.5 pl-1">
+          <CollapsibleContent className="mt-0.5 flex flex-col gap-0.5">
             {doneTasks.map(task => (
-              <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} formatDueDate={formatDueDate} canEdit={canEdit} />
+              <DraggableTaskRow key={task.id} task={task} onTaskClick={onTaskClick} onTaskToggle={onTaskToggle} canEdit={canEdit} />
             ))}
           </CollapsibleContent>
         </Collapsible>
@@ -310,79 +359,33 @@ function SidebarTaskList({ tasks, setTasks, onTaskClick, onTaskToggle, canEdit =
   );
 }
 
-function TaskOverviewStats({ tasks }: { tasks: TaskBoardTask[] }) {
-  const taskStats = useMemo(() => {
-    const total = tasks.length;
-    const completed = tasks.filter(t => t.ist_erledigt).length;
-    const open = total - completed;
-    const todayStr = new Date().toISOString().split('T')[0];
-    const overdue = tasks.filter(t => !t.ist_erledigt && t.faelligkeitsdatum && t.faelligkeitsdatum < todayStr).length;
-    const dueToday = tasks.filter(t => !t.ist_erledigt && t.faelligkeitsdatum && t.faelligkeitsdatum === todayStr).length;
-    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, completed, open, overdue, dueToday, completionRate };
-  }, [tasks]);
-
-  return (
-    <>
-      <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#181818] shadow-xs hover:shadow-sm transition-all duration-300 space-y-4 shrink-0">
-        <div className="grid grid-cols-3 gap-2">
-          <div className="text-center">
-            <div className="text-[10px] font-semibold text-amber-500 dark:text-amber-400 mb-1">Offen</div>
-            <div className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {taskStats.open}
-            </div>
-          </div>
-          <div className="text-center border-x border-zinc-100 dark:border-zinc-800/60 px-1">
-            <div className="text-[10px] font-semibold text-red-500 dark:text-red-400 mb-1">Überfällig</div>
-            <div className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {taskStats.overdue}
-            </div>
-          </div>
-          <div className="text-center">
-            <div className="text-[10px] font-semibold text-emerald-500 dark:text-emerald-400 mb-1">Erledigt</div>
-            <div className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              {taskStats.completed}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#181818] shadow-xs hover:shadow-sm transition-all duration-300 space-y-3 shrink-0">
-        <div className="flex justify-between items-center text-xs font-bold text-zinc-800 dark:text-zinc-200">
-          <span className="flex items-center gap-1.5">
-            <TrendingUp className="size-3.5" />
-            Erfüllungsquote
-          </span>
-          <span className="text-accent">{taskStats.completionRate}%</span>
-        </div>
-        <div className="h-2 w-full bg-zinc-100 dark:bg-zinc-800/80 rounded-full overflow-hidden shadow-inner">
-          <div 
-            className="h-full bg-accent dark:bg-accent rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" 
-            style={{ width: `${Math.min(100, Math.max(0, taskStats.completionRate))}%` }}
-          />
-        </div>
-      </div>
-    </>
-  );
-}
-
-function TaskCreateButton({ onClick, canCreate }: { onClick: () => void; canCreate: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
+function AddTaskButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
+  const button = (
+    <ToolbarPrimaryButton
+      id="create-task-btn"
+      icon={Plus}
+      aria-label="Aufgabe hinzufügen"
       disabled={!canCreate}
-      className={cn(
-        "w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/20 text-xs font-bold transition-all duration-300 shrink-0",
-        canCreate 
-          ? "hover:border-accent/60 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 text-zinc-800 dark:text-zinc-200 hover:text-accent dark:hover:text-accent active:scale-98 cursor-pointer" 
-          : "opacity-50 cursor-not-allowed text-zinc-400 dark:text-zinc-600"
-      )}
-      title={!canCreate ? "Keine Berechtigung zum Erstellen" : undefined}
+      onClick={onAdd}
     >
-      <PlusCircle className="size-4" />
-      Neue Aufgabe erstellen
-    </button>
+      Neue Aufgabe
+    </ToolbarPrimaryButton>
+  );
+
+  if (canCreate) return button;
+
+  // Disabled Buttons feuern keine Pointer-Events: Tooltip hängt am umgebenden span
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-block cursor-not-allowed">{button}</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="center" sideOffset={5}>
+          Keine Berechtigung zum Erstellen
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -398,7 +401,18 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isDayModalOpen, setIsDayModalOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortKey, setSortKey] = useState<TaskSortKey>('faelligkeit');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const { openAufgabeModal } = useModalStore();
+  const { setDrawerOpen } = useSecondaryRail();
+
+  // Lokales Datum (nicht UTC): Überfällig, Anstehend und Kennzahlen nutzen dieselbe Grenze
+  const [{ todayStr, nextWeekStr }] = useState(() => {
+    const now = new Date();
+    return { todayStr: format(now, "yyyy-MM-dd"), nextWeekStr: format(addDays(now, 7), "yyyy-MM-dd") };
+  });
 
   const { addDateChangeListener, removeDateChangeListener } = useTaskDnd();
   useEffect(() => {
@@ -479,6 +493,12 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
     openAufgabeModal(task, handleTaskUpdated);
   }, [openAufgabeModal, handleTaskUpdated, canEdit]);
 
+  // Aus dem Drawer (< lg) öffnet die Aufgabe einen Dialog; der Drawer schließt sich, damit er nicht dahinter stehen bleibt
+  const handleRailTaskClick = useCallback((task: TaskBoardTask) => {
+    setDrawerOpen(false);
+    handleTaskClick(task);
+  }, [setDrawerOpen, handleTaskClick]);
+
   const handleTaskToggle = useCallback(async (taskId: string, completed: boolean) => {
     if (!canEdit) {
       toast({
@@ -548,81 +568,131 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
     setCurrentMonth(date);
   }, []);
 
+  const stats = useMemo(() => {
+    const total = tasks.length;
+    const completed = tasks.filter(t => t.ist_erledigt).length;
+    const open = total - completed;
+    const overdue = tasks.filter(t => !t.ist_erledigt && t.faelligkeitsdatum && t.faelligkeitsdatum < todayStr).length;
+    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, open, overdue, completionRate };
+  }, [tasks, todayStr]);
+
+  // Status-Schnellfilter und Suche gelten für Aufgabenliste und Kalender
+  const visibleTasks = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (statusFilter === 'open' && task.ist_erledigt) return false;
+      if (statusFilter === 'done' && !task.ist_erledigt) return false;
+      if (statusFilter === 'overdue' && (task.ist_erledigt || !task.faelligkeitsdatum || task.faelligkeitsdatum >= todayStr)) return false;
+      if (!query) return true;
+      return task.name.toLowerCase().includes(query) || (task.beschreibung ?? '').toLowerCase().includes(query);
+    });
+  }, [tasks, statusFilter, searchQuery, todayStr]);
+
+  const handleSortChange = useCallback((key: string, direction: SortDirection) => {
+    setSortKey(key as TaskSortKey);
+    setSortDirection(direction);
+  }, []);
+
   return (
-    <div className="absolute inset-0 flex flex-col p-4 sm:p-6 min-h-0 overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch h-full min-h-0">
-        <Card className="lg:col-span-3 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] overflow-hidden flex flex-col h-full min-h-0">
-          <CardHeader className="pb-3 shrink-0">
-            <CardTitle className="text-lg">Aufgaben Übersicht</CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Statistiken und Listen
-            </p>
-          </CardHeader>
-
-          <div className="px-6 pb-2 shrink-0">
-            <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-          </div>
-
-          <CardContent className="flex-1 flex flex-col gap-4 pt-2 overflow-y-auto custom-scrollbar min-h-0">
-            <TaskOverviewStats tasks={tasks} />
-            <TaskCreateButton onClick={() => handleAddTask()} canCreate={canCreate} />
-            <SidebarTaskList
-              tasks={tasks}
-              setTasks={setTasks}
-              onTaskClick={handleTaskClick}
-              onTaskToggle={handleTaskToggle}
-              canEdit={canEdit}
-            />
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-9 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] flex flex-col h-full min-h-0">
-          <CardHeader className="shrink-0">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <CardTitle>Aufgaben Board</CardTitle>
-                <p className="text-sm text-muted-foreground mt-1 hidden sm:block">
-                  Verwalten und planen Sie Ihre Termine im interaktiven Kalender
-                </p>
-              </div>
-              <div className="mt-0 sm:mt-1">
-                <ResponsiveButtonWithTooltip
-                  onClick={() => handleAddTask()}
-                  icon={<PlusCircle className="size-4" />}
-                  shortText="Hinzufügen"
-                  disabled={!canCreate}
-                  tooltip="Keine Berechtigung zum Erstellen"
-                  showTooltip={!canCreate}
+    <div className="flex h-full min-h-[40rem] flex-col">
+      <SecondaryRail title="Aufgaben">
+        <RailSection label="Kennzahlen">
+          <RailStats>
+            <RailStat label="Offen" value={stats.open} icon={<Circle />} />
+            <RailStat label="Überfällig" value={stats.overdue} icon={<Clock className="text-red-500" />} />
+            <RailStat label="Erledigt" value={stats.completed} icon={<CheckCircle2 className="text-emerald-500" />} />
+            <RailStat
+              label="Erfüllungsquote"
+              value={`${stats.completionRate} %`}
+              icon={<TrendingUp />}
+              hint={
+                <div
+                  role="progressbar"
+                  aria-label="Erfüllungsquote"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={stats.completionRate}
+                  className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"
                 >
-                  Aufgabe hinzufügen
-                </ResponsiveButtonWithTooltip>
-              </div>
-            </div>
-          </CardHeader>
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${stats.completionRate}%` }} />
+                </div>
+              }
+            />
+          </RailStats>
+        </RailSection>
 
-          <div className="px-4 sm:px-6 shrink-0">
-            <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-          </div>
+        <RailSection label="Status">
+          <RailNavItem icon={ListChecks} label="Alle" count={stats.total} active={statusFilter === 'all'} onClick={() => setStatusFilter('all')} />
+          <RailNavItem icon={Circle} label="Offen" count={stats.open} active={statusFilter === 'open'} onClick={() => setStatusFilter('open')} />
+          <RailNavItem icon={Clock} label="Überfällig" count={stats.overdue} active={statusFilter === 'overdue'} onClick={() => setStatusFilter('overdue')} />
+          <RailNavItem icon={CheckCircle2} label="Erledigt" count={stats.completed} active={statusFilter === 'done'} onClick={() => setStatusFilter('done')} />
+        </RailSection>
 
-          <CardContent className="flex-1 flex flex-col gap-6 pt-6 min-h-0 overflow-hidden">
-            <div className="bg-white dark:bg-[#181818] rounded-2xl border border-gray-200 dark:border-[#3C4251] p-4 flex flex-col h-full min-h-0 overflow-hidden">
-              <div className="flex items-center gap-2 mb-4 shrink-0">
-                <CalendarIcon className="size-5 text-muted-foreground" />
-                <h3 className="font-medium">Kalender</h3>
-              </div>
-              <div className="flex-1 min-h-0">
-                <TaskCalendar
-                  tasks={tasks}
-                  currentMonth={currentMonth}
-                  onMonthChange={handleMonthChange}
-                  onDayClick={handleDayClick}
-                  selectedDate={selectedDate}
-                  onTaskClick={handleTaskClick}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <RailSection label="Aufgabenliste">
+          <SidebarTaskList
+            tasks={visibleTasks}
+            todayStr={todayStr}
+            nextWeekStr={nextWeekStr}
+            sortKey={sortKey}
+            sortDirection={sortDirection}
+            hasActiveFilter={statusFilter !== 'all' || searchQuery.trim() !== ''}
+            onTaskClick={handleRailTaskClick}
+            onTaskToggle={handleTaskToggle}
+            canEdit={canEdit}
+          />
+        </RailSection>
+      </SecondaryRail>
+
+      <PageTopBar
+        breadcrumbs={[{ label: "Tools" }, { label: "Aufgaben" }]}
+        tools={
+          <>
+            <ToolbarFilterMenu
+              groups={[
+                {
+                  id: "status",
+                  label: "Status",
+                  options: [
+                    { value: "open", label: "Offen", count: stats.open },
+                    { value: "overdue", label: "Überfällig", count: stats.overdue },
+                    { value: "done", label: "Erledigt", count: stats.completed },
+                  ],
+                  selected: statusFilter === 'all' ? [] : [statusFilter],
+                  onChange: (selected) => setStatusFilter((selected[0] as StatusFilter | undefined) ?? 'all'),
+                },
+              ]}
+              onReset={() => setStatusFilter('all')}
+            />
+            <ToolbarSortMenu
+              options={SORT_OPTIONS}
+              sortKey={sortKey}
+              direction={sortDirection}
+              onChange={handleSortChange}
+            />
+            <ToolbarSearch
+              data-testid="search-input"
+              placeholder="Aufgaben suchen…"
+              value={searchQuery}
+              onChange={setSearchQuery}
+            />
+          </>
+        }
+        actions={<AddTaskButton onAdd={() => handleAddTask()} canCreate={canCreate} />}
+      />
+
+      {/* absolute inset-0: die Kalenderhöhe ist unabhängig von der Flex-Auflösung definit */}
+      <div className="relative min-h-0 flex-1">
+        <div className="absolute inset-0 overflow-hidden p-4 sm:p-6">
+          <TaskCalendar
+            tasks={visibleTasks}
+            currentMonth={currentMonth}
+            onMonthChange={handleMonthChange}
+            onDayClick={handleDayClick}
+            selectedDate={selectedDate}
+            onTaskClick={handleTaskClick}
+          />
+        </div>
       </div>
 
       {selectedDate && (
