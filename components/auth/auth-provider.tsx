@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { createContext, useContext, useEffect, useState, useMemo } from "react"
+import { createContext, useContext, useEffect, useRef, useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/utils/supabase/client"
 import type { User } from "@supabase/supabase-js"
@@ -29,12 +29,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   })
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
+  // Zuletzt bekannter Nutzer: SIGNED_IN feuert laut Supabase-Doku auch bei jeder Rückkehr in den Tab
+  // (visibilitychange -> _recoverAndRefresh) und bei Events anderer Tabs, nicht nur bei einem neuen Login.
+  const currentUserId = useRef<string | null>(null)
 
   useEffect(() => {
     const getUser = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      currentUserId.current = user?.id ?? null
       setAuthState({ user, isLoading: false })
     }
 
@@ -45,11 +49,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_IN" && session) {
         setAuthState({ user: session.user, isLoading: false })
-        router.refresh()
+        // Server-Komponenten nur neu laden, wenn sich der angemeldete Nutzer wirklich geändert hat
+        if (currentUserId.current !== session.user.id) {
+          currentUserId.current = session.user.id
+          router.refresh()
+        }
       } else if (event === "SIGNED_OUT") {
         // Drop the previous user's support identity/widget session so the next login starts clean.
         resetSupportIdentity(posthog)
         useSupportStore.getState().reset()
+        currentUserId.current = null
         setAuthState({ user: null, isLoading: false })
         router.refresh()
       }
