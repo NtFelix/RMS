@@ -2,6 +2,39 @@ import { NextRequest, NextResponse } from "next/server"
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { encryptToken } from "@/lib/encryption"
 import { ROUTES } from "@/lib/constants"
+import { getPublicBaseUrl } from "@/lib/public-base-url"
+
+/**
+ * Fehlercodes, die als `outlook_error` an die App weitergegeben werden duerfen: eigene Codes dieser Route plus die
+ * Standard-Fehlercodes aus RFC 6749 / Microsoft Identity Platform. Alles andere wird zu `unknown`.
+ */
+const ALLOWED_OUTLOOK_ERRORS = new Set([
+  "server_config_error",
+  "missing_params",
+  "state_mismatch",
+  "invalid_state",
+  "token_exchange_failed",
+  "profile_fetch_failed",
+  "database_error",
+  "unknown",
+  "access_denied",
+  "invalid_request",
+  "unauthorized_client",
+  "unsupported_response_type",
+  "invalid_scope",
+  "server_error",
+  "temporarily_unavailable",
+  "interaction_required",
+  "login_required",
+  "consent_required",
+  "invalid_client",
+])
+
+function outlookRedirectUrl(appUrl: string, key: "outlook_error" | "outlook_success", value: string): string {
+  const url = new URL("/", appUrl)
+  url.searchParams.set(key, value)
+  return url.toString()
+}
 
 
 export async function GET(request: NextRequest) {
@@ -10,10 +43,10 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get("state")
   const error = searchParams.get("error")
 
-  // Dynamically derive app URL from the request - no env variable needed
-  const appUrl = request.nextUrl.origin
+  // Oeffentliche Basis-URL statt Request-Origin (hinter dem Proxy die interne Bind-Adresse)
+  const appUrl = getPublicBaseUrl(request)
 
-  // Dynamically derive redirect URI from the request URL
+  // Muss exakt der redirect_uri aus dem Autorisierungsschritt entsprechen
   const redirectUri = `${appUrl}${ROUTES.API_OUTLOOK_CALLBACK}`
 
   // Validate required environment variables early
@@ -22,16 +55,18 @@ export async function GET(request: NextRequest) {
 
   if (!clientId || !clientSecret) {
     console.error("Missing Outlook OAuth environment variables")
-    return NextResponse.redirect(`${appUrl}?outlook_error=server_config_error`)
+    return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "server_config_error"))
   }
 
   if (error) {
     console.error("OAuth error:", error)
-    return NextResponse.redirect(`${appUrl}?outlook_error=${error}`)
+    return NextResponse.redirect(
+      outlookRedirectUrl(appUrl, "outlook_error", ALLOWED_OUTLOOK_ERRORS.has(error) ? error : "unknown")
+    )
   }
 
   if (!code || !state) {
-    return NextResponse.redirect(`${appUrl}?outlook_error=missing_params`)
+    return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "missing_params"))
   }
 
   try {
@@ -53,11 +88,11 @@ export async function GET(request: NextRequest) {
       const stateData = JSON.parse(Buffer.from(state, "base64").toString())
       if (stateData.userId !== userId) {
         console.error("State userId mismatch - possible CSRF attempt")
-        return NextResponse.redirect(`${appUrl}?outlook_error=state_mismatch`)
+        return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "state_mismatch"))
       }
     } catch (e) {
       console.error("Invalid state parameter:", e)
-      return NextResponse.redirect(`${appUrl}?outlook_error=invalid_state`)
+      return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "invalid_state"))
     }
 
     // Exchange code for tokens using 'common' endpoint for multi-tenant support
@@ -81,7 +116,7 @@ export async function GET(request: NextRequest) {
     if (!tokenResponse.ok) {
       const errorData = await tokenResponse.text()
       console.error("Token exchange failed:", errorData)
-      return NextResponse.redirect(`${appUrl}?outlook_error=token_exchange_failed`)
+      return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "token_exchange_failed"))
     }
 
     const tokens = await tokenResponse.json()
@@ -109,7 +144,7 @@ export async function GET(request: NextRequest) {
     if (!profileResponse.ok) {
       const errorText = await profileResponse.text()
       console.error("Failed to fetch user profile:", errorText)
-      return NextResponse.redirect(`${appUrl}?outlook_error=profile_fetch_failed`)
+      return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "profile_fetch_failed"))
     }
 
     const profile = await profileResponse.json()
@@ -169,12 +204,12 @@ export async function GET(request: NextRequest) {
 
     if (dbError) {
       console.error("Database error:", dbError)
-      return NextResponse.redirect(`${appUrl}?outlook_error=database_error`)
+      return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "database_error"))
     }
 
-    return NextResponse.redirect(`${appUrl}?outlook_success=true`)
+    return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_success", "true"))
   } catch (error) {
     console.error("Outlook OAuth callback error:", error)
-    return NextResponse.redirect(`${appUrl}?outlook_error=unknown`)
+    return NextResponse.redirect(outlookRedirectUrl(appUrl, "outlook_error", "unknown"))
   }
 }
