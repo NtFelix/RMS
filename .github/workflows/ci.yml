@@ -348,6 +348,38 @@ jobs:
         with:
           scope: changed
 
+      # DEBUG (temporary, do not merge): why does React Doctor lose its baseline against main?
+      - name: Debug React Doctor baseline
+        if: always()
+        run: |
+          set +e
+          echo "shallow: $(git rev-parse --is-shallow-repository)"
+          echo "HEAD: $(git rev-parse HEAD)"
+          echo "PR head: ${{ github.event.pull_request.head.sha }}"
+          echo "PR base: ${{ github.event.pull_request.base.sha }}"
+          git log -3 --format='%h %p %s' | cut -c1-120
+          echo "merge-base base/HEAD: $(git merge-base ${{ github.event.pull_request.base.sha }} HEAD)"
+          echo "merge-base base/head: $(git merge-base ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }})"
+          echo "changed files (base...head): $(git diff --name-only --diff-filter=AMR ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }} | wc -l)"
+          R="${{ runner.temp }}/react-doctor-report-${{ github.run_id }}.json"
+          ls -la "${{ runner.temp }}" | head -30
+          python3 - "$R" <<'PY'
+          import json,sys
+          d=json.load(open(sys.argv[1]))
+          print("mode:", d.get("mode"), "| baseline:", d.get("baseline"), "| diff:", d.get("diff"), "| error:", d.get("error"))
+          print("summary:", d.get("summary"))
+          PY
+
+      - name: Upload React Doctor debug files
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: react-doctor-debug
+          path: |
+            ${{ runner.temp }}/react-doctor-report-${{ github.run_id }}.json
+            ${{ runner.temp }}/react-doctor-changed-files.txt
+          retention-days: 3
+
       - name: Send Discord notification
         if: always()
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
