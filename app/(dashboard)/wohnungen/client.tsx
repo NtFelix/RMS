@@ -74,7 +74,7 @@ export default function WohnungenClientView({
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<string>("none");
   const [isUpdating, setIsUpdating] = useState(false);
-  const { openWohnungModal } = useModalStore();
+  const openWohnungModal = useModalStore((s) => s.openWohnungModal);
 
   // ======================= SUMMARY METRICS =======================
   const summary = useMemo(() => {

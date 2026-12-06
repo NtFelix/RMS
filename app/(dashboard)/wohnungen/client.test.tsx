@@ -37,6 +37,10 @@ global.fetch = jest.fn();
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
 
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
+
 describe('WohnungenClientView - Layout Changes', () => {
   const mockOpenWohnungModal = jest.fn();
   const mockFetch = global.fetch as jest.MockedFunction<typeof fetch>;
@@ -73,9 +77,9 @@ describe('WohnungenClientView - Layout Changes', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openWohnungModal: mockOpenWohnungModal,
-    } as any);
+    } as any));
     
     mockFetch.mockResolvedValue({
       ok: true,

@@ -599,7 +599,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     isBulkDeleting: false,
   });
   const tableReloadRef = useRef<() => void>(null);
-  const { openHouseModal } = useModalStore();
+  const openHouseModal = useModalStore((s) => s.openHouseModal);
 
   const refreshTable = useCallback(() => {
     if (tableReloadRef.current) {
