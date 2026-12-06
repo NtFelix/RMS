@@ -1,15 +1,23 @@
-import { createClient } from "@/utils/supabase/server"
-export const runtime = 'edge'
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 import { NextResponse } from "next/server"
 import { logger } from "@/utils/logger"
 import { calculateMissedPayments } from "@/utils/tenant-payment-calculations"
+import { ladeMietHistorien, ladeMietverhaeltnisIds } from "@/lib/mietverhaeltnis-mieten-laden"
+import { nutztMietHistorie } from "@/lib/mietverhaeltnis-historie-param"
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
+import { getCurrentMonthRange } from "@/utils/date-calculations"
+import { MIETER_SPALTEN_OHNE_KAUTION } from "@/lib/mieter-columns"
+import { mitPersonenfeldern } from "@/lib/personen"
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response"
 
 interface Tenant {
   id: string
   wohnung_id: string | null
+  person_id?: string | null
+  /** Eingebettete Person (GH-30); Name, E-Mail und Telefon werden daraus abgeleitet. */
+  person?: unknown
   name: string
   einzug: string | null
   auszug: string | null
@@ -31,6 +39,16 @@ interface Tenant {
   }
 }
 
+/** Leitet name/email/telefonnummer aus der eingebetteten Person ab, sofern die Zeile eine Person eingebettet hat (GH-30). */
+function mitAbgeleitetenPersonenfeldern(zeile: any): any {
+  return zeile && zeile.person !== undefined ? mitPersonenfeldern(zeile) : zeile
+}
+
+/** Sortierung nach Anzeigename (Ersatz für ORDER BY name, das es an "Mieter" nicht mehr gibt). */
+function nachNameSortieren(a: any, b: any): number {
+  return String(a.name ?? "").localeCompare(String(b.name ?? ""), "de")
+}
+
 interface Finance {
   id: string
   wohnung_id: string | null
@@ -45,7 +63,7 @@ interface Finance {
 export async function GET(request: Request) {
   const requestStartTime = Date.now()
   try {
-    const supabase = await createClient()
+    const supabase = await createSupabaseServerClient()
     const {
       data: { user },
       error: userError
@@ -60,48 +78,68 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_CACHE_HEADERS })
     }
 
+    // This route delivers tenants together with their payments (Finanzen), so it needs mieter:ansehen AND
+    // finanzen:ansehen: 403 PERMISSION_DENIED if one is missing, 503 PERMISSION_CHECK_FAILED if a check itself failed
+    // (see the catch). Checked before anything is read.
+    const { requireApiPermission } = await import("@/lib/api-permissions");
+    await Promise.all([
+      requireApiPermission('mieter', 'ansehen'),
+      requireApiPermission('finanzen', 'ansehen'),
+    ]);
+
+    const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+    const wohnungIds = await getAccessibleWohnungIds();
+
+    if (wohnungIds !== null && wohnungIds.length === 0) {
+      return NextResponse.json({
+        tenants: []
+      }, { headers: NO_CACHE_HEADERS });
+    }
+
     let tenantsData: any[] = []
     let financesData: any[] = []
     let usedRpc = false
 
     // Try optimized RPC first
-    const rpcStartTime = Date.now()
-    try {
-      const { data: rpcData, error: rpcError } = await supabase.rpc(
-        "fetch_tenant_payment_dashboard_data"
-      )
+    if (wohnungIds === null) {
+      const rpcStartTime = Date.now()
+      try {
+        const { data: rpcData, error: rpcError } = await supabase.rpc(
+          "fetch_tenant_payment_dashboard_data"
+        )
 
-      const rpcDuration = Date.now() - rpcStartTime
+        const rpcDuration = Date.now() - rpcStartTime
 
-      if (!rpcError && rpcData) {
-        logger.info("✅ [Tenant Data API] Used optimized RPC function", {
+        if (!rpcError && rpcData) {
+          logger.info("✅ [Tenant Data API] Used optimized RPC function", {
+            path: request.url,
+            userId: user.id,
+            rpcDuration,
+            tenantCount: rpcData.tenants?.length || 0,
+            financeCount: rpcData.finances?.length || 0
+          })
+          tenantsData = rpcData.tenants || []
+          financesData = rpcData.finances || []
+          usedRpc = true
+        } else {
+          logger.warn("⚠️ [Tenant Data API] RPC function failed or returned no data, using fallback", {
+            path: request.url,
+            userId: user.id,
+            rpcDuration,
+            rpcError: rpcError?.message
+          })
+        }
+      } catch (rpcException) {
+        const rpcDuration = Date.now() - rpcStartTime
+        logger.error("❌ [Tenant Data API] RPC call threw exception", rpcException as Error, {
           path: request.url,
           userId: user.id,
-          rpcDuration,
-          tenantCount: rpcData.tenants?.length || 0,
-          financeCount: rpcData.finances?.length || 0
-        })
-        tenantsData = rpcData.tenants || []
-        financesData = rpcData.finances || []
-        usedRpc = true
-      } else {
-        logger.warn("⚠️ [Tenant Data API] RPC function failed or returned no data, using fallback", {
-          path: request.url,
-          userId: user.id,
-          rpcDuration,
-          rpcError: rpcError?.message
+          rpcDuration
         })
       }
-    } catch (rpcException) {
-      const rpcDuration = Date.now() - rpcStartTime
-      logger.error("❌ [Tenant Data API] RPC call threw exception", rpcException as Error, {
-        path: request.url,
-        userId: user.id,
-        rpcDuration
-      })
     }
 
-    // Fallback to legacy queries if RPC failed
+    // Fallback to legacy queries if RPC failed or scoped
     if (!usedRpc) {
       logger.info("🔄 [Tenant Data API] Using fallback method", {
         path: request.url,
@@ -109,10 +147,12 @@ export async function GET(request: Request) {
       })
 
       const fallbackStartTime = Date.now()
-      const { data: tenants, error: tenantsError } = await supabase
+      let tenantsQuery = supabase
         .from("Mieter")
+        // Explizite Spaltenliste ohne das Altfeld "kaution" (Kautionsdaten sind an das Modul "kautionen" gebunden)
+        // und mit der eingebetteten Person (GH-30): name, email, telefonnummer kommen aus "Personen".
         .select(`
-          *,
+          ${MIETER_SPALTEN_OHNE_KAUTION},
           Wohnungen (
             id,
             name,
@@ -124,9 +164,13 @@ export async function GET(request: Request) {
               name
             )
           )
-        `)
-        .eq("user_id", user.id)
-        .order("name")
+        `);
+
+      if (wohnungIds !== null) {
+        tenantsQuery = tenantsQuery.in('wohnung_id', wohnungIds);
+      }
+
+      const { data: tenants, error: tenantsError } = await tenantsQuery;
 
       const tenantsDuration = Date.now() - fallbackStartTime
 
@@ -143,12 +187,16 @@ export async function GET(request: Request) {
       }
 
       const financesStartTime = Date.now()
-      const { data: finances, error: financesError } = await supabase
+      let financesQuery = supabase
         .from("Finanzen")
         .select("*")
-        .eq("user_id", user.id)
-        .eq("ist_einnahmen", true)
-        .order("datum", { ascending: false })
+        .eq("ist_einnahmen", true);
+
+      if (wohnungIds !== null) {
+        financesQuery = financesQuery.in('wohnung_id', wohnungIds);
+      }
+
+      const { data: finances, error: financesError } = await financesQuery.order("datum", { ascending: false });
 
       const financesDuration = Date.now() - financesStartTime
 
@@ -164,9 +212,22 @@ export async function GET(request: Request) {
         )
       }
 
-      tenantsData = tenants || []
+      tenantsData = (tenants || []).map(mitAbgeleitetenPersonenfeldern).sort(nachNameSortieren)
       financesData = finances || []
     }
+
+    // Rent history per tenant: one lookup for all tenancy IDs (not per tenant), fail-soft (empty on errors).
+    // Only when the client asks for it (feature flag on); otherwise the apartment rent applies as before.
+    const mietverhaeltnisIdByMieterId = nutztMietHistorie(request)
+      ? await ladeMietverhaeltnisIds(
+          supabase,
+          tenantsData.map((tenant) => tenant.id)
+        )
+      : new Map<string, string>()
+    const mietHistorienByMietverhaeltnisId = await ladeMietHistorien(
+      supabase,
+      Array.from(new Set(mietverhaeltnisIdByMieterId.values()))
+    )
 
     // Process tenants to add missed payments calculation
     // This logic is moved from the client to server to improve performance
@@ -183,18 +244,17 @@ export async function GET(request: Request) {
     }
 
     // Calculate current month range for payment status
-    const currentDate = new Date()
-    const currentMonth = currentDate.getMonth() + 1
-    const currentYear = currentDate.getFullYear()
-    const currentMonthStart = new Date(currentYear, currentMonth - 1, 1).toISOString().split('T')[0]
-    const currentMonthEnd = new Date(currentYear, currentMonth, 0).toISOString().split('T')[0]
+    const { startIso: currentMonthStart, endIso: currentMonthEnd } = getCurrentMonthRange()
 
     const processedTenants = tenantsData.map(tenant => {
       const tenantId = tenant.wohnung_id || tenant.Wohnungen?.id;
       const tenantFinances = tenantId ? (financesByWohnungId.get(tenantId) || []) : [];
 
       // Pass the specific tenant finances to the calculation function
-      const missedPayments = calculateMissedPayments(tenant, tenantFinances)
+      const mietverhaeltnisId = mietverhaeltnisIdByMieterId.get(tenant.id)
+      const mietHistorie = mietverhaeltnisId ? mietHistorienByMietverhaeltnisId.get(mietverhaeltnisId) : undefined
+
+      const missedPayments = calculateMissedPayments(tenant, tenantFinances, false, mietHistorie)
 
       // Calculate current month payments
       const currentMonthFinances = tenantFinances.filter((f: Finance) =>
@@ -239,6 +299,9 @@ export async function GET(request: Request) {
       // finances: financesData // Removed to reduce payload size
     }, { headers: NO_CACHE_HEADERS })
   } catch (error) {
+    // 403 PERMISSION_DENIED (right missing) or 503 PERMISSION_CHECK_FAILED (the check itself failed)
+    const permissionResponse = apiPermissionErrorResponse(error)
+    if (permissionResponse) return permissionResponse
     const totalDuration = Date.now() - requestStartTime
     logger.error("❌ [Tenant Data API] Unexpected error", error as Error, {
       path: request.url,

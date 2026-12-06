@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { isoToGermanDate } from "@/utils/date-calculations";
 import {
   Dialog,
@@ -36,6 +36,8 @@ import type { Zaehler as SharedMeter, ZaehlerAblesung } from "@/lib/types";
 import { formatNumber } from "@/utils/format";
 import { ZaehlerTyp, ZAEHLER_CONFIG } from "@/lib/zaehler-types";
 import { getMeterIcon, getMeterBgColor } from "@/components/meters/meter-card";
+import { TenantCheckFailedNotice } from "@/components/apartments/tenant-check-failed-notice";
+import { TENANT_NO_ACCESS_LABEL } from "@/lib/tenant-access";
 
 // Local interface for UI presentation
 interface Meter {
@@ -114,6 +116,10 @@ export function MeterAblesungenModal({
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredOutCount, setFilteredOutCount] = useState(0);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  // Tenant visibility as the server reports it: `hidden` = the user may not see tenants (mieter:ansehen),
+  // `check-failed` = the check itself failed (hidden as well, but the right might be there)
+  const [tenantView, setTenantView] = useState<'visible' | 'hidden' | 'check-failed'>('visible');
+  const tenantAccess = tenantView === 'visible';
 
   // Store raw data for import modal
   const [rawMeters, setRawMeters] = useState<SharedMeter[]>([]);
@@ -122,6 +128,20 @@ export function MeterAblesungenModal({
   const { toast } = useToast();
   const { openAblesungenModal } = useModalStore();
 
+  // Only the newest load may write its result: a slower answer for a previous house must not overwrite the current one
+  const loadRequestRef = useRef(0);
+  // The house whose data is currently on screen
+  const shownHausIdRef = useRef<string | null>(null);
+
+  // Back to the empty initial state, so nothing of another house (meters, tenant names, tenant view) stays on screen
+  const resetData = () => {
+    setMeterList([]);
+    setRawMeters([]);
+    setRawReadings([]);
+    setFilteredOutCount(0);
+    setTenantView('visible');
+  };
+
   useEffect(() => {
     if (isOpen && hausId) {
       loadData();
@@ -129,16 +149,26 @@ export function MeterAblesungenModal({
   }, [isOpen, hausId]);
 
   const loadData = async () => {
+    const requestId = ++loadRequestRef.current;
+    // Another house than the one on screen: drop its data first (a reload of the same house keeps what it shows)
+    if (shownHausIdRef.current !== hausId) {
+      resetData();
+      shownHausIdRef.current = hausId;
+    }
     setIsLoading(true);
     try {
       const { getMeterForHausAction } = await import('@/app/meter-actions');
       const result = await getMeterForHausAction(hausId);
+      if (requestId !== loadRequestRef.current) return;
 
       if (!result.success || !result.data) {
         throw new Error(result.message || "Failed to fetch data");
       }
 
       const { wohnungen, meters, readings, mieter: allMieter } = result.data;
+      setTenantView(
+        result.data.tenantAccess !== false ? 'visible' : result.data.permissionCheckFailed === true ? 'check-failed' : 'hidden'
+      );
 
       setRawMeters(meters as unknown as SharedMeter[]);
       setRawReadings(readings as unknown as ZaehlerAblesung[]);
@@ -194,14 +224,17 @@ export function MeterAblesungenModal({
 
       setMeterList(meterInfoList);
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return;
       console.error("Error loading data:", error);
+      // A failed load leaves no half-old state behind (no list, tenant view or raw data of the previous load)
+      resetData();
       toast({
         title: "Fehler",
         description: "Die Daten konnten nicht geladen werden.",
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      if (requestId === loadRequestRef.current) setIsLoading(false);
     }
   };
 
@@ -260,10 +293,11 @@ export function MeterAblesungenModal({
           </DialogHeader>
 
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 py-4">
+            {tenantView === 'check-failed' && <TenantCheckFailedNotice onReload={loadData} isReloading={isLoading} />}
             {meterList.length > 0 && (
               <div className="flex gap-2 items-center">
                 <SearchInput
-                  placeholder="Wohnung, Mieter, Zähler-ID oder Typ suchen..."
+                  placeholder={tenantAccess ? "Wohnung, Mieter, Zähler-ID oder Typ suchen..." : "Wohnung, Zähler-ID oder Typ suchen..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClear={() => setSearchQuery("")}
@@ -272,7 +306,7 @@ export function MeterAblesungenModal({
                 />
                 <Button
                   variant="outline"
-                  className="gap-2 flex-shrink-0"
+                  className="gap-2 shrink-0"
                   onClick={() => setIsImportModalOpen(true)}
                 >
                   <Upload className="h-4 w-4" />
@@ -295,7 +329,7 @@ export function MeterAblesungenModal({
                 </div>
               ) : (
                 groupedEntries.map(([wohnungName, entries]) => (
-                  <Card key={wohnungName} className="border border-gray-100 dark:border-[#3C4251] shadow-sm rounded-3xl overflow-hidden bg-white dark:bg-[#22272e]">
+                  <Card key={wohnungName} className="border border-gray-100 dark:border-[#3C4251] shadow-xs rounded-3xl overflow-hidden bg-white dark:bg-[#22272e]">
                     <div className="p-5 bg-gray-50/50 dark:bg-zinc-800/30 border-b border-gray-100 dark:border-zinc-800/50">
                       <div className="flex justify-between items-center">
                         <div className="flex items-center gap-3">
@@ -328,12 +362,12 @@ export function MeterAblesungenModal({
                         return (
                           <Card
                             key={entry.zaehler_id}
-                            className="bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-zinc-800/50 dark:to-zinc-900/50 border border-gray-200 dark:border-[#3C4251] shadow-sm rounded-[1.5rem] overflow-hidden hover:shadow-md hover:border-primary/50 transition-all duration-300"
+                            className="bg-linear-to-br from-gray-50 to-gray-100/50 dark:from-zinc-800/50 dark:to-zinc-900/50 border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[1.5rem] overflow-hidden hover:shadow-md hover:border-primary/50 transition-all duration-300"
                           >
                             <CardContent className="p-4">
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                                  <div className={`h-12 w-12 rounded-xl flex items-center justify-center flex-shrink-0 border border-primary/10 ${getMeterBgColor(entry.zaehler_typ)}`}>
+                                  <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 border border-primary/10 ${getMeterBgColor(entry.zaehler_typ)}`}>
                                     {getMeterIcon(entry.zaehler_typ, "h-6 w-6")}
                                   </div>
                                   <div className="flex-1 min-w-0">
@@ -344,7 +378,13 @@ export function MeterAblesungenModal({
                                       <Badge variant="outline" className="text-xs bg-white dark:bg-zinc-900">
                                         {ZAEHLER_CONFIG[entry.zaehler_typ]?.label || 'Zähler'}
                                       </Badge>
-                                      {entry.mieter_name && (
+                                      {/* "Kein Zugriff" only for a real missing right; after a failed check the notice says it */}
+                                      {tenantView === 'hidden' ? (
+                                        <Badge variant="outline" className="text-xs text-muted-foreground">
+                                          <User className="h-3 w-3 mr-1" />
+                                          {TENANT_NO_ACCESS_LABEL}
+                                        </Badge>
+                                      ) : tenantAccess && entry.mieter_name && (
                                         <Badge variant="outline" className="text-xs">
                                           <User className="h-3 w-3 mr-1" />
                                           {entry.mieter_name}
@@ -406,7 +446,7 @@ export function MeterAblesungenModal({
                                 <Button
                                   size="sm"
                                   onClick={() => handleOpenAblesenModal(entry)}
-                                  className="gap-2 flex-shrink-0"
+                                  className="gap-2 shrink-0"
                                 >
                                   {getMeterIcon(entry.zaehler_typ, "h-4 w-4")}
                                   <span className="hidden sm:inline">Verwalten</span>

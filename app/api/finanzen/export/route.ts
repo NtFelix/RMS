@@ -1,17 +1,37 @@
-export const runtime = 'edge';
-import { createClient } from '@/utils/supabase/server';
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from 'next/server';
+import { unstable_rethrow } from 'next/navigation';
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
 
 export async function GET(request: Request) {
   try {
+    // The export delivers Finanzen, so it needs finanzen:ansehen: 403 PERMISSION_DENIED if the right is missing, 503
+    // PERMISSION_CHECK_FAILED if the check itself failed (see the catch). Checked before anything is read.
+    const { requireApiPermission } = await import("@/lib/api-permissions");
+    await requireApiPermission('finanzen', 'ansehen');
+
     const { searchParams } = new URL(request.url);
     const searchQuery = searchParams.get('searchQuery');
     const selectedApartment = searchParams.get('selectedApartment');
     const selectedYear = searchParams.get('selectedYear');
     const selectedType = searchParams.get('selectedType');
 
-    const supabase = await createClient();
+    const supabase = await createSupabaseServerClient();
+    const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+    const wohnungIds = await getAccessibleWohnungIds();
+
+    if (wohnungIds !== null && wohnungIds.length === 0) {
+      return new NextResponse('', {
+        status: 200,
+        headers: {
+          ...NO_CACHE_HEADERS,
+          'Content-Disposition': 'attachment; filename="finanzen-export.csv"',
+          'Content-Type': 'text/csv;charset=utf-8;',
+        },
+      });
+    }
+
     const BATCH_SIZE = 5000; // Increased batch size for better performance
     let allData: any[] = [];
     let offset = 0;
@@ -24,6 +44,10 @@ export async function GET(request: Request) {
     let countQuery = supabase
       .from('Finanzen')
       .select('*', { count: 'exact', head: true });
+
+    if (wohnungIds !== null) {
+      countQuery = countQuery.in('wohnung_id', wohnungIds);
+    }
 
     // If apartment filter is selected, we need to join with Wohnungen
     if (selectedApartment && selectedApartment !== 'Alle Wohnungen') {
@@ -83,6 +107,10 @@ export async function GET(request: Request) {
         .order('datum', { ascending: false })
         .range(offset, offset + BATCH_SIZE - 1);
 
+      if (wohnungIds !== null) {
+        query = query.in('wohnung_id', wohnungIds);
+      }
+
       // Apply filters
       if (selectedApartment && selectedApartment !== 'Alle Wohnungen' && apartmentData) {
         // We already have the apartment ID from the count query, so we can use it directly
@@ -139,6 +167,10 @@ export async function GET(request: Request) {
     
     return response;
   } catch (e) {
+    unstable_rethrow(e);
+    // 403 PERMISSION_DENIED (right missing) or 503 PERMISSION_CHECK_FAILED (the check itself failed)
+    const permissionResponse = apiPermissionErrorResponse(e);
+    if (permissionResponse) return permissionResponse;
     console.error('Server error GET /api/finanzen/export:', e);
     return NextResponse.json({ error: 'Serverfehler beim Exportieren der Finanzen.' }, { status: 500, headers: NO_CACHE_HEADERS });
   }

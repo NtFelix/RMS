@@ -1,20 +1,68 @@
 "use server";
 
-import { createClient } from "@/utils/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { ensureAuth } from "@/lib/auth-utils";
 import { revalidatePath } from "next/cache";
 import { Mieter } from "../lib/data-fetching";
-import { KautionData, KautionStatus, TenantStatus } from "@/types/Tenant";
+import { MIETER_LESE_SELECT, bewerberEingabeAusMieterEingabe, fehlerAusRpc, type Roh } from "@/lib/mieter-schreibpfad";
+import { mitPersonenfeldern, personEingabeAusFormData, hatNamen, type Person, type PersonEingabe } from "@/lib/personen";
+import { stripDbCodePrefix } from "@/lib/bulk-delete-summary";
 import { logAction } from '@/lib/logging-middleware';
 import { getPostHogServer } from '@/app/posthog-server.mjs';
 import { logger } from '@/utils/logger';
 import { posthogLogger } from '@/lib/posthog-logger';
+import { ermittleWohnungswechselFehler } from '@/lib/mietverhaeltnis-errors';
+
+/** Server-Client wie in ensureAuth geliefert. */
+type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * Bewerber bearbeiten: Bewerber und Person liegen getrennt. Beide Tabellen sind per RLS lesbar und änderbar
+ * (Modul mieter bzw. kontakte); der Schreibzugriff ist nicht über eine RPC gekapselt.
+ */
+async function aktualisiereBewerber(
+  supabase: Supabase,
+  bewerberId: string,
+  person: PersonEingabe,
+  bewerber: Roh
+): Promise<{ message?: string }> {
+  const { data: zeile, error: leseFehler } = await supabase
+    .from("Bewerber")
+    .select("person_id")
+    .eq("id", bewerberId)
+    .single();
+  if (leseFehler || !zeile?.person_id) {
+    return { message: "Bewerber nicht gefunden." };
+  }
+
+  // Zuerst der Bewerber: dort greifen Wohnungs-Scope und Rechte (RLS). Scheitert er, bleibt die Person unverändert.
+  // Ohne Treffer (0 Zeilen, z. B. durch RLS) ist nichts gespeichert: das ist ein Fehler, kein Erfolg.
+  const { data: bewerberGeaendert, error } = await supabase
+    .from("Bewerber")
+    .update({ wohnung_id: bewerber.wohnung_id ?? null, notiz: bewerber.notiz ?? null })
+    .eq("id", bewerberId)
+    .select("id")
+    .maybeSingle();
+  if (error || !bewerberGeaendert) return { message: "Der Bewerber konnte nicht gespeichert werden." };
+
+  if (Object.keys(person).length > 0) {
+    const { data: personGeaendert, error: personFehler } = await supabase
+      .from("Personen")
+      .update(person)
+      .eq("id", zeile.person_id)
+      .select("id")
+      .maybeSingle();
+    if (personFehler || !personGeaendert) return { message: "Die Person konnte nicht gespeichert werden." };
+  }
+  return {};
+}
 
 export async function handleSubmit(formData: FormData): Promise<{ success: boolean; error?: { message: string } }> {
   const id = formData.get('id');
   const actionName = id ? 'updateTenant' : 'createTenant';
-  const tenantName = formData.get('name') as string;
-  
+  // Bewerber sind seit GH-30 eigene Datensätze ("Bewerber" + "Personen"); das Formular kennzeichnet sie mit status.
+  const istBewerber = formData.get('status') === 'bewerber';
+
   let user, supabase;
   try {
     ({ user, supabase } = await ensureAuth());
@@ -23,16 +71,51 @@ export async function handleSubmit(formData: FormData): Promise<{ success: boole
     return { success: false, error: { message: errorMessage } };
   }
 
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('mieter', id ? 'bearbeiten' : 'erstellen'))) {
+    logAction(actionName, 'error', { error_message: "Keine Berechtigung" });
+    return { success: false, error: { message: "Keine Berechtigung" } };
+  }
+  
+  const wohnungIds = await getAccessibleWohnungIds();
+  if (wohnungIds !== null) {
+    const targetWohnungId = formData.get('wohnung_id') as string | null;
+    // Bewerber dürfen ohne Wohnung sein (RLS erlaubt das): dann gibt es nichts zu prüfen. Eine gesetzte Wohnung
+    // muss im Scope liegen.
+    const ohneWohnungErlaubt = istBewerber && !targetWohnungId;
+    if (!ohneWohnungErlaubt && (!targetWohnungId || !wohnungIds.includes(targetWohnungId))) {
+      return { success: false, error: { message: "Zugriff auf die angegebene Wohnung verweigert." } };
+    }
+    
+    if (id) {
+      const { data: existingTenant, error: fetchError } = await supabase
+        .from(istBewerber ? "Bewerber" : "Mieter")
+        .select("wohnung_id")
+        .eq("id", id as string)
+        .single();
+      if (fetchError || !existingTenant) {
+        return { success: false, error: { message: "Zugriff auf diesen Mieter verweigert." } };
+      }
+      const bisherigeWohnung = existingTenant.wohnung_id;
+      const bisherigeWohnungOk = bisherigeWohnung
+        ? wohnungIds.includes(bisherigeWohnung)
+        : istBewerber;
+      if (!bisherigeWohnungOk) {
+        return { success: false, error: { message: "Zugriff auf diesen Mieter verweigert." } };
+      }
+    }
+  }
+
   try {
-    const payload: any = {
+    const personEingabe = personEingabeAusFormData(formData);
+    const mieterEingabe: Roh = {
       wohnung_id: formData.get('wohnung_id') || null,
-      name: formData.get('name'),
       einzug: formData.get('einzug') || null,
       auszug: formData.get('auszug') || null,
-      email: formData.get('email') || null,
-      telefonnummer: formData.get('telefonnummer') || null,
       notiz: formData.get('notiz') || null,
-      status: (formData.get('status') as TenantStatus) || 'mieter',
       nebenkosten: (() => {
         const nebenkostenRaw = formData.get('nebenkosten');
         if (nebenkostenRaw && typeof nebenkostenRaw === 'string' && nebenkostenRaw.length > 0) {
@@ -51,21 +134,47 @@ export async function handleSubmit(formData: FormData): Promise<{ success: boole
     let finalTenantId = id as string | null;
 
     if (id) {
-      const { error } = await supabase.from('Mieter').update(payload).eq('id', id as string).eq('user_id', user.id);
-      if (error) {
-        return { success: false, error: { message: error.message } };
+      if (istBewerber) {
+        const ergebnis = await aktualisiereBewerber(supabase, id as string, personEingabe, mieterEingabe);
+        if (ergebnis.message) {
+          return { success: false, error: { message: ergebnis.message } };
+        }
+      } else {
+        const { error } = await supabase.rpc('mieter_aktualisieren', {
+          p_mieter_id: id as string,
+          p_person: personEingabe,
+          p_mieter: mieterEingabe,
+        });
+        if (error) {
+          return { success: false, error: { message: fehlerAusRpc(error).message } };
+        }
       }
     } else {
-      const { data: newTenant, error } = await supabase.from('Mieter').insert({ ...payload, user_id: user.id }).select('id').single();
-      if (error) {
-        return { success: false, error: { message: error.message } };
+      if (!hatNamen(personEingabe)) {
+        return { success: false, error: { message: "Bitte geben Sie einen Vor- oder Nachnamen an." } };
       }
-      if (newTenant) {
-        finalTenantId = newTenant.id;
+      if (istBewerber) {
+        const { data, error } = await supabase.rpc('bewerber_anlegen', {
+          p_person: personEingabe,
+          p_bewerber: bewerberEingabeAusMieterEingabe(mieterEingabe),
+        });
+        if (error) {
+          return { success: false, error: { message: fehlerAusRpc(error).message } };
+        }
+        finalTenantId = (data as { bewerber_id?: string } | null)?.bewerber_id ?? null;
+      } else {
+        const { data, error } = await supabase.rpc('mieter_anlegen', {
+          p_person: personEingabe,
+          p_mieter: mieterEingabe,
+        });
+        if (error) {
+          return { success: false, error: { message: fehlerAusRpc(error).message } };
+        }
+        finalTenantId = (data as { mieter_id?: string } | null)?.mieter_id ?? null;
       }
     }
     revalidatePath('/mieter');
-    logAction(actionName, 'success', { tenant_name: tenantName, operation: id ? 'update' : 'create' });
+    logAction(actionName, 'success', { operation: id ? 'update' : 'create' });
 
     try {
       const posthog = getPostHogServer();
@@ -77,11 +186,10 @@ export async function handleSubmit(formData: FormData): Promise<{ success: boole
           event: eventName,
           properties: {
             tenant_id: finalTenantId || 'unknown',
-            tenant_name: tenantName,
-            has_property: !!payload.wohnung_id,
-            property_id: payload.wohnung_id,
-            has_email: !!payload.email,
-            status: payload.status,
+            has_property: !!mieterEingabe.wohnung_id,
+            property_id: mieterEingabe.wohnung_id,
+            has_email: !!personEingabe.email,
+            status: istBewerber ? 'bewerber' : 'mieter',
             source: 'server_action'
           }
         });
@@ -98,11 +206,14 @@ export async function handleSubmit(formData: FormData): Promise<{ success: boole
     return { success: true };
   } catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : "Ein unbekannter Fehler ist aufgetreten.";
-    logAction(actionName, 'error', { tenant_name: tenantName, error_message: errorMessage });
+    logAction(actionName, 'error', { error_message: errorMessage });
     return { success: false, error: { message: errorMessage } };
   }
 }
 
+/**
+ * Löscht einen Mieter (Papierkorb).
+ */
 export async function deleteTenantAction(tenantId: string): Promise<{ success: boolean; error?: { message: string } }> {
   try {
     let user, supabase;
@@ -112,15 +223,34 @@ export async function deleteTenantAction(tenantId: string): Promise<{ success: b
       const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
       return { success: false, error: { message: errorMessage } };
     }
-    const { error } = await supabase
-      .from("Mieter")
-      .delete()
-      .eq("id", tenantId)
-      .eq("user_id", user.id);
 
-    if (error) {
-      console.error("Error deleting tenant from Supabase:", error);
-      return { success: false, error: { message: error.message } };
+    // Permission & scope checks
+    const { hasPermission } = await import("@/lib/permissions");
+    const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+    
+    if (!(await hasPermission('mieter', 'loeschen'))) {
+      return { success: false, error: { message: "Keine Berechtigung" } };
+    }
+    
+    const wohnungIds = await getAccessibleWohnungIds();
+    if (wohnungIds !== null) {
+      const { data: existingTenant, error: fetchError } = await supabase
+        .from("Mieter")
+        .select("wohnung_id")
+        .eq("id", tenantId)
+        .single();
+      if (fetchError || !existingTenant || !existingTenant.wohnung_id || !wohnungIds.includes(existingTenant.wohnung_id)) {
+        return { success: false, error: { message: "Zugriff auf diesen Mieter verweigert." } };
+      }
+    }
+    const { softDeleteEntryAction } = await import("@/lib/papierkorb/utils");
+    try {
+      await softDeleteEntryAction("Mieter", tenantId);
+    } catch (err: any) {
+      console.error("Error soft deleting tenant:", err);
+      // Die Löschsperren der Datenbank (z. B. Mieter mit hinterlegter Kaution) liefern deutsche Meldungen mit
+      // stabilem Präfix ("KAUT_GESPERRT: ..."): ohne Präfix an die UI geben.
+      return { success: false, error: { message: stripDbCodePrefix(String(err?.message ?? "")) || "Der Mieter konnte nicht gelöscht werden." } };
     }
 
     revalidatePath('/mieter');
@@ -157,6 +287,19 @@ export async function getMieterByHausIdAction(
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { success: false, error: errorMessage, data: null };
+  }
+
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleHaeuserIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('mieter', 'ansehen'))) {
+    return { success: false, error: "Keine Berechtigung", data: null };
+  }
+  
+  const haeuserIds = await getAccessibleHaeuserIds();
+  if (haeuserIds !== null && !haeuserIds.includes(hausId)) {
+    return { success: false, error: "Zugriff auf dieses Haus verweigert.", data: null };
   }
 
   // Validate date parameters if provided
@@ -204,7 +347,7 @@ export async function getMieterByHausIdAction(
     // Including Wohnungen details as per the original fetchMieter and potential needs
     let query = supabase
       .from("Mieter")
-      .select("*, Wohnungen(name, groesse, miete)")
+      .select(`${MIETER_LESE_SELECT}, Wohnungen(name, groesse, miete)`) // ohne Altfeld `kaution` (GH-6) und ohne Personenfelder (GH-30)
       .in("wohnung_id", wohnungIds);
 
     // If date range is provided, filter tenants based on overlap with billing period
@@ -224,7 +367,11 @@ export async function getMieterByHausIdAction(
 
     // If mieterData is null (though no error), it means no tenants found for those wohnung_ids.
     // This is also a successful query with no results.
-    return { success: true, data: mieterData || [] };
+    // Die Person kommt eingebettet (Schlüssel `person`); mitPersonenfeldern bildet die bisherigen Felder
+    // name, email und telefonnummer ab. postgrest-js leitet aus der Spaltenliste eine Zeilenform ab, die nicht
+    // exakt zu `Mieter` passt; der Laufzeitwert entspricht weiterhin `Mieter`.
+    const zeilen = (mieterData || []) as unknown as Array<{ person?: Person | Person[] | null }>;
+    return { success: true, data: zeilen.map((zeile) => mitPersonenfeldern(zeile)) as unknown as Mieter[] };
 
   } catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : "An unexpected error occurred.";
@@ -233,95 +380,8 @@ export async function getMieterByHausIdAction(
   }
 }
 
-export async function updateKautionAction(formData: FormData): Promise<{ success: boolean; error?: { message: string } }> {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, error: { message: errorMessage } };
-  }
-
-  try {
-    // Extract form data
-    const tenantId = formData.get('tenantId') as string;
-    const amount = formData.get('amount') as string;
-    const paymentDate = formData.get('paymentDate') as string;
-    const status = formData.get('status') as KautionStatus;
-
-    // Validation
-    if (!tenantId) {
-      return { success: false, error: { message: "Mieter ID ist erforderlich" } };
-    }
-
-    if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
-      return { success: false, error: { message: "Betrag muss eine positive Zahl sein" } };
-    }
-
-    const validStatuses: KautionStatus[] = ['Erhalten', 'Ausstehend', 'Zurückgezahlt'];
-    if (!status || !validStatuses.includes(status)) {
-      return { success: false, error: { message: "Ungültiger Status" } };
-    }
-
-    // Validate payment date if provided
-    if (paymentDate && paymentDate.trim() !== '') {
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-      if (!dateRegex.test(paymentDate) || isNaN(Date.parse(paymentDate))) {
-        return { success: false, error: { message: "Ungültiges Datum" } };
-      }
-    }
-
-    // Create kaution data structure
-    const now = new Date().toISOString();
-    const kautionData: KautionData = {
-      amount: parseFloat(amount),
-      paymentDate: paymentDate && paymentDate.trim() !== '' ? paymentDate : '',
-      status,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    // Check if tenant already has kaution data to preserve createdAt
-    const { data: existingTenant, error: fetchError } = await supabase
-      .from('Mieter')
-      .select('kaution')
-      .eq('id', tenantId)
-      .eq('user_id', user.id)
-      .single();
-
-    if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is "not found"
-      console.error("Error fetching existing tenant data:", fetchError);
-      return { success: false, error: { message: "Fehler beim Laden der Mieterdaten" } };
-    }
-
-    // If tenant has existing kaution data, preserve the createdAt timestamp
-    if (existingTenant?.kaution) {
-      kautionData.createdAt = existingTenant.kaution.createdAt || now;
-    }
-
-    // Update tenant with kaution data
-    const { error: updateError } = await supabase
-      .from('Mieter')
-      .update({ kaution: kautionData })
-      .eq('id', tenantId)
-      .eq('user_id', user.id);
-
-    if (updateError) {
-      console.error("Error updating kaution data:", updateError);
-      return { success: false, error: { message: updateError.message } };
-    }
-
-    // Revalidate the mieter page to reflect changes
-    revalidatePath('/mieter');
-
-    return { success: true };
-
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : "Unexpected error in updateKautionAction";
-    console.error("Unexpected error in updateKautionAction:", e);
-    return { success: false, error: { message: errorMessage } };
-  }
-}
+// Die Kaution wird nicht mehr über Server Actions dieser Datei geschrieben (der frühere Schreibweg auf das
+// Altfeld Mieter.kaution ist entfernt, GH-6): siehe app/kautionen-actions.ts (nur RPCs mit Modul-, Objekt- und Saldoprüfung).
 
 export async function updateTenantApartment(tenantId: string, apartmentId: string): Promise<{ success: boolean; error?: { message: string } }> {
   let user, supabase;
@@ -332,16 +392,39 @@ export async function updateTenantApartment(tenantId: string, apartmentId: strin
     return { success: false, error: { message: errorMessage } };
   }
 
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('mieter', 'bearbeiten'))) {
+    return { success: false, error: { message: "Keine Berechtigung" } };
+  }
+  
+  const wohnungIds = await getAccessibleWohnungIds();
+  if (wohnungIds !== null) {
+    if (apartmentId && !wohnungIds.includes(apartmentId)) {
+      return { success: false, error: { message: "Zugriff auf die angegebene Wohnung verweigert." } };
+    }
+    
+    const { data: existingTenant, error: fetchError } = await supabase
+      .from("Mieter")
+      .select("wohnung_id")
+      .eq("id", tenantId)
+      .single();
+    if (fetchError || !existingTenant || !existingTenant.wohnung_id || !wohnungIds.includes(existingTenant.wohnung_id)) {
+      return { success: false, error: { message: "Zugriff auf diesen Mieter verweigert." } };
+    }
+  }
+
   try {
     const { error } = await supabase
       .from('Mieter')
       .update({ wohnung_id: apartmentId || null })
-      .eq('id', tenantId)
-      .eq('user_id', user.id);
+      .eq('id', tenantId);
 
     if (error) {
       console.error('Error updating tenant apartment:', error);
-      return { success: false, error: { message: error.message } };
+      return { success: false, error: { message: ermittleWohnungswechselFehler(error) ?? error.message } };
     }
 
     revalidatePath('/mieter');
@@ -357,79 +440,3 @@ export async function updateTenantApartment(tenantId: string, apartmentId: strin
   }
 }
 
-export async function getSuggestedKautionAmount(tenantId: string): Promise<{ success: boolean; suggestedAmount?: number; error?: { message: string } }> {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, error: { message: errorMessage } };
-  }
-
-  try {
-    // Fetch tenant with associated apartment data
-    const { data: tenant, error: tenantError } = await supabase
-      .from('Mieter')
-      .select('wohnung_id, Wohnungen(miete)')
-      .eq('id', tenantId)
-      .eq('user_id', user.id)
-      .single();
-
-    if (tenantError) {
-      console.error("Error fetching tenant data:", tenantError);
-      return { success: false, error: { message: "Fehler beim Laden der Mieterdaten" } };
-    }
-
-    // Handle the joined data - Supabase returns an array for joins
-    const wohnungen = tenant.Wohnungen as { miete: number }[] | null;
-    const wohnung = Array.isArray(wohnungen) && wohnungen.length > 0 ? wohnungen[0] : null;
-
-    // If tenant has no associated apartment or apartment has no rent data
-    if (!tenant.wohnung_id || !wohnung || !wohnung.miete) {
-      return { success: true, suggestedAmount: undefined };
-    }
-
-    // Calculate suggested amount (3x rent)
-    const suggestedAmount = wohnung.miete * 3;
-
-    return { success: true, suggestedAmount };
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : "Unexpected error in getSuggestedKautionAmount";
-    console.error("Unexpected error in getSuggestedKautionAmount:", e);
-    return { success: false, error: { message: errorMessage } };
-  }
-}
-
-export async function deleteAllApplicantsAction(): Promise<{ success: boolean; error?: { message: string } }> {
-  try {
-    let user, supabase;
-    try {
-      ({ user, supabase } = await ensureAuth());
-    } catch (authError: unknown) {
-      const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-      return { success: false, error: { message: errorMessage } };
-    }
-
-    const { error } = await supabase
-      .from('Mieter')
-      .delete()
-      .eq('status', 'bewerber')
-      .eq('user_id', user.id);
-
-    if (error) {
-      console.error('Error deleting all applicants:', error);
-      return { success: false, error: { message: error.message } };
-    }
-
-    revalidatePath('/mieter');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('Unexpected error deleting all applicants:', error);
-    return {
-      success: false,
-      error: {
-        message: error instanceof Error ? error.message : 'An unknown error occurred'
-      }
-    };
-  }
-}

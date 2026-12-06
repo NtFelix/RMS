@@ -33,6 +33,7 @@ export default function TenantPaymentOverviewModal() {
     data,
     loading,
     error,
+    noAccess,
     updatingStatus,
     fetchData,
     toggleRentPayment
@@ -86,7 +87,7 @@ export default function TenantPaymentOverviewModal() {
   return (
     <Dialog open={isTenantPaymentOverviewModalOpen} onOpenChange={() => closeTenantPaymentOverviewModal()}>
       <DialogContent className="sm:max-w-3xl md:max-w-4xl h-[80vh] overflow-hidden flex flex-col">
-        <DialogHeader className="flex-shrink-0">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Maximize2 className="h-5 w-5" />
             Mietzahlungen Übersicht
@@ -162,6 +163,13 @@ export default function TenantPaymentOverviewModal() {
           {loading ? (
             <div className="flex justify-center items-center py-20">
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary" />
+            </div>
+          ) : noAccess ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <h3 className="text-lg font-semibold mb-2">Kein Zugriff</h3>
+              <p className="text-muted-foreground">
+                Für die Mietzahlungen fehlt Ihnen die Berechtigung (Mieter und Finanzen ansehen).
+              </p>
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -248,7 +256,7 @@ export default function TenantPaymentOverviewModal() {
                       <button
                         type="button"
                         className="flex-1 px-2 py-1.5 rounded-xl text-xs font-medium border transition-colors duration-150 bg-gray-50 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-900/50 flex items-center justify-center gap-1"
-                        disabled={updatingStatus === tenant.id}
+                        disabled={updatingStatus === tenant.id || !tenant.apartmentId}
                         onClick={() => openTenantPaymentEditModal({
                           id: tenant.id,
                           tenant: tenant.tenant,
@@ -274,7 +282,7 @@ export default function TenantPaymentOverviewModal() {
                             ? 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/30'
                             : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/30'
                           }`}
-                        disabled={updatingStatus === tenant.id}
+                        disabled={updatingStatus === tenant.id || !tenant.apartmentId}
                         onClick={() => toggleRentPayment(tenant)}
                       >
                         {updatingStatus === tenant.id ? (

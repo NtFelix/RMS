@@ -8,6 +8,9 @@ import { useCallback, useEffect, useRef, useMemo } from 'react';
 import { MENTION_VARIABLES } from '@/lib/template-constants';
 import { filterMentionVariables } from '@/lib/mention-utils';
 import { MentionList } from './mention-list';
+import { BedingungNode } from './extensions/bedingung-node';
+import { useVorlagenBedingungenFlag } from '@/hooks/use-vorlagen-bedingungen-flag';
+import { BEDINGUNG_NODE_NAME } from '@/lib/vorlagen/bedingungen';
 import { Button } from '@/components/ui/button';
 import {
   Bold,
@@ -21,7 +24,8 @@ import {
   Heading1,
   Heading2,
   Code,
-  AtSign
+  AtSign,
+  GitBranch
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TemplateEditorProps } from '@/types/template';
@@ -47,19 +51,20 @@ function ToolbarButton({ onClick, isActive, disabled, title, icon }: ToolbarButt
         <TooltipTrigger asChild>
           <button
             type="button"
+            aria-label={title}
             onClick={onClick}
             disabled={disabled}
             className={cn(
               "p-2 rounded-lg transition-all duration-200",
               isActive 
-                ? "bg-primary text-primary-foreground shadow-sm scale-105" 
+                ? "bg-primary text-primary-foreground shadow-xs scale-105" 
                 : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
             )}
           >
             {icon}
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top" className="text-[10px] font-bold uppercase tracking-wider bg-popover/90 backdrop-blur-sm border-primary/10 px-2 py-1 shadow-xl">
+        <TooltipContent side="top" className="text-[10px] font-bold uppercase tracking-wider bg-popover/90 backdrop-blur-xs border-primary/10 px-2 py-1 shadow-xl">
           {title}
         </TooltipContent>
       </Tooltip>
@@ -86,6 +91,7 @@ export function TemplateEditor({
   readOnly = false,
 }: TemplateEditorProps) {
   const lastContentRef = useRef<string>('');
+  const bedingungenAktiv = useVorlagenBedingungenFlag();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const debouncedFilter = useMemo(() => 
@@ -192,6 +198,8 @@ export function TemplateEditor({
           },
         },
       }),
+      // Immer registriert: gespeicherte Vorlagen mit bedingtem Block öffnen auch bei ausgeschaltetem Flag.
+      BedingungNode,
     ],
     content: content || '',
     editable: !readOnly,
@@ -226,7 +234,7 @@ export function TemplateEditor({
       className={cn('flex flex-col h-full bg-background relative', className)}
     >
       {!readOnly && (
-        <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b bg-muted/20 backdrop-blur-md overflow-x-auto no-scrollbar sticky top-0 z-10">
+        <div className="shrink-0 flex items-center justify-between px-4 py-2 border-b bg-muted/20 backdrop-blur-md overflow-x-auto no-scrollbar sticky top-0 z-10">
           <div className="flex items-center gap-1">
             <ToolbarButton
               title="Überschrift 1"
@@ -276,6 +284,18 @@ export function TemplateEditor({
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
               isActive={editor.isActive('blockquote')}
             />
+
+            {bedingungenAktiv && (
+              <>
+                <div className="w-px h-6 bg-border mx-2" />
+                <ToolbarButton
+                  title="Bedingter Block"
+                  icon={<GitBranch size={18} />}
+                  onClick={() => editor.chain().focus().insertBedingung().run()}
+                  isActive={editor.isActive(BEDINGUNG_NODE_NAME)}
+                />
+              </>
+            )}
             
             <div className="w-px h-6 bg-border mx-2" />
 
@@ -293,7 +313,7 @@ export function TemplateEditor({
             />
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary text-[10px] font-bold rounded-full border border-primary/20 shadow-sm uppercase tracking-widest transition-all hover:bg-primary/20">
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary text-[10px] font-bold rounded-full border border-primary/20 shadow-xs uppercase tracking-widest transition-all hover:bg-primary/20">
             <AtSign size={12} />
             <span>für Variablen tippen</span>
           </div>
@@ -304,7 +324,7 @@ export function TemplateEditor({
         <EditorContent
           editor={editor}
           className={cn(
-            'prose prose-slate dark:prose-invert max-w-none focus:outline-none min-h-full p-10 lg:p-14 text-foreground/80 leading-relaxed',
+            'prose prose-slate dark:prose-invert max-w-none focus:outline-hidden min-h-full p-10 lg:p-14 text-foreground/80 leading-relaxed',
             'transition-all duration-300 ease-in-out',
             readOnly && 'cursor-default'
           )}

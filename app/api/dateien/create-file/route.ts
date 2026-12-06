@@ -1,8 +1,8 @@
-import { createClient } from '@/utils/supabase/server'
+import { resolveChildPath } from "@/lib/storage-access"
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from 'next/server'
 import { NO_CACHE_HEADERS } from '@/lib/constants/http'
 
-export const runtime = 'edge'
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const supabase = await createClient()
+    const supabase = await createSupabaseServerClient()
 
     // Verify user authentication
     const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -44,19 +44,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Validate that the path belongs to the user
-    if (!filePath.startsWith(`user_${user.id}`)) {
-      return NextResponse.json(
-        { error: 'Invalid path' },
-        {
-          status: 403,
-          headers: NO_CACHE_HEADERS,
-        }
-      )
+    // Validate the name and check write access on the TARGET path (never on the parent alone)
+    const target = await resolveChildPath(supabase, user.id, filePath, fileName, { mode: 'write' })
+    if ('error' in target) {
+      return NextResponse.json({ error: target.error }, { status: target.status, headers: NO_CACHE_HEADERS })
     }
-
-    // Create the full path for the new file
-    const newFilePath = `${filePath}/${fileName}`
+    const newFilePath = target.path
 
     // Check if file already exists using efficient list method
     const { data: existingFiles } = await supabase.storage
@@ -99,15 +92,19 @@ export async function POST(request: NextRequest) {
 
     // Insert into Dokumente_Metadaten
     try {
-      await supabase
+      const { error: dbInsertError } = await supabase
         .from('Dokumente_Metadaten')
         .insert({
           dateipfad: filePath,
           dateiname: fileName,
           dateigroesse: new Blob([content]).size,
-          mime_type: 'text/markdown',
-          user_id: user.id
+          mime_type: 'text/markdown'
+          // organisation_id and erstellt_von are set by column defaults
         })
+
+      if (dbInsertError) {
+        throw dbInsertError
+      }
     } catch (dbError) {
       console.error('Failed to insert into Dokumente_Metadaten:', dbError)
 

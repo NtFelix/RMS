@@ -1,15 +1,17 @@
 import { getFinanceDocumentPath, getFinanceDocumentUrl, deleteFinanceDocument, getFinanceDocumentInfo } from './finance-file-actions';
-import { createClient } from '@/utils/supabase/server';
+import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
 
 // Mock dependencies
-jest.mock('@/utils/supabase/server', () => ({
-  createClient: jest.fn(),
+jest.mock('@/lib/supabase-server', () => ({
+  createSupabaseServerClient: jest.fn(),
 }));
+
 
 jest.mock('next/cache', () => ({
   revalidatePath: jest.fn(),
 }));
+
 
 describe('finance-file-actions', () => {
   let mockSupabase: any;
@@ -25,6 +27,7 @@ describe('finance-file-actions', () => {
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
       single: jest.fn(),
+      rpc: jest.fn().mockResolvedValue({ data: 'org1', error: null }),
       storage: {
         from: jest.fn().mockReturnThis(),
         createSignedUrl: jest.fn(),
@@ -32,7 +35,8 @@ describe('finance-file-actions', () => {
       },
     };
 
-    (createClient as jest.Mock).mockResolvedValue(mockSupabase);
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue(mockSupabase);
+
   });
 
   describe('getFinanceDocumentPath', () => {
@@ -46,7 +50,7 @@ describe('finance-file-actions', () => {
 
       expect(result).toEqual({
         success: true,
-        path: 'user_user123/Rechnungen/Allgemein',
+        path: 'org_org1/private/user123/Rechnungen/Allgemein',
       });
     });
 
@@ -74,7 +78,7 @@ describe('finance-file-actions', () => {
         data: {
           id: 'apt1',
           name: 'Apartment 1',
-          Haeuser: { name: 'House A' },
+          haus_id: 'haus-a',
         },
         error: null,
       });
@@ -83,11 +87,11 @@ describe('finance-file-actions', () => {
 
       expect(result).toEqual({
         success: true,
-        path: 'user_user123/Rechnungen/House_A/Apartment_1',
+        path: 'org_org1/shared/haus-a/Rechnungen/apt1',
       });
     });
 
-    it('should sanitize folder names', async () => {
+    it('should use IDs instead of display names in the path', async () => {
       mockSupabase.auth.getUser.mockResolvedValue({
         data: { user: { id: 'user123' } },
         error: null,
@@ -97,7 +101,7 @@ describe('finance-file-actions', () => {
         data: {
           id: 'apt1',
           name: 'München Apartment',
-          Haeuser: { name: 'Grüner Weg' },
+          haus_id: 'haus-a',
         },
         error: null,
       });
@@ -106,7 +110,7 @@ describe('finance-file-actions', () => {
 
       expect(result).toEqual({
         success: true,
-        path: 'user_user123/Rechnungen/Gruener_Weg/Muenchen_Apartment',
+        path: 'org_org1/shared/haus-a/Rechnungen/apt1',
       });
     });
 
@@ -136,6 +140,7 @@ describe('finance-file-actions', () => {
         data: {
           dateipfad: 'path/to',
           dateiname: 'file.pdf',
+          user_id: 'test-user-id',
         },
         error: null,
       });
@@ -170,6 +175,15 @@ describe('finance-file-actions', () => {
 
       expect(result).toEqual({ success: false, error: 'Dokument nicht gefunden' });
     });
+
+    it('should return error if user lacks permission', async () => {
+      const { hasPermission } = require('@/lib/permissions');
+      (hasPermission as jest.Mock).mockResolvedValueOnce(false);
+
+      const result = await getFinanceDocumentUrl('doc1');
+
+      expect(result).toEqual({ success: false, error: 'Keine Berechtigung' });
+    });
   });
 
   describe('deleteFinanceDocument', () => {
@@ -196,20 +210,9 @@ describe('finance-file-actions', () => {
       expect(revalidatePath).toHaveBeenCalledWith('/finanzen');
     });
 
-    it('should return error if user does not own document', async () => {
-      mockSupabase.auth.getUser.mockResolvedValue({
-        data: { user: { id: 'user456' } },
-        error: null,
-      });
-
-      mockSupabase.single.mockResolvedValue({
-        data: {
-          dateipfad: 'path/to',
-          dateiname: 'file.pdf',
-          user_id: 'user123',
-        },
-        error: null,
-      });
+    it('should return error if user lacks permission', async () => {
+      const { hasPermission } = require('@/lib/permissions');
+      (hasPermission as jest.Mock).mockResolvedValueOnce(false);
 
       const result = await deleteFinanceDocument('doc1');
 
@@ -224,7 +227,8 @@ describe('finance-file-actions', () => {
               dateiname: 'test.pdf',
               dateipfad: 'path/to',
               dateigroesse: 1024,
-              mime_type: 'application/pdf'
+              mime_type: 'application/pdf',
+              user_id: 'test-user-id'
           };
 
           mockSupabase.single.mockResolvedValue({
@@ -252,6 +256,15 @@ describe('finance-file-actions', () => {
               success: false,
               error: 'Dokument nicht gefunden'
           });
+      });
+
+      it('should return error if user lacks permission', async () => {
+          const { hasPermission } = require('@/lib/permissions');
+          (hasPermission as jest.Mock).mockResolvedValueOnce(false);
+
+          const result = await getFinanceDocumentInfo('doc1');
+
+          expect(result).toEqual({ success: false, error: 'Keine Berechtigung' });
       });
   });
 });

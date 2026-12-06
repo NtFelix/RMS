@@ -1,16 +1,23 @@
-export const runtime = 'edge';
-import { createClient } from "@/utils/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
+import { checkTenantViewAccess } from "@/lib/tenant-view-access";
 import { fetchUserProfile } from "@/lib/data-fetching";
 import { getPlanDetails } from "@/lib/stripe-server";
 import { isTestEnv } from '@/lib/test-utils';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 import { normalizeApartmentLimit } from '@/lib/utils/subscription';
+import { getTodayISOString, isTenantActive } from '@/utils/date-calculations';
+import { pickCurrentTenantPerApartment } from '@/lib/tenant-access';
+import { MIETER_PERSON_EMBED, mitPersonenfeldern, type Person } from '@/lib/personen';
 
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
+    const { requireApiPermission, verifyEntityInScope } = await import("@/lib/api-permissions");
+    await requireApiPermission('wohnungen', 'erstellen');
+
+    const supabase = await createSupabaseServerClient();
 
     // === BEGIN NEW LOGIC ===
     const userProfile = await fetchUserProfile(); // This already gets user or returns null
@@ -77,11 +84,9 @@ export async function POST(request: Request) {
       });
     }
 
-    // Now, count existing apartments
     const { count, error: countError } = await supabase
       .from('Wohnungen')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId);
+      .select('*', { count: 'exact', head: true });
 
     if (countError) {
       console.error('API: Error counting apartments:', countError);
@@ -127,9 +132,17 @@ export async function POST(request: Request) {
         headers: NO_CACHE_HEADERS
       });
     }
+
+    if (haus_id && !(await verifyEntityInScope(haus_id))) {
+      return NextResponse.json({ error: "Permission denied" }, { 
+        status: 403,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
     const { data, error } = await supabase
       .from('Wohnungen')
-      .insert({ name, groesse, miete, haus_id, user_id: userId }) // Add user_id here
+      .insert({ name, groesse, miete, haus_id })
       .select();
     if (error) {
       console.error("Supabase Insert Error (Wohnungen):", error);
@@ -144,78 +157,138 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     console.error("POST /api/wohnungen error:", e);
-    return NextResponse.json({ error: "Serverfehler beim Speichern der Wohnung." }, { 
-      status: 500,
+    const status = (e as Error).message === 'Permission denied' ? 403 : 500
+    return NextResponse.json({ error: (e as Error).message || "Serverfehler beim Speichern der Wohnung." }, { 
+      status,
       headers: NO_CACHE_HEADERS
     });
   }
 }
 
 export async function GET() {
-  const supabase = await createClient();
+  try {
+    // Apartment names and tenant data only for users who may see apartments (as the Wohnungen page does)
+    const { requireApiPermission } = await import("@/lib/api-permissions");
+    // The tenant right starts at once and is awaited only before the tenant query, so it runs in parallel with the
+    // apartment query (no extra round-trip); a failed check is repeated once inside (see checkTenantViewAccess). The
+    // no-op catch only prevents an unhandled rejection when the wohnungen check below throws first; a real rejection
+    // still surfaces at the `await` further down.
+    const tenantAccessPromise = checkTenantViewAccess();
+    tenantAccessPromise.catch(() => {});
+    await requireApiPermission('wohnungen', 'ansehen');
 
-  // Join Haeuser to get house name
-  const { data: apartments, error } = await supabase
-    .from('Wohnungen')
-    .select('id, name, groesse, miete, haus_id, Haeuser(name)');
+    const supabase = await createSupabaseServerClient();
+    const { getAccessibleHaeuserIds } = await import("@/lib/object-scope");
+    const accessibleIds = await getAccessibleHaeuserIds();
 
-  if (error) {
-    console.error("Supabase Select Error (Wohnungen):", error);
-    return NextResponse.json({ error: error.message }, { 
-      status: 500,
-      headers: NO_CACHE_HEADERS
-    });
-  }
+    // Join Haeuser to get house name
+    let q = supabase
+      .from('Wohnungen')
+      .select('id, name, groesse, miete, haus_id, Haeuser(name)');
 
-  // Get tenants to determine occupation status
-  const { data: tenants, error: tenantsError } = await supabase
-    .from('Mieter')
-    .select('id, wohnung_id, auszug, einzug, name');
-
-  if (tenantsError) {
-    console.error("Supabase Select Error (Mieter):", tenantsError);
-    return NextResponse.json({ error: tenantsError.message }, { 
-      status: 500,
-      headers: NO_CACHE_HEADERS
-    });
-  }
-
-  // Add status and tenant information
-  const today = new Date();
-  const enrichedApartments = apartments.map(apt => {
-    // Find tenant for this apartment
-    const tenant = tenants.find(t => t.wohnung_id === apt.id);
-
-    // Determine if apartment is free or rented
-    let status = 'frei';
-    if (tenant) {
-      // If tenant exists with no move-out date or move-out date is in the future
-      if (!tenant.auszug || new Date(tenant.auszug) > today) {
-        status = 'vermietet';
-      }
+    if (accessibleIds !== null) {
+      q = q.in('haus_id', accessibleIds);
     }
 
-    return {
-      ...apt,
-      status: status,
-      tenant: tenant ? {
-        id: tenant.id,
-        name: tenant.name,
-        einzug: tenant.einzug,
-        auszug: tenant.auszug
-      } : null
-    };
-  });
+    const { data: apartments, error } = await q;
 
-  return NextResponse.json(enrichedApartments, { 
-    status: 200,
-    headers: NO_CACHE_HEADERS
-  });
+    if (error) {
+      console.error("Supabase Select Error (Wohnungen):", error);
+      return NextResponse.json({ error: error.message }, { 
+        status: 500,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
+    // Without mieter:ansehen only the dates for the occupation status are read: no name and no id of a tenant is even
+    // loaded, so none can leave through this route. This holds the same when the check failed twice: the apartments
+    // are still answered (they depend on wohnungen:ansehen only) and the tenants stay withheld (fail-closed).
+    const tenantAccess = await tenantAccessPromise;
+    const canViewTenants = tenantAccess.canViewTenants;
+
+    // Get tenants to determine occupation status
+    // (two selects: the typed client cannot parse a column list that is chosen at runtime)
+    let tenantsQuery = canViewTenants
+      ? supabase.from('Mieter').select(`id, wohnung_id, auszug, einzug, ${MIETER_PERSON_EMBED}`)
+      : supabase.from('Mieter').select('wohnung_id, auszug, einzug');
+
+    if (accessibleIds !== null && apartments) {
+      const accessibleWohnungIds = apartments.map(a => a.id);
+      tenantsQuery = tenantsQuery.in('wohnung_id', accessibleWohnungIds);
+    }
+
+    const { data: tenantRows, error: tenantsError } = await tenantsQuery;
+    // Widened: `id` and the person are only there with mieter:ansehen (see the two selects above)
+    const tenants = tenantRows ? (tenantRows as Array<{
+      wohnung_id: string | null;
+      auszug: string | null;
+      einzug: string | null;
+      id?: string;
+      person?: Person | Person[] | null;
+    }>).map(mitPersonenfeldern) : null;
+
+    if (tenantsError) {
+      console.error("Supabase Select Error (Mieter):", tenantsError);
+      return NextResponse.json({ error: tenantsError.message }, { 
+        status: 500,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
+    // Add status and tenant information
+    const todayStr = getTodayISOString();
+
+    const tenantByApartment = pickCurrentTenantPerApartment(tenants ?? [], todayStr);
+    const enrichedApartments = (apartments || []).map(apt => {
+      // The current tenant of this apartment (not just the first row: moved-out tenants may come first)
+      const tenant = tenantByApartment.get(apt.id);
+
+      // Determine if apartment is free or rented
+      let status = 'frei';
+      if (tenant && isTenantActive(tenant.auszug, todayStr)) {
+        status = 'vermietet';
+      }
+
+      // Without mieter:ansehen: the status stays, `tenant` is absent and `tenantAccess: false` tells the client that
+      // this is "no access" and not "no tenant"
+      if (!canViewTenants) {
+        return { ...apt, status, tenantAccess: false };
+      }
+
+      return {
+        ...apt,
+        status: status,
+        tenant: tenant ? {
+          id: tenant.id,
+          name: tenant.name,
+          einzug: tenant.einzug,
+          auszug: tenant.auszug
+        } : null
+      };
+    });
+
+    return NextResponse.json(enrichedApartments, { 
+      status: 200,
+      headers: NO_CACHE_HEADERS
+    });
+  } catch (e) {
+    console.error("GET /api/wohnungen error:", e);
+    // 403 PERMISSION_DENIED (right missing) or 503 PERMISSION_CHECK_FAILED (the check itself failed)
+    const permissionResponse = apiPermissionErrorResponse(e);
+    if (permissionResponse) return permissionResponse;
+    return NextResponse.json({ error: "Serverfehler bei Wohnungs-Abfrage." }, {
+      status: 500,
+      headers: NO_CACHE_HEADERS
+    });
+  }
 }
 
 export async function DELETE(request: Request) {
   try {
-    const supabase = await createClient();
+    const { requireApiPermission, verifyEntityInScope } = await import("@/lib/api-permissions");
+    await requireApiPermission('wohnungen', 'loeschen');
+
+    const supabase = await createSupabaseServerClient();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) {
@@ -224,7 +297,25 @@ export async function DELETE(request: Request) {
         headers: NO_CACHE_HEADERS
       });
     }
-    const { error } = await supabase.from('Wohnungen').delete().match({ id });
+
+    // Check if current Wohnung is in accessible scope
+    const { data: currentApt, error: checkError } = await supabase
+      .from('Wohnungen')
+      .select('haus_id')
+      .eq('id', id)
+      .single();
+
+    if (checkError || !currentApt || !(await verifyEntityInScope(currentApt.haus_id))) {
+      return NextResponse.json({ error: "Permission denied" }, { 
+        status: 403,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
+    const { error } = await supabase.rpc('soft_delete_record', {
+      p_table_name: 'Wohnungen',
+      p_record_id: id,
+    });
     if (error) {
       console.error("Supabase Delete Error (Wohnungen):", error);
       return NextResponse.json({ error: error.message }, { 
@@ -238,8 +329,9 @@ export async function DELETE(request: Request) {
     });
   } catch (e) {
     console.error("DELETE /api/wohnungen error:", e);
-    return NextResponse.json({ error: "Serverfehler beim Löschen der Wohnung." }, { 
-      status: 500,
+    const status = (e as Error).message === 'Permission denied' ? 403 : 500
+    return NextResponse.json({ error: (e as Error).message || "Serverfehler beim Löschen der Wohnung." }, { 
+      status,
       headers: NO_CACHE_HEADERS
     });
   }
@@ -247,7 +339,10 @@ export async function DELETE(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const supabase = await createClient();
+    const { requireApiPermission, verifyEntityInScope } = await import("@/lib/api-permissions");
+    await requireApiPermission('wohnungen', 'bearbeiten');
+
+    const supabase = await createSupabaseServerClient();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     const { name, groesse, miete, haus_id } = await request.json();
@@ -263,6 +358,29 @@ export async function PUT(request: Request) {
         headers: NO_CACHE_HEADERS
       });
     }
+
+    // Check scope of existing Wohnung
+    const { data: currentApt, error: checkError } = await supabase
+      .from('Wohnungen')
+      .select('haus_id')
+      .eq('id', id)
+      .single();
+
+    if (checkError || !currentApt || !(await verifyEntityInScope(currentApt.haus_id))) {
+      return NextResponse.json({ error: "Permission denied" }, { 
+        status: 403,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
+    // Check scope of new house target
+    if (haus_id && !(await verifyEntityInScope(haus_id))) {
+      return NextResponse.json({ error: "Permission denied" }, { 
+        status: 403,
+        headers: NO_CACHE_HEADERS
+      });
+    }
+
     const { data, error } = await supabase
       .from('Wohnungen')
       .update({ name, groesse, miete, haus_id })
@@ -287,8 +405,9 @@ export async function PUT(request: Request) {
     });
   } catch (e) {
     console.error("PUT /api/wohnungen error:", e);
-    return NextResponse.json({ error: "Serverfehler beim Aktualisieren der Wohnung." }, { 
-      status: 500,
+    const status = (e as Error).message === 'Permission denied' ? 403 : 500
+    return NextResponse.json({ error: (e as Error).message || "Serverfehler beim Aktualisieren der Wohnung." }, { 
+      status,
       headers: NO_CACHE_HEADERS
     });
   }

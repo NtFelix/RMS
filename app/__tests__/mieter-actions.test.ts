@@ -5,16 +5,14 @@ import {
   handleSubmit,
   deleteTenantAction,
   getMieterByHausIdAction,
-  updateKautionAction,
   updateTenantApartment,
-  getSuggestedKautionAmount,
 } from '../mieter-actions';
-import { createClient } from '@/utils/supabase/server';
+import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
 
 // Mock dependencies
-jest.mock('@/utils/supabase/server', () => ({
-  createClient: jest.fn(),
+jest.mock('@/lib/supabase-server', () => ({
+  createSupabaseServerClient: jest.fn(),
 }));
 
 jest.mock('next/cache', () => ({
@@ -66,53 +64,55 @@ describe('mieter-actions', () => {
       in: jest.fn().mockReturnThis(),
       or: jest.fn().mockReturnThis(),
       single: jest.fn(),
+      rpc: jest.fn().mockResolvedValue({ data: null, error: null }),
       auth: mockAuth,
     };
 
-    (createClient as jest.Mock).mockResolvedValue(mockSupabase);
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue(mockSupabase);
   });
 
   describe('handleSubmit', () => {
-    it('creates a new tenant successfully', async () => {
+    it('creates a new tenant successfully via mieter_anlegen (GH-30: Person + Mieter)', async () => {
       const formData = new FormData();
-      formData.append('name', 'Max Mustermann');
+      formData.append('anrede', 'herr');
+      formData.append('vorname', 'Max');
+      formData.append('nachname', 'Mustermann');
       formData.append('email', 'max@test.com');
 
-      mockSupabase.single.mockResolvedValue({ data: { id: 'new-id' }, error: null });
+      mockSupabase.rpc.mockResolvedValue({ data: { mieter_id: 'new-id', person_id: 'p-1' }, error: null });
 
       const result = await handleSubmit(formData);
 
       expect(result.success).toBe(true);
-      expect(mockSupabase.from).toHaveBeenCalledWith('Mieter');
-      expect(mockSupabase.insert).toHaveBeenCalledWith(expect.objectContaining({
-        name: 'Max Mustermann',
-        email: 'max@test.com'
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('mieter_anlegen', expect.objectContaining({
+        p_person: expect.objectContaining({ anrede: 'herr', vorname: 'Max', nachname: 'Mustermann', email: 'max@test.com' }),
       }));
+      // Die Altspalten an "Mieter" werden nicht mehr geschrieben.
+      expect(mockSupabase.insert).not.toHaveBeenCalled();
       expect(revalidatePath).toHaveBeenCalledWith('/mieter');
     });
 
-    it('updates an existing tenant successfully', async () => {
+    it('updates an existing tenant successfully via mieter_aktualisieren', async () => {
       const formData = new FormData();
       formData.append('id', 'existing-id');
-      formData.append('name', 'Updated Name');
+      formData.append('nachname', 'Neuer Name');
 
-      mockSupabase.update.mockReturnThis();
-      mockSupabase.eq.mockResolvedValue({ error: null });
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
 
       const result = await handleSubmit(formData);
 
       expect(result.success).toBe(true);
-      expect(mockSupabase.from).toHaveBeenCalledWith('Mieter');
-      expect(mockSupabase.update).toHaveBeenCalledWith(expect.objectContaining({
-        name: 'Updated Name'
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('mieter_aktualisieren', expect.objectContaining({
+        p_mieter_id: 'existing-id',
+        p_person: expect.objectContaining({ nachname: 'Neuer Name' }),
       }));
-      expect(mockSupabase.eq).toHaveBeenCalledWith('id', 'existing-id');
+      expect(mockSupabase.update).not.toHaveBeenCalled();
       expect(revalidatePath).toHaveBeenCalledWith('/mieter');
     });
 
     it('handles JSON parsing error for nebenkosten', async () => {
       const formData = new FormData();
-      formData.append('name', 'Test');
+      formData.append('nachname', 'Test');
       formData.append('nebenkosten', '{invalid-json');
 
       const result = await handleSubmit(formData);
@@ -121,11 +121,21 @@ describe('mieter-actions', () => {
       expect(result.error?.message).toContain('Ungültiges JSON-Format');
     });
 
-    it('handles Supabase error during insert', async () => {
+    it('rejects a new tenant without first or last name', async () => {
       const formData = new FormData();
-      formData.append('name', 'Test');
+      formData.append('email', 'ohne-name@test.com');
 
-      mockSupabase.single.mockResolvedValue({ data: null, error: { message: 'Insert failed' } });
+      const result = await handleSubmit(formData);
+
+      expect(result.success).toBe(false);
+      expect(mockSupabase.rpc).not.toHaveBeenCalledWith('mieter_anlegen', expect.anything());
+    });
+
+    it('handles RPC error during create', async () => {
+      const formData = new FormData();
+      formData.append('nachname', 'Test');
+
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'Insert failed' } });
 
       const result = await handleSubmit(formData);
 
@@ -135,22 +145,21 @@ describe('mieter-actions', () => {
   });
 
   describe('deleteTenantAction', () => {
-    it('deletes tenant successfully', async () => {
-      mockSupabase.delete.mockReturnThis();
-      mockSupabase.eq.mockResolvedValue({ error: null });
+    it('deletes tenant successfully via soft delete', async () => {
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
 
       const result = await deleteTenantAction('t1');
 
       expect(result.success).toBe(true);
-      expect(mockSupabase.from).toHaveBeenCalledWith('Mieter');
-      expect(mockSupabase.delete).toHaveBeenCalled();
-      expect(mockSupabase.eq).toHaveBeenCalledWith('id', 't1');
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('soft_delete_record', {
+        p_table_name: 'Mieter',
+        p_record_id: 't1',
+      });
       expect(revalidatePath).toHaveBeenCalledWith('/mieter');
     });
 
     it('handles deletion error', async () => {
-      mockSupabase.delete.mockReturnThis();
-      mockSupabase.eq.mockResolvedValue({ error: { message: 'Delete failed' } });
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'Delete failed' } });
 
       const result = await deleteTenantAction('t1');
 
@@ -199,34 +208,20 @@ describe('mieter-actions', () => {
     });
   });
 
-  describe('updateKautionAction', () => {
-    it('updates kaution successfully', async () => {
-      const formData = new FormData();
-      formData.append('tenantId', 't1');
-      formData.append('amount', '1000');
-      formData.append('status', 'Erhalten');
-
-      // Mock existing tenant check
-      mockSupabase.single.mockResolvedValue({ data: { kaution: null }, error: null });
-      // Mock update
-      mockSupabase.update.mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) });
-
-      const result = await updateKautionAction(formData);
-
-      expect(result.success).toBe(true);
-      expect(revalidatePath).toHaveBeenCalledWith('/mieter');
-    });
-
-    it('validates input', async () => {
-      const formData = new FormData();
-      // Missing required fields
-      const result = await updateKautionAction(formData);
-      expect(result.success).toBe(false);
-      expect(result.error?.message).toContain('Mieter ID ist erforderlich');
-    });
-  });
-
   describe('updateTenantApartment', () => {
+    it('translates the blocked apartment change (23503, fk_mieter_mietverhaeltnis) into a clear message', async () => {
+      mockSupabase.update.mockReturnValue({
+        eq: jest.fn().mockResolvedValue({
+          error: { code: '23503', message: 'update violates foreign key constraint "fk_mieter_mietverhaeltnis"' },
+        }),
+      });
+
+      const result = await updateTenantApartment('t1', 'w2');
+
+      expect(result.success).toBe(false);
+      expect(result.error?.message).toBe('Die Wohnung kann hier nicht geändert werden, weil der Mieter zu einem Mietverhältnis gehört. Nutzen Sie im Abschnitt Mietverhältnis den Punkt „Umzug in eine andere Wohnung“.');
+    });
+
     it('updates tenant apartment link', async () => {
       mockSupabase.update.mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) });
 
@@ -238,32 +233,4 @@ describe('mieter-actions', () => {
     });
   });
 
-  describe('getSuggestedKautionAmount', () => {
-    it('calculates suggested amount', async () => {
-      mockSupabase.single.mockResolvedValue({
-        data: {
-          wohnung_id: 'w1',
-          Wohnungen: [{ miete: 500 }] // Supabase joins return arrays usually
-        },
-        error: null
-      });
-
-      const result = await getSuggestedKautionAmount('t1');
-
-      expect(result.success).toBe(true);
-      expect(result.suggestedAmount).toBe(1500); // 3 * 500
-    });
-
-    it('returns undefined if no apartment linked', async () => {
-      mockSupabase.single.mockResolvedValue({
-        data: { wohnung_id: null, Wohnungen: [] },
-        error: null
-      });
-
-      const result = await getSuggestedKautionAmount('t1');
-
-      expect(result.success).toBe(true);
-      expect(result.suggestedAmount).toBeUndefined();
-    });
-  });
 });

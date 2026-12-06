@@ -3,9 +3,11 @@
 import { ensureAuth } from "@/lib/auth-utils";
 import { revalidatePath } from "next/cache";
 import { type SupabaseClient } from "@supabase/supabase-js";
-import type { Zaehler, ZaehlerAblesung, Wohnung, Mieter } from "@/lib/types";
+import type { Zaehler, ZaehlerAblesung, Mieter } from "@/lib/types";
 import { logAction } from '@/lib/logging-middleware';
 import { capturePostHogEvent } from '@/lib/posthog-helpers';
+import { checkTenantViewAccess, applyTenantAccess, type TenantViewAccess, type WithheldTenantFields } from '@/lib/tenant-view-access';
+import { MIETER_PERSON_EMBED, mitPersonenfeldern, type Person } from '@/lib/personen';
 
 type SupabaseClientType = SupabaseClient;
 
@@ -22,7 +24,28 @@ export async function getMeterForHausAction(hausId: string) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { success: false, message: errorMessage };
   }
+
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleHaeuserIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('zaehler', 'ansehen'))) {
+    return { success: false, message: "Keine Berechtigung" };
+  }
+  
+  const haeuserIds = await getAccessibleHaeuserIds();
+  if (haeuserIds !== null && !haeuserIds.includes(hausId)) {
+    return { success: false, message: "Zugriff auf dieses Haus verweigert." };
+  }
   const startTime = Date.now();
+
+  // The tenant right is checked alongside the meter query (no extra round-trip); a failed check is repeated once inside
+  // (see checkTenantViewAccess). Paths that return without tenant data (RPC error, no data, empty house) never wait for
+  // it: the `finally` aborts it, so no retry pause is left running. The no-op catch only prevents an unhandled rejection
+  // on those paths.
+  const tenantCheck = new AbortController();
+  const tenantAccessPromise = checkTenantViewAccess({ signal: tenantCheck.signal });
+  tenantAccessPromise.catch(() => {});
 
   try {
 
@@ -46,7 +69,7 @@ export async function getMeterForHausAction(hausId: string) {
         console.log(`[${new Date().toISOString()}] [WARN] Database function 'get_zaehler_for_haus' not available, using fallback queries`);
 
         // Fallback to individual queries
-        return await getMeterForHausFallback(supabase, hausId, user.id, startTime);
+        return await getMeterForHausFallback(supabase, hausId, startTime, tenantAccessPromise);
       }
 
       console.error("Error fetching meter data for house:", error);
@@ -59,6 +82,7 @@ export async function getMeterForHausAction(hausId: string) {
 
     const executionTime = Date.now() - startTime;
     const result = data[0];
+    const tenantAccess = await tenantAccessPromise;
 
     // Log successful RPC call
     // Log successful RPC call
@@ -81,18 +105,19 @@ Context: ${JSON.stringify({
         wohnungen: result.wohnungen || [],
         meters: result.meters || [],
         readings: result.readings || [],
-        mieter: result.mieter || []
+        // Without mieter:ansehen (or if the check failed) no tenant leaves this action: the list stays empty and
+        // `tenantAccess: false` tells the modal that this is "no access" and not "no tenant"
+        ...applyTenantAccess<MieterBasic>(tenantAccess, result.mieter || [])
       }
     };
   } catch (error: unknown) {
     console.error("Unexpected error in getMeterForHausAction:", error);
     const errorMessage = error instanceof Error ? error.message : String(error);
     return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
+  } finally {
+    tenantCheck.abort();
   }
 }
-
-// Backward compatibility alias
-export const getWasserZaehlerForHausAction = getMeterForHausAction;
 
 /**
  * Fallback function using individual queries
@@ -114,22 +139,21 @@ interface FallbackResult {
     meters: Zaehler[];
     readings: ZaehlerAblesung[];
     mieter: MieterBasic[];
-  };
+  } & Partial<WithheldTenantFields>;
   message?: string;
 }
 
 async function getMeterForHausFallback(
   supabase: SupabaseClientType,
   hausId: string,
-  userId: string,
-  startTime: number
+  startTime: number,
+  tenantAccessPromise: Promise<TenantViewAccess>
 ): Promise<FallbackResult> {
   try {
     const { data: wohnungen, error: wohnungenError } = await supabase
       .from("Wohnungen")
       .select("id, name, groesse, miete, haus_id")
       .eq("haus_id", hausId)
-      .eq("user_id", userId)
       .order('name', { ascending: true });
 
     if (wohnungenError) throw wohnungenError;
@@ -146,12 +170,14 @@ async function getMeterForHausFallback(
       .from("Zaehler")
       .select("*")
       .in("wohnung_id", wohnungIds)
-      .eq("user_id", userId)
       .order('custom_id', { ascending: true });
 
     if (metersError) throw metersError;
 
     const meterIds = meters?.map((m: Zaehler) => m.id) || [];
+
+    // Only here the tenant decision is needed (it ran alongside the queries above, not before them)
+    const tenantAccess = await tenantAccessPromise;
 
     const [
       { data: readings, error: readingsError },
@@ -162,20 +188,31 @@ async function getMeterForHausFallback(
           .from("Zaehler_Ablesungen")
           .select("*")
           .in("zaehler_id", meterIds)
-          .eq("user_id", userId)
           .order('ablese_datum', { ascending: false })
         : { data: null, error: null },
 
-      supabase
-        .from("Mieter")
-        .select("id, name, wohnung_id, einzug, auszug")
-        .in("wohnung_id", wohnungIds)
-        .eq("user_id", userId)
-        .order('name', { ascending: true })
+      // Without mieter:ansehen the tenants are not even read
+      tenantAccess.canViewTenants
+        ? supabase
+          .from("Mieter")
+          .select(`id, wohnung_id, einzug, auszug, ${MIETER_PERSON_EMBED}`)
+          .in("wohnung_id", wohnungIds)
+        : { data: null, error: null }
     ]);
 
     if (readingsError) throw readingsError;
     if (mieterError) throw mieterError;
+
+    // Name from the person (Personen); sorted by name as the query used to order it
+    const mieterListe = ((mieter || []) as unknown as Array<{
+      id: string;
+      wohnung_id: string | null;
+      einzug: string | null;
+      auszug: string | null;
+      person?: Person | Person[] | null;
+    }>)
+      .map(mitPersonenfeldern)
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
     return {
       success: true,
@@ -183,7 +220,7 @@ async function getMeterForHausFallback(
         wohnungen: (wohnungen || []) as unknown as WohnungBasic[],
         meters: (meters || []) as unknown as Zaehler[],
         readings: (readings || []) as unknown as ZaehlerAblesung[],
-        mieter: (mieter || []) as unknown as MieterBasic[]
+        ...applyTenantAccess(tenantAccess, mieterListe as unknown as MieterBasic[])
       }
     };
   } catch (error: unknown) {
@@ -198,106 +235,12 @@ async function getMeterForHausFallback(
 }
 
 /**
- * Fetch meter data for a specific apartment
- */
-export async function getZaehlerDataAction(wohnungId: string) {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, message: errorMessage };
-  }
-
-  try {
-
-    const { data, error } = await supabase.rpc('get_zaehler_data', {
-      wohnung_id_param: wohnungId
-    });
-
-    if (error) {
-      console.error("Error fetching meter data:", error);
-      return { success: false, message: error.message };
-    }
-
-    if (!data || data.length === 0) {
-      return { success: false, message: "Keine Daten gefunden." };
-    }
-
-    const result = data[0];
-
-    return {
-      success: true,
-      data: {
-        wohnung: result.wohnung_data,
-        meters: result.meters || [],
-        readings: result.readings || []
-      }
-    };
-  } catch (error: unknown) {
-    console.error("Unexpected error in getZaehlerDataAction:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
-  }
-}
-
-// Legacy alias
-export const getWasserZaehlerDataAction = getZaehlerDataAction;
-
-/**
- * Fetch readings for a specific meter
- */
-export async function getAblesungenForZaehlerAction(zaehlerId: string) {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, message: errorMessage };
-  }
-
-  try {
-
-    const { data, error } = await supabase.rpc('get_ablesungen_for_zaehler', {
-      zaehler_id_param: zaehlerId
-    });
-
-    if (error) {
-      console.error("Error fetching meter readings:", error);
-      return { success: false, message: error.message };
-    }
-
-    if (!data || data.length === 0) {
-      return { success: false, message: "Keine Daten gefunden." };
-    }
-
-    const result = data[0];
-
-    return {
-      success: true,
-      data: {
-        zaehler: result.zaehler_data,
-        readings: result.readings || []
-      }
-    };
-  } catch (error: unknown) {
-    console.error("Unexpected error in getAblesungenForZaehlerAction:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
-  }
-}
-
-// Legacy alias
-export const getWasserAblesenDataAction = getAblesungenForZaehlerAction;
-
-
-/**
  * Fetch readings for multiple meters
  */
 export async function getReadingsForMetersAction(meterIds: string[]) {
-  let user, supabase;
+  let supabase;
   try {
-    ({ user, supabase } = await ensureAuth());
+    ({ supabase } = await ensureAuth());
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { success: false, message: errorMessage };
@@ -319,8 +262,7 @@ export async function getReadingsForMetersAction(meterIds: string[]) {
     const { data, error } = await supabase
       .from("Zaehler_Ablesungen")
       .select("*")
-      .in("zaehler_id", meterIds)
-      .eq("user_id", user.id);
+      .in("zaehler_id", meterIds);
 
     if (error) throw error;
 
@@ -334,7 +276,7 @@ export async function getReadingsForMetersAction(meterIds: string[]) {
 /**
  * Create a new meter
  */
-export async function createZaehler(data: Omit<Zaehler, 'id' | 'user_id'>) {
+export async function createZaehler(data: Omit<Zaehler, 'id' | 'erstellt_von' | 'organisation_id'>) {
   const actionName = 'createMeter';
   let user, supabase;
   try {
@@ -344,13 +286,29 @@ export async function createZaehler(data: Omit<Zaehler, 'id' | 'user_id'>) {
     logAction(actionName, 'error', { error_message: errorMessage });
     return { success: false, message: errorMessage };
   }
+
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('zaehler', 'erstellen'))) {
+    logAction(actionName, 'error', { apartment_id: data.wohnung_id, error_message: "Keine Berechtigung" });
+    return { success: false, message: "Keine Berechtigung" };
+  }
+  
+  const wohnungIds = await getAccessibleWohnungIds();
+  if (wohnungIds !== null) {
+    if (!data.wohnung_id || !wohnungIds.includes(data.wohnung_id)) {
+      return { success: false, message: "Zugriff auf die angegebene Wohnung verweigert." };
+    }
+  }
   logAction(actionName, 'start', { apartment_id: data.wohnung_id });
 
   try {
 
     const { data: result, error } = await supabase
       .from("Zaehler")
-      .insert([{ ...data, user_id: user.id }])
+      .insert([data])
       .select()
       .single();
 
@@ -377,13 +335,10 @@ export async function createZaehler(data: Omit<Zaehler, 'id' | 'user_id'>) {
   }
 }
 
-// Legacy alias
-export const createWasserZaehler = createZaehler;
-
 /**
  * Update a meter
  */
-export async function updateZaehler(id: string, data: Partial<Omit<Zaehler, 'id' | 'user_id'>>) {
+export async function updateZaehler(id: string, data: Partial<Omit<Zaehler, 'id' | 'erstellt_von' | 'organisation_id'>>) {
   let user, supabase;
   try {
     ({ user, supabase } = await ensureAuth());
@@ -392,12 +347,36 @@ export async function updateZaehler(id: string, data: Partial<Omit<Zaehler, 'id'
     return { success: false, message: errorMessage };
   }
 
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('zaehler', 'bearbeiten'))) {
+    return { success: false, message: "Keine Berechtigung" };
+  }
+  
+  const wohnungIds = await getAccessibleWohnungIds();
+  if (wohnungIds !== null) {
+    if (data.wohnung_id && !wohnungIds.includes(data.wohnung_id)) {
+      return { success: false, message: "Zugriff auf die angegebene Wohnung verweigert." };
+    }
+    
+    const { data: existingMeter, error: fetchError } = await supabase
+      .from("Zaehler")
+      .select("wohnung_id")
+      .eq("id", id)
+      .single();
+    if (fetchError || !existingMeter || !existingMeter.wohnung_id || !wohnungIds.includes(existingMeter.wohnung_id)) {
+      return { success: false, message: "Zugriff auf diesen Zähler verweigert." };
+    }
+  }
+
   try {
 
     // Pre-check for better error messages
     const { data: existingMeter, error: fetchError } = await supabase
       .from("Zaehler")
-      .select('id, user_id')
+      .select('id')
       .eq('id', id)
       .single();
 
@@ -405,15 +384,10 @@ export async function updateZaehler(id: string, data: Partial<Omit<Zaehler, 'id'
       return { success: false, message: "Zähler nicht gefunden." };
     }
 
-    if (existingMeter.user_id !== user.id) {
-      return { success: false, message: "Keine Berechtigung zum Aktualisieren dieses Zählers." };
-    }
-
     const { data: result, error } = await supabase
       .from("Zaehler")
       .update(data)
       .eq("id", id)
-      .eq("user_id", user.id)
       .select()
       .single();
 
@@ -438,9 +412,6 @@ export async function updateZaehler(id: string, data: Partial<Omit<Zaehler, 'id'
   }
 }
 
-// Legacy alias
-export const updateWasserZaehler = updateZaehler;
-
 /**
  * Delete a meter
  */
@@ -453,12 +424,32 @@ export async function deleteZaehler(id: string) {
     return { success: false, message: errorMessage };
   }
 
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+  
+  if (!(await hasPermission('zaehler', 'loeschen'))) {
+    return { success: false, message: "Keine Berechtigung" };
+  }
+  
+  const wohnungIds = await getAccessibleWohnungIds();
+  if (wohnungIds !== null) {
+    const { data: existingMeter, error: fetchError } = await supabase
+      .from("Zaehler")
+      .select("wohnung_id")
+      .eq("id", id)
+      .single();
+    if (fetchError || !existingMeter || !existingMeter.wohnung_id || !wohnungIds.includes(existingMeter.wohnung_id)) {
+      return { success: false, message: "Zugriff auf diesen Zähler verweigert." };
+    }
+  }
+
   try {
 
     // Pre-check for better error messages
     const { data: existingMeter, error: fetchError } = await supabase
       .from("Zaehler")
-      .select('id, user_id')
+      .select('id')
       .eq('id', id)
       .single();
 
@@ -466,20 +457,8 @@ export async function deleteZaehler(id: string) {
       return { success: false, message: "Zähler nicht gefunden." };
     }
 
-    if (existingMeter.user_id !== user.id) {
-      return { success: false, message: "Keine Berechtigung zum Löschen dieses Zählers." };
-    }
-
-    const { error } = await supabase
-      .from("Zaehler")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
-
-    if (error) {
-      console.error("Error deleting meter:", error);
-      return { success: false, message: error.message };
-    }
+    const { softDeleteEntryAction } = await import("@/lib/papierkorb/utils");
+    await softDeleteEntryAction("Zaehler", id);
 
     revalidatePath("/betriebskosten");
     return { success: true };
@@ -490,146 +469,22 @@ export async function deleteZaehler(id: string) {
   }
 }
 
-// Legacy alias
-export const deleteWasserZaehler = deleteZaehler;
-
-/**
- * Create a new reading
- */
-export async function createAblesung(data: Omit<ZaehlerAblesung, 'id' | 'user_id'>) {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, message: errorMessage };
-  }
-
-  try {
-
-    const { data: result, error } = await supabase
-      .from("Zaehler_Ablesungen")
-      .insert([{ ...data, user_id: user.id }])
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error creating reading:", error);
-      return { success: false, message: error.message };
-    }
-
-    revalidatePath("/betriebskosten");
-
-    await capturePostHogEvent(user.id, 'meter_reading_recorded', {
-      reading_id: result?.id,
-      meter_id: data.zaehler_id,
-      source: 'server_action'
-    });
-
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error("Unexpected error in createAblesung:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
-  }
-}
-
-// Legacy alias
-export const createWasserAblesung = createAblesung;
-
-/**
- * Update a reading
- */
-export async function updateAblesung(id: string, data: Partial<Omit<ZaehlerAblesung, 'id' | 'user_id'>>) {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, message: errorMessage };
-  }
-
-  try {
-
-    const { data: result, error } = await supabase
-      .from("Zaehler_Ablesungen")
-      .update(data)
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error updating reading:", error);
-      return { success: false, message: error.message };
-    }
-
-    revalidatePath("/betriebskosten");
-
-    await capturePostHogEvent(user.id, 'meter_reading_updated', {
-      reading_id: id,
-      meter_id: result?.zaehler_id,
-      source: 'server_action'
-    });
-
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error("Unexpected error in updateAblesung:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
-  }
-}
-
-// Legacy alias
-export const updateWasserAblesung = updateAblesung;
-
-/**
- * Delete a reading
- */
-export async function deleteAblesung(id: string) {
-  let user, supabase;
-  try {
-    ({ user, supabase } = await ensureAuth());
-  } catch (authError: unknown) {
-    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
-    return { success: false, message: errorMessage };
-  }
-
-  try {
-
-    const { error } = await supabase
-      .from("Zaehler_Ablesungen")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
-
-    if (error) {
-      console.error("Error deleting reading:", error);
-      return { success: false, message: error.message };
-    }
-
-    revalidatePath("/betriebskosten");
-    return { success: true };
-  } catch (error: unknown) {
-    console.error("Unexpected error in deleteAblesung:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
-  }
-}
-
-// Legacy alias
-export const deleteWasserAblesung = deleteAblesung;
-
 /**
  * Bulk create readings
  */
-export async function bulkCreateAblesungen(readings: Omit<ZaehlerAblesung, 'id' | 'user_id'>[]) {
+export async function bulkCreateAblesungen(readings: Omit<ZaehlerAblesung, 'id' | 'erstellt_von' | 'organisation_id'>[]) {
   let user, supabase;
   try {
     ({ user, supabase } = await ensureAuth());
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { success: false, message: errorMessage };
+  }
+
+  // Permission & scope checks
+  const { hasPermission } = await import("@/lib/permissions");
+  if (!(await hasPermission('zaehler', 'erstellen'))) {
+    return { success: false, message: "Keine Berechtigung" };
   }
 
   try {
@@ -640,18 +495,26 @@ export async function bulkCreateAblesungen(readings: Omit<ZaehlerAblesung, 'id' 
 
     const meterIds = Array.from(new Set(readings.map(r => r.zaehler_id).filter((id): id is string => !!id)));
 
-    const { data: meters, error: metersError } = await supabase
+    const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+    const wohnungIds = await getAccessibleWohnungIds();
+
+    let query = supabase
       .from("Zaehler")
       .select('id')
-      .in('id', meterIds)
-      .eq('user_id', user.id);
+      .in('id', meterIds);
+
+    if (wohnungIds !== null) {
+      query = query.in('wohnung_id', wohnungIds);
+    }
+
+    const { data: meters, error: metersError } = await query;
 
     if (metersError) throw metersError;
 
     const ownedMeterIds = new Set(meters?.map(m => m.id) || []);
     const validReadings = readings
       .filter(r => ownedMeterIds.has(r.zaehler_id))
-      .map(r => ({ ...r, user_id: user.id } as ZaehlerAblesung));
+      .map(r => r as ZaehlerAblesung);
 
     if (validReadings.length === 0) {
       return { success: false, message: "Keine gültigen Zähler gefunden, für die Sie berechtigt sind." };
@@ -679,6 +542,3 @@ export async function bulkCreateAblesungen(readings: Omit<ZaehlerAblesung, 'id' 
     return { success: false, message: `Ein unerwarteter Fehler ist aufgetreten: ${errorMessage}` };
   }
 }
-
-// Legacy alias
-export const bulkCreateWasserAblesungen = bulkCreateAblesungen;

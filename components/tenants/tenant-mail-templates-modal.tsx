@@ -14,6 +14,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useTemplates } from '@/hooks/use-templates';
 import { Template } from '@/types/template';
+import type { TenantMailTemplatesMieter } from '@/hooks/use-modal-store';
+import { vorlageZuText } from '@/lib/vorlagen/rendern';
+import type { VorlagenKontext } from '@/lib/vorlagen/variablen';
+import { MENTION_VARIABLES } from '@/lib/template-constants';
+import { BEDINGUNG_NODE_NAME, formatBedingungPraefix, type BedingungAttrs } from '@/lib/vorlagen/bedingungen';
 import {
   FileText,
   Search,
@@ -26,17 +31,15 @@ import {
 interface TenantMailTemplatesModalProps {
   isOpen: boolean;
   onClose: () => void;
-  tenantName?: string;
-  tenantEmail?: string;
+  mieter?: TenantMailTemplatesMieter | null;
 }
 
 interface TemplateCardProps {
   template: Template;
-  tenantName?: string;
-  tenantEmail?: string;
+  mieter?: TenantMailTemplatesMieter | null;
 }
 
-function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) {
+function TemplateCard({ template, mieter }: TemplateCardProps) {
   const { user } = useAuth();
   // Extract text with mention/variable highlighting from TipTap JSON content
   const getPreviewWithHighlights = (content: any): { text: string; hasVariables: boolean } => {
@@ -60,6 +63,13 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
       if (node.type === 'hardBreak' || node.type === 'lineBreak') {
         return ' ';
       }
+      if (node.type === BEDINGUNG_NODE_NAME) {
+        // Bedingter Block: Bedingung voranstellen, sonst wirkt der Text in der Karte unbedingt.
+        const attrs = (node.attrs ?? {}) as Partial<BedingungAttrs>;
+        const label = MENTION_VARIABLES.find(variable => variable.id === attrs.variable)?.label ?? attrs.variable ?? '';
+        const inhalt = node.content ? node.content.map(extractTextWithHighlights).join('') : '';
+        return formatBedingungPraefix(attrs, label) + inhalt;
+      }
       if (node.content && Array.isArray(node.content)) {
         return node.content.map(extractTextWithHighlights).join('');
       }
@@ -74,81 +84,30 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
 
   const { text: preview, hasVariables } = getPreviewWithHighlights(template.inhalt);
 
-  // Extract full content for email with proper line break handling
+  // Vollständiger Mailtext: Variablen per ID aufgelöst, Bedingungsblöcke ausgewertet
   const getFullEmailContent = (content: any): string => {
-    if (!content || !content.content) return '';
+    const vermieterName =
+      (user?.user_metadata?.first_name && user?.user_metadata?.last_name
+        ? `${user.user_metadata.first_name} ${user.user_metadata.last_name}`
+        : user?.email) || null;
 
-    // Map of variable names to their resolver functions
-    const variableResolvers: Record<string, () => string> = {
-      'mieter.name': () => tenantName || '[Mieter Name]',
-      'datum.heute': () => new Date().toLocaleDateString('de-DE'),
-      'vermieter.name': () =>
-        (user?.user_metadata?.first_name && user?.user_metadata?.last_name
-          ? `${user.user_metadata.first_name} ${user.user_metadata.last_name}`
-          : user?.email) || '[Vermieter Name]',
+    const kontext: VorlagenKontext = {
+      mieter: mieter
+        ? {
+            anrede: mieter.anrede,
+            vorname: mieter.vorname,
+            nachname: mieter.nachname,
+            name: mieter.name,
+            email: mieter.email,
+            telefonnummer: mieter.telefonnummer,
+          }
+        : null,
+      // Ohne Namen kein Kontext: dann erscheint [Vermieter Name] statt einer leeren Signatur.
+      vermieter: vermieterName ? { name: vermieterName } : null,
+      heute: new Date(),
     };
 
-    const processNode = (node: any): string => {
-      // Handle text nodes
-      if (node.type === 'text') {
-        return node.text || '';
-      }
-
-      // Handle mention nodes
-      if (node.type === 'mention') {
-        const label = node.attrs?.label || node.attrs?.id || 'Variable';
-        const resolver = variableResolvers[label.toLowerCase()];
-        return resolver ? resolver() : `[${label}]`;
-      }
-
-      // Handle paragraph nodes - this is key for line breaks
-      if (node.type === 'paragraph') {
-        if (!node.content || !Array.isArray(node.content)) {
-          return '';
-        }
-        // Process all content within the paragraph
-        const paragraphText = node.content.map(processNode).join('');
-        return paragraphText; // Don't add line breaks here, we'll handle them at the document level
-      }
-
-      // Handle hard breaks
-      if (node.type === 'hardBreak') {
-        return '\n';
-      }
-
-      // Handle other node types that might have content
-      if (node.content && Array.isArray(node.content)) {
-        return node.content.map(processNode).join('');
-      }
-
-      return '';
-    };
-
-    // Process the document content - each paragraph should be separated by double line breaks
-    if (!content.content || !Array.isArray(content.content)) {
-      return '';
-    }
-
-    // Process each paragraph and collect them
-    const paragraphs: string[] = [];
-
-    content.content.forEach((node: any) => {
-      if (node.type === 'paragraph') {
-        const paragraphText = processNode(node);
-        if (paragraphText.trim()) {
-          paragraphs.push(paragraphText.trim());
-        }
-      } else {
-        // Handle other node types at document level
-        const nodeText = processNode(node);
-        if (nodeText.trim()) {
-          paragraphs.push(nodeText.trim());
-        }
-      }
-    });
-
-    // Join all paragraphs with double line breaks
-    return paragraphs.join('\n\n');
+    return content ? vorlageZuText(content, kontext) : '';
   };
 
   // Detect platform and mail client for optimal encoding
@@ -185,7 +144,7 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
   const handleTemplateClick = () => {
     const emailContent = getFullEmailContent(template.inhalt);
     const subject = template.titel;
-    const recipient = tenantEmail || '';
+    const recipient = mieter?.email || '';
 
     // Detect platform and client
     const clientInfo = detectPlatformAndClient();
@@ -212,7 +171,8 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
 
     if (clientInfo.isSafari) {
       // Safari sometimes has issues with standard encoding, try simpler approach
-      const simpleContent = emailContent.replace(/\n/g, '%0A');
+      // LF statt CRLF, aber vollständig kodiert: Mieterdaten können +, &, # oder % enthalten.
+      const simpleContent = encodeURIComponent(emailContent);
       mailtoUrl = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${simpleContent}`;
     } else {
       mailtoUrl = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodedContent}`;
@@ -247,13 +207,13 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
   return (
     <div
       onClick={handleTemplateClick}
-      className="border border-border rounded-lg p-4 hover:bg-muted/50 hover:border-border/80 hover:shadow-sm dark:hover:bg-muted/30 transition-all duration-200 cursor-pointer group bg-card"
+      className="border border-border rounded-lg p-4 hover:bg-muted/50 hover:border-border/80 hover:shadow-xs dark:hover:bg-muted/30 transition-all duration-200 cursor-pointer group bg-card"
     >
       <div className="flex items-start justify-between mb-3">
         <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors leading-tight">
           {template.titel}
         </h3>
-        <Badge variant="secondary" className="ml-2 text-xs flex-shrink-0 bg-primary/10 text-primary border-primary/20">
+        <Badge variant="secondary" className="ml-2 text-xs shrink-0 bg-primary/10 text-primary border-primary/20">
           {template.kategorie}
         </Badge>
       </div>
@@ -298,9 +258,10 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
 export function TenantMailTemplatesModal({
   isOpen,
   onClose,
-  tenantName,
-  tenantEmail
+  mieter
 }: TenantMailTemplatesModalProps) {
+  const mieterName = mieter?.name;
+  const mieterEmail = mieter?.email;
   const [searchQuery, setSearchQuery] = useState('');
 
   const {
@@ -389,18 +350,18 @@ export function TenantMailTemplatesModal({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-3xl md:max-w-4xl h-[80vh] flex flex-col">
-        <DialogHeader className="flex-shrink-0">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <div className="rounded-md bg-primary/10 p-1.5">
               <Mail className="h-4 w-4 text-primary" />
             </div>
             Mail-Vorlagen
-            {tenantName && (
+            {mieterName && (
               <span className="text-muted-foreground font-normal">
-                für {tenantName}
-                {tenantEmail && (
+                für {mieterName}
+                {mieterEmail && (
                   <span className="text-xs text-green-600 dark:text-green-400 ml-2">
-                    ({tenantEmail})
+                    ({mieterEmail})
                   </span>
                 )}
               </span>
@@ -408,9 +369,9 @@ export function TenantMailTemplatesModal({
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             Verfügbare Mail-Vorlagen für die Kommunikation mit Mietern. Klicken Sie auf eine Vorlage, um Ihre Mail-App zu öffnen.
-            {tenantEmail && (
+            {mieterEmail && (
               <span className="block text-xs text-green-600 dark:text-green-400 mt-1">
-                E-Mails werden automatisch an {tenantEmail} adressiert.
+                E-Mails werden automatisch an {mieterEmail} adressiert.
               </span>
             )}
           </DialogDescription>
@@ -418,14 +379,14 @@ export function TenantMailTemplatesModal({
 
         <div className="flex-1 flex flex-col relative min-h-0">
           {/* Search Bar */}
-          <div className="flex-shrink-0 pb-4 border-b border-border relative z-10">
+          <div className="shrink-0 pb-4 border-b border-border relative z-10">
             <div className="relative w-full group">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none transition-all duration-300 ease-in-out peer-focus:text-primary peer-focus:scale-110 group-hover:text-foreground" />
               <Input
                 placeholder="Vorlagen durchsuchen..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="peer w-full pl-10 bg-background border-input focus:border-primary focus:bg-background/80 hover:border-border/80 focus:ring-0 focus:outline-none transition-all duration-300 ease-in-out"
+                className="peer w-full pl-10 bg-background border-input focus:border-primary focus:bg-background/80 hover:border-border/80 focus:ring-0 focus:outline-hidden transition-all duration-300 ease-in-out"
               />
             </div>
 
@@ -465,8 +426,7 @@ export function TenantMailTemplatesModal({
                   <TemplateCard
                     key={template.id}
                     template={template}
-                    tenantName={tenantName}
-                    tenantEmail={tenantEmail}
+                    mieter={mieter}
                   />
                 ))}
               </div>

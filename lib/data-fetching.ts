@@ -1,5 +1,8 @@
 import { createSupabaseServerClient } from "./supabase-server";
 import { isTestEnv } from "./test-utils";
+import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
+import { MIETER_SPALTEN_OHNE_KAUTION } from "./mieter-columns";
+import { mitPersonenfeldern, type Person } from "./personen";
 
 // Re-export all types from the types file for backward compatibility
 // Client components should import from "@/lib/types" directly to avoid server imports
@@ -22,10 +25,7 @@ export type {
   Wasserzaehler,
   Finanzen,
   MeterReadingFormEntry,
-  MeterReadingFormData,
-  // Deprecated aliases
-  WasserzaehlerFormEntry,
-  WasserzaehlerFormData
+  MeterReadingFormData
 } from "./types";
 
 export { ZAEHLER_CONFIG, getZaehlerLabel, getZaehlerEinheit } from "./zaehler-types";
@@ -38,21 +38,23 @@ import type {
   Aufgabe,
   Nebenkosten,
   NebenkostenChartData,
-  Zaehler,
   ZaehlerAblesung,
-  Wasserzaehler,
   Finanzen,
-  RechnungSql,
-  MeterReadingFormEntry,
-  MeterReadingFormData
 } from "./types";
 import { type SupabaseClient } from "@supabase/supabase-js";
 
-export async function fetchHaeuser() {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("Haeuser")
-    .select('*, groesse');
+export async function fetchHaeuser(supabaseClient?: SupabaseClient) {
+  const { getAccessibleHaeuserIds, applyHaeuserScope } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, haeuserIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleHaeuserIds(),
+  ]);
+
+  let query = supabase.from("Haeuser").select('*, groesse');
+  query = applyHaeuserScope(query, 'id', haeuserIds);
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error fetching Haeuser:", error);
@@ -62,11 +64,18 @@ export async function fetchHaeuser() {
   return data as Haus[];
 }
 
-export async function fetchWohnungen() {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("Wohnungen")
-    .select('*');
+export async function fetchWohnungen(supabaseClient?: SupabaseClient) {
+  const { getAccessibleHaeuserIds, applyHaeuserScope } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, haeuserIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleHaeuserIds(),
+  ]);
+
+  let query = supabase.from("Wohnungen").select('*');
+  query = applyHaeuserScope(query, 'haus_id', haeuserIds);
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error fetching Wohnungen:", error);
@@ -76,22 +85,39 @@ export async function fetchWohnungen() {
   return data as Wohnung[];
 }
 
-export async function fetchMieter() {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("Mieter")
-    .select('*, Wohnungen(name, groesse, miete)');
+/** Mieter-Zeile aus der Abfrage, mit eingebetteter Person (Schlüssel `person`, GH-30). */
+type MieterZeileRoh = { person?: Person | Person[] | null } & Record<string, unknown>;
+
+export async function fetchMieter(supabaseClient?: SupabaseClient) {
+  const { getAccessibleWohnungIds } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, wohnungIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleWohnungIds(),
+  ]);
+
+  // Explizite Spaltenliste ohne das Altfeld "kaution" (Kautionsdaten sind an das Modul "kautionen" gebunden).
+  let query = supabase.from("Mieter").select(`${MIETER_SPALTEN_OHNE_KAUTION}, Wohnungen(name, groesse, miete)`);
+  if (wohnungIds !== null) {
+    query = query.in('wohnung_id', wohnungIds);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error fetching Mieter:", error);
     return [];
   }
 
-  return data as Mieter[];
+  // postgrest-js leitet aus der expliziten Spaltenliste eine Zeilenform ab, die nicht exakt zu `Mieter` passt
+  // (eingebettete Relation als Array); der Laufzeitwert entspricht weiterhin `Mieter`.
+  // Name, E-Mail und Telefon kommen aus der eingebetteten Person (GH-30) und werden hier abgeleitet.
+  return (data as unknown as MieterZeileRoh[]).map(mitPersonenfeldern) as unknown as Mieter[];
 }
 
-export async function fetchAufgaben() {
-  const supabase = createSupabaseServerClient();
+export async function fetchAufgaben(supabaseClient?: SupabaseClient) {
+  const supabase = supabaseClient ?? (await createSupabaseServerClient());
+
   const { data, error } = await supabase
     .from("Aufgaben")
     .select('*')
@@ -105,11 +131,20 @@ export async function fetchAufgaben() {
   return data as Aufgabe[];
 }
 
-export async function fetchFinanzen() {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("Finanzen")
-    .select('*');
+export async function fetchFinanzen(supabaseClient?: SupabaseClient) {
+  const { getAccessibleWohnungIds } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, wohnungIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleWohnungIds(),
+  ]);
+
+  let query = supabase.from("Finanzen").select('*');
+  if (wohnungIds !== null) {
+    query = query.in('wohnung_id', wohnungIds);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error fetching Finanzen:", error);
@@ -119,9 +154,16 @@ export async function fetchFinanzen() {
   return data as Finanzen[];
 }
 
-export async function fetchNebenkosten(year?: string): Promise<Nebenkosten[]> {
-  const supabase = createSupabaseServerClient();
+export async function fetchNebenkosten(year?: string, supabaseClient?: SupabaseClient): Promise<Nebenkosten[]> {
+  const { getAccessibleHaeuserIds, applyHaeuserScope } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, haeuserIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleHaeuserIds(),
+  ]);
+
   let query = supabase.from("Nebenkosten").select('*');
+  query = applyHaeuserScope(query, 'haeuser_id', haeuserIds);
 
   // If year is provided, filter by date range that overlaps with that year
   if (year) {
@@ -142,69 +184,92 @@ export async function fetchNebenkosten(year?: string): Promise<Nebenkosten[]> {
   return data as Nebenkosten[];
 }
 
-export async function getNebenkostenChartData(): Promise<NebenkostenChartData> {
-  const supabase = createSupabaseServerClient();
+export async function getNebenkostenChartData(supabaseClient?: SupabaseClient): Promise<NebenkostenChartData | null> {
+  const supabase = supabaseClient ?? (await createSupabaseServerClient());
 
-  // First, get the most recent year with data
-  const { data: latestYearData } = await supabase
-    .from("Nebenkosten")
-    .select("startdatum")
-    .order("startdatum", { ascending: false })
-    .limit(1)
-    .single();
+  return fetchWithRpcFallback(
+    supabase,
+    'get_nebenkosten_chart_data',
+    {},
+    async () => {
+      const { getAccessibleHaeuserIds } = await import("./object-scope");
+      const accessibleIds = await getAccessibleHaeuserIds();
 
-  if (!latestYearData?.startdatum) {
-    console.log("No Nebenkosten data found");
-    return { year: new Date().getFullYear(), data: [] };
-  }
+      // First, get the most recent year with data
+      let latestYearQuery = supabase
+        .from("Nebenkosten")
+        .select("startdatum")
+        .order("startdatum", { ascending: false });
 
-  // Extract the year from the most recent entry
-  const latestYear = new Date(latestYearData.startdatum).getFullYear();
-  const yearStart = `${latestYear}-01-01`;
-  const yearEnd = `${latestYear}-12-31`;
-
-  // Fetch only the data for the most recent year with data
-  const { data, error } = await supabase
-    .from("Nebenkosten")
-    .select("nebenkostenart, betrag, startdatum, enddatum")
-    .lte('startdatum', yearEnd)
-    .gte('enddatum', yearStart)
-    .order("startdatum", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching Nebenkosten chart data:", error);
-    return { year: latestYear, data: [] };
-  }
-
-  const categoryTotals: Record<string, number> = {};
-
-  (data as Nebenkosten[] | null)?.forEach((record) => {
-    const arten = record.nebenkostenart ?? [];
-    const betraege = record.betrag ?? [];
-
-    arten.forEach((art, index) => {
-      if (!art) {
-        return;
+      if (accessibleIds !== null) {
+        latestYearQuery = latestYearQuery.in("haus_id", accessibleIds);
       }
 
-      const amount = Number(betraege[index]);
+      const { data: latestYearData } = await latestYearQuery
+        .limit(1)
+    .maybeSingle();
 
-      if (!Number.isFinite(amount) || amount <= 0) {
-        return;
+if (!latestYearData?.startdatum) {
+        console.log("No Nebenkosten data found");
+        return { year: new Date().getFullYear(), data: [] };
       }
 
-      categoryTotals[art] = (categoryTotals[art] ?? 0) + amount;
-    });
-  });
+      // Extract the year from the most recent entry
+      const latestYear = new Date(latestYearData.startdatum).getFullYear();
+      const yearStart = `${latestYear}-01-01`;
+      const yearEnd = `${latestYear}-12-31`;
 
-  const formattedData = Object.entries(categoryTotals)
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value);
+      // Fetch only the data for the most recent year with data
+      let dataQuery = supabase
+        .from("Nebenkosten")
+        .select("nebenkostenart, betrag, startdatum, enddatum")
+        .lte('startdatum', yearEnd)
+        .gte('enddatum', yearStart)
+        .order("startdatum", { ascending: false });
 
-  return {
-    year: latestYear,
-    data: formattedData
-  };
+      if (accessibleIds !== null) {
+        dataQuery = dataQuery.in("haus_id", accessibleIds);
+      }
+
+      const { data, error } = await dataQuery;
+
+      if (error) {
+        console.error("Error fetching Nebenkosten chart data:", error);
+        return { year: latestYear, data: [] };
+      }
+
+      const categoryTotals: Record<string, number> = {};
+
+      (data as Nebenkosten[] | null)?.forEach((record) => {
+        const arten = record.nebenkostenart ?? [];
+        const betraege = record.betrag ?? [];
+
+        arten.forEach((art, index) => {
+          if (!art) {
+            return;
+          }
+
+          const amount = Number(betraege[index]);
+
+          if (!Number.isFinite(amount) || amount <= 0) {
+            return;
+          }
+
+          categoryTotals[art] = (categoryTotals[art] ?? 0) + amount;
+        });
+      });
+
+      const formattedData = Object.entries(categoryTotals)
+        .map(([name, value]) => ({ name, value }))
+        .sort((a, b) => b.value - a.value);
+
+      return {
+        year: latestYear,
+        data: formattedData
+      };
+    },
+    'nebenkosten_chart_data'
+  );
 }
 
 // getHausGesamtFlaeche function removed - replaced by get_nebenkosten_with_metrics database function
@@ -216,12 +281,20 @@ export async function getNebenkostenChartData(): Promise<NebenkostenChartData> {
 // fetchNebenkostenDetailsById function removed - replaced by optimized database functions
 // Use getAbrechnungModalDataAction or similar optimized functions instead
 
-export async function fetchFinanzenByMonth() {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("Finanzen")
-    .select('*')
-    .order('datum', { ascending: true });
+export async function fetchFinanzenByMonth(supabaseClient?: SupabaseClient) {
+  const { getAccessibleWohnungIds } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, wohnungIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleWohnungIds(),
+  ]);
+
+  let query = supabase.from("Finanzen").select('*');
+  if (wohnungIds !== null) {
+    query = query.in('wohnung_id', wohnungIds);
+  }
+
+  const { data, error } = await query.order('datum', { ascending: true });
 
   if (error) {
     console.error("Error fetching Finanzen by month:", error);
@@ -256,9 +329,9 @@ export async function fetchFinanzenByMonth() {
   return Object.values(monthlyData).slice(-12);
 }
 
-export async function getMietstatistik() {
-  const wohnungen = await fetchWohnungen();
-  const mieter = await fetchMieter();
+export async function getMietstatistik(supabaseClient?: SupabaseClient) {
+  const wohnungen = await fetchWohnungen(supabaseClient);
+  const mieter = await fetchMieter(supabaseClient);
 
   // Calculate occupancy data by month (last 12 months)
   const now = new Date();
@@ -286,37 +359,51 @@ export async function getMietstatistik() {
   return monthsData;
 }
 
-export async function getDashboardSummary() {
-  const haeuser = await fetchHaeuser();
-  const wohnungen = await fetchWohnungen();
-  const mieter = await fetchMieter();
-  const aufgaben = await fetchAufgaben();
+export async function getDashboardSummary(supabaseClient?: SupabaseClient) {
+  const supabase = supabaseClient ?? (await createSupabaseServerClient());
 
-  // Calculate monthly income
-  const monatlicheEinnahmen = wohnungen.reduce((sum, wohnung) => sum + Number(wohnung.miete), 0);
+  return fetchWithRpcFallback(
+    supabase,
+    'get_dashboard_summary',
+    {},
+    async () => {
+      const currentYear = new Date().getFullYear();
+      const lastYear = (currentYear - 1).toString();
 
-  // Calculate yearly expenses from Nebenkosten - fetch only last year's data
-  const currentYear = new Date().getFullYear();
-  const lastYear = (currentYear - 1).toString();
-  const nebenkosten = await fetchNebenkosten(lastYear);
+      const [haeuser, wohnungen, mieter, aufgaben, nebenkosten] = await Promise.all([
+        fetchHaeuser(supabase),
+        fetchWohnungen(supabase),
+        fetchMieter(supabase),
+        fetchAufgaben(supabase),
+        fetchNebenkosten(lastYear, supabase),
+      ]);
 
-  const jaehrlicheAusgaben = nebenkosten.reduce((sum, item) => {
-    const betraegeSum = item.betrag ? item.betrag.reduce((a, b) => a + b, 0) : 0;
-    // Sum all meter costs from zaehlerkosten JSONB
-    const zaehlerSum = item.zaehlerkosten
-      ? Object.values(item.zaehlerkosten).reduce((a, b) => a + b, 0)
-      : 0;
-    return sum + betraegeSum + zaehlerSum;
-  }, 0);
+      // Calculate monthly income
+      const monatlicheEinnahmen = wohnungen.reduce((sum, wohnung) => sum + Number(wohnung.miete), 0);
 
-  return {
-    haeuserCount: haeuser.length,
-    wohnungenCount: wohnungen.length,
-    mieterCount: mieter.filter(m => !m.auszug || new Date(m.auszug) > new Date()).length,
-    monatlicheEinnahmen,
-    jaehrlicheAusgaben,
-    offeneAufgabenCount: aufgaben.length
-  };
+      // Calculate yearly expenses from Nebenkosten
+      const jaehrlicheAusgaben = nebenkosten.reduce((sum, item) => {
+        const betraegeSum = item.betrag ? item.betrag.reduce((a, b) => a + b, 0) : 0;
+        // Sum all meter costs from zaehlerkosten JSONB
+        const zaehlerSum = item.zaehlerkosten
+          ? Object.values(item.zaehlerkosten).reduce((a, b) => a + b, 0)
+          : 0;
+        return sum + betraegeSum + zaehlerSum;
+      }, 0);
+
+      const todayStr = getTodayISOString();
+
+      return {
+        haeuserCount: haeuser.length,
+        wohnungenCount: wohnungen.length,
+        mieterCount: mieter.filter(m => isTenantActive(m.auszug, todayStr)).length,
+        monatlicheEinnahmen,
+        jaehrlicheAusgaben,
+        offeneAufgabenCount: aufgaben.length
+      };
+    },
+    'dashboard_overview_summary'
+  );
 }
 
 // Make sure Profile type is defined if you use it, or adjust return types
@@ -332,7 +419,7 @@ type Profile = {
 };
 
 export async function fetchUserProfile(): Promise<Profile | null> {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -384,7 +471,7 @@ export async function fetchUserProfile(): Promise<Profile | null> {
     if (profileError.code === 'PGRST116') {
       // Profile not found in 'profiles' table - this is expected for new users
     } else {
-      console.error('Unhandled error fetching profile data for user %s:', user.id, profileError);
+      console.error(`Unhandled error fetching profile data for user ${user.id}:`, profileError);
     }
     return baseUserProfile;
   }
@@ -402,10 +489,6 @@ export async function fetchUserProfile(): Promise<Profile | null> {
   return finalProfile;
 }
 
-// Wasserzaehler type is defined earlier in the file (line ~132)
-
-// Types MeterReadingFormEntry and MeterReadingFormData are now imported from "./types"
-
 /**
  * Fetches Meter readings for a specific house and year
  * @param hausId The ID of the house
@@ -415,14 +498,11 @@ export async function fetchUserProfile(): Promise<Profile | null> {
 export async function fetchMeterReadingsByHausAndYear(
   hausId: string,
   year: string
-): Promise<{ mieterList: Mieter[]; existingReadings: Wasserzaehler[] }> {
+): Promise<{ mieterList: Mieter[]; existingReadings: (ZaehlerAblesung & { mieter_id?: string })[] }> {
   const startdatum = `${year}-01-01`;
   const enddatum = `${year}-12-31`;
   return fetchMeterReadingsByHausAndDateRange(hausId, startdatum, enddatum);
 }
-
-// Backward compatibility alias
-export const fetchWasserzaehlerByHausAndYear = fetchMeterReadingsByHausAndYear;
 
 /**
  * Fetches Meter readings for a specific house and date range
@@ -434,9 +514,19 @@ export const fetchWasserzaehlerByHausAndYear = fetchMeterReadingsByHausAndYear;
 export async function fetchMeterReadingsByHausAndDateRange(
   hausId: string,
   startdatum: string,
-  enddatum: string
-): Promise<{ mieterList: Mieter[]; existingReadings: Wasserzaehler[] }> {
-  const supabase = createSupabaseServerClient();
+  enddatum: string,
+  supabaseClient?: SupabaseClient
+): Promise<{ mieterList: Mieter[]; existingReadings: (ZaehlerAblesung & { mieter_id?: string })[] }> {
+  const { getAccessibleHaeuserIds } = await import("./object-scope");
+  const supabasePromise = supabaseClient ? Promise.resolve(supabaseClient) : createSupabaseServerClient();
+  const [supabase, haeuserIds] = await Promise.all([
+    supabasePromise,
+    getAccessibleHaeuserIds(),
+  ]);
+
+  if (haeuserIds !== null && !haeuserIds.includes(hausId)) {
+    return { mieterList: [], existingReadings: [] };
+  }
 
   try {
     // Optimized: Run queries in parallel using joins instead of waterfall
@@ -444,13 +534,12 @@ export async function fetchMeterReadingsByHausAndDateRange(
       // 1. Fetch Mieter for the house, filtered by date range
       supabase
         .from('Mieter')
-        .select('*, Wohnungen!inner(id)')
+        .select(`${MIETER_SPALTEN_OHNE_KAUTION}, Wohnungen!inner(id)`)
         .eq('Wohnungen.haus_id', hausId)
         .lte('einzug', enddatum)
         .or(`auszug.gte.${startdatum},auszug.is.null`),
 
       // 2. Fetch Readings for the house (via Zaehler), filtered by date range
-      // We join Zaehler to filter by house and get wohnung_id for mapping
       supabase
         .from('Zaehler_Ablesungen')
         .select('*, zaehler_id, Zaehler!inner(id, wohnung_id, Wohnungen!inner(id))')
@@ -464,27 +553,24 @@ export async function fetchMeterReadingsByHausAndDateRange(
 
     if (mieterError) {
       console.error('Error fetching Mieter for Wohnungen in Haus ID %s:', hausId, mieterError);
-      // If fetching tenants fails, we can't do much, so return empty
       return { mieterList: [], existingReadings: [] };
     }
 
     if (readingsError) {
       console.error('Error fetching Zaehler_Ablesungen for Haus %s in date range %s to %s:', hausId, startdatum, enddatum, readingsError);
-      // If fetching readings fails, we still want to return the tenant list
     }
 
-    const mieterList = (relevantMieter as Mieter[]) || [];
-    let existingReadings: Wasserzaehler[] = [];
+    // Name, E-Mail und Telefon aus der eingebetteten Person ableiten (GH-30).
+    const mieterList = ((relevantMieter as unknown as MieterZeileRoh[]) || []).map(mitPersonenfeldern) as unknown as Mieter[];
+    let existingReadings: ZaehlerAblesung[] = [];
 
     if (!readingsError && readingsWithRelations) {
-      // 3. Create a lookup map for faster mieter access: O(M) complexity
       const wohnungIdToMieterMap = new Map<string, Mieter>(
         mieterList
           .filter(mieter => mieter.wohnung_id)
           .map(mieter => [mieter.wohnung_id!, mieter])
       );
 
-      // Define interface for the joined query result for type safety
       interface DBReadingWithRelations extends ZaehlerAblesung {
         Zaehler: {
           id: string;
@@ -495,22 +581,20 @@ export async function fetchMeterReadingsByHausAndDateRange(
         } | null;
       }
 
-      // Transform readings to include optional tenant context for modal compatibility: O(N) complexity
-      // Total complexity reduced from O(N*M) to O(N+M)
       existingReadings = (readingsWithRelations as unknown as DBReadingWithRelations[]).map((reading) => {
-        // reading.Zaehler is available due to the join
         const meter = reading.Zaehler;
         const mieter = meter?.wohnung_id ? wohnungIdToMieterMap.get(meter.wohnung_id) : undefined;
 
         return {
           id: reading.id,
-          mieter_id: mieter?.id || '',
           ablese_datum: reading.ablese_datum,
           zaehlerstand: reading.zaehlerstand || 0,
           verbrauch: reading.verbrauch || 0,
-          user_id: reading.user_id,
-          zaehler_id: reading.zaehler_id
-        } satisfies Wasserzaehler;
+          erstellt_von: reading.erstellt_von,
+          organisation_id: reading.organisation_id,
+          zaehler_id: reading.zaehler_id,
+          mieter_id: mieter?.id || ''
+        } as ZaehlerAblesung & { mieter_id?: string };
       });
     }
 
@@ -525,24 +609,26 @@ export async function fetchMeterReadingsByHausAndDateRange(
   }
 }
 
-// Backward compatibility alias
-export const fetchWasserzaehlerByHausAndDateRange = fetchMeterReadingsByHausAndDateRange;
-
 /**
  * Fetches Meter readings for a specific Nebenkosten entry
  * @param nebenkostenId The ID of the Nebenkosten entry
  * @returns Object containing mieter list and existing readings for the specified Nebenkosten
  */
-export async function fetchMeterReadingsModalData(nebenkostenId: string): Promise<{ mieterList: Mieter[]; existingReadings: Wasserzaehler[] }> {
-  const supabase = createSupabaseServerClient();
+export async function fetchMeterReadingsModalData(nebenkostenId: string): Promise<{ mieterList: Mieter[]; existingReadings: (ZaehlerAblesung & { mieter_id?: string })[] }> {
+  const supabase = await createSupabaseServerClient();
 
   try {
-    // 1. Fetch Nebenkosten entry to get haeuser_id, startdatum, and enddatum
-    const { data: nebenkostenEntry, error: nebenkostenError } = await supabase
+    const { getAccessibleHaeuserIds, applyHaeuserScope } = await import("./object-scope");
+    const haeuserIds = await getAccessibleHaeuserIds();
+
+    let query = supabase
       .from('Nebenkosten')
       .select('haeuser_id, startdatum, enddatum')
-      .eq('id', nebenkostenId)
-      .single();
+      .eq('id', nebenkostenId);
+
+    query = applyHaeuserScope(query, 'haeuser_id', haeuserIds);
+
+    const { data: nebenkostenEntry, error: nebenkostenError } = await query.single();
 
     if (nebenkostenError || !nebenkostenEntry) {
       console.error('Error fetching Nebenkosten entry for ID %s:', nebenkostenId, nebenkostenError);
@@ -556,7 +642,6 @@ export async function fetchMeterReadingsModalData(nebenkostenId: string): Promis
       return { mieterList: [], existingReadings: [] };
     }
 
-    // 2. Use the new function to get data by house and date range
     const { mieterList, existingReadings } = await fetchMeterReadingsByHausAndDateRange(haeuser_id, startdatum, enddatum);
 
     return {
@@ -570,9 +655,6 @@ export async function fetchMeterReadingsModalData(nebenkostenId: string): Promis
   }
 }
 
-// Backward compatibility alias
-export const fetchWasserzaehlerModalData = fetchMeterReadingsModalData;
-
 // getAbrechnungModalData function removed - replaced by getAbrechnungModalDataAction in betriebskosten-actions.ts
 // The optimized version uses get_abrechnung_modal_data database function for better performance
 
@@ -583,10 +665,16 @@ export async function getCurrentWohnungenCount(supabaseClient: SupabaseClient, u
   }
 
   try {
-    const { count, error } = await supabaseClient
+    const { getAccessibleHaeuserIds, applyHaeuserScope } = await import("./object-scope");
+    const haeuserIds = await getAccessibleHaeuserIds();
+
+    let query = supabaseClient
       .from("Wohnungen")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId);
+      .select("*", { count: "exact", head: true });
+
+    query = applyHaeuserScope(query, 'haus_id', haeuserIds);
+
+    const { count, error } = await query;
 
     if (error) {
       console.error("Error fetching Wohnungen count:", error);
@@ -597,5 +685,90 @@ export async function getCurrentWohnungenCount(supabaseClient: SupabaseClient, u
   } catch (error) {
     console.error("Unexpected error in getCurrentWohnungenCount:", error);
     return 0;
+  }
+}
+
+/**
+ * Unified logging for RPC calls (matches the project's standardized format and sends to PostHog)
+ */
+export async function logRpcCall(
+  functionName: string,
+  contextName: string,
+  startTime: number,
+  success: boolean,
+  options?: Record<string, unknown>
+) {
+  const duration = Math.round(performance.now() - startTime);
+  const message = success ? `RPC call completed: ${functionName}` : `RPC call failed: ${functionName}`;
+  
+  let performanceLevel = 'fast';
+  if (duration > 300) performanceLevel = 'slow';
+  else if (duration > 100) performanceLevel = 'average';
+
+  const context: Record<string, unknown> = {
+    functionName,
+    contextName,
+    executionTime: duration,
+    performanceLevel,
+    success,
+    ...options
+  };
+
+  try {
+    const { posthogLogger } = await import('@/lib/posthog-logger');
+    if (success) {
+      posthogLogger.info(message, context as any);
+    } else {
+      posthogLogger.error(message, context as any);
+    }
+    // posthogLogger auto-batches and flushes on a 5s timer; manual flush
+    // here would defeat batching and add a per-call HTTP request.
+  } catch {
+    // Fallback if PostHog logger is unavailable
+    const timestamp = new Date().toISOString();
+    const level = success ? 'INFO' : 'ERROR';
+    console.log(`[${timestamp}] [${level}] ${message}\nContext: ${JSON.stringify(context, null, 2)}`);
+  }
+}
+
+/**
+ * Executes a Supabase RPC with a TypeScript fallback.
+ * If the RPC fails, hasn't been created yet, or returns no data, it gracefully executes the provided fallback function.
+ * Tracks performance and success rates via logRpcCall.
+ */
+export async function fetchWithRpcFallback<T>(
+  supabase: SupabaseClient,
+  rpcName: string,
+  rpcParams: Record<string, unknown>,
+  fallbackFn: () => Promise<T>,
+  contextName: string
+): Promise<T | null> {
+  const startTime = performance.now();
+
+  try {
+    const { data, error } = await supabase.rpc(rpcName, rpcParams);
+
+    if (error) {
+      throw error;
+    }
+
+    if (data === null || data === undefined) {
+      return null;
+    }
+
+    void logRpcCall(rpcName, contextName, startTime, true).catch(() => {});
+    return data as T;
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    void logRpcCall(rpcName, contextName, startTime, false, { error: errorMessage }).catch(() => {});
+    console.warn(`⚠️ RPC ${rpcName} failed or unavailable. Executing TypeScript fallback for ${contextName}...`);
+
+    try {
+      return await fallbackFn();
+    } catch (fallbackError) {
+      console.error('[ERROR] Both RPC and Fallback failed for %s:', contextName, fallbackError);
+      return null;
+    }
   }
 }

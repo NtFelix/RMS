@@ -10,6 +10,12 @@ export type BerechnungsartValue = typeof BERECHNUNGSART_OPTIONS[number]['value']
 // You can also export an array of the values if that's useful
 export const BERECHNUNGSART_VALUES = BERECHNUNGSART_OPTIONS.map(opt => opt.value);
 
+// German month names (Januar … Dezember), shared across the finance/betriebskosten UI
+export const GERMAN_MONTHS = [
+  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+] as const;
+
 // Supabase PWA images storage URL
 export const PWA_IMAGES_URL = 'https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images';
 
@@ -30,12 +36,18 @@ export const INFO_EMAIL = "info@mietevo.de";
 // For backward compatibility, CONTACT_EMAIL now aliases INFO_EMAIL (it was previously SUPPORT_EMAIL).
 export const CONTACT_EMAIL = INFO_EMAIL;
 
+// Centralized media query breakpoints
+export const TABLET_BREAKPOINT = '(max-width: 1023px)';
+
 // Base URL - centralized to ensure consistency across all environments
 export const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://mietevo.de';
 
 // Website domain (without protocol) - for display in legal pages
 export const WEBSITE_DOMAIN = 'mietevo.de';
 
+
+// Allowed MIME types for image preview in chat attachments
+export const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 // Feature flags removed as functionality is now standard
 // PostHog feature flag keys - centralized to prevent magic strings
@@ -46,11 +58,23 @@ export const POSTHOG_FEATURE_FLAGS = {
   // Navigation
   DOCUMENTS_TAB_ACCESS: 'documents_tab_access',
   MAILS_TAB: 'mails-tab',
+  // Kontakte (GH-30): Personenverzeichnis. UX only, Rechte prüfen Server und Datenbank.
+  KONTAKTE_SEITE: 'kontakte-seite',
   // Features
   TEMPLATE_MODAL_ENABLED: 'template-modal-enabled',
   CREATE_FILE_OPTION: 'create-file-option',
   DARK_MODE: 'dark-mode',
   AI_DOCUMENTATION_MODE: 'ai-documentation-mode',
+  MIETEVO_AI_AGENT: 'mietevo-ai-agent',
+  // Kautionsmanagement (GH-6): boolesches Flag mit JSON-Payload, siehe lib/kautionen-flag.ts
+  ADVANCED_KAUTIONSMANAGEMENT: 'advanced-kautionsmanagment',
+  // Mietverhältnis und Miethistorie (GH-17): nur UX, Rechte bleiben in der Datenbank, siehe hooks/use-mietverhaeltnis-flag.ts
+  MIETVERHAELTNIS_MIETHISTORIE: 'mietverhaeltnis-miethistorie',
+  // Bedingte Blöcke in Vorlagen: steuert nur die Toolbar-Schaltfläche; Laden, Versand und Auswertung gespeicherter Blöcke laufen immer, siehe hooks/use-vorlagen-bedingungen-flag.ts
+  VORLAGEN_BEDINGUNGEN: 'vorlagen-bedingungen',
+  // Sidebar features
+  SUPPORT_BUTTON: 'support-button',
+  NOTIFICATION_CENTER: 'notification-center',
   // Landing page
   SHOW_PRODUKTE_DROPDOWN: 'show-produkte-dropdown',
   SHOW_LOESUNGEN_DROPDOWN: 'show-loesungen-dropdown',
@@ -67,6 +91,7 @@ export const ROUTES = {
   API_OUTLOOK_CALLBACK: '/api/auth/outlook/callback',
   // Dashboard
   HOME: '/dashboard',
+  SEARCH: '/suche',
   PROPERTIES: '/objekte',
   TENANTS: '/mieter',
   FINANCES: '/finanzen',

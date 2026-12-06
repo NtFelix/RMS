@@ -1,12 +1,13 @@
 "use server";
 
 import { ensureAuth } from "@/lib/auth-utils";
+import { FINANCE_SEGMENT, privatePath, sharedPath } from "@/lib/storage-paths";
 import { revalidatePath } from "next/cache";
 
 /**
- * Get the storage folder path based on wohnung_id
- * Returns: user_{userId}/Rechnungen/{houseName}/{apartmentName}
- * Or: user_{userId}/Rechnungen/Allgemein if no wohnung
+ * Get the storage folder path based on wohnung_id (ID-based, org layout)
+ * Returns: org_{orgId}/shared/{houseId}/Rechnungen/{apartmentId}
+ * Or: org_{orgId}/private/{userId}/Rechnungen/Allgemein if no wohnung
  */
 export async function getFinanceDocumentPath(
     wohnungId?: string | null
@@ -19,21 +20,31 @@ export async function getFinanceDocumentPath(
         return { success: false, error: errorMessage };
     }
 
-    const basePath = `user_${user.id}/Rechnungen`;
-
-    if (!wohnungId) {
-        return { success: true, path: `${basePath}/Allgemein` };
+    if (wohnungId) {
+        try {
+            const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+            const accessibleWohnungIds = await getAccessibleWohnungIds();
+            if (accessibleWohnungIds !== null && !accessibleWohnungIds.includes(wohnungId)) {
+                return { success: false, error: "Zugriff verweigert" };
+            }
+        } catch (err) {
+            return { success: false, error: "Berechtigungsfehler" };
+        }
     }
 
-    // Fetch apartment with house info
+    const { data: orgId, error: orgError } = await supabase.rpc("current_organisation_id");
+    if (orgError || !orgId) {
+        return { success: false, error: "Keine aktive Organisation gefunden" };
+    }
+
+    if (!wohnungId) {
+        return { success: true, path: privatePath(orgId, user.id, "Rechnungen", "Allgemein") };
+    }
+
+    // Fetch apartment to determine its house (ID-based path, no names)
     const { data: wohnung, error: wohnungError } = await supabase
         .from("Wohnungen")
-        .select(`
-      id,
-      name,
-      haus_id,
-      Haeuser(id, name)
-    `)
+        .select("id, haus_id")
         .eq("id", wohnungId)
         .single();
 
@@ -42,49 +53,41 @@ export async function getFinanceDocumentPath(
         return { success: false, error: "Wohnung konnte nicht gefunden werden, um den Dateipfad zu erstellen." };
     }
 
-    // Build path: Rechnungen/HouseName/ApartmentName
-    // Haeuser is a to-one relationship, returned as object
-    const house = wohnung.Haeuser as unknown as { name: string } | null;
-    const houseName = house?.name || "Unbekannt";
-    const apartmentName = wohnung.name || "Unbekannt";
+    try {
+        if (!wohnung.haus_id) {
+            // Apartment without house relation: fall back to the personal area
+            return { success: true, path: privatePath(orgId, user.id, "Rechnungen", "Allgemein") };
+        }
 
-    // Sanitize folder names for Supabase Storage (no special chars, no spaces)
-    const sanitizeForStorage = (name: string): string => {
-        return name
-            .replace(/ä/g, "ae")
-            .replace(/ö/g, "oe")
-            .replace(/ü/g, "ue")
-            .replace(/Ä/g, "Ae")
-            .replace(/Ö/g, "Oe")
-            .replace(/Ü/g, "Ue")
-            .replace(/ß/g, "ss")
-            .replace(/\s+/g, "_")           // Replace spaces with underscores
-            .replace(/[^a-zA-Z0-9\-_]/g, "") // Remove any remaining special chars
-            .trim();
-    };
-
-    const sanitizedHouse = sanitizeForStorage(houseName);
-    const sanitizedApartment = sanitizeForStorage(apartmentName);
-
-    return {
-        success: true,
-        path: `${basePath}/${sanitizedHouse}/${sanitizedApartment}`
-    };
+        return {
+            success: true,
+            path: sharedPath(orgId, wohnung.haus_id, FINANCE_SEGMENT, wohnung.id)
+        };
+    } catch (pathError: unknown) {
+        console.error("Invalid storage path segment:", pathError);
+        return { success: false, error: "Dateipfad konnte nicht erstellt werden." };
+    }
 }
 
 /**
  * Get a signed URL for viewing/downloading a document
  */
 export async function getFinanceDocumentUrl(
-    dokumentId: string
+    dokumentId: string,
+    download: boolean = false
 ): Promise<{ success: boolean; url?: string; filename?: string; error?: string }> {
     if (!dokumentId) {
         return { success: false, error: "Keine Dokument-ID angegeben" };
     }
 
-    let user, supabase;
+    const { hasPermission } = await import("@/lib/permissions");
+    if (!(await hasPermission('finanzen', 'ansehen'))) {
+        return { success: false, error: "Keine Berechtigung" };
+    }
+
+    let supabase;
     try {
-        ({ user, supabase } = await ensureAuth());
+        ({ supabase } = await ensureAuth());
     } catch (authError: unknown) {
         const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
         return { success: false, error: errorMessage };
@@ -105,9 +108,13 @@ export async function getFinanceDocumentUrl(
     const fullPath = `${dokument.dateipfad}/${dokument.dateiname}`;
 
     // Get signed URL (valid for 1 hour)
+    const options: { download?: string | boolean } = {};
+    if (download) {
+        options.download = dokument.dateiname;
+    }
     const { data: signedUrl, error: urlError } = await supabase.storage
         .from("documents")
-        .createSignedUrl(fullPath, 3600);
+        .createSignedUrl(fullPath, 3600, options);
 
     if (urlError || !signedUrl) {
         console.error("Error creating signed URL:", urlError);
@@ -132,9 +139,14 @@ export async function deleteFinanceDocument(
         return { success: false, error: "Keine Dokument-ID angegeben" };
     }
 
-    let user, supabase;
+    const { hasPermission } = await import("@/lib/permissions");
+    if (!(await hasPermission('finanzen', 'loeschen'))) {
+        return { success: false, error: "Keine Berechtigung" };
+    }
+
+    let supabase;
     try {
-        ({ user, supabase } = await ensureAuth());
+        ({ supabase } = await ensureAuth());
     } catch (authError: unknown) {
         const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
         return { success: false, error: errorMessage };
@@ -143,18 +155,13 @@ export async function deleteFinanceDocument(
     // Get document metadata first
     const { data: dokument, error: docError } = await supabase
         .from("Dokumente_Metadaten")
-        .select("dateipfad, dateiname, user_id")
+        .select("dateipfad, dateiname")
         .eq("id", dokumentId)
         .single();
 
     if (docError || !dokument) {
         console.error("Error fetching document metadata:", docError);
         return { success: false, error: "Dokument nicht gefunden" };
-    }
-
-    // Verify user owns this document
-    if (dokument.user_id !== user.id) {
-        return { success: false, error: "Keine Berechtigung" };
     }
 
     const fullPath = `${dokument.dateipfad}/${dokument.dateiname}`;
@@ -193,9 +200,14 @@ export async function getFinanceDocumentInfo(
         return { success: false, error: "Keine Dokument-ID angegeben" };
     }
 
-    let user, supabase;
+    const { hasPermission } = await import("@/lib/permissions");
+    if (!(await hasPermission('finanzen', 'ansehen'))) {
+        return { success: false, error: "Keine Berechtigung" };
+    }
+
+    let supabase;
     try {
-        ({ user, supabase } = await ensureAuth());
+        ({ supabase } = await ensureAuth());
     } catch (authError: unknown) {
         const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
         return { success: false, error: errorMessage };

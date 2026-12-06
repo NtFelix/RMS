@@ -1,8 +1,9 @@
-export const runtime = 'edge';
-import { createClient } from "../../../../utils/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { calculateFinancialSummary } from "../../../../utils/financeCalculations";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
 
 // Type definitions for the financial data structure
 interface WohnungData {
@@ -38,6 +39,11 @@ function getApartmentName(wohnungen: WohnungData | WohnungData[] | null): string
 
 export async function GET(request: Request) {
   try {
+    // Delivers Finanzen, so it needs finanzen:ansehen: 403 PERMISSION_DENIED if the right is missing, 503
+    // PERMISSION_CHECK_FAILED if the check itself failed (see the catch). Checked before anything is read.
+    const { requireApiPermission } = await import("@/lib/api-permissions");
+    await requireApiPermission('finanzen', 'ansehen');
+
     const { searchParams } = new URL(request.url);
     const year = parseInt(searchParams.get('year') ?? new Date().getFullYear().toString(), 10);
     
@@ -45,34 +51,61 @@ export async function GET(request: Request) {
     const startDate = `${year}-01-01`;
     const endDate = `${year}-12-31`;
 
-    const supabase = await createClient();
+    const supabase = await createSupabaseServerClient();
+    const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+    const wohnungIds = await getAccessibleWohnungIds();
+
+    if (wohnungIds !== null && wohnungIds.length === 0) {
+      const monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+      const monthlyIncome = monthNames.map((month) => ({ month, einnahmen: 0 }));
+      const incomeExpenseRatio = monthNames.map((month) => ({ month, einnahmen: 0, ausgaben: 0 }));
+      const summary = calculateFinancialSummary([], year, new Date());
+      const response = {
+        year,
+        summary,
+        charts: {
+          monthlyIncome,
+          incomeExpenseRatio,
+          incomeByApartment: [],
+          expenseCategories: []
+        },
+        monthlyData: monthNames.map((_, i) => ({ [i]: { income: 0, expenses: 0 } }))
+      };
+      return NextResponse.json(response, { status: 200, headers: NO_CACHE_HEADERS });
+    }
     
     // Try to use the optimized Supabase function first
     let data: FinancialItem[] = [];
     let error: any = null;
     
-    try {
-      const { data: rpcData, error: rpcError } = await supabase.rpc('get_financial_chart_data', {
-        target_year: year
-      });
-      
-      if (!rpcError && rpcData) {
-        // Convert the RPC result to match our expected format
-        data = rpcData.map((item: any) => ({
-          id: item.id,
-          betrag: item.betrag,
-          ist_einnahmen: item.ist_einnahmen,
-          datum: item.datum,
-          name: item.name || '',
-          wohnung_id: item.wohnung_id || '',
-          Wohnungen: item.apartment_name ? { name: item.apartment_name } : null
-        }));
-      } else {
-        throw new Error('RPC function failed or returned no data');
+    // Only use RPC if user is unrestricted
+    if (wohnungIds === null) {
+      try {
+        const { data: rpcData, error: rpcError } = await supabase.rpc('get_financial_chart_data', {
+          target_year: year
+        });
+        
+        if (!rpcError && rpcData) {
+          // Convert the RPC result to match our expected format
+          data = rpcData.map((item: any) => ({
+            id: item.id,
+            betrag: item.betrag,
+            ist_einnahmen: item.ist_einnahmen,
+            datum: item.datum,
+            name: item.name || '',
+            wohnung_id: item.wohnung_id || '',
+            Wohnungen: item.apartment_name ? { name: item.apartment_name } : null
+          }));
+        } else {
+          throw new Error('RPC function failed or returned no data');
+        }
+      } catch (rpcError) {
+        console.log('Charts API: RPC function not available, using fallback query with pagination');
       }
-    } catch (rpcError) {
-      console.log('Charts API: RPC function not available, using fallback query with pagination');
-      
+    }
+
+    // Fallback path or if scoped
+    if (data.length === 0) {
       // Fallback to direct query with pagination
       const allData: any[] = [];
       const pageSize = 1000;
@@ -80,11 +113,17 @@ export async function GET(request: Request) {
       let hasMore = true;
       
       while (hasMore) {
-        const { data: pageData, error: pageError } = await supabase
+        let query = supabase
           .from('Finanzen')
           .select('id, betrag, ist_einnahmen, datum, name, wohnung_id, Wohnungen(name)')
           .gte('datum', startDate)
-          .lte('datum', endDate)
+          .lte('datum', endDate);
+
+        if (wohnungIds !== null) {
+          query = query.in('wohnung_id', wohnungIds);
+        }
+
+        const { data: pageData, error: pageError } = await query
           .order('datum', { ascending: false })
           .range(page * pageSize, (page + 1) * pageSize - 1);
           
@@ -207,6 +246,10 @@ export async function GET(request: Request) {
 
     return NextResponse.json(response, { status: 200, headers: NO_CACHE_HEADERS });
   } catch (e) {
+    unstable_rethrow(e);
+    // 403 PERMISSION_DENIED (right missing) or 503 PERMISSION_CHECK_FAILED (the check itself failed)
+    const permissionResponse = apiPermissionErrorResponse(e);
+    if (permissionResponse) return permissionResponse;
     console.error('Server error GET /api/finanzen/charts:', e);
     return NextResponse.json({ error: 'Serverfehler bei Chart-Daten.' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
