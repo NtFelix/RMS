@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useCallback, useMemo } from "react"
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Home, Building, Users, FileText, AlertCircle, Archive, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -29,7 +29,6 @@ interface TreeNode {
 }
 
 export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTreeViewProps) {
-  const [treeData, setTreeData] = useState<TreeNode[]>([])
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(['root', 'private']))
   const [filterQuery, setFilterQuery] = useState('')
 
@@ -39,19 +38,22 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
     setFolders
   } = useCloudStorageStore()
 
-  // Helper function to get file count from cloud storage folders data
-  const getFileCountFromStore = (path: string): number => {
-    const folder = folders.find(f => f.path === path)
-    return folder?.fileCount || 0
-  }
   const { handleFolderClick, isNavigating } = useFolderNavigation(orgId)
   const { isDirectoryActive, getDirectoryActiveClasses } = useDirectoryActiveState()
 
   // Fetch real data from API
   const { houses, apartments, tenants, isLoading, error, errorKind, refetch } = usePropertyHierarchy()
 
-  // Build tree structure from data
-  useEffect(() => {
+  // Tree structure derived from the loaded lists and the folders of the store (no effect, no extra render)
+  const treeData = useMemo<TreeNode[]>(() => {
+    if (isLoading || error) return []
+
+    // File count from the folders of the cloud storage store
+    const getFileCountFromStore = (path: string): number => {
+      const folder = folders.find(f => f.path === path)
+      return folder?.fileCount || 0
+    }
+
     const buildTreeStructure = (): TreeNode[] => {
       const rootNode: TreeNode = {
         id: 'root',
@@ -225,9 +227,7 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
       return [rootNode]
     }
 
-    if (!isLoading && !error) {
-      setTreeData(buildTreeStructure())
-    }
+    return buildTreeStructure()
   }, [orgId, userId, houses, apartments, tenants, isLoading, error, folders])
 
   // Generate breadcrumbs from current path; names come from the loaded lists, never raw IDs
@@ -255,19 +255,6 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
       console.error('Navigation failed in file tree:', error)
       // Error handling is managed by the navigation interceptor
     }
-  }
-
-  // Handle node expansion
-  const handleNodeExpand = (nodeId: string) => {
-    setExpandedNodes(prev => {
-      const newSet = new Set(prev)
-      if (newSet.has(nodeId)) {
-        newSet.delete(nodeId)
-      } else {
-        newSet.add(nodeId)
-      }
-      return newSet
-    })
   }
 
   const handleCollapseAll = useCallback(() => {
@@ -311,106 +298,118 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
     return filterNodes(treeData)
   }, [treeData, filterQuery])
 
-  // Automatic expansion when searching
-  useEffect(() => {
-    if (filterQuery.trim()) {
-      const allIds = new Set<string>()
-      const collectIds = (nodes: TreeNode[]) => {
-        nodes.forEach(n => {
-          allIds.add(n.id)
-          if (n.children.length > 0) collectIds(n.children)
-        })
-      }
-      collectIds(filteredTreeData)
-      setExpandedNodes(allIds)
+  // While searching every match is shown expanded; the manual state applies again once the filter is cleared
+  const effectiveExpandedNodes = useMemo(() => {
+    if (!filterQuery.trim()) return expandedNodes
+    const allIds = new Set<string>()
+    const collectIds = (nodes: TreeNode[]) => {
+      nodes.forEach(n => {
+        allIds.add(n.id)
+        if (n.children.length > 0) collectIds(n.children)
+      })
     }
-  }, [filterQuery, filteredTreeData])
+    collectIds(filteredTreeData)
+    return allIds
+  }, [filterQuery, filteredTreeData, expandedNodes])
+
+  // Handle node expansion
+  const handleNodeExpand = (nodeId: string) => {
+    // Base is what is shown (all matches while searching), so a toggle during the search takes effect
+    const newSet = new Set(effectiveExpandedNodes)
+    if (newSet.has(nodeId)) {
+      newSet.delete(nodeId)
+    } else {
+      newSet.add(nodeId)
+    }
+    setExpandedNodes(newSet)
+  }
+
+  // Tastatur: Enter/Leertaste öffnet den Ordner, Pfeil rechts/links klappt auf und zu (nur wenn die Zeile selbst den Fokus hat)
+  const handleNodeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>, node: TreeNode, isExpanded: boolean) => {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      void handleNodeClick(node)
+    } else if (e.key === 'ArrowRight' && node.children.length > 0 && !isExpanded) {
+      e.preventDefault()
+      handleNodeExpand(node.id)
+    } else if (e.key === 'ArrowLeft' && node.children.length > 0 && isExpanded) {
+      e.preventDefault()
+      handleNodeExpand(node.id)
+    }
+  }
 
   // Render tree node
   const renderTreeNode = (node: TreeNode, level: number = 0): React.ReactNode => {
     const hasChildren = node.children.length > 0
-    const isExpanded = expandedNodes.has(node.id)
+    const isExpanded = effectiveExpandedNodes.has(node.id)
     const isSelected = currentPath === node.path
     const isActiveDirectory = isDirectoryActive(node.path)
     const Icon = node.icon
 
     return (
-      <div key={node.id} className="w-full">
+      <div key={node.id} className="w-full" role="none">
         <div
+          role="treeitem"
+          tabIndex={0}
+          aria-level={level + 1}
+          aria-selected={isSelected}
+          aria-expanded={hasChildren ? isExpanded : undefined}
           className={cn(
-            "group relative flex items-center gap-2 py-2.5 px-3.5 rounded-lg cursor-pointer transition-all duration-150 ease-out select-none active:scale-[0.99]",
-            isSelected 
-              ? "bg-accent text-white font-semibold shadow-md shadow-accent/15"
-              : isActiveDirectory && !isSelected
-                ? "bg-zinc-50/50 dark:bg-zinc-900/10 text-zinc-800 dark:text-zinc-300"
-                : "hover:bg-white dark:hover:bg-zinc-800/50 hover:shadow-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200",
-            isNavigating && "opacity-50 pointer-events-none"
+            "group relative flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-md pl-1 pr-2 text-sm transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isSelected
+              ? "bg-muted font-medium text-foreground"
+              : isActiveDirectory
+                ? "bg-muted/40 text-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            isNavigating && "pointer-events-none opacity-50"
           )}
           onClick={() => handleNodeClick(node)}
+          onKeyDown={(e) => handleNodeKeyDown(e, node, isExpanded)}
           data-folder-path={node.path}
         >
           {hasChildren ? (
             <button
               type="button"
-              className={cn(
-                "shrink-0 size-5 flex items-center justify-center rounded-full transition-all duration-150 ease-out z-10",
-                isSelected
-                  ? "hover:bg-white/20 text-white/80"
-                  : "hover:bg-zinc-200/50 dark:hover:bg-zinc-700/40 text-zinc-400 dark:text-zinc-500"
-              )}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="z-10 flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10"
               onClick={(e) => {
                 e.stopPropagation()
                 handleNodeExpand(node.id)
               }}
             >
-              <ChevronRight 
+              <ChevronRight
                 className={cn(
-                  "size-3 transition-transform duration-200 ease-out shrink-0", 
+                  "size-3 shrink-0 transition-transform duration-200 ease-out",
                   isExpanded && "rotate-90"
-                )} 
+                )}
               />
             </button>
           ) : (
             <div className="w-5 shrink-0" />
           )}
 
-          <Icon className={cn(
-            "size-3.5 shrink-0 transition-colors",
-            isSelected
-              ? "text-white"
-              : node.type === 'archive'
-                ? "text-zinc-400 dark:text-zinc-600"
-                : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-600 dark:group-hover:text-zinc-300",
-            !isSelected && node.type === 'house' && "text-blue-500 dark:text-blue-400",
-            !isSelected && node.type === 'apartment' && "text-green-500 dark:text-green-400",
-            !isSelected && node.type === 'tenant' && "text-purple-500 dark:text-purple-400",
-            !isSelected && node.type === 'category' && "text-orange-500 dark:text-orange-400",
-            !isSelected && node.type === 'archive' && "text-gray-500 dark:text-gray-450"
-          )} />
+          <Icon className="size-4 shrink-0" aria-hidden="true" />
 
-          <span className={cn(
-            "text-xs truncate flex-1 tracking-wide leading-none",
-            isSelected ? "text-white" : "text-zinc-700 dark:text-zinc-300"
-          )}>{node.name}</span>
+          <span className="min-w-0 flex-1 truncate" title={node.name}>{node.name}</span>
 
           {node.fileCount > 0 && (
-            <span className={cn(
-              "text-[10px] ml-2 shrink-0 font-medium px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400",
-              isSelected && "bg-white/20 text-white"
-            )}>
+            <span className="ml-1 shrink-0 text-xs tabular-nums text-muted-foreground">
               {node.fileCount}
             </span>
           )}
 
           {node.isEmpty && (
-            <span className="text-[10px] text-muted-foreground ml-2 shrink-0">
+            <span className="ml-1 shrink-0 text-xs text-muted-foreground">
               leer
             </span>
           )}
         </div>
 
         {hasChildren && isExpanded && (
-          <div className="ml-3 pl-3.5 mt-0.5 mb-1 border-l border-zinc-200/60 dark:border-zinc-800/40 flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-0.5 duration-100">
+          <div role="group" className="ml-3 mt-0.5 mb-1 flex flex-col gap-0.5 border-l border-border-subtle pl-2">
             {node.children.map(child => renderTreeNode(child, level + 1))}
           </div>
         )}
@@ -449,52 +448,54 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
   }
 
   return (
-    <div className={cn("flex flex-col gap-3 relative", className)}>
+    <div className={cn("relative flex flex-col gap-2", className)}>
       {/* File Tree Toolbar */}
-      <div className="sticky top-0 bg-gray-50 dark:bg-[#22272e] z-20 pt-1 pb-2 flex items-center gap-1.5 px-0.5 border-b border-zinc-100 dark:border-zinc-800/40">
-        <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400 dark:text-zinc-500" />
+      <div className="flex items-center gap-1">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
             type="text"
             placeholder="Ordner filtern..."
+            aria-label="Ordner filtern"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            className="w-full h-8 pl-7.5 pr-6.5 py-0 text-[10.5px] bg-zinc-50 dark:bg-[#121212] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-accent/40 focus:border-accent/40 transition-all font-medium"
+            className="h-8 w-full rounded-full bg-muted pl-8 pr-7 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           {filterQuery && (
             <button
               type="button"
+              aria-label="Filter leeren"
               onClick={() => setFilterQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
             >
-              <X className="size-2.5" />
+              <X className="size-3.5" />
             </button>
           )}
         </div>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={handleExpandAll}
-            title="Alle ausklappen"
-            className="size-8 flex items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#181818] hover:bg-zinc-50 dark:hover:bg-zinc-800/60 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-all shrink-0"
-          >
-            <FolderOpen className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleCollapseAll}
-            title="Alle einklappen"
-            className="size-8 flex items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#181818] hover:bg-zinc-50 dark:hover:bg-zinc-800/60 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 transition-all shrink-0"
-          >
-            <Folder className="size-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleExpandAll}
+          title="Alle ausklappen"
+          aria-label="Alle ausklappen"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <FolderOpen className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={handleCollapseAll}
+          title="Alle einklappen"
+          aria-label="Alle einklappen"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Folder className="size-4" />
+        </button>
       </div>
 
       {/* File Tree Body */}
-      <div className="flex flex-col gap-0.5">
+      <div role="tree" aria-label="Ordnerstruktur" className="flex flex-col gap-0.5">
         {filteredTreeData.length === 0 ? (
-          <div className="text-[11px] text-zinc-400 dark:text-zinc-500 py-6 text-center italic">
+          <div className="py-6 text-center text-xs italic text-muted-foreground">
             Keine Ordner gefunden
           </div>
         ) : (

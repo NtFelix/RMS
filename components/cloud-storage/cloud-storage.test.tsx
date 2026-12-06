@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { CloudStorage } from '@/components/cloud-storage/cloud-storage'
 import { useCloudStorageStore } from '@/hooks/use-cloud-storage-store'
 
@@ -44,23 +45,23 @@ jest.mock('@/hooks/use-cloud-storage-navigation', () => ({ useCloudStorageNaviga
 jest.mock('@/lib/file-loader', () => ({ cancelAllPendingLoads: jest.fn() }))
 jest.mock('@/lib/posthog-logger', () => ({ posthogLogger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }))
 jest.mock('@/components/cloud-storage/storage-loading-states', () => ({ FileGridSkeleton: () => <div>skeleton</div> }))
-jest.mock('@/components/cloud-storage/cloud-storage-item-card', () => ({ CloudStorageItemCard: () => <div>card</div> }))
-jest.mock('@/components/common/documents-summary-cards', () => ({
-  DocumentsSummaryCards: ({ onUpload, onCreateFolder }: { onUpload: (files: File[]) => void; onCreateFolder: () => void }) => (
-    <div>
-      <button onClick={() => onUpload([])}>summary-upload</button>
-      <button onClick={onCreateFolder}>summary-create-folder</button>
+jest.mock('@/components/cloud-storage/cloud-storage-item-card', () => ({
+  CloudStorageItemCard: ({ item, onSelect }: any) => (
+    <div data-testid="card">
+      <span>{item.name}</span>
+      <button onClick={() => onSelect(true)}>select-{item.name}</button>
     </div>
   ),
 }))
-jest.mock('@/components/cloud-storage/cloud-storage-quick-actions', () => ({
-  CloudStorageQuickActions: ({ onUpload, onCreateFolder, onCreateFile, isUploadDisabled, storageDisabledMessage }: any) => (
+jest.mock('@/components/cloud-storage/cloud-storage-rail', () => ({ CloudStorageRail: () => null }))
+jest.mock('@/components/cloud-storage/cloud-storage-add-button', () => ({
+  CloudStorageAddButton: ({ onUpload, onCreateFolder, onCreateFile, disabled, disabledMessage }: any) => (
     <div>
       <button onClick={onUpload}>quick-upload</button>
       <button onClick={onCreateFolder}>quick-create-folder</button>
       <button onClick={onCreateFile}>quick-create-file</button>
-      <span data-testid="upload-disabled">{String(isUploadDisabled)}</span>
-      <span data-testid="disabled-message">{storageDisabledMessage}</span>
+      <span data-testid="upload-disabled">{String(disabled)}</span>
+      <span data-testid="disabled-message">{disabledMessage}</span>
     </div>
   ),
 }))
@@ -90,17 +91,23 @@ describe('CloudStorage: a folder that failed to load', () => {
     expect(screen.queryByRole('button', { name: /Ordner erstellen/ })).not.toBeInTheDocument()
   })
 
-  it('does not open upload, create folder or create file for a refused folder (cards, quick actions)', () => {
-    renderStorage({ initialError: REFUSED })
+  it('does not open upload, create folder or create file for a refused folder (add menu, drop)', () => {
+    const { container } = renderStorage({ initialError: REFUSED })
 
-    for (const name of ['summary-upload', 'summary-create-folder', 'quick-upload', 'quick-create-folder', 'quick-create-file']) {
+    for (const name of ['quick-upload', 'quick-create-folder', 'quick-create-file']) {
       fireEvent.click(screen.getByText(name))
     }
+    // Dateien auf den Arbeitsbereich ziehen
+    fireEvent.drop(container.firstElementChild as Element, {
+      dataTransfer: { types: ['Files'], files: [new File(['x'], 'a.pdf')] },
+    })
 
     expect(mockOpenUploadModal).not.toHaveBeenCalled()
     expect(mockOpenCreateFolderModal).not.toHaveBeenCalled()
     expect(mockOpenCreateFileModal).not.toHaveBeenCalled()
     expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ description: REFUSED, variant: 'destructive' }))
+    // only the reason is shown, never "wird hochgeladen"
+    expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('hochgeladen') }))
     expect(screen.getByTestId('upload-disabled')).toHaveTextContent('true')
     expect(screen.getByTestId('disabled-message')).toHaveTextContent(REFUSED)
   })
@@ -163,5 +170,112 @@ describe('CloudStorage: a folder that failed to load', () => {
     })
 
     expect(screen.queryByText(REFUSED, { selector: 'p' })).not.toBeInTheDocument()
+  })
+})
+
+
+describe('CloudStorage: Layout mit Top-Bar, Filter, Sortierung und Auswahl', () => {
+  const file = (name: string, size: number, updated: string) => ({
+    name, id: name, size, updated_at: updated, created_at: updated, last_accessed_at: updated, metadata: {},
+  })
+  const FILES = [
+    file('b-bericht.pdf', 300, '2020-01-02T00:00:00Z'),
+    file('a-foto.png', 100, '2020-01-03T00:00:00Z'),
+    file('c-notiz.txt', 200, '2020-01-01T00:00:00Z'),
+  ]
+  const FOLDERS = [{ name: 'Verträge', path: `${PATH}/Verträge`, type: 'storage' as const, isEmpty: true, children: [], fileCount: 0 }]
+  const cardNames = () => screen.getAllByTestId('card').map((card) => card.querySelector('span')?.textContent)
+
+  it('shows the folder path as breadcrumb in the top bar and loads a folder on a plain click without a page change', async () => {
+    mockNavigate.mockResolvedValue({ success: true, data: { files: [], folders: [], breadcrumbs: [], totalSize: 0 } })
+    const rootPath = `org_${ORG}`
+    renderStorage({
+      initialBreadcrumbs: [
+        { name: 'Cloud Storage', path: rootPath, type: 'root' },
+        { name: 'Gemeinsam', path: `${rootPath}/shared`, type: 'category' },
+      ],
+      initialPath: `${rootPath}/shared`,
+    })
+
+    const bar = screen.getByRole('banner')
+    expect(within(bar).getByText('Gemeinsam')).toHaveAttribute('aria-current', 'page')
+    const rootLink = within(bar).getByRole('link', { name: 'Cloud Storage' })
+    expect(rootLink).toHaveAttribute('href', '/dateien')
+
+    await act(async () => {
+      fireEvent.click(rootLink)
+    })
+    expect(mockNavigate).toHaveBeenCalledWith(rootPath)
+  })
+
+  it('has no card header, summary cards or heading above the content', () => {
+    renderStorage({ initialFiles: FILES })
+
+    expect(screen.queryByText('Verwalten Sie hier alle Ihre Dateien und Ordner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sortiert nach Name/ })).toBeInTheDocument()
+  })
+
+  it('sorts by name first, then by the chosen key with its usual direction and by the chosen direction', async () => {
+    const user = userEvent.setup()
+    renderStorage({ initialFiles: FILES })
+    expect(cardNames()).toEqual(['a-foto.png', 'b-bericht.pdf', 'c-notiz.txt'])
+
+    await user.click(screen.getByRole('button', { name: /Sortiert nach Name/ }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Größe' }))
+    expect(cardNames()).toEqual(['b-bericht.pdf', 'c-notiz.txt', 'a-foto.png'])
+
+    await user.click(screen.getByRole('button', { name: /Sortiert nach Größe/ }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Aufsteigend' }))
+    expect(cardNames()).toEqual(['a-foto.png', 'c-notiz.txt', 'b-bericht.pdf'])
+  })
+
+  it('filters by category from the filter menu and keeps folders only where they belong', async () => {
+    const user = userEvent.setup()
+    renderStorage({ initialFiles: FILES, initialFolders: FOLDERS })
+    expect(cardNames()).toEqual(['Verträge', 'a-foto.png', 'b-bericht.pdf', 'c-notiz.txt'])
+
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: /Bilder/ }))
+    expect(cardNames()).toEqual(['a-foto.png'])
+
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Ordner/ }))
+    expect(cardNames()).toEqual(['Verträge'])
+  })
+
+  it('shows the selection pill for the selection, clears it and asks before deleting', async () => {
+    const user = userEvent.setup()
+    renderStorage({ initialFiles: FILES })
+    expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByText('select-a-foto.png'))
+    const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })
+    expect(pill).toHaveTextContent('1 Element ausgewählt')
+    expect(within(pill).getByRole('button', { name: 'Herunterladen' })).toBeInTheDocument()
+
+    await user.click(within(pill).getByRole('button', { name: 'Löschen (1)' }))
+    expect(await screen.findByText('Löschen bestätigen')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    await user.click(within(pill).getByRole('button', { name: 'Auswahl aufheben' }))
+    expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument()
+  })
+
+  it('takes dropped files in the whole work area and opens the upload dialog with them', () => {
+    const { container } = renderStorage({ initialFiles: FILES })
+    const dropped = new File(['x'], 'neu.pdf')
+
+    fireEvent.drop(container.firstElementChild as Element, { dataTransfer: { types: ['Files'], files: [dropped] } })
+
+    expect(mockOpenUploadModal).toHaveBeenCalledWith(PATH, expect.any(Function), [dropped])
+  })
+
+  it('ignores drags that carry no files (e.g. text)', () => {
+    const { container } = renderStorage()
+
+    fireEvent.drop(container.firstElementChild as Element, { dataTransfer: { types: ['text/plain'], files: [] } })
+
+    expect(mockOpenUploadModal).not.toHaveBeenCalled()
   })
 })
