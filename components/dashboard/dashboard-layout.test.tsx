@@ -180,6 +180,8 @@ describe('DashboardLayout', () => {
       act(() => {
         useAIChatStore.getState().setIsOpen(false)
         useAIChatStore.getState().setDisplayMode('overlay')
+        // Werkzeug-Auswahl zurücksetzen, damit der Store-Zustand nicht in andere Tests ausläuft
+        useAIChatStore.getState().toggleTool('get_houses')
       })
     })
 
