@@ -10,6 +10,7 @@ import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
 import dynamic from 'next/dynamic'
 import { GlobalModals } from "./global-modals"
 import { OnboardingTourGate } from "@/components/onboarding/onboarding-tour-gate"
+import { AIChatLauncher } from "@/components/ai-chat/ai-chat-launcher"
 import { NestedDialogProvider } from "@/components/ui/nested-dialog"; // Added
 // The search (cmdk, useSearch with its listeners and server actions) opens from the search entry of the rail; it
 // loads on the first open and is preloaded when the browser is idle, so that first open does not wait either.
@@ -26,9 +27,6 @@ function LazyCommandMenu() {
     </LazyOnFirstOpen>
   )
 }
-
-const AIChatSidebar = dynamic(() => import('@/components/ai-chat/ai-chat-sidebar').then(mod => mod.AIChatSidebar), { ssr: false })
-
 
 export default function DashboardInnerLayout({
   children,
@@ -49,7 +47,7 @@ export default function DashboardInnerLayout({
         <GlobalModals />
       </NestedDialogProvider>
       <OnboardingTourGate />
-      <AIChatSidebar />
+      <AIChatLauncher />
     </AuthProvider>
   )
 }

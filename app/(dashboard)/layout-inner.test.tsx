@@ -19,6 +19,7 @@ jest.mock("@/components/dashboard/dashboard-layout", () => ({
   DashboardLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }))
 jest.mock("./global-modals", () => ({ GlobalModals: () => null }))
+jest.mock("@/components/ai-chat/ai-chat-launcher", () => ({ AIChatLauncher: () => <div data-testid="ai-chat-launcher" /> }))
 jest.mock("@/components/onboarding/onboarding-tour-gate", () => ({ OnboardingTourGate: () => <div data-testid="onboarding-gate" /> }))
 // Preloaded when idle: a stand-in, so the timer flush after each test does not load the real search
 jest.mock("@/components/search/command-menu", () => ({ CommandMenu: () => null }))
@@ -40,6 +41,8 @@ describe("DashboardInnerLayout", () => {
     // The tour itself loads only when the gate needs it (see onboarding-tour-gate.test.tsx)
     expect(screen.getByTestId("onboarding-gate")).toBeInTheDocument()
     expect(screen.queryByTestId("dyn:components/onboarding/onboarding-tour")).toBeNull()
+    // Likewise the chat: only the launcher is part of the layout (see ai-chat-launcher.test.tsx)
+    expect(screen.getByTestId("ai-chat-launcher")).toBeInTheDocument()
   })
 
   it("lädt die Suche erst beim ersten Öffnen und lässt sie danach eingehängt", () => {
