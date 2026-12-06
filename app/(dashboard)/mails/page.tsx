@@ -1,11 +1,21 @@
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
 import { requirePermission } from "@/lib/permissions";
+import { Suspense } from "react";
 import MailsClientView from "./client-wrapper";
+import { MailsSkeleton } from "./skeleton";
 import type { LegacyMail } from "@/types/Mail";
 import { convertToLegacyMail } from "@/types/Mail";
 import type { Mail } from "@/types/Mail";
 
-export default async function MailsPage() {
+export default function MailsPage() {
+  return (
+    <Suspense fallback={<MailsSkeleton />}>
+      <MailsContent />
+    </Suspense>
+  );
+}
+
+async function MailsContent() {
   const [{ supabase, user }] = await Promise.all([
     requireAuthenticatedUser(),
     requirePermission('organisation', 'ansehen'),
