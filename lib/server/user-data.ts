@@ -24,6 +24,27 @@ export interface SidebarUserData {
   modulePermissions: SidebarModulePermissions;
 }
 
+type PlanLookup = Promise<
+  { ok: true; plans: Awaited<ReturnType<typeof getPlanDetails>> } | { ok: false; error: unknown }
+>;
+
+/**
+ * Starts the plan lookup for active and trialing profiles with a price id (others have no plan-based limit) and never
+ * rejects, so it can run ahead of the other queries without an unhandled rejection.
+ */
+function startPlanLookup(
+  profile: { stripe_subscription_status: string | null; stripe_price_id: string | null } | null | undefined
+): PlanLookup | null {
+  const status = profile?.stripe_subscription_status;
+  if ((status !== 'active' && status !== 'trialing') || !profile?.stripe_price_id) return null;
+  const priceId = profile.stripe_price_id;
+  // async wrapper: a synchronous throw ends up in the same error branch as a rejection
+  return (async () => getPlanDetails(priceId))().then(
+    (plans) => ({ ok: true as const, plans }),
+    (error: unknown) => ({ ok: false as const, error })
+  );
+}
+
 /**
  * Fetches all data required for the dashboard sidebar profile widget on the server.
  * Optimized to accept already-fetched user and profile data to minimize round-trips.
@@ -48,6 +69,11 @@ export async function getSidebarUserData(
 
   // Use shared utility for display name and initials
   const displayData = getUserDisplayData(user);
+
+  // The plan (Stripe, not user data, keyed by price id) only depends on the profile. When the caller already passes
+  // the profile (the layout gate does), start its lookup now, in parallel with the queries below, instead of after
+  // them. Errors are captured here and handled below exactly as before.
+  const earlyPlanLookup = profile ? startPlanLookup(profile) : null;
 
   // Parallel fetch for apartment count, profile, organisation info if not provided
   const [countResult, secondaryProfileResult, orgIdResult] = await Promise.all([
@@ -111,7 +137,6 @@ export async function getSidebarUserData(
   const activeProfile = profile || secondaryProfileResult.data;
 
   const isTrialing = activeProfile?.stripe_subscription_status === 'trialing';
-  const isActive = activeProfile?.stripe_subscription_status === 'active';
 
   // Trial users without price_id get default limit of 5
   if (isTrialing && !activeProfile?.stripe_price_id) {
@@ -119,15 +144,16 @@ export async function getSidebarUserData(
   }
 
   // Both active and trialing users with price_id get plan-based limits
-  if ((isActive || isTrialing) && activeProfile?.stripe_price_id) {
-    try {
-        const plans = await getPlanDetails(activeProfile.stripe_price_id);
-        // Use centralized utility for consistent limit calculation
-        apartmentLimit = getEffectiveApartmentLimit(plans?.limit_wohnungen, isTrialing);
-    } catch (e) {
-        console.error("[getSidebarUserData] Failed to fetch plan details:", e);
-        // Fallback: trial users get 5, active users get 0 (safer than null which = unlimited)
-        apartmentLimit = isTrialing ? 5 : 0;
+  const planLookup = earlyPlanLookup ?? startPlanLookup(activeProfile);
+  if (planLookup) {
+    const plan = await planLookup;
+    if (plan.ok) {
+      // Use centralized utility for consistent limit calculation
+      apartmentLimit = getEffectiveApartmentLimit(plan.plans?.limit_wohnungen, isTrialing);
+    } else {
+      console.error("[getSidebarUserData] Failed to fetch plan details:", plan.error);
+      // Fallback: trial users get 5, active users get 0 (safer than null which = unlimited)
+      apartmentLimit = isTrialing ? 5 : 0;
     }
   }
 
