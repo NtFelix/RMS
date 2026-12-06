@@ -1,0 +1,138 @@
+import React from "react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
+import type { User } from "@supabase/supabase-js";
+import OrganisationClientView from "./client-wrapper";
+import type { OrganisationInvitation, OrganisationMember } from "@/lib/organisation-types";
+
+let mockSearchParams = new URLSearchParams();
+
+jest.mock("next/navigation", () => ({
+  useSearchParams: () => mockSearchParams,
+  usePathname: () => "/organisation",
+}));
+
+jest.mock("@/app/organisation-actions", () => ({
+  createEinladungAction: jest.fn(),
+  revokeEinladungAction: jest.fn(),
+  setMitgliedRolleAction: jest.fn(),
+  setMitgliedStatusAction: jest.fn(),
+  removeMitgliedAction: jest.fn(),
+}));
+
+jest.mock("@/hooks/use-toast", () => ({ toast: jest.fn() }));
+
+// Die Detail- und Tab-Komponenten laden eigene Daten; hier zählt nur das Layout der Seite
+jest.mock("@/components/organisation/mitglied-permission-detail", () => ({
+  MitgliedPermissionDetail: ({ memberName }: { memberName: string }) => <div data-testid="member-detail">{memberName}</div>,
+}));
+jest.mock("@/components/organisation/organisation-policies-tab", () => ({
+  OrganisationPoliciesTab: () => <div data-testid="policies-tab" />,
+}));
+jest.mock("@/components/organisation/organisation-audit-log-tab", () => ({
+  OrganisationAuditLogTab: () => <div data-testid="audit-tab" />,
+}));
+
+const members: OrganisationMember[] = [
+  { mitglied_id: "m-1", user_id: "u-1", email: "chef@example.test", first_name: "Erika", last_name: "Muster", rolle: "owner", status: "aktiv", erstellt_am: "2026-01-01T00:00:00Z" },
+  { mitglied_id: "m-2", user_id: "u-2", email: "kollege@example.test", first_name: null, last_name: null, rolle: "mitarbeiter", status: "aktiv", erstellt_am: "2026-01-02T00:00:00Z" },
+  { mitglied_id: "m-3", user_id: "u-3", email: "pausiert@example.test", first_name: null, last_name: null, rolle: "mitarbeiter", status: "deaktiviert", erstellt_am: "2026-01-03T00:00:00Z" },
+];
+
+const invitations: OrganisationInvitation[] = [
+  { id: "i-1", organisation_id: "org-1", token: "t", email: "neu@example.test", expires_at: "2999-01-01T00:00:00Z", status: "offen", rolle: "mitarbeiter", erstellt_am: "2026-02-01T00:00:00Z" },
+];
+
+function renderView(overrides: Partial<React.ComponentProps<typeof OrganisationClientView>> = {}, userId = "u-1") {
+  return render(
+    <OrganisationClientView
+      org={{ id: "org-1", owner_id: "u-1", ist_versteckt: false, einstellungen: null }}
+      initialMembers={members}
+      initialInvitations={invitations}
+      initialPolicies={[]}
+      initialHaeuser={[]}
+      currentUser={{ id: userId } as User}
+      canManage
+      {...overrides}
+    />,
+  );
+}
+
+describe("OrganisationClientView (Double-Rail-Layout)", () => {
+  beforeEach(() => {
+    mockSearchParams = new URLSearchParams();
+  });
+
+  it("zeigt Ansichten und Kennzahlen in der Rail und die Mitarbeiterliste als Standardansicht", () => {
+    renderView();
+
+    expect(screen.getByRole("heading", { name: "Organisation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Mitarbeiter ?4$/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Richtlinien" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Audit-Log" })).toBeInTheDocument();
+
+    expect(screen.getByText("Aktive Mitarbeiter")).toBeInTheDocument();
+    expect(screen.getByText("Offene Einladungen")).toBeInTheDocument();
+
+    // Mitglieder und offene Einladung stehen als Liste in der Rail
+    expect(screen.getByRole("button", { name: /Erika Muster/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /kollege/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /neu/ })).toBeInTheDocument();
+    expect(screen.getByText("Kein Mitglied ausgewählt")).toBeInTheDocument();
+  });
+
+  it("öffnet das Detail beim Auswählen und hebt die Auswahl beim erneuten Klick auf", () => {
+    renderView();
+
+    fireEvent.click(screen.getByRole("button", { name: /kollege/ }));
+    expect(screen.getByTestId("member-detail")).toHaveTextContent("kollege");
+
+    fireEvent.click(screen.getByRole("button", { name: /kollege/ }));
+    expect(screen.queryByTestId("member-detail")).not.toBeInTheDocument();
+  });
+
+  it("filtert die Liste über die Suche in der Top-Bar", () => {
+    renderView();
+
+    fireEvent.click(screen.getByRole("button", { name: "Suchen" }));
+    fireEvent.change(screen.getByPlaceholderText("Mitarbeiter suchen…"), { target: { value: "pausiert" } });
+
+    expect(screen.getByRole("button", { name: /pausiert/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /kollege/ })).not.toBeInTheDocument();
+  });
+
+  it("zeigt den Einladen-Button nur mit Verwalten-Recht", () => {
+    const { unmount } = renderView();
+    expect(screen.getByRole("button", { name: "Mitarbeiter einladen" })).toBeInTheDocument();
+    unmount();
+
+    renderView({ canManage: false }, "u-2");
+    expect(screen.queryByRole("button", { name: "Mitarbeiter einladen" })).not.toBeInTheDocument();
+  });
+
+  it("blendet das Audit-Log für normale Mitarbeiter aus und fällt bei direktem Link auf die Mitarbeiterliste zurück", () => {
+    mockSearchParams = new URLSearchParams("tab=audit_log");
+    renderView({ canManage: false }, "u-2");
+
+    expect(screen.queryByRole("button", { name: "Audit-Log" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("audit-tab")).not.toBeInTheDocument();
+    expect(screen.getByText("Kein Mitglied ausgewählt")).toBeInTheDocument();
+  });
+
+  it("wechselt die Ansicht über die Rail", () => {
+    renderView();
+
+    fireEvent.click(screen.getByRole("button", { name: "Richtlinien" }));
+    expect(screen.getByTestId("policies-tab")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit-Log" }));
+    expect(screen.getByTestId("audit-tab")).toBeInTheDocument();
+  });
+
+  it("zeigt den RPC-Fehler in der Mitarbeiteransicht", () => {
+    renderView({ rpcError: "Timeout" });
+
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("Mitgliederdaten konnten nicht geladen werden")).toBeInTheDocument();
+    expect(within(alert).getByText("Timeout")).toBeInTheDocument();
+  });
+});
