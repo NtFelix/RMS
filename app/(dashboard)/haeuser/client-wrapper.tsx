@@ -29,7 +29,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
-import { HousesDonutChart } from "@/components/dashboard/dashboard-charts";
+import { HousesDonutChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { cn } from "@/lib/utils";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
