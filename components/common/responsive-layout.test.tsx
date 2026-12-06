@@ -119,13 +119,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<WohnungenClientView {...props} />);
 
-      // Main container should have mobile-friendly padding
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
-      // Button should have responsive width
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Häuser page adapts to mobile layout', () => {
@@ -213,12 +213,11 @@ describe('Responsive Layout Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container } = render(<WohnungenClientView {...props} />);
+      render(<WohnungenClientView {...props} />);
 
-      // Header should maintain horizontal layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-      expect(headerContainer).toHaveClass('flex-row', 'items-center', 'justify-between');
+      // Top-Bar: Aktion rechts neben den Werkzeugen, ab sm mit Label
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
+      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toHaveClass('px-3.5', 'max-sm:w-8');
     });
 
     it('Finanzen summary cards use tablet grid layout', () => {
@@ -275,9 +274,9 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<WohnungenClientView {...props} />);
 
-      // Should have full desktop spacing
+      // Rail-Layout: Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
     });
 
     it('Finanzen summary cards use full desktop grid layout', () => {
@@ -308,7 +307,6 @@ describe('Responsive Layout Tests', () => {
 
     it('all pages maintain consistent desktop layout', () => {
       const components = [
-        { component: WohnungenClientView, props: { initialWohnungenData: [], housesData: [], serverApartmentCount: 0, serverApartmentLimit: 10, serverUserIsEligibleToAdd: true, serverLimitReason: 'none' as const } },
         { component: MieterClientView, props: { initialTenants: [], initialWohnungen: [], serverAction: jest.fn() } },
         { component: BetriebskostenClientView, props: { initialNebenkosten: [], initialHaeuser: [], ownerName: 'Test' } },
       ];
@@ -385,21 +383,15 @@ describe('Responsive Layout Tests', () => {
         <WohnungenClientView {...props} />
       );
 
-      // Check if the main container has the correct classes
+      // Rail-Layout: Seite füllt den Hauptbereich, Titel steht in der Secondary Rail, Breadcrumb in der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
-      
-      // Check if the card is rendered
-      const card = container.querySelector('.border.border-gray-200');
-      expect(card).toBeInTheDocument();
-      
-      // Check if the header is rendered with the correct title
-      const title = screen.getByText('Wohnungsverwaltung');
-      expect(title).toBeInTheDocument();
-      
-      // Check if the search input is rendered
-      const searchInput = screen.getByPlaceholderText('Suchen...');
-      expect(searchInput).toBeInTheDocument();
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
+      expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
+
+      // Die Suche ist ein Icon in der Top-Bar
+      expect(screen.getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
     });
   });
 
@@ -414,28 +406,22 @@ describe('Responsive Layout Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container, rerender } = render(<WohnungenClientView {...props} />);
+      const { rerender } = render(<WohnungenClientView {...props} />);
 
       // Start with mobile
       setViewportSize(375, 667);
       rerender(<WohnungenClientView {...props} />);
-
-      let headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
 
       // Transition to tablet
       setViewportSize(768, 1024);
       rerender(<WohnungenClientView {...props} />);
-
-      headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
 
       // Transition to desktop
       setViewportSize(1440, 900);
       rerender(<WohnungenClientView {...props} />);
-
-      headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
     });
 
     it('maintains button functionality across all breakpoints', () => {

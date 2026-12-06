@@ -50,12 +50,6 @@ describe('route loading states', () => {
 describe('list route skeletons', () => {
   it.each([
     ['Mieter', MieterSkeleton, 'Mieter werden geladen', ['Mieter gesamt', 'Aktiv / Ehemalig', 'Ø Nebenkosten']],
-    [
-      'Wohnungen',
-      WohnungenSkeleton,
-      'Wohnungen werden geladen',
-      ['Wohnungen gesamt', 'Frei / Vermietet', 'Ø Miete', 'Ø Preis pro m²'],
-    ],
   ])('%s announces itself and shows its stat cards in the real row layout', (_name, Skeleton, label, titles) => {
     render(<Skeleton />);
 
@@ -72,6 +66,13 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  it('Wohnungen (neues Layout) announces itself without the old KPI row', () => {
+    render(<WohnungenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
