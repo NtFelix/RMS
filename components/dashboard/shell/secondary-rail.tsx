@@ -33,7 +33,7 @@ export function SecondaryRail({
     <>
       {title && <h2 className="sr-only">{title}</h2>}
       {(shell?.orgSwitch || action) && (
-        <div className="flex h-shell-bar shrink-0 items-center justify-between gap-2 pl-4 pr-shell-bar-inset">
+        <div className="flex h-shell-bar shrink-0 items-center justify-between gap-2 pl-shell-bar-inset pr-shell-bar-inset">
           {shell?.orgSwitch}
           {action}
         </div>
@@ -95,7 +95,7 @@ export function RailNavItem({ icon: Icon, label, active, count, onClick, href, c
     shell?.setDrawerOpen(false)
   }
   const classes = cn(
-    "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors",
+    "flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm transition-colors",
     active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
     className,
   )

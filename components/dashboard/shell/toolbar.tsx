@@ -40,7 +40,7 @@ export const ToolbarIconButton = forwardRef<HTMLButtonElement, ToolbarIconButton
             type="button"
             aria-label={label}
             className={cn(
-              "relative flex size-8 shrink-0 items-center justify-center rounded-full transition-colors",
+              "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary-foreground"
@@ -150,7 +150,7 @@ export function ToolbarSearch({
             <button
               type="button"
               aria-label="Suche leeren"
-              className="mr-2 shrink-0 rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground animate-in fade-in-0 zoom-in-75 duration-150"
+              className="mr-2 shrink-0 cursor-pointer rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground animate-in fade-in-0 zoom-in-75 duration-150"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 onChange("")
@@ -286,7 +286,7 @@ export const ToolbarPrimaryButton = forwardRef<
   return (
     <Button
       ref={ref}
-      className={cn("h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-sm max-sm:w-8 max-sm:px-0", className)}
+      className={cn("h-8 shrink-0 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm max-sm:w-8 max-sm:px-0", className)}
       {...rest}
     >
       {Icon && <Icon className="size-4" aria-hidden="true" />}
