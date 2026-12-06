@@ -575,11 +575,6 @@
   }
 }
 
-@utility hover-desktop {
-  /* Table row hover effect - matches TenantTable */
-  @apply transition-all duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998];
-}
-
 @utility glass {
   background-color: rgba(255, 255, 255, 0.3);
   backdrop-filter: blur(8px) saturate(150%);
