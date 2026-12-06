@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import dynamic from "next/dynamic"
 import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
@@ -24,6 +24,7 @@ import { useAIChatStore } from "@/hooks/use-ai-chat-store"
 import { useMediaQuery } from "@/hooks/use-media-query"
 
 const emptySubscribe = () => () => {}
+const DRAWER_TRANSITION_MS = 200
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -39,10 +40,16 @@ export function DashboardLayout({
 }) {
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const isMobile = useMediaQuery("(max-width: 767px)")
-  const { isOpen, displayMode } = useAIChatStore()
-  const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
+  // Selektor statt ganzem Store: enabledToolIds und Actions lösen keinen Layout-Render aus
+  const isPushOpen = useAIChatStore((s) => s.isOpen && s.displayMode === 'push')
+  const isPushMode = mounted && isPushOpen && !isMobile
   // Loaded once here, not per page: the switch in the head of the rail remounts with every page
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
+  // Memoisiert: ein neues Element pro Render würde den Context-Value (useMemo im Provider) jedes Mal ungültig machen
+  const orgSwitch = useMemo(
+    () => <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />,
+    [organisations, currentOrgId, sidebarData.user?.id],
+  )
 
   // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
   if (!mounted) {
@@ -51,11 +58,7 @@ export function DashboardLayout({
 
   return (
     <TaskDndProvider>
-      <SecondaryRailProvider
-        orgSwitch={
-          <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
-        }
-      >
+      <SecondaryRailProvider orgSwitch={orgSwitch}>
         <div className={DASHBOARD_ROOT_CLASS}>
           <PrimaryRail sidebarData={sidebarData} />
 
@@ -83,6 +86,22 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setDrawerOpen(false)
   }, [pathname, setDrawerOpen])
+
+  // Übergang des Drawers nur nach einem Umschalten (Toggle, Scrim, Escape, Routenwechsel), nicht dauerhaft: sonst animiert
+  // `visibility` beim Überschreiten von `lg` mit und der Rail-Schatten blitzt kurz auf. "Während des Renderns" gesetzt,
+  // damit Übergangs-Klassen und neue Position im selben Commit landen (ein Effekt käme einen Frame zu spät).
+  const [prevDrawerOpen, setPrevDrawerOpen] = useState(drawerOpen)
+  const [drawerAnimating, setDrawerAnimating] = useState(false)
+  if (prevDrawerOpen !== drawerOpen) {
+    setPrevDrawerOpen(drawerOpen)
+    setDrawerAnimating(true)
+  }
+  useEffect(() => {
+    if (!drawerAnimating) return
+    // Dauer = max-lg:duration-200; Timer statt transitionend, weil bei >= lg gar kein Übergang läuft
+    const timer = setTimeout(() => setDrawerAnimating(false), DRAWER_TRANSITION_MS + 50)
+    return () => clearTimeout(timer)
+  }, [drawerAnimating, drawerOpen])
 
   // Fokus-Führung des Drawers (< lg): beim Öffnen in die Rail, beim Schließen zurück zum Toggle in der Top-Bar
   const asideRef = useRef<HTMLElement | null>(null)
@@ -134,7 +153,8 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
           "lg:w-[248px] lg:shrink-0",
           // < lg: drawer over the main area; invisible while closed so it cannot take focus
           "max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[248px] max-lg:max-w-[85%] max-lg:shadow-xl",
-          "max-lg:transition-[transform,visibility] max-lg:duration-200 max-lg:ease-in-out motion-reduce:transition-none",
+          // Tailwind v4 setzt -translate-x-full als Property `translate` (nicht `transform`)
+          drawerAnimating && "max-lg:transition-[translate,visibility] max-lg:duration-200 max-lg:ease-in-out motion-reduce:transition-none",
           drawerOpen ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full",
         )}
       />
