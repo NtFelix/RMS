@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { useShallow } from "zustand/react/shallow"
-import { useModalStore } from "@/hooks/use-modal-store"
+import { useModalStore, type ModalState } from "@/hooks/use-modal-store"
+import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on-first-open"
 import { KautionDialogGate } from "@/components/kaution/kaution-dialog-gate"
 import { KautionAuswahlDialog } from "@/components/kaution/kaution-auswahl-dialog"
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog"
@@ -18,10 +19,13 @@ import { wohnungServerAction } from "@/app/wohnungen-actions"
 import { aufgabeServerAction } from "@/app/todos-actions"
 
 // Lazy load modals
-const TenantEditModal = dynamic(() => import('@/components/tenants/tenant-edit-modal').then(mod => mod.TenantEditModal), { ssr: false })
-const HouseEditModal = dynamic(() => import('@/components/houses/house-edit-modal').then(mod => mod.HouseEditModal), { ssr: false })
+const loadTenantEditModal = () => import('@/components/tenants/tenant-edit-modal').then(mod => mod.TenantEditModal)
+const TenantEditModal = dynamic(loadTenantEditModal, { ssr: false })
+const loadHouseEditModal = () => import('@/components/houses/house-edit-modal').then(mod => mod.HouseEditModal)
+const HouseEditModal = dynamic(loadHouseEditModal, { ssr: false })
 const FinanceEditModal = dynamic(() => import('@/components/finance/finance-edit-modal').then(mod => mod.FinanceEditModal), { ssr: false })
-const WohnungEditModal = dynamic(() => import('@/components/apartments/wohnung-edit-modal').then(mod => mod.WohnungEditModal), { ssr: false })
+const loadWohnungEditModal = () => import('@/components/apartments/wohnung-edit-modal').then(mod => mod.WohnungEditModal)
+const WohnungEditModal = dynamic(loadWohnungEditModal, { ssr: false })
 const AufgabeEditModal = dynamic(() => import('@/components/tasks/aufgabe-edit-modal').then(mod => mod.AufgabeEditModal), { ssr: false })
 const BetriebskostenEditModal = dynamic(() => import('@/components/finance/betriebskosten-edit-modal').then(mod => mod.BetriebskostenEditModal), { ssr: false })
 const AblesungenModal = dynamic(() => import('@/components/meters/ablesungen-modal').then(mod => mod.AblesungenModal), { ssr: false })
@@ -44,7 +48,19 @@ const TrashBinModal = dynamic(() => import('@/components/trash-bin/trash-bin-mod
 const TenantPaymentEditModal = dynamic(() => import('@/components/tenants/tenant-payment-edit-modal'), { ssr: false })
 const TenantPaymentOverviewModal = dynamic(() => import('@/components/tenants/tenant-payment-overview-modal'), { ssr: false })
 
+// The edit windows used most often (houses, apartments, tenants) load once the browser is idle after the first
+// paint, so their first open does not wait for the network. All other windows load when they first open.
+const PRELOADED_WINDOWS = [loadTenantEditModal, loadHouseEditModal, loadWohnungEditModal] as const
+
+/** Mounts a window that reads its open state from the store only once it has been opened (see LazyOnFirstOpen). */
+function WhenOpened({ select, children }: { select: (state: ModalState) => boolean; children: React.ReactNode }) {
+  const open = useModalStore(select)
+  return <LazyOnFirstOpen open={open}>{children}</LazyOnFirstOpen>
+}
+
 export function GlobalModals() {
+  usePreloadWhenIdle(PRELOADED_WINDOWS)
+
   // Only the fields rendered here: other store changes (dirty flags, initial data read by the windows themselves)
   // do not re-render this component
   const {
@@ -154,24 +170,31 @@ export function GlobalModals() {
 
   return (
     <>
-      {/* TenantEditModal needs serverAction. Other props are from store. */}
-      <TenantEditModal serverAction={tenantServerAction} />
-      {/* HouseEditModal needs serverAction. */}
-      <HouseEditModal serverAction={houseServerAction} />
-      {/* FinanceEditModal needs serverAction. */}
-      <FinanceEditModal serverAction={financeServerAction} />
-      {/* WohnungEditModal needs serverAction. */}
+      {/* Edit windows: each mounts on its first open (TenantEditModal and others read their props from the store) */}
+      <WhenOpened select={(s) => s.isTenantModalOpen}>
+        <TenantEditModal serverAction={tenantServerAction} />
+      </WhenOpened>
+      <WhenOpened select={(s) => s.isHouseModalOpen}>
+        <HouseEditModal serverAction={houseServerAction} />
+      </WhenOpened>
+      <WhenOpened select={(s) => s.isFinanceModalOpen}>
+        <FinanceEditModal serverAction={financeServerAction} />
+      </WhenOpened>
       {/* Also pass specific props if they are not part of the store's initialData object for wohnung */}
-      <WohnungEditModal
-        serverAction={wohnungServerAction}
-        currentApartmentLimitFromProps={wohnungApartmentLimit}
-        isActiveSubscriptionFromProps={wohnungIsActiveSubscription}
-        currentApartmentCountFromProps={wohnungApartmentCount}
-      />
-      {/* AufgabeEditModal needs serverAction. */}
-      <AufgabeEditModal serverAction={aufgabeServerAction} />
-      {/* BetriebskostenEditModal - Assuming it handles its own server actions internally or doesn't need a generic one passed */}
-      <BetriebskostenEditModal />
+      <WhenOpened select={(s) => s.isWohnungModalOpen}>
+        <WohnungEditModal
+          serverAction={wohnungServerAction}
+          currentApartmentLimitFromProps={wohnungApartmentLimit}
+          isActiveSubscriptionFromProps={wohnungIsActiveSubscription}
+          currentApartmentCountFromProps={wohnungApartmentCount}
+        />
+      </WhenOpened>
+      <WhenOpened select={(s) => s.isAufgabeModalOpen}>
+        <AufgabeEditModal serverAction={aufgabeServerAction} />
+      </WhenOpened>
+      <WhenOpened select={(s) => s.isBetriebskostenModalOpen}>
+        <BetriebskostenEditModal />
+      </WhenOpened>
       {/* ZaehlerModal - Manages all meter types (water, gas, electricity, heat) */}
       <ZaehlerModal />
       {/* AblesungenModal - Manages meter readings for all meter types */}

@@ -40,6 +40,5 @@ export function usePreloadWhenIdle(loaders: readonly Loader[]) {
     const id = window.setTimeout(run, 2000)
     return () => window.clearTimeout(id)
     // The loaders are module constants; running once per mount is intended
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 }
