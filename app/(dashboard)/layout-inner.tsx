@@ -9,6 +9,7 @@ import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
 import dynamic from 'next/dynamic'
 import { GlobalModals } from "./global-modals"
+import { OnboardingTourGate } from "@/components/onboarding/onboarding-tour-gate"
 import { NestedDialogProvider } from "@/components/ui/nested-dialog"; // Added
 // The search (cmdk, useSearch with its listeners and server actions) opens from the search entry of the rail; it
 // loads on the first open and is preloaded when the browser is idle, so that first open does not wait either.
@@ -26,7 +27,6 @@ function LazyCommandMenu() {
   )
 }
 
-const OnboardingTour = dynamic(() => import('@/components/onboarding/onboarding-tour').then(mod => mod.OnboardingTour), { ssr: false })
 const AIChatSidebar = dynamic(() => import('@/components/ai-chat/ai-chat-sidebar').then(mod => mod.AIChatSidebar), { ssr: false })
 
 
@@ -48,7 +48,7 @@ export default function DashboardInnerLayout({
         {/* Render modals: They control their own open/close state via the store */}
         <GlobalModals />
       </NestedDialogProvider>
-      <OnboardingTour />
+      <OnboardingTourGate />
       <AIChatSidebar />
     </AuthProvider>
   )

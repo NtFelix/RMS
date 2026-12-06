@@ -51,14 +51,14 @@ const waitForElement = (selector: string, timeout = 5000): Promise<Element> => {
     });
 };
 
-export function OnboardingTour() {
+export function OnboardingTour({ initialShowSetupWizard = false }: { initialShowSetupWizard?: boolean }) {
     const { isActive, currentStepIndex, stopTour } = useOnboardingStore();
     const driverRef = useRef<any>(null);
     const { theme } = useTheme();
     const router = useRouter();
     const pathname = usePathname();
     const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-    const [showSetupWizard, setShowSetupWizard] = useState(false);
+    const [showSetupWizard, setShowSetupWizard] = useState(initialShowSetupWizard);
 
     // Use refs to access current values in driver callbacks without closure staleness
     const pathnameRef = useRef(pathname);
@@ -71,51 +71,7 @@ export function OnboardingTour() {
         setShowCloseConfirmRef.current = setShowCloseConfirm;
     }, [pathname, router, setShowCloseConfirm]);
 
-    // Helper to check if we're on a mobile device
-    const isMobileDevice = () => {
-        if (typeof window === 'undefined') return false;
-        return window.innerWidth < 768;
-    };
-
-    useEffect(() => {
-        const checkOnboardingStatus = async () => {
-            // Skip onboarding on mobile devices without marking as completed
-            // Users will see it when they return on desktop
-            if (isMobileDevice()) {
-                return;
-            }
-
-            try {
-                // First check if setup wizard needs to be shown
-                const setupResponse = await fetch('/api/user/setup');
-                if (setupResponse.ok) {
-                    const setupData = await setupResponse.json();
-                    if (!setupData.setupCompleted) {
-                        // Show setup wizard first
-                        setShowSetupWizard(true);
-                        return;
-                    }
-                } else {
-                    // Handle case where API call fails - prevent tour from starting
-                    console.error('Failed to fetch setup status:', setupResponse.statusText);
-                    return;
-                }
-
-                // Then check onboarding (guided tour) status
-                const response = await fetch('/api/user/onboarding');
-                if (response.ok) {
-                    const data = await response.json();
-                    if (!data.completed && !useOnboardingStore.getState().isActive) {
-                        useOnboardingStore.getState().startTour();
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to check onboarding status:", error);
-            }
-        };
-
-        checkOnboardingStatus();
-    }, []);
+    // Whether the wizard or the tour has to start is checked by OnboardingTourGate before this component loads.
 
     const handleConfirmClose = () => {
         // Mark onboarding as complete in the database
