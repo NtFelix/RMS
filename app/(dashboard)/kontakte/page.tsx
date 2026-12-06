@@ -2,12 +2,22 @@
 // (UX, keine Sicherheitsgrenze).
 
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
 import { hasPermission } from "@/lib/permissions";
 import { ladeKontakteAction } from "@/app/kontakte-actions";
 import KontakteClientView from "./client-wrapper";
+import { KontakteSkeleton } from "./skeleton";
 
-export default async function KontaktePage() {
+export default function KontaktePage() {
+  return (
+    <Suspense fallback={<KontakteSkeleton />}>
+      <KontakteContent />
+    </Suspense>
+  );
+}
+
+async function KontakteContent() {
   await requireAuthenticatedUser();
 
   const [canView, canCreate, canEdit, canDelete] = await Promise.all([
