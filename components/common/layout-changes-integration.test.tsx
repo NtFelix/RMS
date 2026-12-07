@@ -25,6 +25,7 @@ jest.mock('@/hooks/use-modal-store', () => ({
 
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({ toast: jest.fn() }),
+  toast: jest.fn(),
 }));
 
 jest.mock('next/navigation', () => ({
