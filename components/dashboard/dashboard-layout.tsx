@@ -1,10 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
 import dynamic from "next/dynamic"
-import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
 import {
   DASHBOARD_CONTAINER_CLASS,
   DASHBOARD_FRAME_CLASS,
@@ -21,9 +20,8 @@ import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useMediaQuery } from "@/hooks/use-media-query"
-
-const emptySubscribe = () => () => {}
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -37,17 +35,13 @@ export function DashboardLayout({
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
+  const mounted = useHydrated()
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
   // Loaded once here, not per page: the switch in the head of the rail remounts with every page
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
-
-  // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
-  if (!mounted) {
-    return <DashboardLayoutSkeleton />
-  }
 
   return (
     <SecondaryRailProvider

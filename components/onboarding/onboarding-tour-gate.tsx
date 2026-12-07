@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
-import { useHydrated } from "@/components/common/lazy-on-first-open"
+import { useHydrated } from "@/hooks/use-hydrated"
 
 // driver.js, its CSS and the setup wizard load only when needed: for a new user (wizard or tour not done yet) or
 // when the tour is started from the settings. Users who finished onboarding never load them.

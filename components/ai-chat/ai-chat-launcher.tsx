@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation"
 import { useFeatureFlagEnabled } from "@posthog/react"
 import { useTheme } from "next-themes"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
-import { useHydrated } from "@/components/common/lazy-on-first-open"
+import { useHydrated } from "@/hooks/use-hydrated"
 
 // The chat (framer-motion, realtime, conversation list, org lookup) loads on the first open. Until then only the
 // floating button is shown; it is a chunk of its own as well, so framer-motion stays out of the layout chunk.

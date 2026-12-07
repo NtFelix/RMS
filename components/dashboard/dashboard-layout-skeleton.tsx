@@ -21,7 +21,7 @@ import {
 
 // Static skeleton of the dashboard shell: icon rail (organisation, navigation groups, user), the rounded
 // container and a placeholder page. It needs no request data and no client state, so it can be prerendered as the
-// Suspense fallback of the dashboard layout and is also used by DashboardLayout while it hydrates. The geometry
+// Suspense fallback of the dashboard layout (DashboardLayout itself no longer renders it while hydrating). The geometry
 // is the same on every viewport (the rail stays visible on phones), so it needs no responsive switching.
 // The secondary rail column (and the top bar) are only rendered on routes known to have a rail (rail-routes.ts).
 
