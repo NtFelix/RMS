@@ -20,7 +20,6 @@ import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-c
 import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
 import { useMediaQuery } from "@/hooks/use-media-query"
 
@@ -51,8 +50,7 @@ export function DashboardLayout({
   }
 
   return (
-    <TaskDndProvider>
-      <SecondaryRailProvider
+    <SecondaryRailProvider
         orgSwitch={
           <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
         }
@@ -71,7 +69,6 @@ export function DashboardLayout({
           <SupportLauncher />
         </div>
       </SecondaryRailProvider>
-    </TaskDndProvider>
   )
 }
 

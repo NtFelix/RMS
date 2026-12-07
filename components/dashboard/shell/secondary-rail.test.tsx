@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { PageTopBar, RailMeter, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
 import { ShellPageSkeleton } from './page-skeleton'
 
@@ -251,5 +251,64 @@ describe('RailMeter', () => {
     render(<RailMeter label="Belegung" value={1.4} />)
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '100')
+  })
+})
+
+describe('narrow rail contexts', () => {
+  it('does not re-render rail entries when the drawer opens or closes', () => {
+    // The icon renders with its entry: its render count is the entry's
+    const renders = jest.fn()
+    function CountingIcon() {
+      renders()
+      return null
+    }
+    let toggle: (open: boolean) => void = () => {}
+    function DrawerSwitch() {
+      toggle = useSecondaryRail().setDrawerOpen
+      return null
+    }
+    // The page renders its rail once; only the shell state changes afterwards
+    const rail = (
+      <SecondaryRail title="Häuser">
+        <RailNavItem icon={CountingIcon} label="Alle" />
+      </SecondaryRail>
+    )
+    render(
+      <SecondaryRailProvider>
+        <Shell>
+          <DrawerSwitch />
+          {rail}
+        </Shell>
+      </SecondaryRailProvider>,
+    )
+    const before = renders.mock.calls.length
+    expect(before).toBeGreaterThan(0)
+
+    act(() => toggle(true))
+    expect(screen.getByTestId('host')).toHaveAttribute('data-drawer-open', 'true')
+    act(() => toggle(false))
+
+    expect(renders.mock.calls.length).toBe(before)
+  })
+
+  it('still closes the drawer from a rail entry', () => {
+    let toggle: (open: boolean) => void = () => {}
+    function DrawerSwitch() {
+      toggle = useSecondaryRail().setDrawerOpen
+      return null
+    }
+    render(
+      <SecondaryRailProvider>
+        <Shell>
+          <DrawerSwitch />
+          <SecondaryRail>
+            <RailNavItem label="Alle" />
+          </SecondaryRail>
+        </Shell>
+      </SecondaryRailProvider>,
+    )
+    act(() => toggle(true))
+    fireEvent.click(screen.getByRole('button', { name: 'Alle' }))
+    expect(screen.getByTestId('host')).toHaveAttribute('data-drawer-open', 'false')
   })
 })
