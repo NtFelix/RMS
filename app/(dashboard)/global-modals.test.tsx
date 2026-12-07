@@ -24,12 +24,17 @@ jest.mock("@/components/tenants/tenant-edit-modal", () => ({ TenantEditModal: ()
 jest.mock("@/components/houses/house-edit-modal", () => ({ HouseEditModal: () => null }))
 jest.mock("@/components/apartments/wohnung-edit-modal", () => ({ WohnungEditModal: () => null }))
 jest.mock("@/components/kaution/kaution-auswahl-dialog", () => ({ KautionAuswahlDialog: () => null }))
+// Counts its renders: React.Profiler does not reliably report re-renders caused by store updates
+const mockConfirmationRenders = jest.fn()
 jest.mock("@/components/ui/confirmation-dialog", () => ({
-  ConfirmationDialog: ({ title, onConfirm }: { title: string; onConfirm: () => void }) => (
-    <button type="button" onClick={onConfirm}>
-      {title}
-    </button>
-  ),
+  ConfirmationDialog: ({ title, onConfirm }: { title: string; onConfirm: () => void }) => {
+    mockConfirmationRenders()
+    return (
+      <button type="button" onClick={onConfirm}>
+        {title}
+      </button>
+    )
+  },
 }))
 
 const initialState = useModalStore.getState()
@@ -54,24 +59,23 @@ describe("GlobalModals", () => {
   })
 
   it("rendert bei Store-Änderungen, die es nicht anzeigt, nicht neu", () => {
-    const commits = jest.fn()
-    render(
-      <React.Profiler id="modals" onRender={commits}>
-        <GlobalModals />
-      </React.Profiler>,
-    )
-    const before = commits.mock.calls.length
+    render(<GlobalModals />)
+    act(() => {
+      useModalStore.getState().openConfirmationModal({ title: "Wirklich löschen?", description: "", onConfirm: jest.fn() })
+    })
+    const before = mockConfirmationRenders.mock.calls.length
+    expect(before).toBeGreaterThan(0)
 
     act(() => {
       useModalStore.setState({ isTenantModalDirty: true })
     })
-
-    expect(commits.mock.calls.length).toBe(before)
+    expect(mockConfirmationRenders.mock.calls.length).toBe(before)
 
     act(() => {
-      useModalStore.setState({ isTrashBinModalOpen: true })
+      useModalStore.getState().openConfirmationModal({ title: "Doch löschen?", description: "", onConfirm: jest.fn() })
     })
-    expect(commits.mock.calls.length).toBe(before + 1)
+    expect(mockConfirmationRenders.mock.calls.length).toBeGreaterThan(before)
+    expect(screen.getByText("Doch löschen?")).toBeInTheDocument()
   })
 
   it.each([
