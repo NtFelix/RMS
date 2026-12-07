@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
-import { useOptionalSecondaryRail } from "./secondary-rail-context"
+import { useSecondaryRailActions, useSecondaryRailHost } from "./secondary-rail-context"
 
 /**
  * Content of the contextual secondary rail of a page. Portals into the host of the shell and registers itself
@@ -22,8 +22,9 @@ export function SecondaryRail({
   children: React.ReactNode
   className?: string
 }) {
-  const shell = useOptionalSecondaryRail()
-  const registerRail = shell?.registerRail
+  // Narrow contexts: the rail content does not re-render when the drawer opens or closes
+  const shell = useSecondaryRailHost()
+  const registerRail = useSecondaryRailActions()?.registerRail
 
   // Layout effect: the column appears in the same frame as the page, not one frame later.
   useLayoutEffect(() => registerRail?.(), [registerRail])
@@ -88,7 +89,7 @@ type RailNavItemProps = {
 } & Omit<React.HTMLAttributes<HTMLElement>, "onClick" | "className" | "children">
 
 export function RailNavItem({ icon: Icon, label, active, count, onClick, href, className, ...rest }: RailNavItemProps) {
-  const shell = useOptionalSecondaryRail()
+  const shell = useSecondaryRailActions()
   // In the drawer (< lg) a choice closes it again, so the result is visible right away.
   const handleClick = () => {
     onClick?.()
@@ -209,7 +210,7 @@ export function RailStats({ children }: { children: React.ReactNode }) {
  * real page (with or without a rail) loads, so the column changes in one step together with the page.
  */
 export function SecondaryRailHold() {
-  const registerHold = useOptionalSecondaryRail()?.registerHold
+  const registerHold = useSecondaryRailActions()?.registerHold
   useLayoutEffect(() => registerHold?.(), [registerHold])
   return null
 }
