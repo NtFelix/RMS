@@ -25,8 +25,12 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
   });
 
   const supabase = createClient();
+  // Server data given (the sidebar gets count and limit from getSidebarUserData): no second count, profile and plan
+  // request from the browser. The server value is also the one the limit checks use (getEffectiveApartmentLimit).
+  const hasInitialData = initialData !== undefined;
 
   useEffect(() => {
+    if (hasInitialData) return;
     if (!user) {
       setState(prev => ({ ...prev, isLoading: false }));
       return;
@@ -88,18 +92,28 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
     };
 
     fetchApartmentData();
-  }, [user, supabase]);
+  }, [user, supabase, hasInitialData]);
+
+  // With server data, follow it directly: a new server render (router.refresh after adding an apartment) updates it
+  const current = hasInitialData
+    ? {
+        count: initialData?.count || 0,
+        limit: initialData?.limit !== undefined ? initialData.limit : null,
+        isLoading: false,
+        error: null,
+      }
+    : state;
 
   // Handle Infinity (unlimited) - no progress bar needed
-  const progressPercentage = state.limit && state.limit !== Infinity 
-    ? Math.min((state.count / state.limit) * 100, 100) 
+  const progressPercentage = current.limit && current.limit !== Infinity 
+    ? Math.min((current.count / current.limit) * 100, 100) 
     : 0;
 
   return {
-    count: state.count,
-    limit: state.limit,
-    isLoading: state.isLoading,
-    error: state.error,
+    count: current.count,
+    limit: current.limit,
+    isLoading: current.isLoading,
+    error: current.error,
     progressPercentage,
   };
 }

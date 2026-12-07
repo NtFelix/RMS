@@ -3,6 +3,7 @@ import { User, SupabaseClient } from "@supabase/supabase-js"
 import { getUserDisplayData } from "@/lib/utils/user"
 import { getEffectiveApartmentLimit } from "@/lib/utils/subscription"
 import { evaluatePermission } from "@/lib/permissions-core"
+import { loadSidebarOrganisations } from "@/lib/server/organisations"
 
 /**
  * Modules that are gated by permissions in the sidebar.
@@ -22,6 +23,16 @@ export interface SidebarUserData {
   isOrganisationHidden: boolean;
   /** null = no restrictions (personal account or owner/admin). Set = allowed modules. */
   modulePermissions: SidebarModulePermissions;
+  /**
+   * Organisations of the user and the active one, loaded with the sidebar data (loadSidebarOrganisations). Missing or null when
+   * that load failed: the sidebar then loads them on the client as before (useSidebarOrganisations).
+   */
+  organisations?: SidebarOrganisations | null;
+}
+
+export interface SidebarOrganisations {
+  organisations: { organisation_id: string; owner_id: string; rolle: 'owner' | 'admin' | 'mitarbeiter'; name: string }[];
+  currentOrgId: string | null;
 }
 
 /**
@@ -50,6 +61,9 @@ export async function getSidebarUserData(
   const displayData = getUserDisplayData(user);
 
   // Parallel fetch for apartment count, profile, organisation info if not provided
+  // Organisations for the org switch: same user and cookie-based client, RLS stays the boundary (loadSidebarOrganisations)
+  const organisationsPromise = loadSidebarOrganisations(supabase, user);
+
   const [countResult, secondaryProfileResult, orgIdResult] = await Promise.all([
     supabase
       .from('Wohnungen')
@@ -139,5 +153,6 @@ export async function getSidebarUserData(
     hasOrganisationPermission,
     isOrganisationHidden,
     modulePermissions,
+    organisations: await organisationsPromise,
   }
 }

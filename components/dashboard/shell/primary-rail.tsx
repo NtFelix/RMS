@@ -44,7 +44,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const { setOpen: setCommandMenuOpen } = useCommandMenu()
   const featureFlags = useSidebarFeatureFlags()
   const navGroups = useVisibleNavGroups(featureFlags, sidebarData)
-  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id, sidebarData.organisations)
   const notificationCenterEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.NOTIFICATION_CENTER)
 
   return (
