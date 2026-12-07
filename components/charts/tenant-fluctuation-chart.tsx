@@ -3,6 +3,7 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Legend, Tooltip } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { useAnimateOnce } from "./use-animate-once";
 
 interface TenantFluctuationDatum {
   month: string;
@@ -20,8 +21,9 @@ const useDynamicTickCount = (containerRef: React.RefObject<HTMLDivElement | null
 
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
-      const h = entry.contentRect.height;
-      setTickCount(Math.max(3, Math.floor(h / 50)));
+      const next = Math.max(3, Math.floor(entry.contentRect.height / 50));
+      // Nur bei geändertem Wert setzen: vermeidet Commits bei jedem Resize-Schritt
+      setTickCount((prev) => (prev === next ? prev : next));
     });
     const currentRef = containerRef.current;
     if (currentRef) {
@@ -36,6 +38,7 @@ const useDynamicTickCount = (containerRef: React.RefObject<HTMLDivElement | null
 export function TenantFluctuationChart({ data }: TenantFluctuationChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tickCount = useDynamicTickCount(containerRef);
+  const barAnimation = useAnimateOnce();
 
   // Calculate max value for better Y-axis scaling
   const maxValue = useMemo(() => {
@@ -95,8 +98,8 @@ export function TenantFluctuationChart({ data }: TenantFluctuationChartProps) {
             />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar dataKey="einzüge" fill="var(--color-einzüge)" radius={4} />
-            <Bar dataKey="auszüge" fill="var(--color-auszüge)" radius={4} />
+            <Bar dataKey="einzüge" fill="var(--color-einzüge)" radius={4} {...barAnimation} />
+            <Bar dataKey="auszüge" fill="var(--color-auszüge)" radius={4} {...barAnimation} />
           </BarChart>
         </ChartContainer>
         </div>
