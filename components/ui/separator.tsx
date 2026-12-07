@@ -18,8 +18,9 @@ const Separator = React.forwardRef<
       decorative={decorative}
       orientation={orientation}
       className={cn(
-        "shrink-0 bg-border",
-        orientation === "horizontal" ? "h-px w-full" : "h-full w-px",
+        // 1px-Linie als Border statt als Hintergrundfläche: bleibt bei gebrochenem Zoom/DPR scharf (kein Subpixel-Flimmern)
+        "shrink-0 border-border",
+        orientation === "horizontal" ? "h-0 w-full border-t" : "h-full w-0 border-l",
         className
       )}
       {...props}

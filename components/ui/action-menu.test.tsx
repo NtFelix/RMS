@@ -42,6 +42,33 @@ describe('ActionMenu', () => {
         });
     });
 
+    describe('blur only for fading menus', () => {
+        it('has no backdrop blur and no transition when always visible', () => {
+            render(<ActionMenu actions={defaultActions} visibility="always" />);
+            const container = screen.getByRole('group');
+
+            expect(container).not.toHaveClass('backdrop-blur-xs');
+            expect(container).not.toHaveClass('transition-all');
+            expect(container).toHaveClass('bg-background');
+        });
+
+        it.each(['hover', 'selected'] as const)('keeps blur and an opacity transition for visibility=%s', (visibility) => {
+            render(<ActionMenu actions={defaultActions} visibility={visibility} />);
+            const container = screen.getByRole('group');
+
+            expect(container).toHaveClass('backdrop-blur-xs', 'bg-background/80', 'transition-opacity');
+            expect(container).not.toHaveClass('transition-all');
+        });
+
+        it('draws the enter-hint divider as a border, not as a background', () => {
+            const { container } = render(<ActionMenu actions={defaultActions} showEnterHint />);
+            const divider = container.querySelector('[aria-hidden="true"].border-l');
+
+            expect(divider).toHaveClass('w-0', 'border-border');
+            expect(divider).not.toHaveClass('bg-border');
+        });
+    });
+
     describe('shape variants', () => {
         it('renders with rounded-full for pill shape', () => {
             render(<ActionMenu actions={defaultActions} shape="pill" />);
