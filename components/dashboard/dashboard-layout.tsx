@@ -17,9 +17,9 @@ import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
 // Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
 import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
+import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
 import { useMediaQuery } from "@/hooks/use-media-query"
 
@@ -50,8 +50,7 @@ export function DashboardLayout({
   }
 
   return (
-    <TaskDndProvider>
-      <SecondaryRailProvider
+    <SecondaryRailProvider
         orgSwitch={
           <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
         }
@@ -70,7 +69,6 @@ export function DashboardLayout({
           <SupportLauncher />
         </div>
       </SecondaryRailProvider>
-    </TaskDndProvider>
   )
 }
 
@@ -79,6 +77,8 @@ export function DashboardLayout({
 function ShellContainer({ children }: { children: React.ReactNode }) {
   const { setHostNode, hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
   const pathname = usePathname()
+  // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
+  const showColumn = hasRail || routeHasRail(pathname)
 
   useEffect(() => {
     setDrawerOpen(false)
@@ -129,7 +129,7 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         aria-label="Kontextnavigation"
         className={cn(
           "flex-col border-r border-border-subtle bg-surface-rail",
-          hasRail ? "flex" : "hidden",
+          showColumn ? "flex" : "hidden",
           // >= lg: fixed column next to main
           "lg:w-[248px] lg:shrink-0",
           // < lg: drawer over the main area; invisible while closed so it cannot take focus

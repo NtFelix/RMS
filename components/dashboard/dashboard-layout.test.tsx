@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import { DashboardLayout } from './dashboard-layout'
 import { PageTopBar, RailNavItem, SecondaryRail } from './shell'
 import type { SidebarUserData } from '@/lib/server/user-data'
+import { RAIL_COLUMN_CLASS } from './shell/rail-routes'
 
 jest.mock('next/navigation', () => ({ usePathname: jest.fn() }))
 jest.mock('next/dynamic', () => () => () => null)
@@ -40,6 +41,7 @@ describe('DashboardLayout', () => {
   })
 
   it('renders pages without the new primitives in the main area, with no secondary rail column', () => {
+    mockUsePathname.mockReturnValue('/wohnungen')
     render(
       <DashboardLayout sidebarData={sidebarData}>
         <p>Alte Seite</p>
@@ -65,6 +67,30 @@ describe('DashboardLayout', () => {
     expect(rail).toContainElement(screen.getByRole('button', { name: 'Alle Häuser' }))
     expect(rail).toContainElement(screen.getByRole('button', { name: 'Organisation wechseln' }))
     expect(screen.getByRole('main')).toContainElement(screen.getByText('Tabelle'))
+  })
+
+  it('reserves the rail column on a rail route before the page has registered its rail', () => {
+    // e.g. the first render after hydration or a loading state without SecondaryRail: the column is already there
+    render(
+      <DashboardLayout sidebarData={sidebarData}>
+        <p>Lädt</p>
+      </DashboardLayout>,
+    )
+    const rail = screen.getByLabelText('Kontextnavigation', { selector: 'aside' })
+
+    expect(rail).toHaveClass('flex', 'lg:w-[248px]', 'lg:shrink-0')
+    expect(rail).not.toHaveClass('hidden')
+  })
+
+  it('uses the classes of the reserved column for the host (skeleton and shell stay in step)', () => {
+    render(
+      <DashboardLayout sidebarData={sidebarData}>
+        <PageWithRail />
+      </DashboardLayout>,
+    )
+    const rail = screen.getByLabelText('Kontextnavigation', { selector: 'aside' })
+
+    expect(rail).toHaveClass(...RAIL_COLUMN_CLASS.split(' '))
   })
 
   it('opens the rail as a drawer from the top bar and closes it on backdrop click, Escape and route change', () => {
