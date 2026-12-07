@@ -1,6 +1,6 @@
 // Class strings shared by DashboardLayout, PrimaryRail and DashboardLayoutSkeleton. The skeleton is the Suspense
-// fallback of the dashboard layout and the hydration fallback of DashboardLayout, so it must keep the
-// geometry of the real shell; sharing the strings keeps the two from drifting apart.
+// fallback of the dashboard layout, so it must keep the geometry of the real shell; sharing the strings keeps
+// the two from drifting apart.
 //
 // Shell: `surface-outer` background, icon rail without a container on the left, and one rounded container
 // (secondary rail + main area) next to it. The viewport does not scroll, only the parts inside the container do.

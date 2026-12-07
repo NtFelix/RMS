@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { DashboardLayout } from './dashboard-layout'
 import { PageTopBar, RailNavItem, SecondaryRail } from './shell'
 import type { SidebarUserData } from '@/lib/server/user-data'
+import { useAIChatStore } from '@/hooks/use-ai-chat-store'
 import { RAIL_COLUMN_CLASS } from './shell/rail-routes'
 
 jest.mock('next/navigation', () => ({ usePathname: jest.fn() }))
@@ -52,6 +53,22 @@ describe('DashboardLayout', () => {
     expect(html).not.toContain('Wird geladen')
     // Rail route: the column is in the server HTML already
     expect(html).toMatch(/<aside[^>]*id="secondary-rail"[^>]*class="[^"]*\bflex\b/)
+  })
+
+  it('shifts the content for the AI chat in push mode on the client, while the server renders no margin', () => {
+    useAIChatStore.setState({ isOpen: true, displayMode: 'push' })
+    try {
+      const ui = (
+        <DashboardLayout sidebarData={sidebarData}>
+          <p>Seiteninhalt</p>
+        </DashboardLayout>
+      )
+      expect(renderToString(ui)).not.toContain('md:mr-[450px]')
+      const { container } = render(ui)
+      expect(container.innerHTML).toContain('md:mr-[450px]')
+    } finally {
+      useAIChatStore.setState({ isOpen: false, displayMode: 'overlay' })
+    }
   })
 
   it('renders pages without the new primitives in the main area, with no secondary rail column', () => {
