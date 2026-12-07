@@ -4,6 +4,7 @@ import { LazyMotion, domMax, m } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAnimateOnce } from "@/components/charts/use-animate-once";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export type NebenkostenTimeframe = "1" | "2" | "5";
@@ -30,7 +31,7 @@ const CustomNebenkostenTooltip = ({ active, payload }: { active?: boolean; paylo
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
-      <div className="bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 p-4 rounded-2xl shadow-xl backdrop-blur-xs text-xs flex flex-col gap-3 min-w-[220px] animate-in fade-in duration-150 z-50">
+      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-4 rounded-2xl shadow-xl text-xs flex flex-col gap-3 min-w-[220px] animate-in fade-in duration-150 z-50">
         <div className="border-b border-zinc-100 dark:border-zinc-800 pb-2">
           <span className="text-muted-foreground block text-[10px] uppercase font-semibold tracking-wider">Nebenkosten-Trend</span>
           <span className="font-bold text-sm text-zinc-900 dark:text-zinc-50">{data.name}</span>
@@ -65,6 +66,8 @@ const CustomNebenkostenTooltip = ({ active, payload }: { active?: boolean; paylo
 // Eigene Datei, damit recharts und framer-motion nur beim Öffnen der Übersicht geladen werden (next/dynamic im client-wrapper).
 // Layout-Animation der Zeitraum-Auswahl (layoutId) braucht die Layout-Features von domMax.
 export default function NebenkostenTrendCard({ trend, selectedTimeframe, onTimeframeChange }: NebenkostenTrendCardProps) {
+  // Einblend-Animation nur beim ersten Erscheinen, nicht bei Resize und Zeitraumwechsel (wie die anderen Diagramme)
+  const areaAnimation = useAnimateOnce();
   return (
     <LazyMotion features={domMax}>
       <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6">
@@ -155,6 +158,7 @@ export default function NebenkostenTrendCard({ trend, selectedTimeframe, onTimef
                     strokeWidth={2}
                     fillOpacity={1} 
                     fill="url(#colorAmount)" 
+                    {...areaAnimation}
                   />
                 </AreaChart>
               </ResponsiveContainer>
