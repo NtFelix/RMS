@@ -1,0 +1,55 @@
+"use client"
+
+import { useState } from "react"
+import dynamic from "next/dynamic"
+import posthog from "posthog-js"
+import { usePathname } from "next/navigation"
+import { useFeatureFlagEnabled } from "@posthog/react"
+import { useTheme } from "next-themes"
+import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/components/common/lazy-on-first-open"
+
+// The chat (framer-motion, realtime, conversation list, org lookup) loads on the first open. Until then only the
+// floating button is shown; it is a chunk of its own as well, so framer-motion stays out of the layout chunk.
+const loadAIChatSidebar = () => import("./ai-chat-sidebar").then((mod) => mod.AIChatSidebar)
+const AIChatSidebar = dynamic(loadAIChatSidebar, { ssr: false })
+// Hovering or focusing the button starts loading, so the panel is usually there by the time of the click
+const preloadSidebar = () => {
+  loadAIChatSidebar().catch(() => {})
+}
+const SidebarFloatingButton = dynamic(
+  () => import("./ai-chat-floating-button").then((mod) => mod.SidebarFloatingButton),
+  { ssr: false },
+)
+
+export function AIChatLauncher() {
+  const isAIAgentEnabled = useFeatureFlagEnabled("mietevo-ai-agent")
+  // isOpen is persisted (localStorage): read it only after hydration
+  const hydrated = useHydrated()
+  const isOpen = useAIChatStore((s) => s.isOpen)
+  const toggleOpen = useAIChatStore((s) => s.toggleOpen)
+  const pathname = usePathname()
+  const { theme, resolvedTheme } = useTheme()
+  const [loaded, setLoaded] = useState(false)
+
+  if (hydrated && isOpen && !loaded) setLoaded(true)
+
+  if (!isAIAgentEnabled || !hydrated) return null
+  // The sidebar renders its own floating button; stays mounted after the first open (closing animation, messages)
+  if (loaded || isOpen) return <AIChatSidebar />
+
+  const isDark = (theme === "system" ? resolvedTheme : theme) === "dark"
+  return (
+    <div className="contents" onPointerEnter={preloadSidebar} onFocus={preloadSidebar}>
+      <SidebarFloatingButton
+        isOpen={false}
+        isDark={isDark}
+        onToggle={() => {
+          // Same event as the sidebar sends when it opens
+          posthog.capture("ai_chat_opened", { current_page: pathname })
+          toggleOpen()
+        }}
+      />
+    </div>
+  )
+}
