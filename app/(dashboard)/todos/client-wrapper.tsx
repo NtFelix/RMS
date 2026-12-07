@@ -398,7 +398,7 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isDayModalOpen, setIsDayModalOpen] = useState(false);
-  const { openAufgabeModal } = useModalStore();
+  const openAufgabeModal = useModalStore((s) => s.openAufgabeModal);
 
   const { addDateChangeListener, removeDateChangeListener } = useTaskDnd();
   useEffect(() => {

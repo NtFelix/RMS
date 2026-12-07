@@ -194,7 +194,7 @@ export default function MieterClientView({
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
-  const { openTenantModal } = useModalStore();
+  const openTenantModal = useModalStore((s) => s.openTenantModal);
   // Mehrere Kautionen eines Mieters: zuerst die Auswahl (hooks/use-kaution-oeffnen.ts).
   const oeffneKaution = useKautionOeffnen();
   const [depositSearch, setDepositSearch] = useState<string>("");
