@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useState } from "react"
 
 /**
  * Renders its children only once `open` has been true. After that they stay mounted, so closing animations
@@ -13,13 +13,6 @@ export function LazyOnFirstOpen({ open, children }: { open: boolean; children: R
   // Derived during render instead of in an effect: the window mounts in the same commit as the open state
   if (open && !seen) setSeen(true)
   return seen || open ? <>{children}</> : null
-}
-
-const emptySubscribe = () => () => {}
-
-/** False on the server and while hydrating, true afterwards. For state that is only known on the client (persisted stores). */
-export function useHydrated() {
-  return useSyncExternalStore(emptySubscribe, () => true, () => false)
 }
 
 type Loader = () => Promise<unknown>
