@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation"
 import { ChevronsUpDown, ArrowUp, ArrowDown, User, Mail, Phone, Home, FileText, Pencil, Trash2, Euro, MoreVertical, X, Download, Sparkles, ExternalLink } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ActionMenu } from "@/components/ui/action-menu"
+import { useTenantHoverCard } from "@/components/tables/tenant-hover-card"
+import { TENANT_TABLE_COLUMNS, TENANT_TABLE_MIN_WIDTH, TENANT_TABLE_NAME_SHARE } from "@/components/tables/tenant-table-columns"
 
 import { useModalStore } from "@/hooks/use-modal-store"
 import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
@@ -196,7 +198,7 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
 }) {
   return (
     <TableHead
-      className={`${className} group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
       aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
     >
       <div
@@ -336,14 +338,26 @@ function TenantTableContent({
   handleOpenKaution: (tenant: Tenant) => void;
 }) {
   const { openApplicantScoreModal, openMailPreviewModal } = useModalStore()
+  const { tbodyProps, card } = useTenantHoverCard({ tenants: sortedAndFilteredData, wohnungsMap, mode })
   return (
     <div className="overflow-x-auto -mx-4 sm:mx-0">
-      <div className="inline-block min-w-full align-middle">
-        <Table className="min-w-full">
+      <div className="min-w-full align-middle">
+        {/* table-fixed mit festem Spaltenraster (<colgroup>): in jeder Ansicht und bei jeder Breite gleich, nur Name
+            (Anteil), E-Mail und Wohnung (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+        <Table className="table-fixed" style={{ minWidth: TENANT_TABLE_MIN_WIDTH }}>
+          <colgroup>
+            <col style={{ width: TENANT_TABLE_COLUMNS.select }} />
+            <col style={{ width: `${TENANT_TABLE_NAME_SHARE}%` }} />
+            <col />
+            <col style={{ width: TENANT_TABLE_COLUMNS.telefon }} />
+            <col />
+            <col style={{ width: TENANT_TABLE_COLUMNS.nebenkosten }} />
+            <col style={{ width: TENANT_TABLE_COLUMNS.aktionen }} />
+          </colgroup>
           <TableHeader>
             {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
             <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-              <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+              <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                 <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
                   <Checkbox
                     aria-label="Alle Mieter auswählen"
@@ -353,15 +367,15 @@ function TenantTableContent({
                   />
                 </div>
               </TableHead>
-              <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[250px]" icon={User} onSort={handleSort}>Name</TableHeaderCell>
+              <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} icon={User} onSort={handleSort}>Name</TableHeaderCell>
               <TableHeaderCell sortKey="email" currentSortKey={sortKey} sortDirection={sortDirection} icon={Mail} onSort={handleSort}>E-Mail</TableHeaderCell>
               <TableHeaderCell sortKey="telefonnummer" currentSortKey={sortKey} sortDirection={sortDirection} icon={Phone} onSort={handleSort}>Telefon</TableHeaderCell>
               <TableHeaderCell sortKey="wohnung" currentSortKey={sortKey} sortDirection={sortDirection} icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
               <TableHeaderCell sortKey="nebenkosten" currentSortKey={sortKey} sortDirection={sortDirection} icon={FileText} onSort={handleSort}>{mode === 'applicants' ? 'Score' : 'Nebenkosten'}</TableHeaderCell>
-              <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[80px] pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
+              <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody {...tbodyProps}>
             {sortedAndFilteredData.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center">
@@ -385,6 +399,7 @@ function TenantTableContent({
                     wohnungen={wohnungen}
                   >
                     <TableRow
+                      data-tenant-id={tenant.id}
                       ref={(el) => {
                         if (el) {
                           contextMenuRefs.current.set(tenant.id, el)
@@ -411,33 +426,35 @@ function TenantTableContent({
                           />
                         </div>
                       </TableCell>
-                      {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
-                      <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
-                        <div className="flex items-center gap-3">
+                      {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
+                          bestimmen allein die <col>-Breiten das Raster. data-hover-anchor markiert, wo die Hover-Karte andocken darf. */}
+                      <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
+                        <div className="flex min-w-0 items-center gap-3">
                           <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
                             <AvatarImage src="" alt={tenant.name} />
                             <AvatarFallback className="bg-primary text-primary-foreground">
                               {getInitials(tenant.name)}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="whitespace-nowrap">{tenant.name}</span>
+                          <span className="min-w-0 truncate" data-hover-anchor="name">{tenant.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{tenant.email}</TableCell>
-                      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{tenant.telefonnummer}</TableCell>
-                      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
-                        {/* Einzeilig; der volle Wohnungsname steht im Tooltip */}
-                        <span
-                          className="block max-w-[14rem] truncate"
-                          title={tenant.wohnung_id ? wohnungsMap[tenant.wohnung_id] : undefined}
-                        >
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="email">{tenant.email}</span>
+                      </TableCell>
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="telefon">{tenant.telefonnummer}</span>
+                      </TableCell>
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="wohnung">
                           {tenant.wohnung_id ? wohnungsMap[tenant.wohnung_id] || '-' : '-'}
                         </span>
                       </TableCell>
-                      <TableCell className={`py-4`}>
+                      <TableCell className={`py-4 px-3 md:px-3`}>
                         {mode === 'applicants' ? (
                           <div className="flex items-center gap-2">
-                            <div className="w-24 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                            <div className="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                               <div
                                 className="h-full bg-blue-500"
                                 style={{ width: `${Math.min(tenant.bewerbung_score || 0, 100)}%` }}
@@ -450,16 +467,19 @@ function TenantTableContent({
                             </span>
                           </div>
                         ) : (
-                          tenant.nebenkosten && tenant.nebenkosten.length > 0
-                            ? tenant.nebenkosten
-                              .slice(0, 3)
-                              .map((n: NebenkostenEntry) => `${n.amount} €`)
-                              .join(', ') + (tenant.nebenkosten.length > 3 ? '...' : '')
-                            : '-'
+                          // Mehr als drei Einträge sind mit "..." gekürzt: die Karte zeigt sie alle
+                          <span className="block truncate" data-hover-anchor="nebenkosten" data-hover-force={(tenant.nebenkosten?.length ?? 0) > 3 ? 'true' : undefined}>
+                            {tenant.nebenkosten && tenant.nebenkosten.length > 0
+                              ? tenant.nebenkosten
+                                .slice(0, 3)
+                                .map((n: NebenkostenEntry) => `${n.amount} €`)
+                                .join(', ') + (tenant.nebenkosten.length > 3 ? '...' : '')
+                              : '-'}
+                          </span>
                         )}
                       </TableCell>
                       <TableCell
-                        className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+                        className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                         onClick={(event) => event.stopPropagation()}
                       >
                         <ActionMenu
@@ -528,7 +548,9 @@ function TenantTableContent({
                           ]}
                           shape="pill"
                           visibility="always"
-                          className="inline-flex"
+                          // Rechtsbündig, feste Spaltenbreite: mehr Buttons (Bewerber mit Datenblatt und E-Mail) wachsen nach links
+                          // in die freie Fläche der Score-Spalte, statt die Spalte zu verbreitern
+                          className="ml-auto flex w-fit"
                         />
                       </TableCell>
                     </TableRow>
@@ -539,6 +561,7 @@ function TenantTableContent({
           </TableBody>
         </Table>
       </div>
+      {card}
     </div>
   );
 }
