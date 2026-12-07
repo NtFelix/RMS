@@ -4,6 +4,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { createClient } from "@/utils/supabase/client";
+import { useAnimateOnce } from "./use-animate-once";
 
 const initialOccupancyData = Array.from({ length: 12 }, (_, i) => ({
   month: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"][i],
@@ -13,6 +14,8 @@ const initialOccupancyData = Array.from({ length: 12 }, (_, i) => ({
 
 export function OccupancyChart() {
   const [occupancyData, setOccupancyData] = useState(initialOccupancyData);
+  const [loaded, setLoaded] = useState(false);
+  const lineAnimation = useAnimateOnce(loaded);
 
   // Dynamic tick count for Y axis
   const [tickCount, setTickCount] = useState(5);
@@ -20,8 +23,9 @@ export function OccupancyChart() {
 
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
-      const h = entry.contentRect.height;
-      setTickCount(Math.max(3, Math.floor(h / 50)));
+      const next = Math.max(3, Math.floor(entry.contentRect.height / 50));
+      // Nur bei geändertem Wert setzen: vermeidet Commits bei jedem Resize-Schritt
+      setTickCount((prev) => (prev === next ? prev : next));
     });
     if (containerRef.current) ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -110,7 +114,7 @@ export function OccupancyChart() {
       setOccupancyData(formattedOccupancyData);
     };
 
-    fetchData();
+    fetchData().finally(() => setLoaded(true));
   }, []);
 
   return (
@@ -138,8 +142,8 @@ export function OccupancyChart() {
             <YAxis tick={{ fontSize: 9 }} width={25} tickCount={tickCount} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Legend wrapperStyle={{ fontSize: 9 }} />
-            <Line type="monotone" dataKey="vermietet" stroke="var(--color-vermietet)" strokeWidth={2} />
-            <Line type="monotone" dataKey="frei" stroke="var(--chart-3)" strokeWidth={2} />
+            <Line type="monotone" dataKey="vermietet" stroke="var(--color-vermietet)" strokeWidth={2} {...lineAnimation} />
+            <Line type="monotone" dataKey="frei" stroke="var(--chart-3)" strokeWidth={2} {...lineAnimation} />
           </LineChart>
         </ChartContainer>
         </div>
