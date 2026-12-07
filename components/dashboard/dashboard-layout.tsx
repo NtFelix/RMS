@@ -4,7 +4,6 @@ import type React from "react"
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import dynamic from "next/dynamic"
-import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
 import {
   DASHBOARD_CONTAINER_CLASS,
   DASHBOARD_FRAME_CLASS,
@@ -38,17 +37,13 @@ export function DashboardLayout({
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
   // Loaded once here, not per page: the switch in the head of the rail remounts with every page
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
-
-  // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
-  if (!mounted) {
-    return <DashboardLayoutSkeleton />
-  }
 
   return (
     <TaskDndProvider>

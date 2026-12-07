@@ -1,5 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { usePathname } from 'next/navigation'
 import { DashboardLayout } from './dashboard-layout'
 import { PageTopBar, RailNavItem, SecondaryRail } from './shell'
@@ -38,6 +39,19 @@ function PageWithRail() {
 describe('DashboardLayout', () => {
   beforeEach(() => {
     mockUsePathname.mockReturnValue('/haeuser')
+  })
+
+  it('renders the real shell and the page on the server, not the skeleton (no mounted gate)', () => {
+    const html = renderToString(
+      <DashboardLayout sidebarData={sidebarData}>
+        <p>Seiteninhalt</p>
+      </DashboardLayout>,
+    )
+    expect(html).toContain('aria-label="Hauptnavigation"')
+    expect(html).toMatch(/<main[^>]*>.*Seiteninhalt.*<\/main>/s)
+    expect(html).not.toContain('Wird geladen')
+    // Rail route: the column is in the server HTML already
+    expect(html).toMatch(/<aside[^>]*id="secondary-rail"[^>]*class="[^"]*\bflex\b/)
   })
 
   it('renders pages without the new primitives in the main area, with no secondary rail column', () => {
