@@ -5,6 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { OperatingCostsTable } from './operating-costs-table';
 import { useModalStore } from '@/hooks/use-modal-store';
 import type { OptimizedNebenkosten } from '@/types/optimized-betriebskosten';
+import {
+  OPERATING_COSTS_TABLE_COLUMNS,
+  OPERATING_COSTS_TABLE_HAUS_MIN,
+  OPERATING_COSTS_TABLE_MIN_WIDTH,
+} from './operating-costs-table-columns';
 
 // The Abrechnung/Overview/Zaehler modals are loaded via next/dynamic and pull in a lot of
 // unrelated dependencies; the table itself doesn't need them rendered for these tests.
@@ -36,9 +41,9 @@ const baseItem: OptimizedNebenkosten = {
 describe('OperatingCostsTable', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseModalStore.mockReturnValue({
-      openOperatingCostsOverviewModal: jest.fn(),
-    } as any);
+    // Die Tabelle wählt einzelne Actions aus dem Store (useModalStore((s) => s.openX)): Selektoren aus dem Mock-Zustand beantworten
+    const state = { openOperatingCostsOverviewModal: jest.fn() };
+    mockUseModalStore.mockImplementation(((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never);
   });
 
   describe('360-Tage badge', () => {
@@ -183,6 +188,69 @@ describe('OperatingCostsTable', () => {
       const amount = screen.getByText(/120,00/);
       expect(amount.parentElement).toHaveClass('whitespace-nowrap');
       expect(amount.parentElement).toHaveTextContent('2 Positionen');
+    });
+  });
+
+  describe('Spaltenraster', () => {
+    it('uses table-fixed with the shared column grid, so no content sets a width', () => {
+      const { container } = render(
+        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} />
+      );
+
+      const table = container.querySelector('table') as HTMLTableElement;
+      expect(table).toHaveClass('table-fixed');
+      expect(table).toHaveStyle({ minWidth: `${OPERATING_COSTS_TABLE_MIN_WIDTH}px` });
+      const cols = Array.from(table.querySelectorAll('colgroup > col')) as HTMLElement[];
+      const c = OPERATING_COSTS_TABLE_COLUMNS;
+      expect(cols.map((col) => col.style.width || col.style.minWidth)).toEqual([
+        `${c.select}px`,
+        `${c.zeitraum}px`,
+        `${OPERATING_COSTS_TABLE_HAUS_MIN}px`,
+        `${c.kostenarten}px`,
+        `${c.betraege}px`,
+        `${c.berechnungsarten}px`,
+        `${c.zaehlerkosten}px`,
+        `${c.aktionen}px`,
+      ]);
+      // Eine <col> je Spalte: Kopfzeile und Zeilen haben genauso viele Zellen
+      expect(table.querySelectorAll('thead th')).toHaveLength(cols.length);
+      expect(table.querySelectorAll('tbody tr:first-child td')).toHaveLength(cols.length);
+    });
+
+    it('keeps Zeitraum and Haus on one line with an ellipsis and the full text as tooltip', () => {
+      render(
+        <OperatingCostsTable
+          nebenkosten={[{ ...baseItem, rechenbasis: '360_tage', haus_name: 'Sehr langer Hausname der nicht in die Spalte passt' }]}
+          onDeleteItem={jest.fn()}
+          ownerName="Owner"
+          allHaeuser={[]}
+        />
+      );
+
+      const haus = screen.getByText('Sehr langer Hausname der nicht in die Spalte passt');
+      expect(haus).toHaveClass('block', 'truncate');
+      expect(haus).toHaveAttribute('title', 'Sehr langer Hausname der nicht in die Spalte passt');
+      const zeitraum = screen.getByText(/1\.1\.2023 bis 31\.12\.2023/);
+      expect(zeitraum).toHaveClass('truncate');
+      expect(zeitraum).toHaveAttribute('title', zeitraum.textContent as string);
+      // Das Badge behält seine Breite, der Text davor wird gekürzt
+      expect(screen.getByText('360 Tage')).toHaveClass('shrink-0');
+    });
+  });
+
+  describe('Keine Transform-Animation', () => {
+    it('shows the hover of rows as a color change, without scale or transform', () => {
+      const { container } = render(
+        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} />
+      );
+
+      const row = container.querySelector('tbody tr') as HTMLElement;
+      expect(row.className).toContain('transition-colors');
+      expect(row.className).not.toMatch(/scale|transition-\[background-color,transform\]|\btransform\b/);
+      // Kopfzeile: weder am Rahmen der Checkbox noch an ihr selbst ein zusätzliches transition-transform (die Checkbox-Primitive
+      // behält ihr eigenes, seitenübergreifend geteiltes Verhalten)
+      const header = container.querySelector('thead') as HTMLElement;
+      expect(header.innerHTML).not.toMatch(/transition-transform/);
     });
   });
 });

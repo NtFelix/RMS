@@ -30,6 +30,11 @@ import { useModalStore } from "@/hooks/use-modal-store"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
 import { formatPlzOrt } from "@/lib/address"
+import {
+  OPERATING_COSTS_TABLE_COLUMNS,
+  OPERATING_COSTS_TABLE_HAUS_MIN,
+  OPERATING_COSTS_TABLE_MIN_WIDTH,
+} from "@/components/tables/operating-costs-table-columns"
 
 // Define sortable fields for operating costs table
 export type OperatingCostsSortKey = "zeitraum" | "haus" | "zaehlerkosten" | ""
@@ -83,7 +88,7 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
 }) {
   return (
     <TableHead
-      className={`${className} group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
       aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
     >
       <div
@@ -117,7 +122,8 @@ export function OperatingCostsTable({
   canViewMeters = true,
 }: OperatingCostsTableProps) {
   // Old openWasserzaehlerModalOptimized removed - now using new ZaehlerAblesenModal
-  const { openOperatingCostsOverviewModal } = useModalStore();
+  // Selektor: die Tabelle rendert nicht bei jeder Änderung des Modal-Stores neu (nur die Action wird gebraucht)
+  const openOperatingCostsOverviewModal = useModalStore((s) => s.openOperatingCostsOverviewModal);
   // Old wasserzähler modal state removed - now using new ZaehlerAblesenModal
   const [isAbrechnungModalOpen, setIsAbrechnungModalOpen] = useState(false);
   const [selectedNebenkostenForAbrechnung, setSelectedNebenkostenForAbrechnung] = useState<OptimizedNebenkosten | null>(null);
@@ -287,28 +293,39 @@ export function OperatingCostsTable({
   return (
     <div>
       <div className="overflow-x-auto -mx-4 sm:mx-0">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und mit jedem Inhalt gleich, nur Haus
+              ist flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: OPERATING_COSTS_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.select }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.zeitraum }} />
+              <col style={{ minWidth: OPERATING_COSTS_TABLE_HAUS_MIN }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.kostenarten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.betraege }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.berechnungsarten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.zaehlerkosten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
-                  <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                  <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Abrechnungen auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="zeitraum" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[250px]" icon={Calendar} onSort={handleSort}>Zeitraum</TableHeaderCell>
-                <TableHeaderCell sortKey="haus" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[150px]" icon={Building2} onSort={handleSort}>Haus</TableHeaderCell>
-                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[140px]" icon={FileText} sortable={false} onSort={handleSort}>Kostenarten</TableHeaderCell>
-                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[150px]" icon={Euro} sortable={false} onSort={handleSort}>Beträge</TableHeaderCell>
-                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[160px]" icon={Calculator} sortable={false} onSort={handleSort}>Berechnungsarten</TableHeaderCell>
-                <TableHeaderCell sortKey="zaehlerkosten" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[130px]" icon={Droplets} onSort={handleSort}>Zählerkosten</TableHeaderCell>
-                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[80px] pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
+                <TableHeaderCell sortKey="zeitraum" currentSortKey={sortKey} sortDirection={sortDirection} icon={Calendar} onSort={handleSort}>Zeitraum</TableHeaderCell>
+                <TableHeaderCell sortKey="haus" currentSortKey={sortKey} sortDirection={sortDirection} icon={Building2} onSort={handleSort}>Haus</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={FileText} sortable={false} onSort={handleSort}>Kostenarten</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={Euro} sortable={false} onSort={handleSort}>Beträge</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={Calculator} sortable={false} onSort={handleSort}>Berechnungsarten</TableHeaderCell>
+                <TableHeaderCell sortKey="zaehlerkosten" currentSortKey={sortKey} sortDirection={sortDirection} icon={Droplets} onSort={handleSort}>Zählerkosten</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -322,6 +339,9 @@ export function OperatingCostsTable({
                 sortedData.map((item, index) => {
                   const isLastRow = index === sortedData.length - 1
                   const isSelected = selectedItems.has(item.id)
+                  const periodLabel = item.startdatum && item.enddatum
+                    ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
+                    : '-'
 
                   return (
                     <ContextMenu key={item.id}>
@@ -335,7 +355,7 @@ export function OperatingCostsTable({
                             }
                           }}
                           tabIndex={0}
-                          className={`relative cursor-pointer transition-[background-color,transform] duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isSelected
+                          className={`relative cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isSelected
                             ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
                             : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                             }`}
@@ -361,35 +381,33 @@ export function OperatingCostsTable({
                               />
                             </div>
                           </TableCell>
-                          <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
-                            <div className="flex items-center gap-2 whitespace-nowrap">
-                              <span>
-                                {item.startdatum && item.enddatum
-                                  ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
-                                  : '-'
-                                }
+                          {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
+                              bestimmen allein die <col>-Breiten das Raster. Der volle Text steht im Tooltip (title). */}
+                          <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                              <span className="min-w-0 truncate" title={periodLabel}>
+                                {periodLabel}
                               </span>
                               {isRechenbasis360(item) && (
-                                <Badge variant="outline" className="bg-purple-50 text-purple-700 hover:bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400">
+                                <Badge variant="outline" className="shrink-0 bg-purple-50 text-purple-700 hover:bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400">
                                   360 Tage
                                 </Badge>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
-                            {/* Einzeilig; der volle Hausname steht im Tooltip */}
-                            <span className="block max-w-[14rem] truncate" title={item.haus_name || undefined}>
+                          <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <span className="block truncate" title={item.haus_name || undefined}>
                               {item.haus_name || 'N/A'}
                             </span>
                           </TableCell>
-                          <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.nebenkostenart && item.nebenkostenart.length > 0 ? (
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400">
                                 {item.nebenkostenart.length} {item.nebenkostenart.length === 1 ? 'Kostenart' : 'Kostenarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.betrag && item.betrag.length > 0 ? (
                               <>
                                 <span className="font-medium">
@@ -403,16 +421,16 @@ export function OperatingCostsTable({
                               </>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.berechnungsart && item.berechnungsart.length > 0 ? (
                               <Badge variant="outline" className="bg-gray-100 text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                                 {item.berechnungsart.length} {item.berechnungsart.length === 1 ? 'Berechnungsart' : 'Berechnungsarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
                           <TableCell
-                            className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+                            className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                             onClick={(event) => event.stopPropagation()}
                           >
                             <ActionMenu
@@ -456,7 +474,8 @@ export function OperatingCostsTable({
                               ]}
                               shape="pill"
                               visibility="always"
-                              className="inline-flex"
+                              // Rechtsbündig, feste Spaltenbreite: die Knöpfe sitzen am rechten Rand der Spalte
+                              className="ml-auto flex w-fit"
                             />
                           </TableCell>
                         </TableRow>
