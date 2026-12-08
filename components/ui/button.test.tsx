@@ -12,7 +12,7 @@ describe('Button', () => {
 
     expect(button.className).not.toMatch(/scale-/);
     expect(button).not.toHaveClass('transition-all');
-    expect(button).toHaveClass('transition-[color,background-color,border-color,box-shadow]');
+    expect(button).toHaveClass('transition-[color,background-color,border-color,box-shadow,opacity]');
   });
 
   it.each(VARIANTS)('Variante %s enthält in keiner Größe scale- oder transition-all', (variant) => {
@@ -37,6 +37,14 @@ describe('Button', () => {
     expect(base).toHaveClass('hover:bg-primary/90');
     expect(screen.getByRole('button', { name: 'outline' })).toHaveClass('hover:bg-hover-bg');
     expect(screen.getByRole('button', { name: 'ghost' })).toHaveClass('hover:bg-hover-bg');
+  });
+
+  it('animiert Deckkraft weiter (z. B. Schließen-Button im Sheet mit opacity-50 hover:opacity-100)', () => {
+    render(<Button variant="ghost" size="icon" className="opacity-50 hover:opacity-100">x</Button>);
+    const button = screen.getByRole('button', { name: 'x' });
+    expect(button).toHaveClass('opacity-50', 'hover:opacity-100');
+    expect(button.className).toMatch(/transition-\[[^\]]*opacity[^\]]*\]/);
+    expect(button).not.toHaveClass('transition-all');
   });
 
   it('lässt className-Überschreibungen weiter zu', () => {

@@ -68,7 +68,8 @@ describe('BaseDonutChart', () => {
     expect(cells[1].style.opacity).toBe('0.7');
 
     fireEvent.mouseLeave(screen.getByTestId('sector-0'));
-    expect(cells[0].style.strokeWidth).toBe('0');
+    expect(cells[0].style.strokeWidth).toBe('');
+    expect(cells[0].style.stroke).toBe('');
     expect(cells[1].style.opacity).toBe('1');
   });
 

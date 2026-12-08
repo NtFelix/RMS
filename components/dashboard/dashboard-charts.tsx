@@ -351,10 +351,11 @@ export function BaseDonutChart({
                 key={`cell-${idx}`} 
                 fill={cellColor} 
                 style={{
-                  // Hover ohne Transform: Strich verbreitert den Sektor, die anderen werden abgeblendet
+                  // Hover ohne Transform: Strich verbreitert den Sektor, die anderen werden abgeblendet.
+                  // Im Ruhezustand bleiben die von recharts gesetzten Attribute (weiße Kontur) unverändert.
                   filter: isHovered ? `drop-shadow(0px 0px 8px ${cellColor}80)` : 'none',
-                  stroke: isHovered ? cellColor : 'none',
-                  strokeWidth: isHovered ? 3 : 0,
+                  stroke: isHovered ? cellColor : undefined,
+                  strokeWidth: isHovered ? 3 : undefined,
                   opacity: hoveredIdx !== null && !isHovered ? 0.7 : 1,
                   transition: 'opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                   cursor: 'pointer'
