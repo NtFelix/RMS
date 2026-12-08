@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
-import { Check, ChevronRight, Circle } from "lucide-react"
+import { Check, ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -123,16 +123,12 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-lg p-2 pl-8 text-sm outline-hidden transition-all duration-150 focus:bg-hover-bg focus:text-foreground hover:bg-hover-bg data-disabled:pointer-events-none data-disabled:opacity-50",
+      // Active choice: bold and in the full text colour (darker in light mode, lighter in dark mode), the others muted; no indicator
+      "relative flex w-full cursor-pointer select-none items-center rounded-lg p-2 text-sm text-muted-foreground outline-hidden transition-all duration-150 focus:bg-hover-bg focus:text-foreground hover:bg-hover-bg data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <DropdownMenuPrimitive.ItemIndicator>
-        <Circle className="h-2 w-2 fill-current" />
-      </DropdownMenuPrimitive.ItemIndicator>
-    </span>
     {children}
   </DropdownMenuPrimitive.RadioItem>
 ))

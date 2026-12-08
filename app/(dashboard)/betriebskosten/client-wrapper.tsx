@@ -318,7 +318,7 @@ export default function BetriebskostenClientView({
   // isModalOpen and editingNebenkosten are now managed by useModalStore
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const selectedItemIdForDeleteRef = useRef<string | null>(null);
-  const { openBetriebskostenModal } = useModalStore(); // Get the action to open modal
+  const openBetriebskostenModal = useModalStore((s) => s.openBetriebskostenModal); // Selector: the page does not re-render on other store changes
   const { toast } = useToast();
   // Define router for potential refresh, though modal might handle it
   const router = useRouter();

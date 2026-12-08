@@ -124,6 +124,8 @@ jest.mock('@/components/finance/finance-visualization', () => ({
 
 // Mock the toaster to prevent toast-related errors
 jest.mock('@/hooks/use-toast', () => ({
+  // Seiten wie Mieter rufen toast() auch direkt auf, nicht nur über den Hook
+  toast: jest.fn(),
   useToast: () => ({
     toast: jest.fn(),
     toasts: []

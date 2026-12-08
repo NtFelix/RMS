@@ -22,7 +22,8 @@ const mockUseModalStore = {
 };
 
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: Object.assign(() => mockUseModalStore, {
+  // Answers selectors like the real store (the pages read single actions)
+  useModalStore: Object.assign((selector?: (state: typeof mockUseModalStore) => unknown) => (selector ? selector(mockUseModalStore) : mockUseModalStore), {
     getState: () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,

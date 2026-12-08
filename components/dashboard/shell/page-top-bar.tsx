@@ -53,7 +53,7 @@ export function PageTopBar({
         <Button
           variant="ghost"
           size="icon"
-          className="-ml-2 size-8 shrink-0 rounded-full lg:hidden"
+          className="-ml-2 size-8 shrink-0 cursor-pointer rounded-full lg:hidden"
           aria-label="Navigation öffnen"
           aria-expanded={drawerOpen}
           aria-controls={SECONDARY_RAIL_ID}

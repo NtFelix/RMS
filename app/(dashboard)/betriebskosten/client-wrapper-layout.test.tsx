@@ -28,6 +28,10 @@ jest.mock('@/hooks/use-onboarding-store', () => ({
 }));
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
+
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
 const mockUseToast = useToast as jest.MockedFunction<typeof useToast>;
 const mockUseRouter = useRouter as jest.MockedFunction<typeof useRouter>;
 const mockDeleteNebenkosten = deleteNebenkosten as jest.MockedFunction<typeof deleteNebenkosten>;
@@ -88,7 +92,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openBetriebskostenModal: mockOpenBetriebskostenModal,
       isOpen: false,
       onOpen: jest.fn(),
@@ -96,7 +100,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       type: null,
       data: null,
       onOpenChange: jest.fn()
-    });
+    }));
 
     mockUseToast.mockReturnValue({
       toast: mockToast,

@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { GLOBAL_CHART_COLORS } from "@/lib/chart-colors";
 import { cn } from "@/lib/utils";
+import { useAnimateOnce } from "@/components/charts/use-animate-once";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import {
   Droplet,
@@ -299,6 +300,7 @@ export function BaseDonutChart({
 }: BaseDonutChartProps) {
   const [mounted, setMounted] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const pieAnimation = useAnimateOnce();
 
   useEffect(() => {
     setMounted(true);
@@ -334,6 +336,7 @@ export function BaseDonutChart({
           innerRadius={innerRadius}
           outerRadius={outerRadius}
           paddingAngle={hasMultiple ? 2 : 0}
+          {...pieAnimation}
           onMouseEnter={(_, index) => {
             setHoveredIdx(index);
             if (onHoverSegment) onHoverSegment(index);
