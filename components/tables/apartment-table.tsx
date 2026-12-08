@@ -221,8 +221,8 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
         else contextMenuRefs.current.delete(apt.id)
       }}
       className={cn(
-        "relative transition-[background-color,transform] duration-200 ease-out transform",
-        canEdit && "cursor-pointer hover:scale-[1.005] active:scale-[0.998] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "relative transition-colors duration-200 ease-out",
+        canEdit && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         isSelected
           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
