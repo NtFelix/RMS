@@ -73,6 +73,8 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
