@@ -171,4 +171,25 @@ describe('BetriebskostenClientWrapper', () => {
     // Check if the modal store's openBetriebskostenModal was called
     expect(mockModalStore.openBetriebskostenModal).toHaveBeenCalled();
   });
+
+  describe('Anleitung', () => {
+    it('shows the guide by default and hides it when the server read the dismissed cookie', () => {
+      const { unmount } = render(<BetriebskostenClientWrapper {...defaultProps} />);
+      expect(screen.getByText('Anleitung: Betriebskostenabrechnung')).toBeInTheDocument();
+      unmount();
+
+      render(<BetriebskostenClientWrapper {...defaultProps} initialShowGuide={false} />);
+      expect(screen.queryByText('Anleitung: Betriebskostenabrechnung')).not.toBeInTheDocument();
+    });
+
+    it('follows the value of the server, not document.cookie (server HTML and hydration agree)', () => {
+      document.cookie = 'hideBetriebskostenGuide=true; path=/';
+      try {
+        render(<BetriebskostenClientWrapper {...defaultProps} initialShowGuide />);
+        expect(screen.getByText('Anleitung: Betriebskostenabrechnung')).toBeInTheDocument();
+      } finally {
+        document.cookie = 'hideBetriebskostenGuide=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+      }
+    });
+  });
 });
