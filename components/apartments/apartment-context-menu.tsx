@@ -48,7 +48,8 @@ export function ApartmentContextMenu({
 }: ApartmentContextMenuProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
-  const { openZaehlerModal } = useModalStore()
+  // Selektor statt Vollabo: jede Zeile der Tabelle hat ein Kontextmenü, ein Store-Update rendert sonst alle neu
+  const openZaehlerModal = useModalStore((s) => s.openZaehlerModal)
 
   const handleDelete = async () => {
     try {
