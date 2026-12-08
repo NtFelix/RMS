@@ -26,6 +26,7 @@ import { useModalStore } from "@/hooks/use-modal-store"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { cn } from "@/lib/utils"
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
+import { APARTMENT_TABLE_COLUMNS, APARTMENT_TABLE_MIN_WIDTH } from "@/components/tables/apartment-table-columns"
 
 export interface Apartment {
   id: string
@@ -117,7 +118,7 @@ const TableHeaderCell = ({
 
   return (
     <TableHead
-      className={cn("group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent", className)}
+      className={cn("group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent", className)}
       aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
     >
       {isSortable ? (
@@ -251,16 +252,25 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
         </div>
       </TableCell>
       {/* Einzeilig; lange Namen werden gekürzt, der volle Name steht im Tooltip */}
-      <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
-        <span className="block max-w-[14rem] truncate" title={apt.name}>{apt.name}</span>
+      {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element): bei table-fixed bestimmen allein die
+          <col>-Breiten das Raster. Wohnung und Haus sind die einzigen Spalten, die kürzen können; der volle Text steht im
+          title (native Hover-Beschriftung), eine eigene Hover-Karte würde nichts Weiteres zeigen. */}
+      <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate" title={apt.name}>{apt.name}</span>
       </TableCell>
-      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.groesse)} m²</TableCell>
-      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.miete)} €</TableCell>
-      <TableCell className={`py-4 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatNumber(apt.miete / apt.groesse)} €/m²</TableCell>
-      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
-        <span className="block max-w-[14rem] truncate" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
+      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate">{formatNumber(apt.groesse)} m²</span>
       </TableCell>
-      <TableCell className={`py-4`}>
+      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate">{formatNumber(apt.miete)} €</span>
+      </TableCell>
+      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate">{formatNumber(apt.miete / apt.groesse)} €/m²</span>
+      </TableCell>
+      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
+      </TableCell>
+      <TableCell className={`py-4 px-3 md:px-3`}>
         {apt.status === 'vermietet' ? (
           <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 dark:bg-green-900/30 dark:text-green-400">
             vermietet
@@ -272,7 +282,8 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
         )}
       </TableCell>
       <TableCell
-        className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+        // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Buttons ragten aus der Spalte)
+        className={`py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
         onClick={(event) => event.stopPropagation()}
       >
         <ActionMenu
@@ -322,7 +333,8 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
           ]}
           shape="pill"
           visibility="always"
-          className="inline-flex"
+          // Rechtsbündig in der festen Aktionen-Spalte: die Buttons verbreitern die Spalte nicht
+          className="ml-auto flex w-fit"
         />
       </TableCell>
     </TableRow>
@@ -549,28 +561,39 @@ export function ApartmentTable({
         />
       )}
       <div className="overflow-x-auto -mx-4 sm:mx-0">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>, apartment-table-columns.ts): nur Wohnung und Haus sind flexibel.
+              Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: APARTMENT_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.select }} />
+              <col />
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.groesse }} />
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.miete }} />
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.pricePerSqm }} />
+              <col />
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.status }} />
+              <col style={{ width: APARTMENT_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
-                  <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                  <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Wohnungen auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[200px]" icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
-                <TableHeaderCell sortKey="groesse" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[120px]" icon={Ruler} onSort={handleSort}>Größe</TableHeaderCell>
-                <TableHeaderCell sortKey="miete" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[110px]" icon={Euro} onSort={handleSort}>Miete</TableHeaderCell>
-                <TableHeaderCell sortKey="pricePerSqm" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[130px]" icon={TrendingUp} onSort={handleSort}>€/m²</TableHeaderCell>
+                <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
+                <TableHeaderCell sortKey="groesse" currentSortKey={sortKey} sortDirection={sortDirection} icon={Ruler} onSort={handleSort}>Größe</TableHeaderCell>
+                <TableHeaderCell sortKey="miete" currentSortKey={sortKey} sortDirection={sortDirection} icon={Euro} onSort={handleSort}>Miete</TableHeaderCell>
+                <TableHeaderCell sortKey="pricePerSqm" currentSortKey={sortKey} sortDirection={sortDirection} icon={TrendingUp} onSort={handleSort}>€/m²</TableHeaderCell>
                 <TableHeaderCell sortKey="haus" currentSortKey={sortKey} sortDirection={sortDirection} icon={Building2} onSort={handleSort}>Haus</TableHeaderCell>
-                <TableHeaderCell sortKey="status" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[110px]" icon={CheckCircle2} onSort={handleSort}>Status</TableHeaderCell>
-                <TableHeaderCell currentSortKey={sortKey} sortDirection={sortDirection} className="w-[80px] pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
+                <TableHeaderCell sortKey="status" currentSortKey={sortKey} sortDirection={sortDirection} icon={CheckCircle2} onSort={handleSort}>Status</TableHeaderCell>
+                <TableHeaderCell currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>

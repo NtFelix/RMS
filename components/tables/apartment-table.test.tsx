@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApartmentTable, Apartment } from './apartment-table'
+import { APARTMENT_TABLE_COLUMNS, APARTMENT_TABLE_MIN_WIDTH } from './apartment-table-columns'
 import { toast } from '@/hooks/use-toast'
 
 // Mock the context menu component
@@ -296,6 +297,92 @@ describe('ApartmentTable layout', () => {
 
 // Löschen mehrerer Wohnungen (GH-6, Kautionsmanagement): Eine Wohnung kann abgelehnt werden, wenn ein Mieter darin eine
 // hinterlegte Kaution hat. Die Route meldet den Teilerfolg mit den Gründen, die Meldung nennt sie.
+// Stabile Spaltenverteilung: table-fixed mit festem Raster, Texte einzeilig mit Ellipsis, Zeilen ohne Transform
+describe('ApartmentTable column layout', () => {
+  const extreme: Apartment = {
+    id: 'x',
+    name: 'Dachgeschoss mit Galerie, Dachterrasse und Einbauküche (Süd-West)',
+    groesse: 1234.56,
+    miete: 12345.67,
+    status: 'vermietet',
+    Haeuser: { name: 'Wohnanlage Am Alten Güterbahnhof Süd' },
+  }
+  const colgroupHtml = (container: HTMLElement) => container.querySelector('colgroup')?.outerHTML
+
+  it('lays the table out fixed, with a minimum width so it only scrolls on really narrow containers', () => {
+    const { container } = render(<ApartmentTable filter="all" searchQuery="" initialApartments={[extreme]} />)
+
+    const table = container.querySelector('table')!
+    expect(table).toHaveClass('table-fixed')
+    expect(table).toHaveStyle({ minWidth: `${APARTMENT_TABLE_MIN_WIDTH}px` })
+    // Der Platz der Seite bei 1280 px Viewport (906 px) reicht ohne horizontales Scrollen
+    expect(APARTMENT_TABLE_MIN_WIDTH).toBeLessThanOrEqual(906)
+  })
+
+  it('defines every column width in a colgroup: fixed px, Wohnung and Haus share the rest', () => {
+    const { container } = render(<ApartmentTable filter="all" searchQuery="" initialApartments={[extreme]} />)
+
+    const cols = Array.from(container.querySelectorAll('colgroup > col')) as HTMLElement[]
+    expect(cols.map((col) => col.style.width)).toEqual([
+      `${APARTMENT_TABLE_COLUMNS.select}px`,
+      '', // Wohnung: Rest
+      `${APARTMENT_TABLE_COLUMNS.groesse}px`,
+      `${APARTMENT_TABLE_COLUMNS.miete}px`,
+      `${APARTMENT_TABLE_COLUMNS.pricePerSqm}px`,
+      '', // Haus: Rest
+      `${APARTMENT_TABLE_COLUMNS.status}px`,
+      `${APARTMENT_TABLE_COLUMNS.aktionen}px`,
+    ])
+    // Spalte Aktionen: Platz für Bearbeiten, Zähler und Mehr, damit die Buttons die Spalte nicht verbreitern
+    expect(APARTMENT_TABLE_COLUMNS.aktionen).toBeGreaterThanOrEqual(108)
+    // Breiten stehen nur im colgroup, nicht mehr als Klassen an Kopf- oder Datenzellen
+    expect(container.innerHTML).not.toMatch(/w-\[(200|130|120|110|80)px\]|max-w-\[14rem\]/)
+  })
+
+  it('keeps the same column grid with other data, with or without rights and for an empty list', () => {
+    const grids = [
+      render(<ApartmentTable filter="all" searchQuery="" initialApartments={[extreme]} />),
+      render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} canEdit={false} canViewMeters={false} />),
+      render(<ApartmentTable filter="all" searchQuery="" initialApartments={[]} />),
+    ].map(({ container }) => colgroupHtml(container))
+
+    expect(grids[0]).toBeTruthy()
+    grids.forEach((grid) => expect(grid).toBe(grids[0]))
+  })
+
+  it('shows every text cell on one line with an ellipsis instead of wrapping or widening the column', () => {
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={[extreme]} />)
+
+    const cells = Array.from((screen.getAllByRole('row')[1] as HTMLTableRowElement).cells)
+    // Wohnung, Größe, Miete, €/m², Haus: ein Block-Element mit truncate in jeder Zelle, kein whitespace-nowrap ohne Obergrenze
+    cells.slice(1, 6).forEach((cell) => {
+      expect(cell.querySelector('.truncate.block')).toBeInTheDocument()
+      expect(cell.innerHTML).not.toContain('whitespace-nowrap')
+    })
+    expect(screen.getByText('1.234,56 m²')).toHaveClass('truncate')
+  })
+
+  it('keeps the action buttons right-aligned in their fixed column', () => {
+    render(<ApartmentTable filter="all" searchQuery="" initialApartments={[extreme]} />)
+
+    const actions = (screen.getAllByRole('row')[1] as HTMLTableRowElement).cells[7]
+    // Auch ab md: TableCell setzt dort md:p-4, das pl-0/pr-2 sonst überstimmt (Buttons ragten dann aus der Spalte)
+    expect(actions).toHaveClass('text-right', 'pl-0', 'pr-2', 'md:pl-0', 'md:pr-2')
+    expect(actions.firstElementChild).toHaveClass('ml-auto', 'flex', 'w-fit')
+  })
+
+  it('animates no transform on rows, header cells or their wrappers (no hover/active scale, no transition-all)', () => {
+    const { container } = render(<ApartmentTable filter="all" searchQuery="" initialApartments={mockApartments} />)
+
+    // Eigene Klassen der Tabelle; die Primitiven Button und Checkbox bringen ihre Skalierung selbst mit (Basis, nicht Seite)
+    const transformClasses = /scale-|transition-transform|transition-all|^transform$|backdrop-blur|will-change/
+    container.querySelectorAll('tr, th, td, thead div, tbody td > div').forEach((el) => {
+      ;(el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean).forEach((cls) => expect(cls).not.toMatch(transformClasses))
+    })
+    expect(screen.getAllByRole('row')[1].className).toContain('transition-colors')
+  })
+})
+
 describe('ApartmentTable bulk delete', () => {
   const KAUTION_GRUND = 'Der Mieter hat eine hinterlegte Kaution und kann nicht gelöscht werden. Die Wohnung wurde nicht gelöscht.'
 
