@@ -80,11 +80,11 @@ describe("OrganisationClientView (Double-Rail-Layout)", () => {
     expect(screen.getByText("Kein Mitglied ausgewählt")).toBeInTheDocument();
   });
 
-  it("öffnet das Detail beim Auswählen und hebt die Auswahl beim erneuten Klick auf", () => {
+  it("öffnet das Detail beim Auswählen und hebt die Auswahl beim erneuten Klick auf", async () => {
     renderView();
 
     fireEvent.click(screen.getByRole("button", { name: /kollege/ }));
-    expect(screen.getByTestId("member-detail")).toHaveTextContent("kollege");
+    expect(await screen.findByTestId("member-detail")).toHaveTextContent("kollege");
 
     fireEvent.click(screen.getByRole("button", { name: /kollege/ }));
     expect(screen.queryByTestId("member-detail")).not.toBeInTheDocument();
@@ -118,14 +118,22 @@ describe("OrganisationClientView (Double-Rail-Layout)", () => {
     expect(screen.getByText("Kein Mitglied ausgewählt")).toBeInTheDocument();
   });
 
-  it("wechselt die Ansicht über die Rail", () => {
+  it("wechselt die Ansicht über die Rail", async () => {
     renderView();
 
     fireEvent.click(screen.getByRole("button", { name: "Richtlinien" }));
-    expect(screen.getByTestId("policies-tab")).toBeInTheDocument();
+    expect(await screen.findByTestId("policies-tab")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit-Log" }));
-    expect(screen.getByTestId("audit-tab")).toBeInTheDocument();
+    expect(await screen.findByTestId("audit-tab")).toBeInTheDocument();
+  });
+
+  it("öffnet direkt auf dem Audit-Log, wenn der Link ?tab=audit_log trägt", async () => {
+    mockSearchParams = new URLSearchParams("tab=audit_log");
+    renderView();
+
+    expect(await screen.findByTestId("audit-tab")).toBeInTheDocument();
+    expect(screen.queryByText("Kein Mitglied ausgewählt")).not.toBeInTheDocument();
   });
 
   it("zeigt den RPC-Fehler in der Mitarbeiteransicht", () => {

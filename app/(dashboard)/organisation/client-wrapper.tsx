@@ -2,11 +2,11 @@
 
 import { useState, useReducer, useTransition, useMemo, useRef, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -59,15 +59,36 @@ import {
   removeMitgliedAction
 } from "@/app/organisation-actions";
 
-import { MitgliedPermissionDetail } from "@/components/organisation/mitglied-permission-detail";
-import { OrganisationPoliciesTab } from "@/components/organisation/organisation-policies-tab";
-import { OrganisationAuditLogTab } from "@/components/organisation/organisation-audit-log-tab";
+import type { OrganisationPendingConfirm } from "@/components/organisation/organisation-confirm-dialog";
+import { MemberPermissionsSkeleton } from "@/components/organisation/organisation-loading-skeletons";
+import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
+import { OrganisationAuditLogSkeleton, OrganisationDetailPaneSkeleton } from "./skeleton";
 import type { OrganisationMember, OrganisationInvitation, OrganisationPolicy, HausWithWohnungen } from "@/lib/organisation-types";
 import type { User } from "@supabase/supabase-js";
 
 
 export type Member = OrganisationMember;
 export type Invitation = OrganisationInvitation;
+
+// Nur der Tab "Mitarbeiter" ist beim ersten Aufruf sichtbar: Richtlinien und Audit-Log (die größten Teile der Seite)
+// laden erst, wenn ihr Tab geöffnet wird. Die Platzhalter haben die Geometrie der fertigen Tabs (Top-Bar, Raster).
+// Berechtigungsdetails und Bestätigungsdialog laden beim ersten Auswählen bzw. Bestätigen (Chunks vorher im Leerlauf).
+const loadMitgliedPermissionDetail = () => import("@/components/organisation/mitglied-permission-detail");
+const loadConfirmDialog = () => import("@/components/organisation/organisation-confirm-dialog");
+
+const MitgliedPermissionDetail = dynamic(
+  () => loadMitgliedPermissionDetail().then((mod) => mod.MitgliedPermissionDetail),
+  { loading: () => <MemberPermissionsSkeleton /> },
+);
+const OrganisationPoliciesTab = dynamic(
+  () => import("@/components/organisation/organisation-policies-tab").then((mod) => mod.OrganisationPoliciesTab),
+  { loading: () => <OrganisationDetailPaneSkeleton label="Richtlinien werden geladen" /> },
+);
+const OrganisationAuditLogTab = dynamic(
+  () => import("@/components/organisation/organisation-audit-log-tab").then((mod) => mod.OrganisationAuditLogTab),
+  { loading: () => <OrganisationAuditLogSkeleton /> },
+);
+const OrganisationConfirmDialog = dynamic(() => loadConfirmDialog(), { ssr: false });
 
 interface OrganisationClientViewProps {
   org: {
@@ -91,13 +112,7 @@ type UiState = {
   inviteEmail: string;
   inviteRole: "admin" | "mitarbeiter";
   selectedMemberId: string | null;
-  pendingConfirm: {
-    type: 'role' | 'status' | 'delete' | 'revoke';
-    memberId?: string;
-    invitationId?: string;
-    value?: string;
-    memberName?: string;
-  } | null;
+  pendingConfirm: OrganisationPendingConfirm | null;
 };
 
 type UiAction =
@@ -137,67 +152,6 @@ function uiReducer(state: UiState, action: UiAction): UiState {
       return state;
   }
 }
-
-function OrganisationConfirmDialog({
-  pendingConfirm,
-  isPending,
-  onConfirm,
-  onClose
-}: {
-  pendingConfirm: UiState['pendingConfirm'];
-  isPending: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <AlertDialog open={pendingConfirm !== null} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent className="rounded-[2rem] max-w-md border border-zinc-200/50 dark:border-zinc-800/50">
-        <AlertDialogHeader className="flex flex-col gap-3">
-          <div className="mx-auto bg-amber-500/10 text-amber-500 p-4 rounded-full w-fit">
-            <AlertTriangle className="size-8" />
-          </div>
-          <AlertDialogTitle className="text-xl font-bold text-center">
-            {pendingConfirm?.type === 'revoke' && "Einladung widerrufen"}
-            {pendingConfirm?.type === 'role' && "Rolle ändern"}
-            {pendingConfirm?.type === 'status' && "Status ändern"}
-            {pendingConfirm?.type === 'delete' && "Mitglied entfernen"}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-center text-sm text-muted-foreground leading-relaxed">
-            {pendingConfirm?.type === 'revoke' && (
-              <>Möchten Sie die Einladung für <strong className="text-foreground">{pendingConfirm.memberName}</strong> wirklich widerrufen? Die Person wird die Einladung nicht mehr annehmen können.</>
-            )}
-            {pendingConfirm?.type === 'role' && (
-              <>Möchten Sie die Rolle von <strong className="text-foreground">{pendingConfirm.memberName}</strong> wirklich auf <strong className="text-foreground">{pendingConfirm.value === 'owner' ? 'Inhaber' : pendingConfirm.value === 'admin' ? 'Administrator' : 'Mitarbeiter'}</strong> ändern?</>
-            )}
-            {pendingConfirm?.type === 'status' && (
-              <>Möchten Sie den Status von <strong className="text-foreground">{pendingConfirm.memberName}</strong> wirklich auf <strong className="text-foreground">{pendingConfirm.value === 'aktiv' ? 'Aktiv' : 'Deaktiviert'}</strong> ändern?</>
-            )}
-            {pendingConfirm?.type === 'delete' && (
-              <>Möchten Sie <strong className="text-foreground">{pendingConfirm.memberName}</strong> wirklich aus der Organisation entfernen? Der Zugriff auf alle Daten dieser Organisation geht sofort verloren.</>
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="flex flex-col-reverse sm:flex-row gap-2 mt-4">
-          <AlertDialogCancel className="rounded-xl flex-1 border border-zinc-200 dark:border-zinc-800" disabled={isPending}>
-            Abbrechen
-          </AlertDialogCancel>
-          <AlertDialogAction
-            className="rounded-xl flex-1 bg-amber-500 hover:bg-amber-600 text-white font-medium"
-            onClick={(e) => {
-              e.preventDefault();
-              onConfirm();
-            }}
-            disabled={isPending}
-          >
-            {isPending ? "Bitte warten..." : "Bestätigen"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-
 
 type UnifiedMember = {
   id: string;
@@ -771,6 +725,7 @@ export default function OrganisationClientView({
   rpcError = null
 }: OrganisationClientViewProps) {
   const [currentTab, setCurrentTab] = useTabParams<OrganisationTab>("members", VALID_ORGANISATION_TABS);
+  usePreloadWhenIdle([loadMitgliedPermissionDetail, loadConfirmDialog]);
   const [uiState, dispatch] = useReducer(uiReducer, initialUiState);
   const [members, setMembers] = useState<OrganisationMember[]>(initialMembers);
   const [invitations, setInvitations] = useState<OrganisationInvitation[]>(initialInvitations);
@@ -921,17 +876,19 @@ export default function OrganisationClientView({
 
       {activeTab === "audit_log" && <OrganisationAuditLogTab />}
 
-      <OrganisationConfirmDialog
-        pendingConfirm={uiState.pendingConfirm}
-        isPending={isPending}
-        onConfirm={() => {
-          if (uiState.pendingConfirm?.type === 'revoke') confirmRevoke();
-          if (uiState.pendingConfirm?.type === 'role') confirmRoleChange();
-          if (uiState.pendingConfirm?.type === 'status') confirmStatusChange();
-          if (uiState.pendingConfirm?.type === 'delete') confirmRemove();
-        }}
-        onClose={() => dispatch({ type: 'SET_PENDING_CONFIRM', payload: null })}
-      />
+      <LazyOnFirstOpen open={uiState.pendingConfirm !== null}>
+        <OrganisationConfirmDialog
+          pendingConfirm={uiState.pendingConfirm}
+          isPending={isPending}
+          onConfirm={() => {
+            if (uiState.pendingConfirm?.type === 'revoke') confirmRevoke();
+            if (uiState.pendingConfirm?.type === 'role') confirmRoleChange();
+            if (uiState.pendingConfirm?.type === 'status') confirmStatusChange();
+            if (uiState.pendingConfirm?.type === 'delete') confirmRemove();
+          }}
+          onClose={() => dispatch({ type: 'SET_PENDING_CONFIRM', payload: null })}
+        />
+      </LazyOnFirstOpen>
     </div>
   );
 }
