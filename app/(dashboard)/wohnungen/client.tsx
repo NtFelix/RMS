@@ -23,7 +23,7 @@ import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { useTabParams } from "@/hooks/use-tab-params";
-import { ApartmentsSizeDonutChart, ApartmentsOccupancyDonutChart, ApartmentsRentPerSqmBarChart } from "@/components/dashboard/dashboard-charts";
+import { ApartmentsSizeDonutChart, ApartmentsOccupancyDonutChart, ApartmentsRentPerSqmBarChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
@@ -74,7 +74,7 @@ export default function WohnungenClientView({
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<string>("none");
   const [isUpdating, setIsUpdating] = useState(false);
-  const { openWohnungModal } = useModalStore();
+  const openWohnungModal = useModalStore((s) => s.openWohnungModal);
 
   // ======================= SUMMARY METRICS =======================
   const summary = useMemo(() => {
