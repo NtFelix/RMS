@@ -4,8 +4,11 @@
 
 // Mock Stripe before importing
 jest.mock('stripe');
+// `use cache` has no runtime in Jest (the function runs every time); cacheLife/cacheTag are recorded instead
+jest.mock('next/cache', () => ({ cacheLife: jest.fn(), cacheTag: jest.fn() }));
 
-import { getPlanDetails, parseStorageString, clearPlanDetailsCache } from './stripe-server';
+import { getPlanDetails, parseStorageString, PLAN_CACHE_TAG } from './stripe-server';
+import { cacheLife, cacheTag } from 'next/cache';
 import { STRIPE_API_VERSION } from './constants/stripe';
 import Stripe from 'stripe';
 
@@ -27,7 +30,6 @@ describe('lib/stripe-server', () => {
   beforeEach(() => {
     originalEnv = process.env;
     jest.clearAllMocks();
-    clearPlanDetailsCache();
   });
 
   afterEach(() => {
@@ -152,7 +154,7 @@ describe('lib/stripe-server', () => {
       });
     });
 
-    describe('caching', () => {
+    describe('caching (use cache)', () => {
       const mockPrice = {
         id: 'price_cache',
         nickname: 'Cached Plan',
@@ -162,6 +164,7 @@ describe('lib/stripe-server', () => {
         product: { id: 'prod_cache', name: 'Cached Plan', description: null, metadata: {} }
       };
       let retrieve: jest.Mock;
+      let warnSpy: jest.SpyInstance | undefined;
 
       beforeEach(() => {
         process.env = { ...originalEnv, STRIPE_SECRET_KEY: 'sk_test_123' };
@@ -169,85 +172,43 @@ describe('lib/stripe-server', () => {
         mockStripe.mockImplementation(() => ({ prices: { retrieve } }) as any);
       });
 
-      let nowSpy: jest.SpyInstance | undefined;
-      let warnSpy: jest.SpyInstance | undefined;
-
       afterEach(() => {
-        nowSpy?.mockRestore();
         warnSpy?.mockRestore();
       });
 
-      it('should serve repeated calls from the cache', async () => {
-        await getPlanDetails('price_cache');
+      it('tags the entry with the shared tag and the price, and keeps found plans for one hour', async () => {
         await getPlanDetails('price_cache');
 
-        expect(retrieve).toHaveBeenCalledTimes(1);
+        expect(cacheTag).toHaveBeenCalledWith(PLAN_CACHE_TAG, `${PLAN_CACHE_TAG}:price_cache`);
+        expect(cacheLife).toHaveBeenCalledTimes(1);
+        expect(cacheLife).toHaveBeenCalledWith({ stale: 300, revalidate: 3600, expire: 3600 });
       });
 
-      it('should refetch after the TTL expires', async () => {
-        const now = Date.now();
-        nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
-        await getPlanDetails('price_cache');
-
-        nowSpy!.mockReturnValue(now + 3600 * 1000 - 1);
-        await getPlanDetails('price_cache');
-        expect(retrieve).toHaveBeenCalledTimes(1);
-
-        nowSpy!.mockReturnValue(now + 3600 * 1000);
-        await getPlanDetails('price_cache');
-        expect(retrieve).toHaveBeenCalledTimes(2);
-      });
-
-      it('should refetch after clearPlanDetailsCache', async () => {
-        await getPlanDetails('price_cache');
-        clearPlanDetailsCache('price_cache');
-        await getPlanDetails('price_cache');
-
-        expect(retrieve).toHaveBeenCalledTimes(2);
-      });
-
-      it('should share one Stripe request between concurrent calls', async () => {
-        await Promise.all([getPlanDetails('price_cache'), getPlanDetails('price_cache')]);
-
-        expect(retrieve).toHaveBeenCalledTimes(1);
-      });
-
-      it('should not cache failures', async () => {
-        retrieve.mockRejectedValueOnce(new Error('boom'));
-
-        await expect(getPlanDetails('price_cache')).rejects.toThrow('boom');
-        await expect(getPlanDetails('price_cache')).resolves.toMatchObject({ priceId: 'price_cache' });
-        expect(retrieve).toHaveBeenCalledTimes(2);
-      });
-
-      it('should briefly cache not-found prices', async () => {
+      it('keeps not-found prices for one minute only (negative cache)', async () => {
         // StripeError is auto-mocked, so set the code on the instance directly
         const notFound = Object.assign(new (Stripe.errors.StripeError as any)({}), { code: 'resource_missing' });
         retrieve.mockRejectedValue(notFound);
 
         await expect(getPlanDetails('price_missing')).resolves.toBeNull();
-        await expect(getPlanDetails('price_missing')).resolves.toBeNull();
-        expect(retrieve).toHaveBeenCalledTimes(1);
+        expect(cacheLife).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 60 });
       });
 
-      it('should not let callers mutate the cached entry', async () => {
-        const first = await getPlanDetails('price_cache');
-        first!.features.push('mutated');
+      it('sets no lifetime for failures (a thrown error is never cached)', async () => {
+        retrieve.mockRejectedValueOnce(new Error('boom'));
 
-        const second = await getPlanDetails('price_cache');
-        expect(second!.features).toEqual(['A', 'B']);
+        await expect(getPlanDetails('price_cache')).rejects.toThrow('boom');
+        expect(cacheLife).not.toHaveBeenCalled();
       });
 
-      it('should not cache mock plan details', async () => {
+      it('does not route mock plan details through the cache', async () => {
         process.env = { ...originalEnv, STRIPE_SECRET_KEY: undefined };
         warnSpy = jest.spyOn(console, 'warn').mockImplementation();
 
         await getPlanDetails('price_cache');
-        process.env = { ...originalEnv, STRIPE_SECRET_KEY: 'sk_test_123' };
-        const result = await getPlanDetails('price_cache');
 
-        expect(result!.name).toBe('Cached Plan');
-        expect(retrieve).toHaveBeenCalledTimes(1);
+        expect(cacheTag).not.toHaveBeenCalled();
+        expect(cacheLife).not.toHaveBeenCalled();
+        expect(retrieve).not.toHaveBeenCalled();
       });
     });
 
