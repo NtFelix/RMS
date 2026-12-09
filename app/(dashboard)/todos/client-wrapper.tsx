@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useReducer } from "react";
+import dynamic from "next/dynamic";
 import { addDays, format } from "date-fns";
 import {
   Plus,
@@ -15,12 +16,12 @@ import {
   ListChecks,
 } from "lucide-react";
 import { TaskCalendar } from "@/components/tasks/task-calendar";
-import { TaskDayModal } from "@/components/tasks/task-day-modal";
 import { TaskBoardTask } from "@/types/Task";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { toggleTaskStatusAction, deleteTaskAction } from "@/app/todos-actions";
 import { toast } from "@/hooks/use-toast";
 import { useTaskDnd } from "@/components/tasks/task-dnd-provider";
+import { usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,13 @@ import {
   type SortDirection,
 } from "@/components/dashboard/shell";
 
+
+// Tagesdialog: erst beim ersten Klick auf einen Tag gebraucht, daher eigener Chunk. Nach dem ersten Paint im Leerlauf
+// vorgeladen, damit der erste Klick nicht aufs Netz wartet.
+const loadTaskDayModal = () => import("@/components/tasks/task-day-modal").then((mod) => mod.TaskDayModal);
+const TaskDayModal = dynamic(loadTaskDayModal, { ssr: false });
+
+const PRELOADED_WINDOWS = [loadTaskDayModal] as const;
 
 const dueDateFormatter = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' });
 const nameCollator = new Intl.Collator('de-DE', { sensitivity: 'base', numeric: true });
@@ -407,6 +415,7 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const openAufgabeModal = useModalStore((s) => s.openAufgabeModal);
   const { setDrawerOpen } = useSecondaryRail();
+  usePreloadWhenIdle(PRELOADED_WINDOWS);
 
   // Lokales Datum (nicht UTC): Überfällig, Anstehend und Kennzahlen nutzen dieselbe Grenze
   const [{ todayStr, nextWeekStr }] = useState(() => {
