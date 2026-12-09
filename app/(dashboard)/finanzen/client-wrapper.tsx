@@ -3,10 +3,10 @@
 import { mietHistorieQuery } from "@/lib/mietverhaeltnis-historie-query";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { motion } from "framer-motion";
+import { LazyMotion, m } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { FinanceDonutChart, BaseDonutChart } from "@/components/dashboard/dashboard-charts";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
+// Diagramme der Übersicht: recharts wird erst mit der Übersicht geladen, nicht mit der Seite
+import { FinanceDonutChart, BaseDonutChart, FinanceTrendChart } from "@/components/finance/finance-charts-lazy";
 
 import dynamic from "next/dynamic";
 import { useTabParams } from "@/hooks/use-tab-params";
@@ -21,15 +21,13 @@ const FinanceVisualization = dynamic(
   }
 );
 
-const FinanceTable = dynamic(
-  () => import("@/components/tables/finance-table").then((mod) => mod.FinanceTable),
-  {
-    ssr: true,
-    loading: () => <div className="h-[400px] w-full bg-gray-100 dark:bg-zinc-800/40 rounded-2xl animate-pulse" />
-  }
-);
+// Layout-Animationen (layoutId) brauchen domMax; geladen wird es erst, wenn die Übersicht die Zeitraum-Auswahl zeigt
+const loadMotionFeatures = () => import("@/components/finance/motion-features").then((mod) => mod.default);
 
 import { FinanceBulkActionBar } from "@/components/finance/finance-bulk-action-bar";
+// Statt next/dynamic: die Tabelle ist die Startansicht und wird auf dem Server gerendert; ein Lade-Platzhalter würde beim
+// Zurückwechseln von einem anderen Tab kurz 400 px Höhe zeigen
+import { FinanceTable } from "@/components/tables/finance-table";
 import type { FinanceSortKey, SortDirection } from "@/components/tables/finance-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/search-input";
@@ -1278,34 +1276,36 @@ export default function FinanzenClientWrapper({
               </div>
 
               {/* Timeframe selector pill */}
-              <div className="flex items-center bg-zinc-200/50 dark:bg-zinc-800/50 border border-zinc-200/20 dark:border-zinc-800/20 p-1 rounded-full relative w-full sm:w-auto self-start sm:self-center select-none overflow-hidden">
-                {(["1", "2", "5"] as const).map((timeframe) => {
-                  const label = timeframe === "1" ? "1 Jahr" : timeframe === "2" ? "2 Jahre" : "5 Jahre";
-                  const isActive = financeTimeframe === timeframe;
-                  return (
-                    <button
-                      type="button"
-                      key={timeframe}
-                      onClick={() => setFinanceTimeframe(timeframe)}
-                      className={cn(
-                        "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
-                        isActive
-                          ? "text-zinc-900 dark:text-zinc-50 font-semibold"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="finance-timeframe-pill"
-                          className="absolute inset-0 bg-white dark:bg-zinc-700 shadow-xs border border-zinc-200/10 dark:border-zinc-600/30 rounded-full -z-10"
-                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                        />
-                      )}
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <LazyMotion features={loadMotionFeatures}>
+                <div className="flex items-center bg-zinc-200/50 dark:bg-zinc-800/50 border border-zinc-200/20 dark:border-zinc-800/20 p-1 rounded-full relative w-full sm:w-auto self-start sm:self-center select-none overflow-hidden">
+                  {(["1", "2", "5"] as const).map((timeframe) => {
+                    const label = timeframe === "1" ? "1 Jahr" : timeframe === "2" ? "2 Jahre" : "5 Jahre";
+                    const isActive = financeTimeframe === timeframe;
+                    return (
+                      <button
+                        type="button"
+                        key={timeframe}
+                        onClick={() => setFinanceTimeframe(timeframe)}
+                        className={cn(
+                          "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
+                          isActive
+                            ? "text-zinc-900 dark:text-zinc-50 font-semibold"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {isActive && (
+                          <m.div
+                            layoutId="finance-timeframe-pill"
+                            className="absolute inset-0 bg-white dark:bg-zinc-700 shadow-xs border border-zinc-200/10 dark:border-zinc-600/30 rounded-full -z-10"
+                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                          />
+                        )}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LazyMotion>
             </CardHeader>
             <CardContent className="px-0 pb-0 mt-4 flex-1 flex flex-col min-h-0 relative">
               {effectiveIsChartLoading ? (
@@ -1324,44 +1324,7 @@ export default function FinanzenClientWrapper({
                 </div>
               ) : (
                 <div className="w-full h-[280px] relative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={monthlyChartData}
-                      margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="colorEinnahmen" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--success, 142.1 76.2% 36.3%))" stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor="hsl(var(--success, 142.1 76.2% 36.3%))" stopOpacity={0}/>
-                        </linearGradient>
-                        <linearGradient id="colorAusgaben" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--destructive, 0 84.2% 60.2%))" stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor="hsl(var(--destructive, 0 84.2% 60.2%))" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(228, 228, 231, 0.1)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} width={45} tickFormatter={(val) => `${val} €`} />
-                      <RechartsTooltip
-                        labelFormatter={(label, payload) => {
-                          if (payload && payload[0] && payload[0].payload) {
-                            return payload[0].payload.fullName || label;
-                          }
-                          return label;
-                        }}
-                        formatter={(value: unknown) => [`${Number(value).toLocaleString('de-DE')} €`]}
-                        contentStyle={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                          border: '1px solid #e4e4e7',
-                          borderRadius: '1rem',
-                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                        }}
-                      />
-                      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
-                      <Area type="monotone" dataKey="Einnahmen" stroke="hsl(var(--success, 142.1 76.2% 36.3%))" strokeWidth={2} fillOpacity={1} fill="url(#colorEinnahmen)" />
-                      <Area type="monotone" dataKey="Ausgaben" stroke="hsl(var(--destructive, 0 84.2% 60.2%))" strokeWidth={2} fillOpacity={1} fill="url(#colorAusgaben)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <FinanceTrendChart data={monthlyChartData} />
                 </div>
               )}
             </CardContent>
