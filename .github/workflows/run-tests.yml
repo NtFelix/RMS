@@ -634,10 +634,12 @@ jobs:
       # Run tests for this group
       - name: Run test group ${{ matrix.test-group }}
         timeout-minutes: 5
+        shell: bash
         env:
           STRIPE_SECRET_KEY: mock-stripe-key
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
         run: |
+          set -o pipefail
           # Clean any previous coverage data
           rm -rf coverage/ .nyc_output/
           
