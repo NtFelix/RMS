@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, FileInput, BookDashed, PlusCircle, ChevronDown } from "lucide-react";
+import { FileText, FileInput, BookDashed, PlusCircle, ChevronDown, Plus } from "lucide-react";
 import { ButtonWithTooltip } from "@/components/ui/button-with-tooltip";
 import {
   DropdownMenu,
@@ -8,7 +8,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
+
+const DEFAULT_TRIGGER_ID = "create-utility-bill-btn";
 
 interface CreateAbrechnungDropdownProps {
   onBlankClick: () => void;
@@ -19,6 +23,10 @@ interface CreateAbrechnungDropdownProps {
   buttonVariant?: "default" | "outline" | "ghost" | "link";
   align?: "center" | "start" | "end";
   canCreate?: boolean;
+  /** Als primäre Aktion der PageTopBar: Pill-Button in Leistenhöhe, auf dem Handy nur das Icon. */
+  toolbar?: boolean;
+  /** id des Auslösers (Onboarding zeigt darauf); `null`, wenn die Seite den Dropdown ein zweites Mal enthält. */
+  triggerId?: string | null;
 }
 
 export function CreateAbrechnungDropdown({
@@ -30,24 +38,57 @@ export function CreateAbrechnungDropdown({
   buttonVariant,
   align = "end",
   canCreate = true,
+  toolbar = false,
+  triggerId = DEFAULT_TRIGGER_ID,
 }: CreateAbrechnungDropdownProps) {
+  const id = triggerId ?? undefined;
+  const completeStart = () => useOnboardingStore.getState().completeStep('create-bill-start');
+
+  const trigger = toolbar ? (
+    <ToolbarPrimaryButton
+      id={id}
+      icon={Plus}
+      disabled={!canCreate}
+      onClick={completeStart}
+      className={className}
+    >
+      {buttonText}
+    </ToolbarPrimaryButton>
+  ) : (
+    <ButtonWithTooltip
+      id={id}
+      onClick={completeStart}
+      className={className}
+      variant={buttonVariant}
+      disabled={!canCreate}
+      tooltip="Keine Berechtigung zum Erstellen"
+      showTooltip={!canCreate}
+    >
+      <PlusCircle className="mr-2 h-4 w-4" />
+      {buttonText}
+      <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
+    </ButtonWithTooltip>
+  );
+
+  // Ein deaktivierter Button löst keine Pointer-Events aus: der Hinweis hängt am umgebenden span (wie bei den anderen Seiten)
+  if (toolbar && !canCreate) {
+    return (
+      <TooltipProvider delayDuration={100}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-block cursor-not-allowed">{trigger}</span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="center" sideOffset={5}>
+            Keine Berechtigung zum Erstellen
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
+
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <ButtonWithTooltip
-          id="create-utility-bill-btn"
-          onClick={() => useOnboardingStore.getState().completeStep('create-bill-start')}
-          className={className}
-          variant={buttonVariant}
-          disabled={!canCreate}
-          tooltip="Keine Berechtigung zum Erstellen"
-          showTooltip={!canCreate}
-        >
-          <PlusCircle className="mr-2 h-4 w-4" />
-          {buttonText}
-          <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-        </ButtonWithTooltip>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent id="utility-bill-dropdown-content" align={align} className="w-[280px]">
         <DropdownMenuItem
           onClick={() => {

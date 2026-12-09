@@ -248,7 +248,7 @@ describe('Button Modal Integration Tests', () => {
       render(<BetriebskostenClientView {...props} />);
 
       // Click the dropdown trigger to open the menu
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
       
       // Click "Leere Abrechnung" menu item to trigger the modal
@@ -275,7 +275,7 @@ describe('Button Modal Integration Tests', () => {
       render(<BetriebskostenClientView {...props} />);
 
       // Click the dropdown trigger to open the menu
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
       
       // Click "Leere Abrechnung" menu item to trigger the modal

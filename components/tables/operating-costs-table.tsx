@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   ContextMenu,
@@ -14,43 +13,39 @@ import {
   ContextMenuItem,
   ContextMenuSeparator
 } from "@/components/ui/context-menu"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel
-} from "@/components/ui/alert-dialog"
-import type { Nebenkosten, Mieter, ZaehlerAblesung, Rechnung, Haus } from "@/lib/types";
+import type { Haus } from "@/lib/types";
 import { OptimizedNebenkosten, AbrechnungModalData } from "@/types/optimized-betriebskosten"; // Removed WasserzaehlerModalData
 import { isoToGermanDate } from "@/utils/date-calculations"
 import { isRechenbasis360 } from "@/utils/rechentage"
-import { Edit, Trash2, FileText, Droplets, ChevronsUpDown, ArrowUp, ArrowDown, Calendar, Building2, Euro, Calculator, MoreVertical, X, Download, Pencil, Loader2 } from "lucide-react"
+import { Edit, Trash2, FileText, Droplets, ChevronsUpDown, ArrowUp, ArrowDown, Calendar, Building2, Euro, Calculator, MoreVertical, Pencil } from "lucide-react"
 
 // Lazy load modals to reduce bundle size
 const AbrechnungModal = dynamic(() => import('@/components/finance/abrechnung-modal').then(mod => mod.AbrechnungModal), { ssr: false })
-const OperatingCostsOverviewModal = dynamic(() => import('@/components/finance/operating-costs-overview-modal').then(mod => mod.OperatingCostsOverviewModal), { ssr: false })
 const ZaehlerVerwaltungModal = dynamic(() => import('@/components/water-meters/meter-verwaltung-modal').then(mod => mod.MeterVerwaltungModal), { ssr: false })
 const ZaehlerAblesenModal = dynamic(() => import('@/components/water-meters/meter-ablesungen-modal').then(mod => mod.MeterAblesungenModal), { ssr: false })
 
-import {
-  getAbrechnungModalDataAction,
-  deleteNebenkosten as deleteNebenkostenServerAction,
-  bulkDeleteNebenkosten
-} from "@/app/betriebskosten-actions" // Removed old wasserzaehler imports
+import { getAbrechnungModalDataAction } from "@/app/betriebskosten-actions" // Removed old wasserzaehler imports
 import { toast } from "@/hooks/use-toast"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { ActionMenu } from "@/components/ui/action-menu"
-import { useRouter } from "next/navigation"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
 import { formatPlzOrt } from "@/lib/address"
+import {
+  OPERATING_COSTS_TABLE_COLUMNS,
+  OPERATING_COSTS_TABLE_HAUS_MIN,
+  OPERATING_COSTS_TABLE_MIN_WIDTH,
+} from "@/components/tables/operating-costs-table-columns"
 
 // Define sortable fields for operating costs table
-type OperatingCostsSortKey = "zeitraum" | "haus" | "zaehlerkosten" | ""
-type SortDirection = "asc" | "desc"
+export type OperatingCostsSortKey = "zeitraum" | "haus" | "zaehlerkosten" | ""
+export type SortDirection = "asc" | "desc"
+
+const CURRENCY_FORMATTER = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+
+function formatCurrency(value: number | null | undefined) {
+  if (value == null) return "-"
+  return CURRENCY_FORMATTER.format(value)
+}
 
 interface OperatingCostsTableProps {
   nebenkosten: OptimizedNebenkosten[];
@@ -60,9 +55,55 @@ interface OperatingCostsTableProps {
   allHaeuser: Haus[];
   selectedItems?: Set<string>;
   onSelectionChange?: (selected: Set<string>) => void;
+  /** Sortierung von außen (Toolbar): gesteuert nur, wenn alle drei Props gesetzt sind, sonst hält die Tabelle sie selbst. */
+  sortKey?: OperatingCostsSortKey;
+  sortDirection?: SortDirection;
+  onSortChange?: (key: OperatingCostsSortKey, direction: SortDirection) => void;
   canEdit?: boolean;
   canDelete?: boolean;
   canViewMeters?: boolean;
+}
+
+function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: OperatingCostsSortKey; sortKey: OperatingCostsSortKey; sortDirection: SortDirection }) {
+  // Inaktive Spalten zeigen den Sortier-Hinweis nur beim Hover, die aktive Sortierung bleibt sichtbar
+  if (currentSortKey !== sortKey) {
+    return <ChevronsUpDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100" />
+  }
+  return sortDirection === "asc" ? (
+    <ArrowUp className="size-3.5 text-foreground" />
+  ) : (
+    <ArrowDown className="size-3.5 text-foreground" />
+  )
+}
+
+function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, className = '', icon: Icon, sortable = true, onSort }: {
+  sortKey: OperatingCostsSortKey;
+  currentSortKey: OperatingCostsSortKey;
+  sortDirection: SortDirection;
+  children: React.ReactNode;
+  className?: string;
+  icon: React.ElementType;
+  sortable?: boolean;
+  onSort: (key: OperatingCostsSortKey) => void;
+}) {
+  return (
+    <TableHead
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+    >
+      <div
+        onClick={() => sortable && onSort(sortKey)}
+        onKeyUp={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) onSort(sortKey) }}
+        role={sortable ? 'button' : undefined}
+        tabIndex={sortable ? 0 : undefined}
+        className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring ${sortable ? 'cursor-pointer transition-colors hover:bg-muted' : ''}`}
+      >
+        <Icon className="size-3.5 text-muted-foreground" />
+        {children}
+        {sortable && <SortIcon currentSortKey={currentSortKey} sortKey={sortKey} sortDirection={sortDirection} />}
+      </div>
+    </TableHead>
+  )
 }
 
 export function OperatingCostsTable({
@@ -73,24 +114,29 @@ export function OperatingCostsTable({
   allHaeuser,
   selectedItems: externalSelectedItems,
   onSelectionChange,
+  sortKey: controlledSortKey,
+  sortDirection: controlledSortDirection,
+  onSortChange,
   canEdit = true,
   canDelete = true,
   canViewMeters = true,
 }: OperatingCostsTableProps) {
-  const router = useRouter()
-
   // Old openWasserzaehlerModalOptimized removed - now using new ZaehlerAblesenModal
-  const { openOperatingCostsOverviewModal } = useModalStore();
+  // Selektor: die Tabelle rendert nicht bei jeder Änderung des Modal-Stores neu (nur die Action wird gebraucht)
+  const openOperatingCostsOverviewModal = useModalStore((s) => s.openOperatingCostsOverviewModal);
   // Old wasserzähler modal state removed - now using new ZaehlerAblesenModal
   const [isAbrechnungModalOpen, setIsAbrechnungModalOpen] = useState(false);
   const [selectedNebenkostenForAbrechnung, setSelectedNebenkostenForAbrechnung] = useState<OptimizedNebenkosten | null>(null);
   const [abrechnungModalData, setAbrechnungModalData] = useState<AbrechnungModalData | null>(null);
   const [isLoadingAbrechnungData, setIsLoadingAbrechnungData] = useState(false);
-  const [sortKey, setSortKey] = useState<OperatingCostsSortKey>("zeitraum")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("desc")
+  const [internalSort, setInternalSort] = useState<{ sortKey: OperatingCostsSortKey; sortDirection: SortDirection }>({
+    sortKey: "zeitraum",
+    sortDirection: "desc",
+  })
+  const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
+  const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey
+  const sortDirection = isSortControlled ? controlledSortDirection : internalSort.sortDirection
   const [internalSelectedItems, setInternalSelectedItems] = useState<Set<string>>(new Set())
-  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
-  const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const contextMenuRefs = React.useRef<Map<string, HTMLElement>>(new Map())
   const [isZaehlerVerwaltungOpen, setIsZaehlerVerwaltungOpen] = useState(false)
   const [selectedHausForVerwaltung, setSelectedHausForVerwaltung] = useState<{ id: string; name: string } | null>(null)
@@ -102,7 +148,7 @@ export function OperatingCostsTable({
   const setSelectedItems = onSelectionChange ?? setInternalSelectedItems
   // Sorting and filtering logic
   const sortedData = useMemo(() => {
-    let result = [...nebenkosten]
+    const result = [...nebenkosten]
 
     // Apply sorting
     if (sortKey !== "") {
@@ -171,33 +217,22 @@ export function OperatingCostsTable({
 
   const handleSort = (key: OperatingCostsSortKey) => {
     if (key === "") return
-    if (sortKey === key) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc")
-    } else {
-      setSortKey(key)
-      setSortDirection("asc")
+    const nextDirection: SortDirection = sortKey === key ? (sortDirection === "asc" ? "desc" : "asc") : "asc"
+    if (isSortControlled) {
+      onSortChange(key, nextDirection)
+      return
     }
+    setInternalSort({ sortKey: key, sortDirection: nextDirection })
   }
-
-  const renderSortIcon = (key: OperatingCostsSortKey) => {
-    if (key === "" || sortKey !== key) {
-      return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-    }
-    return sortDirection === "asc" ? (
-      <ArrowUp className="h-4 w-4 dark:text-[#f3f4f6]" />
-    ) : (
-      <ArrowDown className="h-4 w-4 dark:text-[#f3f4f6]" />
-    )
-  }
-
-  const formatCurrency = (value: number | null | undefined) => {
-    if (value == null) return "-";
-    return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value);
-  };
 
   const handleOpenOverview = (item: OptimizedNebenkosten) => {
     openOperatingCostsOverviewModal(item);
   };
+
+  const openRow = (item: OptimizedNebenkosten) => {
+    if (canEdit) onEdit?.(item)
+    else handleOpenOverview(item)
+  }
 
   // Old handleOpenWasserzaehlerModal function removed - now using new WasserZaehlerAblesenModal
 
@@ -255,202 +290,48 @@ export function OperatingCostsTable({
     setAbrechnungModalData(null);
   };
 
-  const handleBulkDelete = async () => {
-    if (!selectedItems.size) {
-      toast({
-        title: "Aktion nicht möglich",
-        description: "Keine Betriebskostenabrechnungen zum Löschen ausgewählt.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    setIsBulkDeleting(true);
-    const selectedIds = Array.from(selectedItems);
-
-    try {
-      const result = await bulkDeleteNebenkosten(selectedIds);
-
-      if (result.success) {
-        toast({
-          title: "Erfolg",
-          description: `Erfolgreich ${selectedItems.size} Betriebskostenabrechnung${selectedItems.size > 1 ? 'en' : ''} gelöscht.`,
-          variant: "success"
-        });
-        setSelectedItems(new Set());
-        router.refresh();
-      } else {
-        toast({
-          title: "Fehler",
-          description: result.message || "Fehler beim Löschen der Betriebskostenabrechnungen",
-          variant: "destructive"
-        });
-      }
-    } catch (error) {
-      console.error("Error during bulk delete:", error);
-      toast({
-        title: "Fehler",
-        description: "Ein unerwarteter Fehler ist aufgetreten.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsBulkDeleting(false);
-      setShowBulkDeleteConfirm(false);
-    }
-  }
-
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = (value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }
-
-  const handleBulkExport = () => {
-    const selectedItemsData = nebenkosten.filter(item => selectedItems.has(item.id))
-
-    // Create CSV header
-    const headers = ['Zeitraum', 'Haus', 'Kostenarten', 'Beträge', 'Berechnungsarten', 'Zählerkosten', 'Rechenbasis']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedItemsData.map(item => {
-      const zeitraum = item.startdatum && item.enddatum
-        ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
-        : ''
-      const kostenarten = item.nebenkostenart?.join('; ') || ''
-      const betraege = item.betrag?.map(b => typeof b === 'number' ? formatCurrency(b) : '').join('; ') || ''
-      const berechnungsarten = item.berechnungsart?.join('; ') || ''
-
-      const row = [
-        zeitraum,
-        item.haus_name || '',
-        kostenarten,
-        betraege,
-        berechnungsarten,
-        // Sum zaehlerkosten JSONB values
-        formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null),
-        isRechenbasis360(item) ? '360 Tage' : 'Kalendertage'
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `betriebskosten_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-
-    toast({
-      title: "Export erfolgreich",
-      description: `${selectedItems.size} Betriebskostenabrechnungen exportiert.`,
-      variant: "success"
-    })
-  }
-
-  const TableHeaderCell = ({ sortKey, children, className = '', icon: Icon, sortable = true }: { sortKey: OperatingCostsSortKey, children: React.ReactNode, className?: string, icon: React.ElementType, sortable?: boolean }) => (
-    <TableHead className={`${className} dark:text-[#f3f4f6] group/header`}>
-      <div
-        onClick={() => sortable && handleSort(sortKey)}
-        className={`flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6] ${sortable ? 'cursor-pointer' : ''}`}
-      >
-        <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-        {children}
-        {sortable && renderSortIcon(sortKey)}
-      </div>
-    </TableHead>
-  )
-
   return (
-    <div className="rounded-lg">
-      {/* Bulk Action Bar - only show if using internal state */}
-      {!externalSelectedItems && selectedItems.size > 0 && (
-        <div className="mb-4 p-4 bg-primary/10 dark:bg-primary/20 border border-primary/20 rounded-lg flex items-center justify-between animate-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={true}
-                onCheckedChange={() => setSelectedItems(new Set())}
-                className="data-[state=checked]:bg-primary"
-              />
-              <span className="font-medium text-sm">
-                {selectedItems.size} {selectedItems.size === 1 ? 'Abrechnung' : 'Abrechnungen'} ausgewählt
-              </span>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedItems(new Set())}
-              className="h-8 px-2 hover:bg-primary/20"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleBulkExport}
-              className="h-8 gap-2"
-            >
-              <Download className="h-4 w-4" />
-              Exportieren
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowBulkDeleteConfirm(true)}
-              disabled={isBulkDeleting || !canDelete}
-              className="h-8 gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-            >
-              {isBulkDeleting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Wird gelöscht...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-4 w-4" />
-                  Löschen ({selectedItems.size})
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-      )}
-      <div className="overflow-x-auto -mx-4 sm:mx-0 min-h-[600px]">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+    <div>
+      <div className="overflow-x-auto -mx-4 sm:mx-0">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und mit jedem Inhalt gleich, nur Haus
+              ist flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: OPERATING_COSTS_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.select }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.zeitraum }} />
+              <col style={{ minWidth: OPERATING_COSTS_TABLE_HAUS_MIN }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.kostenarten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.betraege }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.berechnungsarten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.zaehlerkosten }} />
+              <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-[#22272e] dark:text-[#f3f4f6] hover:bg-gray-50 dark:hover:bg-[#22272e] transition-all duration-200 ease-out transform hover:scale-[1.002] active:scale-[0.998] first:[&:hover_th]:rounded-tl-lg last:[&:hover_th]:rounded-tr-lg">
-                <TableHead className="w-12 pl-0 pr-0 -ml-2">
-                  <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
+              {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+              <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                  <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Abrechnungen auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="zeitraum" className="w-[250px] dark:text-[#f3f4f6]" icon={Calendar}>Zeitraum</TableHeaderCell>
-                <TableHeaderCell sortKey="haus" className="w-[150px] dark:text-[#f3f4f6]" icon={Building2}>Haus</TableHeaderCell>
-                <TableHeaderCell sortKey="" className="w-[140px] dark:text-[#f3f4f6]" icon={FileText} sortable={false}>Kostenarten</TableHeaderCell>
-                <TableHeaderCell sortKey="" className="w-[150px] dark:text-[#f3f4f6]" icon={Euro} sortable={false}>Beträge</TableHeaderCell>
-                <TableHeaderCell sortKey="" className="w-[160px] dark:text-[#f3f4f6]" icon={Calculator} sortable={false}>Berechnungsarten</TableHeaderCell>
-                <TableHeaderCell sortKey="zaehlerkosten" className="w-[130px] dark:text-[#f3f4f6]" icon={Droplets}>Zählerkosten</TableHeaderCell>
-                <TableHeaderCell sortKey="" className="w-[80px] dark:text-[#f3f4f6] pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
+                <TableHeaderCell sortKey="zeitraum" currentSortKey={sortKey} sortDirection={sortDirection} icon={Calendar} onSort={handleSort}>Zeitraum</TableHeaderCell>
+                <TableHeaderCell sortKey="haus" currentSortKey={sortKey} sortDirection={sortDirection} icon={Building2} onSort={handleSort}>Haus</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={FileText} sortable={false} onSort={handleSort}>Kostenarten</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={Euro} sortable={false} onSort={handleSort}>Beträge</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} icon={Calculator} sortable={false} onSort={handleSort}>Berechnungsarten</TableHeaderCell>
+                <TableHeaderCell sortKey="zaehlerkosten" currentSortKey={sortKey} sortDirection={sortDirection} icon={Droplets} onSort={handleSort}>Zählerkosten</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedData.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-[400px] text-center">
+                  <TableCell colSpan={8} className="h-24 text-center">
                     Keine Betriebskostenabrechnungen gefunden.
                   </TableCell>
                 </TableRow>
@@ -458,6 +339,9 @@ export function OperatingCostsTable({
                 sortedData.map((item, index) => {
                   const isLastRow = index === sortedData.length - 1
                   const isSelected = selectedItems.has(item.id)
+                  const periodLabel = item.startdatum && item.enddatum
+                    ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
+                    : '-'
 
                   return (
                     <ContextMenu key={item.id}>
@@ -470,69 +354,83 @@ export function OperatingCostsTable({
                               contextMenuRefs.current.delete(item.id)
                             }
                           }}
-                          className={`relative cursor-pointer transition-all duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998] ${isSelected
+                          tabIndex={0}
+                          className={`relative cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isSelected
                             ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
                             : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                             }`}
-                          onClick={() => canEdit ? onEdit?.(item) : handleOpenOverview(item)}
+                          onClick={() => openRow(item)}
+                          onKeyDown={(event) => {
+                            // Nur Tastendrücke auf der Zeile selbst (nicht aus Checkbox oder Aktionen)
+                            if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                              event.preventDefault()
+                              openRow(item)
+                            }
+                          }}
                         >
                           <TableCell
                             className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                             onClick={(event) => event.stopPropagation()}
                           >
-                            <Checkbox
-                              aria-label={`Abrechnung auswählen`}
-                              checked={selectedItems.has(item.id)}
-                              onCheckedChange={(checked) => handleSelectItem(item.id, checked)}
-                            />
+                            {/* Flex im inneren Element: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+                            <div className="flex items-center">
+                              <Checkbox
+                                aria-label={`Abrechnung auswählen`}
+                                checked={selectedItems.has(item.id)}
+                                onCheckedChange={(checked) => handleSelectItem(item.id, checked)}
+                              />
+                            </div>
                           </TableCell>
-                          <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
-                            <div className="flex items-center gap-2">
-                              <span>
-                                {item.startdatum && item.enddatum
-                                  ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
-                                  : '-'
-                                }
+                          {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
+                              bestimmen allein die <col>-Breiten das Raster. Der volle Text steht im Tooltip (title). */}
+                          <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                              <span className="min-w-0 truncate" title={periodLabel}>
+                                {periodLabel}
                               </span>
                               {isRechenbasis360(item) && (
-                                <Badge variant="outline" className="bg-purple-50 text-purple-700 hover:bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400">
+                                <Badge variant="outline" className="shrink-0 bg-purple-50 text-purple-700 hover:bg-purple-50 dark:bg-purple-900/30 dark:text-purple-400">
                                   360 Tage
                                 </Badge>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{item.haus_name || 'N/A'}</TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <span className="block truncate" title={item.haus_name || undefined}>
+                              {item.haus_name || 'N/A'}
+                            </span>
+                          </TableCell>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.nebenkostenart && item.nebenkostenart.length > 0 ? (
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400">
                                 {item.nebenkostenart.length} {item.nebenkostenart.length === 1 ? 'Kostenart' : 'Kostenarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.betrag && item.betrag.length > 0 ? (
-                              <div className="flex flex-col gap-0.5">
+                              <>
                                 <span className="font-medium">
                                   {formatCurrency(
                                     item.betrag.reduce((sum, b) => sum + (typeof b === 'number' ? b : 0), 0)
                                   )}
                                 </span>
                                 {item.betrag.length > 1 && (
-                                  <span className="text-xs text-muted-foreground">{item.betrag.length} Positionen</span>
+                                  <span className="ml-1.5 text-xs text-muted-foreground">{item.betrag.length} Positionen</span>
                                 )}
-                              </div>
+                              </>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.berechnungsart && item.berechnungsart.length > 0 ? (
                               <Badge variant="outline" className="bg-gray-100 text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                                 {item.berechnungsart.length} {item.berechnungsart.length === 1 ? 'Berechnungsart' : 'Berechnungsarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
+                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
                           <TableCell
-                            className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+                            className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                             onClick={(event) => event.stopPropagation()}
                           >
                             <ActionMenu
@@ -576,7 +474,8 @@ export function OperatingCostsTable({
                               ]}
                               shape="pill"
                               visibility="always"
-                              className="inline-flex"
+                              // Rechtsbündig, feste Spaltenbreite: die Knöpfe sitzen am rechten Rand der Spalte
+                              className="ml-auto flex w-fit"
                             />
                           </TableCell>
                         </TableRow>
@@ -673,23 +572,6 @@ export function OperatingCostsTable({
           })()}
         />
       )}
-
-      <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mehrere Abrechnungen löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Möchten Sie wirklich {selectedItems.size} Betriebskostenabrechnungen löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isBulkDeleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} disabled={isBulkDeleting} className="bg-red-600 hover:bg-red-700">
-              {isBulkDeleting ? "Lösche..." : `${selectedItems.size} Abrechnungen löschen`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       {/* Zaehler Verwaltung Modal */}
       {selectedHausForVerwaltung && (
