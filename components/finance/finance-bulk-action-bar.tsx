@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { X, Download, Trash2, Home, TrendingUp, TrendingDown, Loader2 } from "lucide-react"
+import { Download, Trash2, Home, TrendingUp, TrendingDown, Loader2 } from "lucide-react"
+import { SelectionPill, SelectionPillAction } from "@/components/dashboard/shell"
 import {
   Dialog,
   DialogContent,
@@ -259,111 +259,41 @@ export function FinanceBulkActionBar({
     name: name || `Wohnung ${id}`
   }))
 
+  // Fragment statt Wrapper: die Pille ist das letzte Kind der Seite (sticky am unteren Rand), die Dialoge sind Portale.
   return (
-    <div className="p-4 bg-primary/10 dark:bg-primary/20 border border-primary/20 rounded-lg flex items-center justify-between animate-in slide-in-from-top-2 duration-200">
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            checked={true}
-            onCheckedChange={onClearSelection}
-            className="data-[state=checked]:bg-primary"
-          />
-          <span className="font-medium text-sm">
-            {selectedFinances.size} {selectedFinances.size === 1 ? 'Transaktion' : 'Transaktionen'} ausgewählt
-          </span>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClearSelection}
-          className="h-8 px-2 hover:bg-primary/20"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setIsAssignDialogOpen(true)}
-          disabled={!canEdit || isUpdating}
-          className="h-8 gap-2"
-        >
-          <Home className="h-4 w-4" />
-          Wohnung zuweisen
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setIsTypeDialogOpen(true)}
-          disabled={!canEdit || isUpdating}
-          className="h-8 gap-2"
-        >
-          <TrendingUp className="h-4 w-4" />
-          Typ ändern
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onExport}
-          className="h-8 gap-2"
-        >
-          <Download className="h-4 w-4" />
-          Exportieren
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleDeleteClick}
-          disabled={isDeleting || !canDelete}
-          className="h-8 gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950"
-        >
-          {isDeleting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Wird gelöscht...
-            </>
-          ) : (
-            <>
-              <Trash2 className="h-4 w-4" />
-              Löschen ({selectedFinances.size})
-            </>
-          )}
-        </Button>
-
-        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Sind Sie sicher?</DialogTitle>
-              <DialogDescription>
-                Möchten Sie wirklich {selectedFinances.size} ausgewählte Transaktion{selectedFinances.size !== 1 ? 'en' : ''} löschen?
-                Diese Aktion kann nicht rückgängig gemacht werden.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button 
-                variant="outline" 
-                onClick={() => setIsDeleteDialogOpen(false)}
-                disabled={isDeleting}
-              >
-                Abbrechen
-              </Button>
-              <Button 
-                variant="destructive" 
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Wird gelöscht...
-                  </>
-                ) : 'Löschen bestätigen'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+    <>
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sind Sie sicher?</DialogTitle>
+            <DialogDescription>
+              Möchten Sie wirklich {selectedFinances.size} ausgewählte Transaktion{selectedFinances.size !== 1 ? 'en' : ''} löschen?
+              Diese Aktion kann nicht rückgängig gemacht werden.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsDeleteDialogOpen(false)}
+              disabled={isDeleting}
+            >
+              Abbrechen
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Wird gelöscht...
+                </>
+              ) : 'Löschen bestätigen'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Assign Apartment Dialog */}
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
@@ -476,6 +406,36 @@ export function FinanceBulkActionBar({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+
+      <SelectionPill count={selectedFinances.size} noun={["Transaktion", "Transaktionen"]} onClear={onClearSelection}>
+        <SelectionPillAction
+          icon={Home}
+          onClick={() => setIsAssignDialogOpen(true)}
+          disabled={!canEdit || isUpdating}
+        >
+          Wohnung zuweisen
+        </SelectionPillAction>
+        <SelectionPillAction
+          icon={TrendingUp}
+          onClick={() => setIsTypeDialogOpen(true)}
+          disabled={!canEdit || isUpdating}
+        >
+          Typ ändern
+        </SelectionPillAction>
+        <SelectionPillAction icon={Download} onClick={onExport}>
+          Exportieren
+        </SelectionPillAction>
+        <SelectionPillAction
+          icon={isDeleting ? Loader2 : Trash2}
+          variant="destructive"
+          onClick={handleDeleteClick}
+          disabled={isDeleting || !canDelete}
+          aria-label={`Löschen (${selectedFinances.size})`}
+          className={isDeleting ? "[&_svg]:animate-spin" : undefined}
+        >
+          {isDeleting ? "Löschen…" : "Löschen"}
+        </SelectionPillAction>
+      </SelectionPill>
+    </>
   )
 }

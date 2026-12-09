@@ -172,7 +172,7 @@ describe('Layout Changes Integration Tests', () => {
   });
 
   describe('Finanzen Special Layout', () => {
-    it('has special layout with summary cards and repositioned saldo', async () => {
+    it('has summary figures and saldo in the rail', async () => {
       const FinanzenClientWrapper = (await import('@/app/(dashboard)/finanzen/client-wrapper')).default;
       
       const props = {
@@ -192,15 +192,13 @@ describe('Layout Changes Integration Tests', () => {
         },
       };
 
-      const { container } = render(<FinanzenClientWrapper {...props} />);
+      render(<FinanzenClientWrapper {...props} />);
 
-      // Should have summary cards at top
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatliche Ausgaben')).toBeInTheDocument();
-      
-      // Should have summary cards grid
-      const summaryGrid = container.querySelector('.flex.flex-col.gap-3.sm\\:grid.sm\\:grid-cols-2.md\\:grid-cols-4.sm\\:gap-4');
-      expect(summaryGrid).toBeInTheDocument();
+      // Rail-Layout: Jahreskennzahlen und gefilterte Summen als Rail-Abschnitte statt Karten über der Tabelle
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(screen.getByText('Gefiltert')).toBeInTheDocument();
+      expect(screen.getByText('Saldo')).toBeInTheDocument();
+      expect(screen.queryByText('Ø Monatliche Einnahmen')).not.toBeInTheDocument();
     });
   });
 

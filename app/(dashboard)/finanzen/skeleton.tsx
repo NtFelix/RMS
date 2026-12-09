@@ -1,101 +1,63 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ShellPageSkeleton } from "@/components/dashboard/shell/page-skeleton"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PillToggleSkeleton } from "@/components/skeletons/pill-toggle-skeleton"
-import { SummaryCardPlaceholder } from "@/components/common/summary-card"
-import { FILTERED_SUMMARY_CARDS, YEARLY_SUMMARY_CARDS } from "./summary-cards"
+import { FINANCE_TABLE_GRID_TEMPLATE, FINANCE_TABLE_MIN_WIDTH } from "@/components/tables/finance-table-columns"
 
-const CARD_CLASS = "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]"
+const SKELETON_ROWS = 8
 
-// Used as the Suspense fallback of page.tsx and as loading.tsx. It mirrors the "Finanzen" tab of
-// client-wrapper.tsx (the default one): tab toggle, the yearly and the filtered summary cards, the chart
-// card and the transaction table. Titles, icons and descriptions of the summary cards are static, so they are
-// shown as they are and only the numbers are held back; they count up once the data is there.
+// Platzhalter der Transaktionen-Tabelle: dasselbe Spaltenraster (FINANCE_TABLE_GRID_TEMPLATE) und dieselbe Mindestbreite
+// wie die echte Tabelle (table-fixed), im selben Scroll-Wrapper. Kopfzeile und Zeilen sind so bei jeder Breite
+// deckungsgleich mit der fertigen Seite, auch dort, wo die Tabelle horizontal scrollt.
+function FinanzenTableSkeleton() {
+  const grid = { gridTemplateColumns: FINANCE_TABLE_GRID_TEMPLATE }
+  return (
+    <div className="-mx-4 overflow-x-auto sm:mx-0">
+      <div className="flex flex-col" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
+        <div className="grid h-10 items-center border-b border-foreground/15 md:h-12" style={grid}>
+          <div><Skeleton className="size-4 rounded" /></div>
+          <div className="px-3"><Skeleton className="h-3.5 w-24" /></div>
+          <div className="px-3"><Skeleton className="h-3.5 w-16" /></div>
+          <div className="px-3"><Skeleton className="h-3.5 w-12" /></div>
+          <div className="px-3"><Skeleton className="h-3.5 w-12" /></div>
+          <div className="px-3"><Skeleton className="h-3.5 w-8" /></div>
+          <div className="flex justify-end px-3"><Skeleton className="h-3.5 w-14" /></div>
+        </div>
+        {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
+          <div key={i} className="grid h-[69px] items-center border-b md:h-[71px]" style={grid}>
+            <div className="pl-2 md:pl-4"><Skeleton className="size-4 rounded" /></div>
+            <div className="flex items-center gap-3 px-3">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="h-4 w-3/5" />
+            </div>
+            <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
+            <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
+            <div className="px-3"><Skeleton className="h-4 w-3/5" /></div>
+            <div className="px-3"><Skeleton className="h-5 w-4/5 rounded-full" /></div>
+            <div className="flex justify-end pr-2"><Skeleton className="h-8 w-24 rounded-full" /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Suspense fallback of page.tsx and loading.tsx: same rail sections, top bar, column grid and row height as
+// client-wrapper.tsx (default view "Transaktionen"). Row height of the table (measured with the seed data): 69 px on
+// phones (36px avatar plus 16px padding on both sides plus the 1px border), 71 px from md up (there the action pill of
+// 39px plus padding makes the row taller than the avatar). All cells are single-line with truncate, so the height does
+// not depend on the data.
 export function FinanzenSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6 sm:gap-8 p-4 sm:p-8"
-      role="status"
-      aria-busy="true"
-      aria-label="Finanzen werden geladen"
-    >
-      <PillToggleSkeleton count={2} tabWidth="w-28" />
-
-      {/* Summary Cards for the current year */}
-      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
-        {YEARLY_SUMMARY_CARDS.map(({ id, ...card }) => (
-          <SummaryCardPlaceholder key={id} {...card} />
-        ))}
-      </div>
-
-      {/* Chart Skeleton */}
-      <Card className={`${CARD_CLASS} p-6`}>
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
-          {/* Chart type selector skeleton */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <Skeleton className="h-9 w-20 rounded-full" />
-            <Skeleton className="h-9 w-20 rounded-full" />
-            <Skeleton className="h-9 w-20 rounded-full" />
-            <Skeleton className="h-9 w-20 rounded-full" />
-          </div>
-          {/* Year selector skeleton */}
-          <div className="mt-4 md:mt-0 flex items-center gap-2">
-            <Skeleton className="h-4 w-8" />
-            <Skeleton className="h-9 w-16 rounded-lg" />
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div>
-            <Skeleton className="h-6 w-48 mb-2" />
-            <Skeleton className="h-4 w-64" />
-          </div>
-          <Skeleton className="h-64 w-full rounded-lg" />
-        </div>
-      </Card>
-
-      {/* Summary Cards for the active filters */}
-      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-3 sm:gap-4">
-        {FILTERED_SUMMARY_CARDS.map(({ id, ...card }) => (
-          <SummaryCardPlaceholder key={id} {...card} />
-        ))}
-      </div>
-
-      {/* Transactions Table Skeleton */}
-      <Card className={CARD_CLASS}>
-        <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <CardTitle>Finanzverwaltung</CardTitle>
-              <p className="text-sm text-muted-foreground mt-1 hidden sm:block">
-                Verwalten Sie hier alle Ihre Einnahmen und Ausgaben
-              </p>
-            </div>
-            <div className="mt-0 sm:mt-1">
-              <Skeleton className="h-10 w-full sm:w-52 rounded-full" />
-            </div>
-          </div>
-        </CardHeader>
-        <div className="px-4 sm:px-6">
-          <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-        </div>
-        <CardContent className="flex flex-col gap-6">
-          <div className="flex flex-col gap-4 mt-4 sm:mt-6">
-            {/* Filter controls */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 w-full">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full rounded-full" />
-              ))}
-            </div>
-          </div>
-
-          {/* Table rows */}
-          <div className="space-y-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 w-full rounded-lg" />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <ShellPageSkeleton
+      label="Finanzen werden geladen"
+      title="Finanzen"
+      rail={[
+        { label: "Ansichten", items: 3 },
+        { label: "Ø pro Monat", stats: 3 },
+        { label: "Prognose", stats: 1 },
+        { label: "Gefiltert", stats: 3 },
+        { label: "Typ", items: 3 },
+      ]}
+      table={<FinanzenTableSkeleton />}
+    />
   )
 }

@@ -18,6 +18,8 @@ import { toggleFinanceStatusAction } from "@/app/finanzen-actions"
 
 import { ActionMenu } from "@/components/ui/action-menu"
 import { Skeleton } from "@/components/ui/skeleton"
+import { FINANCE_TABLE_COLUMNS, FINANCE_TABLE_MIN_WIDTH, FINANCE_TABLE_WOHNUNG_SHARE } from "@/components/tables/finance-table-columns"
+import { useFinanceHoverCard } from "@/components/tables/finance-hover-card"
 
 interface Finanz {
   id: string;
@@ -38,8 +40,8 @@ interface Wohnung {
 }
 
 // Define sortable fields for finance table
-type FinanceSortKey = "name" | "wohnung" | "datum" | "betrag" | "typ" | ""
-type SortDirection = "asc" | "desc"
+export type FinanceSortKey = "name" | "wohnung" | "datum" | "betrag" | "typ" | ""
+export type SortDirection = "asc" | "desc"
 
 interface FinanceTableProps {
   finances: Finanz[];
@@ -56,18 +58,78 @@ interface FinanceTableProps {
   isLoading?: boolean;
   error?: string | null;
   loadFinances?: () => void;
+  /** Sortierung von außen (Toolbar): gesteuert nur, wenn alle drei Props gesetzt sind, sonst hält die Tabelle sie selbst. */
+  sortKey?: FinanceSortKey;
+  sortDirection?: SortDirection;
+  onSortChange?: (key: FinanceSortKey, direction: SortDirection) => void;
   canEdit?: boolean;
   canDelete?: boolean;
 }
 
+// Expliziter Zeitraum und Locale: Server und Browser rendern denselben Text (die Daten sind reine Kalendertage).
+const dateFormatter = new Intl.DateTimeFormat('de-DE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'Europe/Berlin',
+})
+
 const formatDate = (dateString: string | undefined): string => {
   if (!dateString) return '-'
   const date = new Date(dateString)
-  return date.toLocaleDateString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  })
+  if (Number.isNaN(date.getTime())) return '-'
+  return dateFormatter.format(date)
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .map(part => part[0])
+    .join('')
+    .toUpperCase()
+    .substring(0, 2)
+}
+
+function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: FinanceSortKey; sortKey: FinanceSortKey; sortDirection: SortDirection }) {
+  // Inaktive Spalten zeigen den Sortier-Hinweis nur beim Hover, die aktive Sortierung bleibt sichtbar
+  if (currentSortKey !== sortKey) {
+    return <ChevronsUpDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100" />
+  }
+  return sortDirection === "asc" ? (
+    <ArrowUp className="size-3.5 text-foreground" />
+  ) : (
+    <ArrowDown className="size-3.5 text-foreground" />
+  )
+}
+
+function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, className = '', icon: Icon, sortable = true, onSort }: {
+  sortKey: FinanceSortKey;
+  currentSortKey: FinanceSortKey;
+  sortDirection: SortDirection;
+  children: React.ReactNode;
+  className?: string;
+  icon: React.ElementType;
+  sortable?: boolean;
+  onSort: (key: FinanceSortKey) => void;
+}) {
+  return (
+    <TableHead
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+    >
+      <div
+        onClick={() => sortable && onSort(sortKey)}
+        onKeyDown={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSort(sortKey) } }}
+        role={sortable ? 'button' : undefined}
+        tabIndex={sortable ? 0 : undefined}
+        className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring ${sortable ? 'cursor-pointer transition-colors hover:bg-muted' : ''}`}
+      >
+        <Icon className="size-3.5 text-muted-foreground" />
+        {children}
+        {sortable && <SortIcon currentSortKey={currentSortKey} sortKey={sortKey} sortDirection={sortDirection} />}
+      </div>
+    </TableHead>
+  )
 }
 
 export function FinanceTable({
@@ -85,6 +147,9 @@ export function FinanceTable({
   isLoading = false,
   error = null,
   loadFinances,
+  sortKey: controlledSortKey,
+  sortDirection: controlledSortDirection,
+  onSortChange,
   canEdit = true,
   canDelete = true,
 }: FinanceTableProps) {
@@ -92,8 +157,10 @@ export function FinanceTable({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [financeToDelete, setFinanceToDelete] = useState<Finanz | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [sortKey, setSortKey] = useState<FinanceSortKey>("datum")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("desc")
+  const [internalSort, setInternalSort] = useState<{ sortKey: FinanceSortKey; sortDirection: SortDirection }>({ sortKey: "datum", sortDirection: "desc" })
+  const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
+  const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey
+  const sortDirection = isSortControlled ? controlledSortDirection : internalSort.sortDirection
   const [internalSelectedFinances, setInternalSelectedFinances] = useState<Set<string>>(new Set())
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
@@ -115,16 +182,6 @@ export function FinanceTable({
     })
     if (node) observer.current.observe(node)
   }, [isLoading, hasMore, loadFinances])
-
-  // Function to get initials from name
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map(part => part[0])
-      .join('')
-      .toUpperCase()
-      .substring(0, 2);
-  };
 
   const wohnungsMap = useMemo(() => {
     const map: Record<string, string> = {}
@@ -203,6 +260,8 @@ export function FinanceTable({
     return result
   }, [finances, sortKey, sortDirection])
 
+  const { tbodyProps, card } = useFinanceHoverCard({ finances: sortedData })
+
   // Get IDs of all currently visible finance records for selection handling
   const visibleFinanceIds = useMemo(() =>
     sortedData.map((finance: Finanz) => finance.id),
@@ -235,23 +294,13 @@ export function FinanceTable({
   }
 
   const handleSort = (key: FinanceSortKey) => {
-    if (sortKey === key) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc")
+    // Gleiche Umschalt-Logik für gesteuerte und eigene Sortierung
+    const nextDirection: SortDirection = key === sortKey ? (sortDirection === "asc" ? "desc" : "asc") : "asc"
+    if (isSortControlled) {
+      onSortChange(key, nextDirection)
     } else {
-      setSortKey(key)
-      setSortDirection("asc")
+      setInternalSort({ sortKey: key, sortDirection: nextDirection })
     }
-  }
-
-  const renderSortIcon = (key: FinanceSortKey) => {
-    if (sortKey !== key) {
-      return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-    }
-    return sortDirection === "asc" ? (
-      <ArrowUp className="h-4 w-4 dark:text-[#f3f4f6]" />
-    ) : (
-      <ArrowDown className="h-4 w-4 dark:text-[#f3f4f6]" />
-    )
   }
 
   const handleBulkDelete = async () => {
@@ -334,9 +383,11 @@ export function FinanceTable({
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
+    const downloadUrl = URL.createObjectURL(blob)
+    link.href = downloadUrl
     link.download = `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`
     link.click()
+    URL.revokeObjectURL(downloadUrl)
 
     toast({
       title: "Export erfolgreich",
@@ -344,19 +395,6 @@ export function FinanceTable({
       variant: "success",
     })
   }
-
-  const TableHeaderCell = ({ sortKey, children, className = '', icon: Icon, sortable = true }: { sortKey: FinanceSortKey, children: React.ReactNode, className?: string, icon: React.ElementType, sortable?: boolean }) => (
-    <TableHead className={`${className} dark:text-[#f3f4f6] group/header`}>
-      <div
-        onClick={() => sortable && handleSort(sortKey)}
-        className={`flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6] ${sortable ? 'cursor-pointer' : ''}`}
-      >
-        <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-        {children}
-        {sortable && renderSortIcon(sortKey)}
-      </div>
-    </TableHead>
-  )
 
   return (
     <div className="rounded-lg">
@@ -405,63 +443,74 @@ export function FinanceTable({
           </div>
         </div>
       )}
-      <div className="overflow-x-auto -mx-4 sm:mx-0 min-h-[600px]">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+      <div className="overflow-x-auto -mx-4 sm:mx-0">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>, finance-table-columns.ts): nur die Bezeichnung nimmt den Rest.
+              Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: FINANCE_TABLE_COLUMNS.select }} />
+              <col />
+              <col style={{ width: `${FINANCE_TABLE_WOHNUNG_SHARE}%` }} />
+              <col style={{ width: FINANCE_TABLE_COLUMNS.datum }} />
+              <col style={{ width: FINANCE_TABLE_COLUMNS.betrag }} />
+              <col style={{ width: FINANCE_TABLE_COLUMNS.typ }} />
+              <col style={{ width: FINANCE_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-[#22272e] dark:text-[#f3f4f6] hover:bg-gray-50 dark:hover:bg-[#22272e] first:[&:hover_th]:rounded-tl-lg last:[&:hover_th]:rounded-tr-lg">
-                <TableHead className="w-12 pl-0 pr-0 -ml-2">
-                  <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
+              {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+              <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                  <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Transaktionen auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="name" className="w-[250px] dark:text-[#f3f4f6]" icon={FileText}>Bezeichnung</TableHeaderCell>
-                <TableHeaderCell sortKey="wohnung" className="dark:text-[#f3f4f6]" icon={Home}>Wohnung</TableHeaderCell>
-                <TableHeaderCell sortKey="datum" className="dark:text-[#f3f4f6]" icon={Calendar}>Datum</TableHeaderCell>
-                <TableHeaderCell sortKey="betrag" className="dark:text-[#f3f4f6]" icon={Euro}>Betrag</TableHeaderCell>
-                <TableHeaderCell sortKey="typ" className="dark:text-[#f3f4f6]" icon={TrendingUp}>Typ</TableHeaderCell>
-                <TableHeaderCell sortKey="" className="w-[80px] dark:text-[#f3f4f6] pr-2" icon={Pencil} sortable={false}>Aktionen</TableHeaderCell>
+                <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} icon={FileText} onSort={handleSort}>Bezeichnung</TableHeaderCell>
+                <TableHeaderCell sortKey="wohnung" currentSortKey={sortKey} sortDirection={sortDirection} icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
+                <TableHeaderCell sortKey="datum" currentSortKey={sortKey} sortDirection={sortDirection} icon={Calendar} onSort={handleSort}>Datum</TableHeaderCell>
+                <TableHeaderCell sortKey="betrag" currentSortKey={sortKey} sortDirection={sortDirection} icon={Euro} onSort={handleSort}>Betrag</TableHeaderCell>
+                <TableHeaderCell sortKey="typ" currentSortKey={sortKey} sortDirection={sortDirection} icon={TrendingUp} onSort={handleSort}>Typ</TableHeaderCell>
+                <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody {...tbodyProps}>
               {isFilterLoading && (
                 Array.from({ length: 10 }).map((_, i) => (
                   <TableRow key={`skeleton-${i}`}>
-                    <TableCell className="w-12 py-4">
+                    <TableCell className="py-4">
                       <Skeleton className="h-4 w-4 rounded" />
                     </TableCell>
-                    <TableCell className="py-4">
+                    <TableCell className="py-4 px-3 md:px-3">
                       <div className="flex items-center gap-3">
-                        <Skeleton className="h-9 w-9 rounded-full" />
-                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                        <Skeleton className="h-4 w-32 max-w-full" />
                       </div>
                     </TableCell>
-                    <TableCell className="py-4">
-                      <Skeleton className="h-4 w-24" />
+                    <TableCell className="py-4 px-3 md:px-3">
+                      <Skeleton className="h-4 w-4/5" />
                     </TableCell>
-                    <TableCell className="py-4">
-                      <Skeleton className="h-4 w-20" />
+                    <TableCell className="py-4 px-3 md:px-3">
+                      <Skeleton className="h-4 w-4/5" />
                     </TableCell>
-                    <TableCell className="py-4">
-                      <Skeleton className="h-4 w-16" />
+                    <TableCell className="py-4 px-3 md:px-3">
+                      <Skeleton className="h-4 w-3/5" />
                     </TableCell>
-                    <TableCell className="py-4">
-                      <Skeleton className="h-6 w-20 rounded-full" />
+                    <TableCell className="py-4 px-3 md:px-3">
+                      <Skeleton className="h-6 w-4/5 rounded-full" />
                     </TableCell>
-                    <TableCell className="py-4 pr-2 text-right">
-                      <Skeleton className="h-8 w-10 ml-auto rounded-full" />
+                    <TableCell className="py-4 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right">
+                      <Skeleton className="h-8 w-24 ml-auto rounded-full" />
                     </TableCell>
                   </TableRow>
                 ))
               )}
               {!isFilterLoading && sortedData.length === 0 && !isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center h-[400px]">
+                  <TableCell colSpan={7} className="text-center h-64">
                     <div className="flex flex-col items-center gap-4">
                       <div className="relative">
                         <Database className="h-12 w-12 text-muted-foreground/40" />
@@ -501,44 +550,67 @@ export function FinanceTable({
                             contextMenuRefs.current.delete(finance.id)
                           }
                         }}
-                        className={`relative cursor-pointer transition-colors duration-200 ease-out ${isSelected
+                        data-finance-id={finance.id}
+                        className={`relative transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${canEdit ? 'cursor-pointer' : ''} ${isSelected
                           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
                           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                           }`}
                         onClick={() => canEdit ? onEdit?.(finance) : undefined}
+                        // Tastatur: Enter öffnet die Zeile, aber nur wenn sie selbst den Fokus hat (nicht Checkbox oder Aktionen)
+                        tabIndex={canEdit ? 0 : undefined}
+                        onKeyDown={(event) => {
+                          if (canEdit && event.target === event.currentTarget && event.key === 'Enter') {
+                            event.preventDefault()
+                            onEdit?.(finance)
+                          }
+                        }}
                       >
                         <TableCell
                           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                           onClick={(event) => event.stopPropagation()}
                         >
-                          <Checkbox
-                            aria-label={`Transaktion ${finance.name} auswählen`}
-                            checked={selectedFinances.has(finance.id)}
-                            onCheckedChange={(checked) => handleSelectFinance(finance.id, checked)}
-                          />
+                          {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+                          <div className="flex items-center">
+                            <Checkbox
+                              aria-label={`Transaktion ${finance.name} auswählen`}
+                              checked={selectedFinances.has(finance.id)}
+                              onCheckedChange={(checked) => handleSelectFinance(finance.id, checked)}
+                            />
+                          </div>
                         </TableCell>
-                        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6] flex items-center gap-3`}>
-                          <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
-                            <AvatarImage src="" alt={finance.name} />
-                            <AvatarFallback className="bg-primary text-primary-foreground">
-                              {getInitials(finance.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span>{finance.name}</span>
-                          {finance.dokument_id && (
-                            <span title="Dokument angehängt">
-                              <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
-                            </span>
-                          )}
+                        {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
+                        {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element): bei table-fixed bestimmen
+                            allein die <col>-Breiten das Raster. data-hover-anchor markiert, wo die Hover-Karte andocken darf. */}
+                        <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
+                              <AvatarImage src="" alt={finance.name} />
+                              <AvatarFallback className="bg-primary text-primary-foreground">
+                                {getInitials(finance.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="block min-w-0 truncate" data-hover-anchor="name">{finance.name}</span>
+                            {finance.dokument_id && (
+                              <span title="Dokument angehängt">
+                                <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
-                        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{finance.Wohnungen?.name || '-'}</TableCell>
-                        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{formatDate(finance.datum)}</TableCell>
-                        <TableCell className={`py-4`}>
-                          <span className={finance.ist_einnahmen ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}>
+                        <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                          <span className="block truncate" data-hover-anchor="wohnung">
+                            {finance.Wohnungen?.name || '-'}
+                          </span>
+                        </TableCell>
+                        <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                          <span className="block truncate">{formatDate(finance.datum)}</span>
+                        </TableCell>
+                        <TableCell className={`py-4 px-3 md:px-3`}>
+                          <span className={`block truncate ${finance.ist_einnahmen ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                             {formatCurrency(finance.betrag)}
                           </span>
                         </TableCell>
-                        <TableCell className={`py-4`}>
+                        <TableCell className={`py-4 px-3 md:px-3`}>
                           <Badge
                             variant="outline"
                             className={finance.ist_einnahmen
@@ -550,7 +622,8 @@ export function FinanceTable({
                           </Badge>
                         </TableCell>
                         <TableCell
-                          className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+                          // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Buttons ragten aus der Spalte)
+                          className={`py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                           onClick={(event) => event.stopPropagation()}
                         >
                           <ActionMenu
@@ -596,7 +669,8 @@ export function FinanceTable({
                             ]}
                             shape="pill"
                             visibility="always"
-                            className="inline-flex"
+                            // Rechtsbündig in der festen Aktionen-Spalte: die Buttons verbreitern die Spalte nicht
+                            className="ml-auto flex w-fit"
                           />
                         </TableCell>
                       </TableRow>
@@ -706,6 +780,9 @@ export function FinanceTable({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Geteilte Hover-Karte: nur gemountet, solange eine abgeschnittene Zelle gehovert oder fokussiert wird */}
+      {card}
     </div>
   )
 }

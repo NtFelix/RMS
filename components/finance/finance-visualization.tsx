@@ -23,7 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChartSkeleton } from "@/components/skeletons/chart-skeletons"
 import { BarChart3, AlertTriangle, Building2, LineChart as LucideLineChart, PieChart as LucidePieChart } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { motion } from "framer-motion"
+import { LazyMotion, m } from "framer-motion"
+import { useAnimateOnce } from "@/components/charts/use-animate-once"
 
 // Default empty chart data
 const emptyChartData: ChartData = {
@@ -170,6 +171,9 @@ const EmptyChartState = ({ title, description }: { title: string; description: s
   </Card>
 )
 
+// Layout-Animationen (layoutId, layout) brauchen domMax; geladen wird es erst, wenn die Diagramm-Auswahl gerendert wird
+const loadMotionFeatures = () => import("@/components/finance/motion-features").then((mod) => mod.default)
+
 export function FinanceVisualization({ finances, summaryData, availableYears, initialYear }: FinanceVisualizationProps) {
   const [selectedYear, setSelectedYear] = useState(() => {
     // Use the server-provided initialYear if available, otherwise fall back to current year
@@ -179,6 +183,11 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
     return new Date().getFullYear().toString();
   })
   const [selectedChart, setSelectedChart] = useState("apartment-income")
+  // Je Diagramm ein eigener Zustand: es animiert beim ersten Erscheinen, nicht bei jeder Größenänderung oder jedem Jahreswechsel
+  const apartmentPieAnimation = useAnimateOnce()
+  const incomeLineAnimation = useAnimateOnce()
+  const ratioBarAnimation = useAnimateOnce()
+  const categoryPieAnimation = useAnimateOnce()
   const [chartData, setChartData] = useState<ChartData | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -241,6 +250,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
   }, [chartData])
 
   return (
+    <LazyMotion features={loadMotionFeatures}>
     <Card className="p-4 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
         <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full md:w-fit overflow-x-auto select-none z-0">
@@ -254,7 +264,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
             const isSelected = selectedChart === chart.value;
 
             return (
-              <motion.button
+              <m.button
                 key={chart.value}
                 layout
                 onClick={() => setSelectedChart(chart.value)}
@@ -264,15 +274,15 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                 )}
               >
                 {isSelected && (
-                  <motion.div
+                  <m.div
                     layoutId="active-finance-chart-pill"
                     className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
-                <Icon className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:scale-110" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{chart.label}</span>
-              </motion.button>
+              </m.button>
             );
           })}
         </div>
@@ -358,6 +368,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                           fill="#8884d8"
                           dataKey="value"
                           nameKey="name"
+                          {...apartmentPieAnimation}
                         >
                           {displayData.incomeByApartment.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -403,7 +414,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                         <YAxis />
                         <ChartTooltip content={<ChartTooltipContent />} />
                         <Legend />
-                        <Line type="monotone" dataKey="einnahmen" stroke="var(--color-einnahmen)" strokeWidth={2} />
+                        <Line type="monotone" dataKey="einnahmen" stroke="var(--color-einnahmen)" strokeWidth={2} {...incomeLineAnimation} />
                       </LineChart>
                     </ChartContainer>
                   </div>
@@ -444,8 +455,8 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                         <YAxis />
                         <ChartTooltip content={<ChartTooltipContent />} />
                         <Legend />
-                        <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} />
-                        <Bar dataKey="ausgaben" fill="var(--color-ausgaben)" radius={4} />
+                        <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} {...ratioBarAnimation} />
+                        <Bar dataKey="ausgaben" fill="var(--color-ausgaben)" radius={4} {...ratioBarAnimation} />
                       </BarChart>
                     </ChartContainer>
                   </div>
@@ -479,6 +490,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                           fill="#8884d8"
                           dataKey="value"
                           nameKey="name"
+                          {...categoryPieAnimation}
                         >
                           {displayData.expenseCategories.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -503,5 +515,6 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
         </div>
       )}
     </Card>
+    </LazyMotion>
   )
 }
