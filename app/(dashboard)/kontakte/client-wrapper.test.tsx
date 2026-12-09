@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import userEvent from '@testing-library/user-event';
 import KontakteClientView from './client-wrapper';
 import type { KontaktZeile } from '@/app/kontakte-actions';
@@ -65,6 +67,46 @@ describe('KontakteClientView (neues Layout)', () => {
     expect(screen.getByRole('status', { name: 'Kontakte werden geladen' })).toBeInTheDocument();
   });
 
+  it('zeigt das Skeleton ohne Aktionen-Spalte, wenn die Rechte keine Aktionen erlauben', () => {
+    mockFlag.mockReturnValue(undefined);
+    const { container } = renderView({ canEdit: false, canDelete: false });
+    const zeilen = Array.from(container.querySelectorAll<HTMLElement>('div.grid')).filter((el) => el.style.gridTemplateColumns);
+    expect(zeilen.length).toBeGreaterThan(0);
+    zeilen.forEach((zeile) => expect(zeile.children).toHaveLength(6));
+  });
+
+  // Das Flag kennt nur der Browser (PostHog-Cache): Server und Hydration zeigen das Skeleton, auch wenn das Flag
+  // schon bekannt ist. jsdom führt Effekte aus, daher renderToString statt render.
+  it('rendert auf dem Server und beim Hydrieren das Skeleton und die Seite erst danach, ohne Hydration-Fehler', async () => {
+    const html = renderToString(
+      <KontakteClientView initialKontakte={KONTAKTE} ladeFehler={null} canCreate canEdit canDelete />
+    );
+    expect(html).toContain('Kontakte werden geladen');
+    expect(html).not.toContain('Anna Alpha');
+
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const recoverable = jest.fn();
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      root = hydrateRoot(
+        host,
+        <KontakteClientView initialKontakte={KONTAKTE} ladeFehler={null} canCreate canEdit canDelete />,
+        { onRecoverableError: recoverable }
+      );
+    });
+    expect(recoverable).not.toHaveBeenCalled();
+    expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0);
+    // Nach der Hydration gilt das Flag
+    expect(host.textContent).toContain('Anna Alpha');
+    expect(host.querySelector('[aria-label="Kontakte werden geladen"]')).toBeNull();
+    act(() => root?.unmount());
+    host.remove();
+    errors.mockRestore();
+  });
+
   it('zeigt ohne Flag den Hinweis mit Weg zurück', () => {
     mockFlag.mockReturnValue(false);
     renderView();
@@ -127,15 +169,18 @@ describe('KontakteClientView (neues Layout)', () => {
   it('öffnet den Dialog zum Anlegen über die Top-Bar', async () => {
     const user = userEvent.setup();
     renderView();
+    // Die Fenster sind ein eigener Chunk: sie erscheinen, sobald er geladen ist
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Person anlegen' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('öffnet beim Klick auf die Zeile den Bearbeiten-Dialog', async () => {
     const user = userEvent.setup();
     renderView();
     await user.click(screen.getByText('Bernd Beta'));
-    expect(screen.getByRole('heading', { name: 'Person bearbeiten' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Person bearbeiten' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nachname')).toHaveValue('Beta');
   });
 
   it('zeigt den Ladefehler als Hinweis', () => {
