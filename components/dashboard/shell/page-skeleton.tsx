@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
@@ -48,6 +49,7 @@ export function ShellPageSkeleton({
   rowClassName = "h-[65px]",
   avatar = false,
   rows = 8,
+  table,
 }: {
   /** Accessible name of the loading state, e.g. "Häuser werden geladen". */
   label: string
@@ -60,6 +62,8 @@ export function ShellPageSkeleton({
   rowClassName?: string
   avatar?: boolean
   rows?: number
+  /** Eigene Tabellen-Platzhalter (Kopfzeile und Zeilen) statt der generischen, für Tabellen mit festem Spaltenraster. */
+  table?: React.ReactNode
 }) {
   return (
     <>
@@ -104,7 +108,8 @@ export function ShellPageSkeleton({
       <div className="flex min-h-full flex-col" role="status" aria-busy="true" aria-label={label}>
         <ShellTopBarSkeleton />
         <div className="flex flex-col p-4 sm:p-6" aria-hidden="true">
-          {/* Like the real tables (overflow wrapper with -mx-4 sm:mx-0): rows reach the edge of main on phones */}
+          {table ?? (
+          /* Like the real tables (overflow wrapper with -mx-4 sm:mx-0): rows reach the edge of main on phones */
           <div className="-mx-4 flex flex-col sm:mx-0">
             <div className="flex h-10 items-center gap-4 border-b border-foreground/15 md:h-12">
               <Skeleton className="size-4 rounded" />
@@ -124,6 +129,7 @@ export function ShellPageSkeleton({
               </div>
             ))}
           </div>
+          )}
         </div>
       </div>
     </>
