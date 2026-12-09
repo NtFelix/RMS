@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MailsClientView from './client-wrapper';
 import type { LegacyMail } from '@/types/Mail';
+import { getEmailSummary } from '@/lib/email-utils';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }),
@@ -16,12 +17,18 @@ jest.mock('@/lib/email-utils', () => ({
   moveEmailToFolder: jest.fn(),
   deleteEmailPermanently: jest.fn(),
 }));
-jest.mock('@/components/mail-detail-panel', () => ({
-  MailDetailPanel: ({ mail }: { mail: LegacyMail }) => <div data-testid="mail-detail">{mail.subject}</div>,
-}));
+// Die Factory läuft erst beim ersten Laden des Moduls: so lässt sich prüfen, wann die Detailansicht geladen wird
+const mockDetailPanelLoaded = jest.fn();
+jest.mock('@/components/mail-detail-panel', () => {
+  mockDetailPanelLoaded();
+  return {
+    MailDetailPanel: ({ mail }: { mail: LegacyMail }) => <div data-testid="mail-detail">{mail.subject}</div>,
+  };
+});
 jest.mock('@/components/mails-table', () => ({
-  MailsTable: ({ mails, onMailClick, sortKey, sortDirection, onSelectionChange }: any) => (
+  MailsTable: ({ mails, onMailClick, sortKey, sortDirection, onSelectionChange, hasMore }: any) => (
     <div data-testid="mails-table">
+      <div data-testid="has-more">{String(hasMore)}</div>
       <div data-testid="sort-value">{`${sortKey}:${sortDirection}`}</div>
       {mails.map((mail: LegacyMail) => (
         <button key={mail.id} onClick={() => onMailClick(mail)}>{mail.subject}</button>
@@ -132,5 +139,74 @@ describe('MailsClientView', () => {
     expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archivieren' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Löschen' })).toBeInTheDocument();
+  });
+
+  describe('with the first page and the key figures from the server', () => {
+    const SUMMARY = { total: 40, unread: 5, inbox: 20, sent: 10, drafts: 3, archive: 2, trash: 0, spam: 0, favorites: 6 };
+
+    beforeEach(() => {
+      (getEmailSummary as jest.Mock).mockClear();
+    });
+
+    it('shows the key figures right away and does not fetch them again in the browser', () => {
+      render(<MailsClientView initialMails={MAILS} initialTotal={3} initialSummary={SUMMARY} userId="u-1" />);
+
+      // Synchron, ohne waitFor: die Zahlen stehen im ersten Render, die Rail springt nicht nach
+      expect(screen.getByText('40')).toBeInTheDocument();
+      expect(screen.getByText('10 / 3')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Favoriten/ })).toHaveTextContent('6');
+      expect(getEmailSummary).not.toHaveBeenCalled();
+    });
+
+    it('does not fetch the first page again when it mounts (it would replace the rows after the first paint)', async () => {
+      render(<MailsClientView initialMails={MAILS} initialTotal={3} initialSummary={SUMMARY} userId="u-1" />);
+
+      expect(screen.getByText('Betreff Eingang')).toBeInTheDocument();
+      await Promise.resolve();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('knows from the server total whether more mails can be loaded', () => {
+      const { unmount } = render(<MailsClientView initialMails={MAILS} initialTotal={3} initialSummary={SUMMARY} userId="u-1" />);
+      expect(screen.getByTestId('has-more')).toHaveTextContent('false');
+      unmount();
+
+      render(<MailsClientView initialMails={MAILS} initialTotal={40} initialSummary={SUMMARY} userId="u-1" />);
+      expect(screen.getByTestId('has-more')).toHaveTextContent('true');
+    });
+
+    it('loads the list again from page 1 when the sort changes', async () => {
+      const user = userEvent.setup();
+      render(<MailsClientView initialMails={MAILS} initialTotal={3} initialSummary={SUMMARY} userId="u-1" />);
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Sortiert nach Datum' }));
+      await user.click(await screen.findByRole('menuitemradio', { name: 'Betreff' }));
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      const url = String((global.fetch as jest.Mock).mock.calls[0][0]);
+      expect(url).toContain('page=1');
+      expect(url).toContain('sortKey=subject');
+    });
+
+    it('falls back to the browser when the server could not deliver list or key figures', async () => {
+      render(<MailsClientView initialMails={[]} initialTotal={null} initialSummary={null} userId="u-1" />);
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+      await waitFor(() => expect(getEmailSummary).toHaveBeenCalled());
+    });
+  });
+
+  it('loads the detail panel only when a mail is opened', async () => {
+    const user = userEvent.setup();
+    render(<MailsClientView initialMails={MAILS} initialTotal={3} initialSummary={null} userId="u-1" />);
+    await Promise.resolve();
+    expect(screen.queryByTestId('mail-detail')).not.toBeInTheDocument();
+    expect(mockDetailPanelLoaded).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Betreff Eingang' }));
+
+    expect(await screen.findByTestId('mail-detail')).toHaveTextContent('Betreff Eingang');
+    expect(mockDetailPanelLoaded).toHaveBeenCalled();
   });
 });

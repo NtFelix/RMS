@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Plus, Mail as MailIcon, Send, Inbox, FileEdit, Star, Archive, RefreshCw } from "lucide-react";
 import {
   SecondaryRail,
@@ -16,8 +17,8 @@ import {
   ToolbarPrimaryButton,
 } from "@/components/dashboard/shell";
 import { MailsTable } from "@/components/mails-table";
-import { MailDetailPanel } from "@/components/mail-detail-panel";
 import { MailBulkActionBar } from "@/components/mail-bulk-action-bar";
+import { usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
 import { PAGINATION } from "@/constants";
 import {
   getEmailSummary,
@@ -31,11 +32,20 @@ import { useRouter } from "next/navigation";
 import { type LegacyMail, type Mail as DbMail, convertToLegacyMail } from "@/types/Mail";
 import { useToast } from "@/hooks/use-toast";
 
+// Detailansicht (DOMPurify, Anhänge, Größenänderung) erst laden, wenn eine Mail geöffnet wird; im Leerlauf nach dem
+// ersten Rendern vorladen, damit der erste Klick nicht aufs Netz wartet
+const loadMailDetailPanel = () => import("@/components/mail-detail-panel").then((mod) => mod.MailDetailPanel);
+const MailDetailPanel = dynamic(loadMailDetailPanel, { ssr: false });
+
 // Re-export for backward compatibility
 export type Mail = LegacyMail;
 
 interface MailsClientViewProps {
   initialMails: LegacyMail[];
+  /** Gesamtzahl der Mails vom Server; ohne sie (Serverabfrage fehlgeschlagen) lädt die Seite die Liste im Browser nach. */
+  initialTotal?: number | null;
+  /** Kennzahlen vom Server; ohne sie holt die Seite sie im Browser. */
+  initialSummary?: EmailSummary | null;
   userId: string;
 }
 
@@ -53,8 +63,14 @@ const SORT_OPTIONS = [
   { value: "sender", label: "Absender" },
 ];
 
+const EMPTY_SUMMARY: EmailSummary = {
+  total: 0, unread: 0, inbox: 0, sent: 0, drafts: 0, archive: 0, trash: 0, spam: 0, favorites: 0
+};
+
 export default function MailsClientView({
   initialMails,
+  initialTotal = null,
+  initialSummary = null,
   userId,
 }: MailsClientViewProps) {
   const router = useRouter();
@@ -66,18 +82,19 @@ export default function MailsClientView({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [mailData, setMailData] = useState<LegacyMail[]>(initialMails);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialTotal === null || initialMails.length < initialTotal);
   const [isLoading, setIsLoading] = useState(false);
   const [sortKey, setSortKey] = useState<string>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // Summary state from server (more accurate than client-side calculation)
-  const [summary, setSummary] = useState<EmailSummary>({
-    total: 0, unread: 0, inbox: 0, sent: 0, drafts: 0, archive: 0, trash: 0, spam: 0, favorites: 0
-  });
+  const [summary, setSummary] = useState<EmailSummary>(initialSummary ?? EMPTY_SUMMARY);
 
-  // Fetch email summary on mount using efficient RPC function
+  usePreloadWhenIdle([loadMailDetailPanel]);
+
+  // Kennzahlen im Browser holen (effizienter RPC), nur wenn der Server sie nicht mitgeliefert hat
   useEffect(() => {
+    if (initialSummary) return;
     const fetchSummary = async () => {
       try {
         const summaryData = await getEmailSummary();
@@ -371,13 +388,17 @@ export default function MailsClientView({
     }
   }, [page, hasMore, isLoading, mailData.length, sortKey, sortDirection, toast]);
 
-  // Reload data when sort changes
+  // Reload data when sort changes. Die erste Seite kommt vom Server (gleiche Sortierung und Seitengröße), sie wird beim
+  // Mounten nicht noch einmal geholt: sonst ersetzt die Antwort die Zeilen kurz nach dem Rendern.
   // Note: We intentionally exclude loadMoreMails from deps to avoid infinite loops
   // since loadMoreMails itself depends on mailData.length which it modifies
+  const loadedSortRef = useRef({ sortKey, sortDirection });
   useEffect(() => {
+    const sortChanged = loadedSortRef.current.sortKey !== sortKey || loadedSortRef.current.sortDirection !== sortDirection;
+    loadedSortRef.current = { sortKey, sortDirection };
+    if (!sortChanged && initialTotal !== null) return;
     loadMoreMails(true);
   }, [sortKey, sortDirection]);
-
 
 
   const activeFolder = FOLDERS.find((folder) => folder.id === activeTab) ?? FOLDERS[0];
