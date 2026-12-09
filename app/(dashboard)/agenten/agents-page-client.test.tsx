@@ -4,13 +4,20 @@ import userEvent from '@testing-library/user-event';
 import { AgentsPageClient } from './agents-page-client';
 
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: jest.fn() }) }));
-jest.mock('@/components/agent-builder/AgentBuilder', () => ({
-  AgentBuilder: ({ onClose }: { onClose: () => void }) => (
-    <button type="button" onClick={onClose}>
-      Builder schließen
-    </button>
-  ),
-}));
+// Zählt, wie oft das Modul ausgewertet wird (ein statischer Import würde schon beim Import der Seite zählen)
+function builderLoads() {
+  return (globalThis as { __builderLoads?: number }).__builderLoads ?? 0;
+}
+jest.mock('@/components/agent-builder/AgentBuilder', () => {
+  (globalThis as { __builderLoads?: number }).__builderLoads = builderLoads() + 1;
+  return {
+    AgentBuilder: ({ onClose }: { onClose: () => void }) => (
+      <button type="button" onClick={onClose}>
+        Builder schließen
+      </button>
+    ),
+  };
+});
 jest.mock('next/link', () => ({
   __esModule: true,
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -29,6 +36,20 @@ const AGENTS = [
 describe('AgentsPageClient (neues Layout)', () => {
   beforeEach(() => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => AGENTS }) as unknown as typeof fetch;
+  });
+
+  // Der Assistent (sieben Schritte) gehört nicht ins Bundle der Übersicht, sondern wird erst beim Öffnen geladen.
+  // Steht vorn, weil das Modul nach dem ersten Laden im Registry der Testdatei bleibt.
+  it('lädt den Agent-Assistenten erst beim Öffnen des Builders', async () => {
+    const user = userEvent.setup();
+    render(<AgentsPageClient />);
+    await screen.findByText('Mahnungs-Agent');
+    expect(builderLoads()).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Neuer Agent' }));
+
+    expect(await screen.findByRole('button', { name: 'Builder schließen' })).toBeInTheDocument();
+    expect(builderLoads()).toBe(1);
   });
 
   it('zeigt die Agenten mit Status-Zählern in der Rail und den primären Button in der Top-Bar', async () => {
@@ -73,7 +94,7 @@ describe('AgentsPageClient (neues Layout)', () => {
     await screen.findByText('Mahnungs-Agent');
 
     await user.click(screen.getByRole('button', { name: 'Neuer Agent' }));
-    expect(screen.getByRole('button', { name: 'Builder schließen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Builder schließen' })).toBeInTheDocument();
     // Im Builder gibt es weder Status-Filter noch den Neuer-Agent-Button
     expect(screen.queryByTestId('filter-aktiv')).not.toBeInTheDocument();
 

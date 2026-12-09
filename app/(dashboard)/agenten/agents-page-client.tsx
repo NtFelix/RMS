@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { Bot, ListChecks, Plus } from 'lucide-react';
 import { AgentList } from '@/components/agent-builder/AgentList';
-import { AgentBuilder } from '@/components/agent-builder/AgentBuilder';
 import { AgentItem } from '@/components/agent-builder/AgentCard';
 import {
   SecondaryRail,
@@ -15,6 +15,14 @@ import {
   ToolbarPrimaryButton,
 } from '@/components/dashboard/shell';
 import { useToast } from '@/hooks/use-toast';
+
+// The 7-step wizard (seven step components and their form state) is only needed after "Neuer Agent" / edit, so it is
+// not part of the overview's bundle. The placeholder keeps the area open while the chunk loads.
+const AgentBuilder = dynamic(() => import('@/components/agent-builder/AgentBuilder').then((m) => m.AgentBuilder), {
+  loading: () => (
+    <div role="status" aria-busy="true" aria-label="Agent-Assistent wird geladen" className="h-96 animate-pulse rounded-lg border bg-muted/20" />
+  ),
+});
 
 type StatusFilter = 'all' | AgentItem['status'];
 
