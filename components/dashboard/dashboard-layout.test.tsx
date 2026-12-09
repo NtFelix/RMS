@@ -100,8 +100,9 @@ describe('DashboardLayout', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByText('Tabelle'))
   })
 
-  it('reserves the rail column on a rail route before the page has registered its rail', () => {
+  it.each(['/haeuser', '/kontakte'])('reserves the rail column on %s before the page has registered its rail', (path) => {
     // e.g. the first render after hydration or a loading state without SecondaryRail: the column is already there
+    mockUsePathname.mockReturnValue(path)
     render(
       <DashboardLayout sidebarData={sidebarData}>
         <p>Lädt</p>
