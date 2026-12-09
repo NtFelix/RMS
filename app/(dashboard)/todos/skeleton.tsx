@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes";
 import { RailSection, SecondaryRail } from "@/components/dashboard/shell";
 
@@ -12,8 +13,9 @@ export function TodosSkeleton() {
       <SecondaryRail title="Aufgaben">
         <RailSection label="Kennzahlen">
           <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
+            {/* Zeilenhöhen wie RailStat gemessen: 41 px, die Erfüllungsquote mit Balken 52 px (Rahmenlinie inklusive) */}
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex h-10 items-center gap-2 px-3">
+              <div key={i} className={cn("flex items-center gap-2 px-3", i < 3 ? "h-[41px]" : "h-[52px]")}>
                 <Skeleton className="h-3 flex-1" />
                 <Skeleton className="h-4 w-8" />
               </div>
@@ -50,14 +52,15 @@ export function TodosSkeleton() {
         </div>
         <div className="relative min-h-0 flex-1" aria-hidden="true">
           <div className="absolute inset-0 flex flex-col overflow-hidden p-4 sm:p-6">
-            <div className="mb-6 flex shrink-0 items-center justify-between gap-4 px-1">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-8 w-16 rounded-md" />
+            {/* Wie der Kalender-Kopf (task-calendar.tsx): ab sm eine Zeile, darunter gestapelt; Ansichtswahl 216 x 42 px */}
+            <div className="mb-6 flex shrink-0 flex-col items-center justify-between gap-4 px-1 sm:flex-row">
+              <div className="flex h-10 w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                <Skeleton className="h-9 w-[66px] rounded-md" />
                 <Skeleton className="size-8 rounded-md" />
                 <Skeleton className="size-8 rounded-md" />
                 <Skeleton className="h-6 w-36" />
               </div>
-              <Skeleton className="hidden h-10 w-56 rounded-full sm:block" />
+              <Skeleton className="h-[42px] w-[216px] rounded-full" />
             </div>
             <div className="mb-2 grid shrink-0 grid-cols-7 gap-1">
               {Array.from({ length: 7 }).map((_, i) => (

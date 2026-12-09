@@ -84,6 +84,17 @@ describe('list route skeletons', () => {
     expect(screen.getByRole('status', { name: 'Aufgaben werden geladen' })).toHaveAttribute('aria-busy', 'true');
   });
 
+  // Maße im Produktions-Build bei 1280 px gemessen (Skeleton gegen geladene Seite): sonst springt der Kalender um 2 px
+  // und die Rail-Abschnitte darunter um 15 px
+  it('Aufgaben-Skeleton hat die Maße der geladenen Seite (Kalender-Kopf 42 px, Kennzahl-Zeilen 41/41/41/52 px)', () => {
+    const { container } = render(<TodosSkeleton />);
+
+    const pill = container.querySelector('.h-\\[42px\\]');
+    expect(pill).toHaveClass('w-[216px]');
+    expect(container.querySelectorAll('.h-\\[41px\\]')).toHaveLength(3);
+    expect(container.querySelectorAll('.h-\\[52px\\]')).toHaveLength(1);
+  });
+
   it('StatCard shows a placeholder instead of the value while loading', () => {
     const { container } = render(<StatCard title="Mieter gesamt" value="" icon={null} loading />);
 
