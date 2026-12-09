@@ -172,7 +172,7 @@ function ComboboxOptionsList({
             aria-selected={value === option.value}
             aria-disabled={option.disabled}
             className={cn(
-              "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg p-2 text-sm outline-hidden transition-all duration-150 active:scale-[0.98]",
+              "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg p-2 text-sm outline-hidden transition-colors duration-150",
               option.disabled
                 ? "pointer-events-none opacity-50"
                 : [
@@ -189,8 +189,8 @@ function ComboboxOptionsList({
           >
             <Check
               className={cn(
-                "h-4 w-4 transition-all duration-200",
-                value === option.value ? "opacity-100 scale-100" : "opacity-0 scale-50"
+                "h-4 w-4 transition-opacity duration-200",
+                value === option.value ? "opacity-100" : "opacity-0"
               )}
             />
             <span className="truncate">{option.label}</span>

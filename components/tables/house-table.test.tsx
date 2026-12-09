@@ -548,6 +548,24 @@ describe('HouseTable', () => {
       expect(firstRow).not.toHaveClass('cursor-pointer');
       expect(firstRow).not.toHaveClass('hover:scale-[1.005]');
     });
+
+    it('rows have no transform/scale hover effect and only transition colors (no layer per row)', () => {
+      render(
+        <HouseTable
+          filter="all"
+          searchQuery=""
+          onEdit={mockOnEdit}
+          initialHouses={mockHouses}
+          canEdit={true}
+        />
+      );
+
+      const firstRow = screen.getByText('Haus Alpha').closest('tr')!;
+      expect(firstRow).toHaveClass('cursor-pointer', 'transition-colors');
+      for (const cls of ['transform', 'transition-all', 'hover:scale-[1.005]', 'active:scale-[0.998]', 'hover-desktop', 'touch-feedback']) {
+        expect(firstRow).not.toHaveClass(cls);
+      }
+    });
   });
 
   describe('Data fetching', () => {

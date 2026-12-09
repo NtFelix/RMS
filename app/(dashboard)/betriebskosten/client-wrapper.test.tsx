@@ -32,7 +32,7 @@ const mockModalStore = {
 };
 
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => mockModalStore,
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = mockModalStore; return selector ? selector(state) : state },
 }));
 
 jest.mock('@/hooks/use-toast', () => ({

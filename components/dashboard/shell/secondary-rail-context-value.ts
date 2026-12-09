@@ -15,12 +15,26 @@ export interface SecondaryRailContextValue {
   /** Drawer state below `lg`. */
   drawerOpen: boolean
   setDrawerOpen: (open: boolean) => void
+  /** Organisation switch for the head of the rail (built by the layout); null without one. */
+  orgSwitch: React.ReactNode
 }
 
 /** id of the rail host; the drawer toggle points at it via aria-controls. */
 export const SECONDARY_RAIL_ID = "secondary-rail"
 
 export const SecondaryRailContext = createContext<SecondaryRailContextValue | null>(null)
+
+// Narrow parts of the same state, for consumers that need only them. The actions never change, so e.g. every
+// RailNavItem (it only closes the drawer) no longer re-renders when the drawer opens or the column appears.
+export type SecondaryRailActions = Pick<
+  SecondaryRailContextValue,
+  "setHostNode" | "registerRail" | "registerHold" | "setDrawerOpen"
+>
+export const SecondaryRailActionsContext = createContext<SecondaryRailActions | null>(null)
+
+/** What the portal of SecondaryRail needs: the host element and the head of the rail. */
+export type SecondaryRailHost = Pick<SecondaryRailContextValue, "hostNode" | "orgSwitch">
+export const SecondaryRailHostContext = createContext<SecondaryRailHost | null>(null)
 
 // Fallback outside the shell (e.g. unit tests of pages): no rail, nothing to open.
 export const NO_SHELL: SecondaryRailContextValue = {
@@ -31,4 +45,5 @@ export const NO_SHELL: SecondaryRailContextValue = {
   registerHold: () => () => {},
   drawerOpen: false,
   setDrawerOpen: () => {},
+  orgSwitch: null,
 }
