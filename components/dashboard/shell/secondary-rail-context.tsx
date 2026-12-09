@@ -1,9 +1,23 @@
 "use client"
 
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { NO_SHELL, SecondaryRailContext, type SecondaryRailContextValue } from "./secondary-rail-context-value"
+import {
+  NO_SHELL,
+  SecondaryRailActionsContext,
+  SecondaryRailContext,
+  SecondaryRailHostContext,
+  type SecondaryRailActions,
+  type SecondaryRailContextValue,
+  type SecondaryRailHost,
+} from "./secondary-rail-context-value"
 
-export function SecondaryRailProvider({ children }: { children: React.ReactNode }) {
+export function SecondaryRailProvider({
+  children,
+  orgSwitch = null,
+}: {
+  children: React.ReactNode
+  orgSwitch?: React.ReactNode
+}) {
   const [hostNode, setHostNode] = useState<HTMLElement | null>(null)
   const [railCount, setRailCount] = useState(0)
   const [hold, setHold] = useState({ count: 0, keepVisible: false })
@@ -34,11 +48,34 @@ export function SecondaryRailProvider({ children }: { children: React.ReactNode 
   })
 
   const value = useMemo<SecondaryRailContextValue>(
-    () => ({ hostNode, setHostNode, hasRail, registerRail, registerHold, drawerOpen, setDrawerOpen }),
-    [hostNode, hasRail, registerRail, registerHold, drawerOpen],
+    () => ({ hostNode, setHostNode, hasRail, registerRail, registerHold, drawerOpen, setDrawerOpen, orgSwitch }),
+    [hostNode, hasRail, registerRail, registerHold, drawerOpen, orgSwitch],
   )
 
-  return <SecondaryRailContext.Provider value={value}>{children}</SecondaryRailContext.Provider>
+  // State setters and register callbacks are stable: this value is created once
+  const actions = useMemo<SecondaryRailActions>(
+    () => ({ setHostNode, registerRail, registerHold, setDrawerOpen }),
+    [registerRail, registerHold],
+  )
+  const host = useMemo<SecondaryRailHost>(() => ({ hostNode, orgSwitch }), [hostNode, orgSwitch])
+
+  return (
+    <SecondaryRailActionsContext.Provider value={actions}>
+      <SecondaryRailHostContext.Provider value={host}>
+        <SecondaryRailContext.Provider value={value}>{children}</SecondaryRailContext.Provider>
+      </SecondaryRailHostContext.Provider>
+    </SecondaryRailActionsContext.Provider>
+  )
+}
+
+/** Only the stable actions (no re-render when the drawer or the column changes); null outside of a provider. */
+export function useSecondaryRailActions() {
+  return useContext(SecondaryRailActionsContext)
+}
+
+/** Host element and head of the rail; null outside of a provider. */
+export function useSecondaryRailHost() {
+  return useContext(SecondaryRailHostContext)
 }
 
 /** The shell context, or null outside of a SecondaryRailProvider. */

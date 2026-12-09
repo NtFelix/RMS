@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Bell, Check } from "lucide-react"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { POSTHOG_FEATURE_FLAGS } from "@/lib/constants"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { cn } from "@/lib/utils"
 import {
   sidebarNavGroups,
@@ -30,16 +31,19 @@ export function useSidebarFeatureFlags(): Map<string, boolean> {
   const mailsEnabled = useFeatureFlagEnabled("mails-tab")
   const agentBuilderEnabled = useFeatureFlagEnabled("mietevo-agent-builder")
   const kontakteEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.KONTAKTE_SEITE)
+  // The server knows no flags; the client may already have them cached. Until hydration ends the entries stay
+  // hidden as on the server, otherwise the navigation would not match the server HTML
+  const hydrated = useHydrated()
 
   return useMemo(
     () =>
       new Map([
-        ["/dateien", !!documentsEnabled],
-        ["/mails", !!mailsEnabled],
-        ["/agenten", !!agentBuilderEnabled],
-        ["/kontakte", kontakteEnabled === true],
+        ["/dateien", hydrated && !!documentsEnabled],
+        ["/mails", hydrated && !!mailsEnabled],
+        ["/agenten", hydrated && !!agentBuilderEnabled],
+        ["/kontakte", hydrated && kontakteEnabled === true],
       ]),
-    [documentsEnabled, mailsEnabled, agentBuilderEnabled, kontakteEnabled],
+    [hydrated, documentsEnabled, mailsEnabled, agentBuilderEnabled, kontakteEnabled],
   )
 }
 

@@ -68,6 +68,10 @@ jest.mock('@/components/dashboard/dashboard-charts-wrapper', () => ({
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
 
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
+
 // Der Kautionseintrag öffnet über den Hook (Auswahl bei mehreren Kautionen); hier wird nur der Aufruf geprüft.
 const mockOeffneKaution = jest.fn();
 jest.mock('@/hooks/use-kaution-oeffnen', () => ({
@@ -147,10 +151,10 @@ describe('MieterClientView - Layout Changes', () => {
     mockCurrentTab = 'mieter';
     mockKautionFlagAktiv = true;
     mockKautionFlagGeladen = true;
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openTenantModal: mockOpenTenantModal,
       setCanViewKautionen: mockSetCanViewKautionen,
-    } as any);
+    } as any));
   });
 
   describe('New Layout Structure', () => {
@@ -560,7 +564,7 @@ describe('MieterClientView - Mieter in der Liste löschen (GH-6)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCurrentTab = 'mieter';
-    mockUseModalStore.mockReturnValue({ openTenantModal: jest.fn(), openKautionModal: jest.fn() } as any);
+    mockUseModalStore.mockImplementation(selectorAware({ openTenantModal: jest.fn(), openKautionModal: jest.fn() } as any));
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -608,12 +612,12 @@ describe('MieterClientView - Bewerber (GH-30)', () => {
     mockCurrentTab = 'mieter';
     mockApplicantsTab = true;
     mockBewerberLaden.mockResolvedValue({ success: true, data: bewerberListe });
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openTenantModal: jest.fn(),
       openApplicantScoreModal: jest.fn(),
       openTenantMailTemplatesModal: jest.fn(),
       openMailPreviewModal: jest.fn(),
-    } as any);
+    } as any));
   });
 
   afterEach(() => {
