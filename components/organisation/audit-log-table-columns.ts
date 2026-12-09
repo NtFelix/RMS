@@ -7,7 +7,7 @@ export const AUDIT_LOG_TABLE_COLUMNS = {
   select: 44,
   zeitpunkt: 164,
   datenbereich: 200,
-  aktion: 124,
+  aktion: 112,
   aktionen: 80,
 } as const
 

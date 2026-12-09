@@ -92,7 +92,7 @@ export function OrganisationSkeleton() {
           ))}
         </RailSection>
         <RailSection label="Mitarbeiter">
-          {Array.from({ length: 5 }).map((_, i) => (
+          {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="flex h-8 items-center px-2">
               <Skeleton className="h-3.5 w-3/4" />
             </div>
