@@ -32,7 +32,7 @@ export function CreateFileModal({
   const [fileName, setFileName] = useState("")
   const [isCreating, setIsCreating] = useState(false)
   const { toast } = useToast()
-  const { openMarkdownEditorModal } = useModalStore()
+  const openMarkdownEditorModal = useModalStore((state) => state.openMarkdownEditorModal)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
