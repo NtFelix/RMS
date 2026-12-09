@@ -855,7 +855,7 @@ export function OrganisationAuditLogTab() {
       // 3. Time period filter
       if (filterTimeframe !== "all") {
         const logDate = new Date(log.geaendert_am);
-        const now = new Date();
+        const now = new Date(Date.now());
         
         if (filterTimeframe === "today") {
           const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
