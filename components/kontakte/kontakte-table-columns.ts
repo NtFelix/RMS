@@ -1,0 +1,42 @@
+// Spaltenraster der Kontakte-Tabelle. Gemeinsame Quelle für die Tabelle (<colgroup>, table-fixed) und das Skeleton der
+// Seite: beide haben so dasselbe Raster, unabhängig von den Daten und davon, ob die Aktionen-Spalte (Rechte) da ist.
+// Der Inhalt bestimmt keine Breite mehr (lange Namen, E-Mail-Adressen und Orte werden mit Ellipsis gekürzt).
+//  - feste Spalten (px): Anrede, Telefon, Rollen, Aktionen
+//  - Name und Ort: Anteil der Tabellenbreite (wachsen mit der Seite)
+//  - E-Mail: ohne Breite, bekommt den Rest (wächst am stärksten: E-Mail-Adressen sind die längsten Werte)
+// Maße (px, inklusive px-3-Zellrand = 24), an den natürlichen Inhaltsbreiten gemessen (statisches Layout, System-Schrift statt Inter, Beispieldaten): Anrede
+// "Keine Angabe" 89 + 24 = 113 (Kopf mit Symbol 91; Spalte 116), Telefon "+49 170 1234567" ~124 + 24 = 148, Rollen beide Badges
+// "Mieter" + "Bewerber" 143 + 24 = 167, Aktionen Kopf mit Symbol 92 (-6 Randausgleich) + Rand 12/8 = 106 (zwei Knöpfe
+// à 32 px sind schmaler).
+export const KONTAKT_TABLE_COLUMNS = {
+  anrede: 116,
+  telefon: 148,
+  rollen: 168,
+  aktionen: 108,
+} as const
+
+/** Anteil der Tabellenbreite für die Spalten Name und Ort. */
+export const KONTAKT_TABLE_NAME_SHARE = 14
+export const KONTAKT_TABLE_ORT_SHARE = 12
+
+/**
+ * Mindestbreite der ganzen Tabelle (px): bei weniger Platz scrollt der Wrapper horizontal, statt die Spalten weiter
+ * zu quetschen. Bei 1280 px Viewport hat die Seite 906 px Tabellenbreite (kein Scrollen).
+ */
+export const KONTAKT_TABLE_MIN_WIDTH = 900
+
+/**
+ * Spaltenraster als CSS-Grid (Skeleton): dieselben Breiten wie die <col>-Elemente der Tabelle, in Spaltenreihenfolge.
+ * Ohne Rechte zum Bearbeiten und Löschen entfällt die Aktionen-Spalte (mitAktionen = false), wie in der Tabelle.
+ */
+export function kontaktTableGridTemplate(mitAktionen = true): string {
+  return [
+    `${KONTAKT_TABLE_NAME_SHARE}%`, // Name
+    `${KONTAKT_TABLE_COLUMNS.anrede}px`, // Anrede
+    "minmax(0, 1fr)", // E-Mail
+    `${KONTAKT_TABLE_COLUMNS.telefon}px`, // Telefon
+    `${KONTAKT_TABLE_ORT_SHARE}%`, // Ort
+    `${KONTAKT_TABLE_COLUMNS.rollen}px`, // Rollen
+    ...(mitAktionen ? [`${KONTAKT_TABLE_COLUMNS.aktionen}px`] : []), // Aktionen
+  ].join(" ")
+}

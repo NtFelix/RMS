@@ -7,6 +7,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ANREDE_OPTIONEN } from "@/lib/personen";
 import { cn } from "@/lib/utils";
 import type { KontaktZeile } from "@/app/kontakte-actions";
+import { useKontaktHoverCard } from "@/components/kontakte/kontakt-hover-card";
+import {
+  KONTAKT_TABLE_COLUMNS,
+  KONTAKT_TABLE_MIN_WIDTH,
+  KONTAKT_TABLE_NAME_SHARE,
+  KONTAKT_TABLE_ORT_SHARE,
+} from "@/components/kontakte/kontakte-table-columns";
 
 export type KontaktSortKey = "name" | "email" | "telefon" | "ort";
 export type KontaktSortDirection = "asc" | "desc";
@@ -97,7 +104,8 @@ function HeaderCell({
   return (
     <TableHead
       className={cn(
-        "group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent",
+        // md:px-3 nötig: TableHead setzt ab md `md:px-4`
+        "group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent",
         className
       )}
       aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : undefined}
@@ -129,12 +137,15 @@ function HeaderCell({
   );
 }
 
-/** Einzeilige Zelle: lange Werte werden gekürzt, der volle Wert steht im Tooltip. */
-function TextZelle({ wert, className }: { wert: string | null | undefined; className?: string }) {
+/**
+ * Einzeilige Zelle: lange Werte werden mit Ellipsis gekürzt (bei table-fixed bestimmen allein die <col>-Breiten das
+ * Raster). data-hover-anchor markiert, wo die geteilte Hover-Karte andocken darf (nur wenn der Text abgeschnitten ist).
+ */
+function TextZelle({ wert, anker }: { wert: string | null | undefined; anker: string }) {
   const text = wert?.trim() ?? "";
   if (!text) return <span className="text-muted-foreground">-</span>;
   return (
-    <span className={cn("block truncate", className)} title={text}>
+    <span className="block truncate" data-hover-anchor={anker}>
       {text}
     </span>
   );
@@ -167,18 +178,31 @@ export function KontakteTable({
   const zeigeAktionen = canEdit || canDelete;
   const spalten = zeigeAktionen ? 7 : 6;
 
+  const { tbodyProps, card } = useKontaktHoverCard({ kontakte });
+
   const handleSort = (key: KontaktSortKey) => {
     onSortChange(key, key === sortKey && sortDirection === "asc" ? "desc" : "asc");
   };
 
   return (
     <div className="overflow-x-auto -mx-4 sm:mx-0">
-      <div className="inline-block min-w-full align-middle">
-        <Table className="min-w-full">
+      <div className="min-w-full align-middle">
+        {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und für jede Datenlage gleich, nur Name und
+            Ort (Anteil) und E-Mail (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+        <Table className="table-fixed" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
+          <colgroup>
+            <col style={{ width: `${KONTAKT_TABLE_NAME_SHARE}%` }} />
+            <col style={{ width: KONTAKT_TABLE_COLUMNS.anrede }} />
+            <col />
+            <col style={{ width: KONTAKT_TABLE_COLUMNS.telefon }} />
+            <col style={{ width: `${KONTAKT_TABLE_ORT_SHARE}%` }} />
+            <col style={{ width: KONTAKT_TABLE_COLUMNS.rollen }} />
+            {zeigeAktionen && <col style={{ width: KONTAKT_TABLE_COLUMNS.aktionen }} />}
+          </colgroup>
           <TableHeader>
             {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
             <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-              <HeaderCell sortKey="name" currentSortKey={sortKey} direction={sortDirection} icon={User} onSort={handleSort} className="w-[250px]">
+              <HeaderCell sortKey="name" currentSortKey={sortKey} direction={sortDirection} icon={User} onSort={handleSort}>
                 Name
               </HeaderCell>
               <HeaderCell currentSortKey={sortKey} direction={sortDirection} icon={UserRound} onSort={handleSort}>
@@ -197,13 +221,13 @@ export function KontakteTable({
                 Rollen
               </HeaderCell>
               {zeigeAktionen && (
-                <HeaderCell currentSortKey={sortKey} direction={sortDirection} icon={Pencil} onSort={handleSort} className="w-[100px] pr-2 text-right">
+                <HeaderCell currentSortKey={sortKey} direction={sortDirection} icon={Pencil} onSort={handleSort} className="pr-2 md:pr-2 text-right">
                   Aktionen
                 </HeaderCell>
               )}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody {...tbodyProps}>
             {kontakte.length === 0 && (
               <TableRow>
                 <TableCell colSpan={spalten} className="h-24 text-center text-muted-foreground">
@@ -214,6 +238,7 @@ export function KontakteTable({
             {kontakte.map((kontakt) => (
               <TableRow
                 key={kontakt.id}
+                data-kontakt-id={kontakt.id}
                 className={cn("h-[65px] hover:bg-gray-50 dark:hover:bg-gray-800/50", canEdit && "cursor-pointer")}
                 onClick={canEdit ? () => onEdit(kontakt) : undefined}
                 // Die Zeile selbst ist per Tastatur erreichbar; Enter in den Aktions-Buttons löst sie nicht zusätzlich aus
@@ -226,31 +251,37 @@ export function KontakteTable({
                     : undefined
                 }
               >
-                <TableCell className="font-medium">
-                  <TextZelle wert={kontakt.anzeigename} className="max-w-[16rem]" />
+                <TableCell className="font-medium px-3 md:px-3">
+                  <TextZelle wert={kontakt.anzeigename} anker="name" />
                 </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {ANREDE_LABEL.get(kontakt.anrede) ?? "-"}
+                <TableCell className="px-3 md:px-3">
+                  <span className="block truncate" data-hover-anchor="anrede">
+                    {ANREDE_LABEL.get(kontakt.anrede) ?? "-"}
+                  </span>
                 </TableCell>
-                <TableCell>
-                  <TextZelle wert={kontakt.email} className="max-w-[16rem]" />
+                <TableCell className="px-3 md:px-3">
+                  <TextZelle wert={kontakt.email} anker="email" />
                 </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  <TextZelle wert={kontakt.telefon} className="max-w-[12rem]" />
+                <TableCell className="px-3 md:px-3">
+                  <TextZelle wert={kontakt.telefon} anker="telefon" />
                 </TableCell>
-                <TableCell>
-                  <TextZelle wert={kontakt.ort} className="max-w-[12rem]" />
+                <TableCell className="px-3 md:px-3">
+                  <TextZelle wert={kontakt.ort} anker="ort" />
                 </TableCell>
-                <TableCell>
-                  {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
-                  <div className="flex items-center gap-1">
-                    {kontakt.istMieter && <Badge variant="secondary">Mieter</Badge>}
-                    {kontakt.istBewerber && <Badge variant="outline">Bewerber</Badge>}
+                <TableCell className="px-3 md:px-3">
+                  {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile. Passen
+                      beide Badges nicht in die Spalte, werden sie abgeschnitten (die Karte nennt dann alle Rollen). */}
+                  <div className="flex items-center gap-1 overflow-hidden" data-hover-anchor="rollen">
+                    {kontakt.istMieter && <Badge variant="secondary" className="shrink-0">Mieter</Badge>}
+                    {kontakt.istBewerber && <Badge variant="outline" className="shrink-0">Bewerber</Badge>}
                     {!kontakt.istMieter && !kontakt.istBewerber && <span className="text-muted-foreground">-</span>}
                   </div>
                 </TableCell>
                 {zeigeAktionen && (
-                  <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
+                  <TableCell
+                    // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Knöpfe ragten aus der Spalte)
+                    className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right"
+                    onClick={(event) => event.stopPropagation()}>
                     <div className="flex justify-end gap-1">
                       {canEdit && (
                         <Button
@@ -282,6 +313,7 @@ export function KontakteTable({
           </TableBody>
         </Table>
       </div>
+      {card}
     </div>
   );
 }
