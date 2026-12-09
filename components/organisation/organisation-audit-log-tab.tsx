@@ -1,17 +1,23 @@
 "use client";
 
-import { useState, useEffect, useTransition, useMemo, useCallback, useRef, Fragment } from "react";
+import { useState, useEffect, useTransition, useMemo, useRef, Fragment } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SearchInput } from "@/components/ui/search-input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  PageTopBar,
+  SelectionPill,
+  SelectionPillAction,
+  ToolbarFilterMenu,
+  ToolbarIconButton,
+  ToolbarSearch,
+} from "@/components/dashboard/shell";
 
 import { getAuditLogsAction, getAuditLogDetailsAction } from "@/app/organisation-actions";
 import { 
@@ -31,6 +37,8 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { AuditLogDetailSkeleton } from "./organisation-loading-skeletons";
+import { AUDIT_LOG_TABLE_COLUMNS, AUDIT_LOG_TABLE_MIN_WIDTH, AUDIT_LOG_TABLE_USER_MIN } from "./audit-log-table-columns";
+import { useAuditLogHoverCard } from "./audit-log-hover-card";
 import { MODULE_CONFIG, ACTION_CONFIG, getTableIcon } from "@/lib/organisation/permission-utils";
 import { AUDIT_MASKED_PLACEHOLDER, isMaskedAuditValue } from "@/lib/organisation/audit-masking";
 import { AUDIT_PAYLOAD_RETENTION_DAYS, AUDIT_ROW_RETENTION_DAYS, isAuditPayloadPurged } from "@/lib/organisation/audit-retention";
@@ -570,9 +578,39 @@ function SimpleDiff({ aktion, alteDaten, neueDaten }: { aktion: string; alteDate
   );
 }
 
+const logDateFormatter = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const DEFAULT_TIMEFRAME = "last-7-days";
+
+const TIMEFRAME_OPTIONS = [
+  { value: "all", label: "Alle Zeiten" },
+  { value: "today", label: "Heute" },
+  { value: "last-7-days", label: "Letzte 7 Tage" },
+  { value: "last-30-days", label: "Letzte 30 Tage" },
+  { value: "custom", label: "Benutzerdefiniert…" },
+];
+
+const TABLE_OPTIONS = Object.entries(TABLE_NAME_MAP).map(([value, label]) => ({ value, label }));
+
+const ACTION_OPTIONS = [
+  { value: "INSERT", label: "Erstellen (INSERT)" },
+  { value: "UPDATE", label: "Bearbeiten (UPDATE)" },
+  { value: "SOFT_DELETE", label: "In Papierkorb (SOFT_DELETE)" },
+  { value: "RESTORE", label: "Wiederherstellen (RESTORE)" },
+  { value: "DELETE", label: "Endgültig löschen (DELETE)" },
+];
+
 export function OrganisationAuditLogTab() {
   const [logs, setLogs] = useState<AuditLogSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // false bis die erste Antwort da ist: bis dahin zeigt die Tabelle Platzhalterzeilen (nicht kurz "Keine Logs gefunden")
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Tracking checkbox selected log IDs
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -589,7 +627,7 @@ export function OrganisationAuditLogTab() {
   const [filterTable, setFilterTable] = useState<string>("all");
   const [filterAction, setFilterAction] = useState<string>("all");
   const [filterUser, setFilterUser] = useState<string>("all");
-  const [filterTimeframe, setFilterTimeframe] = useState<string>("last-7-days");
+  const [filterTimeframe, setFilterTimeframe] = useState<string>(DEFAULT_TIMEFRAME);
   const [customDateFrom, setCustomDateFrom] = useState<string>("");
   const [customDateTo, setCustomDateTo] = useState<string>("");
 
@@ -601,7 +639,7 @@ export function OrganisationAuditLogTab() {
   // loading state transitions
   const [isPending, startTransition] = useTransition();
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const refreshRef = useRef(false);
 
   // Load data based on filters and page
@@ -620,6 +658,7 @@ export function OrganisationAuditLogTab() {
       );
 
       if (!active) return;
+      setHasLoaded(true);
 
       if (res.success && res.data) {
         const hasNext = res.data.length > limit;
@@ -689,16 +728,27 @@ export function OrganisationAuditLogTab() {
     setPage(1);
   };
 
-  // Scroll handler to load more logs when reaching bottom of table container
-  const handleScroll = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  // Load the next page when the user scrolls the end of the table into view. The first report of a fresh observer
+  // is skipped: it only states where the sentinel is right now, so a short (client-side filtered) list does not
+  // pull in every remaining page on its own.
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore || isPending || typeof IntersectionObserver === "undefined") return;
 
-    const isNearBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 80;
-    if (isNearBottom && hasMore && !isPending) {
-      setPage(p => p + 1);
-    }
-  }, [hasMore, isPending]);
+    let isInitialReport = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (isInitialReport) {
+          isInitialReport = false;
+          return;
+        }
+        if (entry.isIntersecting) setPage(p => p + 1);
+      },
+      { rootMargin: "0px 0px 80px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, isPending, logs.length]);
 
   const handleSelectLog = (logId: string) => {
     setIsDetailsLoading(true);
@@ -884,330 +934,305 @@ export function OrganisationAuditLogTab() {
     });
   }, [logs, searchQuery, filterUser, filterTimeframe, customDateFrom, customDateTo]);
 
+  const { tbodyProps, card: hoverCard } = useAuditLogHoverCard({
+    logs: filteredLogs,
+    getTableLabel: (name) => TABLE_NAME_MAP[name] || name,
+  });
+
+  const allFilteredSelected = filteredLogs.length > 0 && filteredLogs.every(log => selectedLogIds.has(log.id));
+  const someSelected = selectedLogIds.size > 0;
+
+  const resetFilters = () => {
+    setFilterTimeframe(DEFAULT_TIMEFRAME);
+    setFilterTable("all");
+    setFilterAction("all");
+    setFilterUser("all");
+    setPage(1);
+  };
+
   return (
-    <Card className="w-full rounded-[2rem] border border-zinc-200/50 dark:border-zinc-800/50 shadow-xs overflow-hidden bg-white dark:bg-zinc-950 flex flex-col">
-      {/* Top Header Section with Title, Description, and Actions */}
-      <CardHeader className="p-6 border-b border-zinc-200/40 dark:border-zinc-800/40 flex flex-col gap-4 bg-zinc-50/50 dark:bg-zinc-950/20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-xl font-bold flex items-center gap-2">
-Audit-Log
-            </CardTitle>
-            <CardDescription className="mt-1 text-xs">
-              Vollständiges Audit-Log über alle Datenaktivitäten Ihrer Organisation.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <Button 
-              variant="outline" 
-              size="sm" 
+    <>
+      <PageTopBar
+        breadcrumbs={[{ label: "Organisation" }, { label: "Audit-Log" }]}
+        tools={
+          <>
+            <ToolbarFilterMenu
+              groups={[
+                {
+                  id: "zeitraum",
+                  label: "Zeitraum",
+                  options: TIMEFRAME_OPTIONS,
+                  selected: [filterTimeframe],
+                  defaultSelected: [DEFAULT_TIMEFRAME],
+                  onChange: (selected) => handleFilterTimeframeChange(selected[0] ?? DEFAULT_TIMEFRAME),
+                },
+                {
+                  id: "tabelle",
+                  label: "Datenbereich",
+                  options: TABLE_OPTIONS,
+                  selected: filterTable === "all" ? [] : [filterTable],
+                  onChange: (selected) => handleFilterTableChange(selected[0] ?? "all"),
+                },
+                {
+                  id: "aktion",
+                  label: "Aktion",
+                  options: ACTION_OPTIONS,
+                  selected: filterAction === "all" ? [] : [filterAction],
+                  onChange: (selected) => handleFilterActionChange(selected[0] ?? "all"),
+                },
+                {
+                  id: "mitarbeiter",
+                  label: "Geändert von",
+                  options: uniqueUsers.map(name => ({ value: name, label: name })),
+                  selected: filterUser === "all" ? [] : [filterUser],
+                  onChange: (selected) => handleFilterUserChange(selected[0] ?? "all"),
+                },
+              ]}
+              onReset={resetFilters}
+            />
+            <ToolbarIconButton
+              icon={RefreshCw}
+              label="Aktualisieren"
               onClick={handleRefresh}
               disabled={isPending}
-              className="rounded-xl flex items-center gap-1.5 h-9 cursor-pointer border-zinc-200 dark:border-zinc-800 hover:bg-muted"
-            >
-              <RefreshCw className={cn("size-3.5", isPending && "animate-spin")} />
-              Aktualisieren
-            </Button>
-          </div>
-        </div>
-
-        {/* Top Filters Dashboard Bar */}
-        <div className="flex flex-wrap gap-3 items-end pt-4 border-t border-zinc-200/40 dark:border-zinc-800/40">
-          <div className="flex-1 min-w-[130px]">
-            <Select value={filterTimeframe} onValueChange={handleFilterTimeframeChange}>
-              <SelectTrigger aria-label="Zeitraum filtern" className="rounded-xl h-9 text-xs bg-transparent border-zinc-200 dark:border-zinc-800 w-full">
-                <SelectValue placeholder="Zeitraum" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="all" className="rounded-lg text-xs">Alle Zeiten</SelectItem>
-                <SelectItem value="today" className="rounded-lg text-xs">Heute</SelectItem>
-                <SelectItem value="last-7-days" className="rounded-lg text-xs">Letzte 7 Tage</SelectItem>
-                <SelectItem value="last-30-days" className="rounded-lg text-xs">Letzte 30 Tage</SelectItem>
-                <SelectItem value="custom" className="rounded-lg text-xs">Benutzerdefiniert...</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex-1 min-w-[130px]">
-            <Select value={filterTable} onValueChange={handleFilterTableChange}>
-              <SelectTrigger aria-label="Tabelle filtern" className="rounded-xl h-9 text-xs bg-transparent border-zinc-200 dark:border-zinc-800 w-full">
-                <SelectValue placeholder="Tabelle" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="all" className="rounded-lg text-xs">Alle Tabellen</SelectItem>
-                {Object.entries(TABLE_NAME_MAP).map(([dbName, label]) => (
-                  <SelectItem key={dbName} value={dbName} className="rounded-lg text-xs">{label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex-1 min-w-[130px]">
-            <Select value={filterAction} onValueChange={handleFilterActionChange}>
-              <SelectTrigger aria-label="Aktion filtern" className="rounded-xl h-9 text-xs bg-transparent border-zinc-200 dark:border-zinc-800 w-full">
-                <SelectValue placeholder="Aktion" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="all" className="rounded-lg text-xs">Alle Aktionen</SelectItem>
-                <SelectItem value="INSERT" className="rounded-lg text-xs">Erstellen (INSERT)</SelectItem>
-                <SelectItem value="UPDATE" className="rounded-lg text-xs">Bearbeiten (UPDATE)</SelectItem>
-                <SelectItem value="SOFT_DELETE" className="rounded-lg text-xs">In Papierkorb (SOFT_DELETE)</SelectItem>
-                <SelectItem value="RESTORE" className="rounded-lg text-xs">Wiederherstellen (RESTORE)</SelectItem>
-                <SelectItem value="DELETE" className="rounded-lg text-xs">Endgültig löschen (DELETE)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex-1 min-w-[130px]">
-            <Select value={filterUser} onValueChange={handleFilterUserChange}>
-              <SelectTrigger aria-label="Mitarbeiter filtern" className="rounded-xl h-9 text-xs bg-transparent border-zinc-200 dark:border-zinc-800 w-full">
-                <SelectValue placeholder="Mitarbeiter" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="all" className="rounded-lg text-xs">Alle Mitarbeiter</SelectItem>
-                {uniqueUsers.map(name => (
-                  <SelectItem key={name} value={name} className="rounded-lg text-xs">{name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex-[1.5] min-w-[180px]">
-            <SearchInput
-              aria-label="Audit-Logs durchsuchen"
-              id="search-logs"
-              placeholder="Suche..."
-              value={searchQuery}
-              onChange={(e) => handleSearchQueryChange(e.target.value)}
-              onClear={() => handleSearchQueryChange("")}
-              className="w-full h-9 text-xs rounded-xl"
+              className={cn(isPending && "[&_svg]:animate-spin")}
             />
-          </div>
-        </div>
+            <ToolbarSearch
+              placeholder="Audit-Logs durchsuchen…"
+              value={searchQuery}
+              onChange={handleSearchQueryChange}
+            />
+          </>
+        }
+      />
 
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
         {/* Custom date range fields when selected */}
         {filterTimeframe === "custom" && (
-          <div className="flex gap-4 pt-3 items-center justify-start border-t border-dashed border-zinc-200/50 dark:border-zinc-800/50 mt-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Zeitraum von:</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              Zeitraum von
               <input
                 type="date"
                 aria-label="Startdatum für benutzerdefinierten Zeitraum"
                 value={customDateFrom}
                 onChange={(e) => setCustomDateFrom(e.target.value)}
-                className="text-xs p-2 h-8.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">bis:</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              bis
               <input
                 type="date"
                 aria-label="Enddatum für benutzerdefinierten Zeitraum"
                 value={customDateTo}
                 onChange={(e) => setCustomDateTo(e.target.value)}
-                className="text-xs p-2 h-8.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-            </div>
+            </label>
           </div>
         )}
-      </CardHeader>
 
-      {/* Main content: Scrollable Full-Width Infinite Table Body */}
-      <CardContent className="p-0 flex-1 overflow-hidden flex flex-col">
         {error && (
-          <div className="p-4 m-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-500 text-sm flex items-center gap-2">
+          <div role="alert" className="flex items-center gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-500">
             <AlertCircle className="size-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div 
-          ref={containerRef}
-          onScroll={handleScroll}
-          aria-live="polite"
-          className="overflow-y-auto max-h-[calc(100vh-240px)] scrollbar-thin relative bg-zinc-50/5 dark:bg-zinc-950/5"
-        >
-          <Table>
-            <TableHeader className="bg-zinc-50 dark:bg-zinc-900 sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800">
-              <TableRow className="hover:bg-transparent border-b-0 h-8 hover:!scale-100 active:!scale-100 hover:!transform-none active:!transform-none">
-                <TableHead className="w-[48px] p-0 py-1.5 pl-6 md:py-1.5 md:pl-6 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? (
-                    <Checkbox checked onCheckedChange={() => setSelectedLogIds(new Set())} className="data-[state=checked]:bg-primary" />
-                  ) : (
-                    <Checkbox 
-                      checked={filteredLogs.length > 0 && filteredLogs.every(log => selectedLogIds.has(log.id))}
-                      onCheckedChange={handleToggleAll}
-                      aria-label="Alle auswählen"
-                      className="hover:scale-100 data-[state=checked]:scale-100 focus-visible:scale-100"
-                    />
-                  )}
-                </TableHead>
-                <TableHead className="w-[150px] font-semibold text-[11px] text-zinc-700 dark:text-zinc-300 py-1.5 px-4 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? null : "Zeitpunkt"}
-                </TableHead>
-                <TableHead className="w-[140px] font-semibold text-[11px] text-zinc-700 dark:text-zinc-300 py-1.5 px-4 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? null : "Datenbereich"}
-                </TableHead>
-                <TableHead className="w-[110px] font-semibold text-[11px] text-zinc-700 dark:text-zinc-300 py-1.5 px-4 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? null : "Aktion"}
-                </TableHead>
-                <TableHead className="font-semibold text-[11px] text-zinc-700 dark:text-zinc-300 py-1.5 px-4 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? null : "Geändert von"}
-                </TableHead>
-                <TableHead className="text-right w-[280px] font-semibold text-[11px] text-zinc-700 dark:text-zinc-300 py-1.5 pl-4 pr-6 md:pr-6 h-8 hover:bg-transparent dark:hover:bg-transparent">
-                  {selectedLogIds.size > 0 ? (
-                    <div className="flex items-center justify-end gap-2">
-                      <span className="text-[11px] font-medium text-zinc-500 mr-1 whitespace-nowrap">{selectedLogIds.size} ausgewählt</span>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg text-[11px] px-2.5 cursor-pointer">
-                            <Download className="size-3" />
-                            Export
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="rounded-xl min-w-[110px]">
-                          <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBulkExport('csv')}>Als CSV</DropdownMenuItem>
-                          <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBulkExport('xlsx')}>Als XLSX</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg text-[11px] px-2.5 cursor-pointer">
-                            <Copy className="size-3" />
-                            Kopieren
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="rounded-xl min-w-[110px]">
-                          <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBulkCopy('json')}>Als JSON</DropdownMenuItem>
-                          <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBulkCopy('md')}>Als Markdown</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+        <div className="overflow-x-auto -mx-4 sm:mx-0" aria-live="polite">
+          <div className="min-w-full align-middle">
+            {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und mit jedem Inhalt gleich, nur
+                "Geändert von" bekommt den Rest. Lange Texte werden mit Ellipsis gekürzt (Hover-Karte zeigt sie ganz). */}
+            <Table className="table-fixed" style={{ minWidth: AUDIT_LOG_TABLE_MIN_WIDTH }}>
+              <colgroup>
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.select }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.zeitpunkt }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.datenbereich }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.aktion }} />
+                <col style={{ minWidth: AUDIT_LOG_TABLE_USER_MIN }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.aktionen }} />
+              </colgroup>
+              <TableHeader>
+                {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+                <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+                  <TableHead className="h-10 pl-4 pr-0 sm:pl-0 md:pl-4 hover:bg-transparent dark:hover:bg-transparent">
+                    <div className="flex items-center">
+                      <Checkbox
+                        checked={allFilteredSelected ? true : someSelected ? "indeterminate" : false}
+                        onCheckedChange={handleToggleAll}
+                        aria-label="Alle Einträge auswählen"
+                      />
                     </div>
-                  ) : "Details"}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {logs.length === 0 && isPending ? (
-                Array.from({ length: 12 }).map((_, i) => (
-                  <TableRow key={i} className="border-b border-zinc-200/30 dark:border-zinc-800/30 h-8 hover:!scale-100 active:!scale-100 hover:!transform-none active:!transform-none">
-                    <TableCell className="py-1 px-4 h-8"><div className="h-4 w-4 bg-muted animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-1 px-4 h-8"><div className="h-3 w-28 bg-muted animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-1 px-4 h-8"><div className="h-3 w-20 bg-muted animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-1 px-4 h-8"><div className="h-4.5 w-16 bg-muted animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-1 px-4 h-8"><div className="h-3 w-36 bg-muted animate-pulse rounded" /></TableCell>
-                    <TableCell className="text-right py-1 px-4 h-8"><div className="h-5 w-5 bg-muted animate-pulse rounded ml-auto" /></TableCell>
-                  </TableRow>
-                ))
-              ) : filteredLogs.length === 0 ? (
-                <TableRow className="hover:!scale-100 active:!scale-100 hover:!transform-none active:!transform-none">
-                  <TableCell colSpan={6} className="h-36 text-center text-xs text-muted-foreground">
-                    <Info className="size-6 mx-auto mb-1.5 text-zinc-400 stroke-1" />
-                    Keine Logs gefunden.
-                    <span className="block mt-1 text-[11px] text-muted-foreground/70">
-                      Einträge werden nach {AUDIT_ROW_RETENTION_DAYS} Tagen gelöscht.
-                    </span>
-                  </TableCell>
+                  </TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Zeitpunkt</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Datenbereich</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Aktion</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Geändert von</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap pl-0 pr-4 text-right text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent sm:pr-2 md:pl-0 md:pr-2">
+                    <span className="sr-only">Aktionen</span>
+                  </TableHead>
                 </TableRow>
-              ) : (
-                filteredLogs.map(log => {
-                  const TableIcon = getTableIcon(log.tabellenname);
-                  return (
-                    <TableRow 
-                      key={log.id} 
-                      onClick={() => handleSelectLog(log.id)}
-                      className="group hover:bg-zinc-50/50 dark:hover:bg-zinc-950/20 cursor-pointer border-b border-zinc-200/30 dark:border-zinc-800/30 last:border-0 transition-colors h-8 hover:!scale-100 active:!scale-100 hover:!transform-none active:!transform-none"
-                    >
-                      <TableCell className="p-0 py-1 pl-6 md:py-1 md:pl-6 h-auto" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox 
-                          checked={selectedLogIds.has(log.id)}
-                          onCheckedChange={() => {
-                            setSelectedLogIds(prev => {
-                              const next = new Set(prev);
-                              if (next.has(log.id)) {
-                                next.delete(log.id);
-                              } else {
-                                next.add(log.id);
-                              }
-                              return next;
-                            });
-                          }}
-                          aria-label={TABLE_NAME_MAP[log.tabellenname] ? `Zeile auswählen: ${TABLE_NAME_MAP[log.tabellenname]}` : "Zeile auswählen"}
-                          className="hover:scale-100 data-[state=checked]:scale-100 focus-visible:scale-100"
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium whitespace-nowrap text-zinc-600 dark:text-zinc-400 text-[11px] py-1 px-4 h-auto" suppressHydrationWarning>
-                        {new Date(log.geaendert_am).toLocaleString("de-DE", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit"
-                        })}
-                      </TableCell>
-                      <TableCell className="py-1 px-4 h-auto">
-                        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">
-                          <TableIcon className="size-3.5 text-zinc-500 shrink-0" />
-                          {TABLE_NAME_MAP[log.tabellenname] || log.tabellenname}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-1 px-4 h-auto">
-                        <Badge variant="outline" className={cn("px-1.5 py-0 font-bold text-[8px] border uppercase rounded-md shadow-none scale-90", getActionBadgeColor(log.aktion))}>
-                          {log.aktion === 'SOFT_DELETE' ? 'Papierkorb' : log.aktion}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="py-1 px-4 h-auto">
-                        <div className="flex items-center gap-1.5 text-[11px] text-zinc-800 dark:text-zinc-200">
-                          <User className="size-3 text-zinc-400 shrink-0" />
-                          <span className="font-semibold">{log.geaendert_von_name}</span>
-                          {log.geaendert_von_email && (
-                            <span className="text-[10px] text-muted-foreground font-normal">({log.geaendert_von_email})</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right py-1 pl-4 pr-6 md:pr-6 h-auto w-[90px]">
-                        <ActionMenu
-                          actions={[
-                            { id: `open-${log.id}`, icon: Eye, label: "Details anzeigen", onClick: (e) => { e?.stopPropagation(); handleSelectLog(log.id); } },
-                            { id: `copy-${log.id}`, icon: Copy, label: "Als JSON kopieren", onClick: async (e) => { 
-                              e?.stopPropagation(); 
-                              try {
-                                await navigator.clipboard.writeText(JSON.stringify(log, null, 2));
-                                toast({ title: "Kopiert", description: "Log als JSON in die Zwischenablage kopiert.", variant: "success" });
-                              } catch {
-                                toast({ title: "Fehler", description: "Konnte nicht in die Zwischenablage kopiert werden.", variant: "destructive" });
-                              }
-                            } },
-                          ]}
-                          shape="pill"
-                          visibility="hover"
-                          className="inline-flex"
-                          stopPropagation
-                        />
-                      </TableCell>
+              </TableHeader>
+              <TableBody {...tbodyProps}>
+                {!hasLoaded || (logs.length === 0 && isPending) ? (
+                  Array.from({ length: 12 }).map((_, i) => (
+                    <TableRow key={i} className="h-12 hover:bg-transparent">
+                      <TableCell className="py-0 pl-4 pr-0 sm:pl-0 md:py-0 md:pl-4 md:pr-0"><Skeleton className="size-4 rounded" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-28" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-20" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-36" /></TableCell>
+                      <TableCell className="px-0 py-0 md:px-0 md:py-0" />
                     </TableRow>
-                  );
-                })
-              )}
+                  ))
+                ) : filteredLogs.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="h-36 text-center text-sm text-muted-foreground">
+                      <Info className="mx-auto mb-1.5 size-6 stroke-1 text-muted-foreground/60" />
+                      Keine Logs gefunden.
+                      <span className="mt-1 block text-xs text-muted-foreground/70">
+                        Einträge werden nach {AUDIT_ROW_RETENTION_DAYS} Tagen gelöscht.
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredLogs.map(log => {
+                    const TableIcon = getTableIcon(log.tabellenname);
+                    const isSelected = selectedLogIds.has(log.id);
+                    const tableLabel = TABLE_NAME_MAP[log.tabellenname] || log.tabellenname;
+                    return (
+                      <TableRow
+                        key={log.id}
+                        data-log-id={log.id}
+                        tabIndex={0}
+                        data-state={isSelected ? "selected" : undefined}
+                        onClick={() => handleSelectLog(log.id)}
+                        onKeyDown={(e) => {
+                          // Nur Tastendruck auf der Zeile selbst: Checkbox und Aktionsmenü behalten ihre eigene Bedienung
+                          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            handleSelectLog(log.id);
+                          }
+                        }}
+                        className={cn(
+                          "group h-12 cursor-pointer outline-none transition-colors focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                          isSelected ? "bg-primary/10 dark:bg-primary/20" : "hover:bg-gray-50 dark:hover:bg-gray-800/50",
+                        )}
+                      >
+                        <TableCell className="py-0 pl-4 pr-0 sm:pl-0 md:py-0 md:pl-4 md:pr-0" onClick={(e) => e.stopPropagation()}>
+                          {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+                          <div className="flex items-center">
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => {
+                                setSelectedLogIds(prev => {
+                                  const next = new Set(prev);
+                                  if (next.has(log.id)) {
+                                    next.delete(log.id);
+                                  } else {
+                                    next.add(log.id);
+                                  }
+                                  return next;
+                                });
+                              }}
+                              aria-label={TABLE_NAME_MAP[log.tabellenname] ? `Zeile auswählen: ${TABLE_NAME_MAP[log.tabellenname]}` : "Zeile auswählen"}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap px-3 py-0 text-sm tabular-nums text-muted-foreground md:px-3 md:py-0" suppressHydrationWarning>
+                          {logDateFormatter.format(new Date(log.geaendert_am))}
+                        </TableCell>
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
+                          <span className="flex items-center gap-1.5 text-sm font-medium">
+                            <TableIcon className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 truncate" data-hover-anchor="bereich">{tableLabel}</span>
+                          </span>
+                        </TableCell>
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
+                          <Badge variant="outline" className={cn("whitespace-nowrap rounded-md px-1.5 py-0 text-[10px] font-bold uppercase shadow-none", getActionBadgeColor(log.aktion))}>
+                            {log.aktion === 'SOFT_DELETE' ? 'Papierkorb' : log.aktion}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
+                          <div className="flex items-center gap-1.5 text-sm">
+                            <User className="size-3.5 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 truncate font-medium" data-hover-anchor="user">{log.geaendert_von_name}</span>
+                            {log.geaendert_von_email && (
+                              <span className="hidden min-w-0 truncate text-xs font-normal text-muted-foreground lg:inline" data-hover-anchor="user">({log.geaendert_von_email})</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        {/* md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 und py-0 sonst überstimmt */}
+                        <TableCell className="py-0 pl-0 pr-4 text-right sm:pr-2 md:py-0 md:pl-0 md:pr-2">
+                          <ActionMenu
+                            actions={[
+                              { id: `open-${log.id}`, icon: Eye, label: "Details anzeigen", onClick: (e) => { e?.stopPropagation(); handleSelectLog(log.id); } },
+                              { id: `copy-${log.id}`, icon: Copy, label: "Als JSON kopieren", onClick: async (e) => {
+                                e?.stopPropagation();
+                                try {
+                                  await navigator.clipboard.writeText(JSON.stringify(log, null, 2));
+                                  toast({ title: "Kopiert", description: "Log als JSON in die Zwischenablage kopiert.", variant: "success" });
+                                } catch {
+                                  toast({ title: "Fehler", description: "Konnte nicht in die Zwischenablage kopiert werden.", variant: "destructive" });
+                                }
+                              } },
+                            ]}
+                            shape="pill"
+                            visibility="hover"
+                            className="inline-flex"
+                            stopPropagation
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
 
-              {/* Infinite Scroll loading spinner */}
-              {isPending && page > 1 && (
-                <TableRow className="hover:!scale-100 active:!scale-100 hover:!transform-none active:!transform-none">
-                  <TableCell colSpan={6} className="py-8 text-center">
-                    <div className="flex flex-col items-center justify-center gap-3">
-                      <svg className="animate-spin h-7 w-7 text-primary" style={{ animationDuration: "600ms" }} viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                      </svg>
-                      <span className="text-sm font-medium text-muted-foreground">Weitere Einträge werden geladen...</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                {/* Infinite scroll loading spinner */}
+                {isPending && page > 1 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="py-8 text-center">
+                      <div className="flex flex-col items-center justify-center gap-3">
+                        <svg className="animate-spin h-7 w-7 text-primary" style={{ animationDuration: "600ms" }} viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        <span className="text-sm font-medium text-muted-foreground">Weitere Einträge werden geladen...</span>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
-      </CardContent>
+        {/* Reaching it loads the next page */}
+        <div ref={sentinelRef} aria-hidden="true" className="h-px" />
+      </div>
+      {hoverCard}
+
+      <SelectionPill count={selectedLogIds.size} noun={["Eintrag", "Einträge"]} onClear={() => setSelectedLogIds(new Set())}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SelectionPillAction icon={Download}>Export</SelectionPillAction>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" className="min-w-[110px]">
+            <DropdownMenuItem onClick={() => handleBulkExport('csv')}>Als CSV</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkExport('xlsx')}>Als XLSX</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SelectionPillAction icon={Copy}>Kopieren</SelectionPillAction>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" className="min-w-[110px]">
+            <DropdownMenuItem onClick={() => handleBulkCopy('json')}>Als JSON</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleBulkCopy('md')}>Als Markdown</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SelectionPill>
+
       {/* Slide-over details sheet */}
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetContent
@@ -1271,13 +1296,7 @@ Audit-Log
                             Zeitpunkt
                           </span>
                           <span className="text-sm font-medium" suppressHydrationWarning>
-                            {new Date(detailedLog.geaendert_am).toLocaleString("de-DE", {
-                              day: "2-digit",
-                              month: "2-digit",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit"
-                            })}
+                            {logDateFormatter.format(new Date(detailedLog.geaendert_am))}
                           </span>
                         </div>
                         <div className="sm:grid sm:grid-cols-[140px_1fr] sm:items-center sm:gap-4 space-y-0.5 sm:space-y-0">
@@ -1341,6 +1360,6 @@ Audit-Log
           </div>
         </SheetContent>
       </Sheet>
-    </Card>
+    </>
   );
 }
