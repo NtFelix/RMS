@@ -16,12 +16,12 @@ export const FINANCE_TABLE_COLUMNS = {
 } as const
 
 /** Anteil der Tabellenbreite für die Wohnung-Spalte. */
-export const FINANCE_TABLE_WOHNUNG_SHARE = 16
+export const FINANCE_TABLE_WOHNUNG_SHARE = 18
 
 /**
  * Mindestbreite der ganzen Tabelle (px): bei weniger Platz scrollt der Wrapper horizontal, statt die Spalten weiter
- * zu quetschen. Bei dieser Breite sind Wohnung ~144 px und Bezeichnung ~264 px breit (Text neben dem Avatar ~192 px);
- * bei 1280 px Viewport hat die Seite 906 px Tabellenbreite (kein Scrollen), dort sind es ~145 und ~269 px.
+ * zu quetschen. Bei dieser Breite sind Wohnung ~162 px und Bezeichnung ~246 px breit (Text neben dem Avatar ~174 px);
+ * bei 1280 px Viewport hat die Seite 906 px Tabellenbreite (kein Scrollen), dort sind es ~163 und ~251 px.
  */
 export const FINANCE_TABLE_MIN_WIDTH = 900
 
