@@ -1,0 +1,79 @@
+import { act, render, screen, waitFor } from "@testing-library/react"
+import { useOnboardingStore } from "@/hooks/use-onboarding-store"
+import { OnboardingTourGate } from "./onboarding-tour-gate"
+
+// The tour itself (driver.js) is replaced by a marker that shows the props it gets
+jest.mock("next/dynamic", () => () => {
+  const Tour = ({ initialShowSetupWizard }: { initialShowSetupWizard?: boolean }) => (
+    <div data-testid="tour" data-wizard={String(Boolean(initialShowSetupWizard))} />
+  )
+  return Tour
+})
+
+const fetchMock = jest.fn()
+const reply = (body: unknown, ok = true) => Promise.resolve({ ok, statusText: ok ? "OK" : "Error", json: () => Promise.resolve(body) })
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  global.fetch = fetchMock as unknown as typeof fetch
+  useOnboardingStore.setState({ isActive: false, currentStepIndex: 0 })
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1280 })
+})
+
+describe("OnboardingTourGate", () => {
+  it("lädt die Tour nicht, wenn Einrichtung und Tour abgeschlossen sind", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/user/setup" ? reply({ setupCompleted: true }) : reply({ completed: true }),
+    )
+    render(<OnboardingTourGate />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/user/onboarding"))
+    expect(screen.queryByTestId("tour")).toBeNull()
+  })
+
+  it("zeigt den Einrichtungsassistenten, wenn die Einrichtung fehlt", async () => {
+    fetchMock.mockImplementation(() => reply({ setupCompleted: false }))
+    render(<OnboardingTourGate />)
+    expect(await screen.findByTestId("tour")).toHaveAttribute("data-wizard", "true")
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/user/onboarding")
+  })
+
+  it("startet die Tour, wenn sie noch nicht abgeschlossen ist", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/user/setup" ? reply({ setupCompleted: true }) : reply({ completed: false }),
+    )
+    render(<OnboardingTourGate />)
+    expect(await screen.findByTestId("tour")).toHaveAttribute("data-wizard", "false")
+    expect(useOnboardingStore.getState().isActive).toBe(true)
+  })
+
+  it("lädt die Tour, wenn sie später gestartet wird (Einstellungen), und lässt sie danach eingehängt", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/user/setup" ? reply({ setupCompleted: true }) : reply({ completed: true }),
+    )
+    render(<OnboardingTourGate />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(screen.queryByTestId("tour")).toBeNull()
+
+    act(() => useOnboardingStore.getState().resetTour())
+    const tour = screen.getByTestId("tour")
+    act(() => useOnboardingStore.getState().stopTour())
+    expect(screen.getByTestId("tour")).toBe(tour)
+  })
+
+  it("überspringt die Prüfung auf Telefonen", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 })
+    render(<OnboardingTourGate />)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.queryByTestId("tour")).toBeNull()
+  })
+
+  it("startet nichts, wenn der Status nicht geladen werden kann", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {})
+    fetchMock.mockImplementation(() => reply({}, false))
+    render(<OnboardingTourGate />)
+    await waitFor(() => expect(error).toHaveBeenCalled())
+    expect(screen.queryByTestId("tour")).toBeNull()
+    expect(useOnboardingStore.getState().isActive).toBe(false)
+    error.mockRestore()
+  })
+})
