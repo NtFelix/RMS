@@ -4,8 +4,29 @@ export interface DownloadCsvOptions {
   includeBom?: boolean;
 }
 
+/** Characters that make Excel/LibreOffice/Sheets interpret a cell as a formula (OWASP CSV injection). */
+const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+
 /**
- * Escapes a single CSV value according to RFC 4180.
+ * Signed numbers and phone numbers such as "-50.5", "-1.234,50" or "+49 30 1234-567". They contain no letters, so
+ * they cannot call a function or a DDE command and are left untouched to keep exported numbers/phones usable.
+ */
+const SIGNED_NUMERIC = /^[+-][\d ().,/-]*\d[\d ().,/-]*$/;
+
+/**
+ * Defuses CSV/formula injection: a text starting with = + - @ (tab, CR) would be executed as a formula when the
+ * export is opened in a spreadsheet, so it is prefixed with an apostrophe and then shown as plain text.
+ */
+export function neutralizeCsvFormula(value: string): string {
+  if (FORMULA_TRIGGER.test(value) && !SIGNED_NUMERIC.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+/**
+ * Escapes a single CSV value according to RFC 4180 and neutralizes formula injection in text values
+ * (numbers are passed through unchanged).
  * Returns an empty string for null or undefined, and wraps values containing
  * commas, double quotes, or line breaks (\n, \r) in double quotes with doubled
  * internal quotes.
@@ -15,7 +36,7 @@ export function escapeCsvValue(value: CsvCellValue): string {
     return '';
   }
 
-  const stringValue = String(value);
+  const stringValue = typeof value === 'string' ? neutralizeCsvFormula(value) : String(value);
 
   if (
     stringValue.includes(',') ||

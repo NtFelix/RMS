@@ -8,6 +8,7 @@ import {
   mapHouseToCsvRow,
   mapTenantToCsvRow,
 } from './csv-export-mappers';
+import { buildCsvContent } from './csv-export';
 
 describe('finance CSV mapper', () => {
   it('exports the canonical 6 finance headers', () => {
@@ -195,5 +196,26 @@ describe('apartment CSV mapper', () => {
         status: null,
       })
     ).toEqual(['', '', '', '', '', '']);
+  });
+});
+
+describe('formula injection through the mapped export rows', () => {
+  it('defuses user-controlled text in tenant and finance exports but keeps phone numbers and negative amounts', () => {
+    const tenantCsv = buildCsvContent(
+      TENANT_CSV_HEADERS,
+      [
+        mapTenantToCsvRow(
+          { name: '=HYPERLINK("http://evil.test","x")', email: '@evil', telefonnummer: '+49 30 1234567', wohnung_id: 'w1' },
+          { w1: '-cmd|x' }
+        ),
+      ].map((row) => row)
+    );
+    const [, tenantRow] = tenantCsv.split('\n');
+    expect(tenantRow).toBe(`"'=HYPERLINK(""http://evil.test"",""x"")",'@evil,+49 30 1234567,'-cmd|x,,,mieter`);
+
+    const financeCsv = buildCsvContent(FINANCE_CSV_HEADERS, [
+      mapFinanceToCsvRow({ name: '+SUM(A1)', betrag: -50.5, ist_einnahmen: false, notiz: '=1+1' }),
+    ]);
+    expect(financeCsv.split('\n')[1]).toBe("'+SUM(A1),,,-50.5,Ausgabe,'=1+1");
   });
 });

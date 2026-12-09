@@ -1,4 +1,4 @@
-import { buildCsvContent, downloadCsv, escapeCsvValue } from './csv-export';
+import { buildCsvContent, downloadCsv, escapeCsvValue, neutralizeCsvFormula } from './csv-export';
 
 describe('escapeCsvValue', () => {
   it('returns an empty string for null and undefined', () => {
@@ -30,6 +30,46 @@ describe('escapeCsvValue', () => {
 
   it('handles combinations of special characters', () => {
     expect(escapeCsvValue('A, "B"\r\nC')).toBe('"A, ""B""\r\nC"');
+  });
+});
+
+describe('CSV formula injection protection', () => {
+  it.each([
+    ['=1+1', "'=1+1"],
+    ['=HYPERLINK("http://evil.test","klick")', `"'=HYPERLINK(""http://evil.test"",""klick"")"`],
+    ['+cmd|\' /C calc\'!A0', "'+cmd|' /C calc'!A0"],
+    ['-2+3+cmd|\' /C calc\'!A0', "'-2+3+cmd|' /C calc'!A0"],
+    ['@SUM(1+1)', "'@SUM(1+1)"],
+    ['\t=1+1', "'\t=1+1"],
+    ['\r=1+1', `"'\r=1+1"`],
+  ])('neutralizes the formula trigger %j', (input, expected) => {
+    expect(escapeCsvValue(input)).toBe(expected);
+  });
+
+  it('keeps signed numbers and phone numbers untouched (no letters, so no formula/DDE call possible)', () => {
+    expect(escapeCsvValue('-50.5')).toBe('-50.5');
+    expect(escapeCsvValue('-1.234,50')).toBe('"-1.234,50"');
+    expect(escapeCsvValue('+49 30 1234567')).toBe('+49 30 1234567');
+    expect(escapeCsvValue('+49 (0) 30 / 123-456')).toBe('+49 (0) 30 / 123-456');
+    expect(escapeCsvValue(-42)).toBe('-42');
+  });
+
+  it('does not touch values that merely contain trigger characters later in the string', () => {
+    expect(escapeCsvValue('a=b')).toBe('a=b');
+    expect(escapeCsvValue('max@example.test')).toBe('max@example.test');
+    expect(escapeCsvValue('2026-03-15')).toBe('2026-03-15');
+    expect(escapeCsvValue('Haus - Nord')).toBe('Haus - Nord');
+  });
+
+  it('neutralizeCsvFormula only prefixes dangerous strings', () => {
+    expect(neutralizeCsvFormula('=A1')).toBe("'=A1");
+    expect(neutralizeCsvFormula('Normal')).toBe('Normal');
+    expect(neutralizeCsvFormula('')).toBe('');
+  });
+
+  it('protects header labels and every cell in buildCsvContent', () => {
+    const csv = buildCsvContent(['=Header', 'Name'], [['@evil', '+49 170 1234567'], ['=cmd|x', '-12.5']]);
+    expect(csv).toBe(["'=Header,Name", "'@evil,+49 170 1234567", "'=cmd|x,-12.5"].join('\n'));
   });
 });
 
