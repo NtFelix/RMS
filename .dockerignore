@@ -13,3 +13,6 @@ playwright-report
 .vscode
 .agents
 .claude
+trivy-results.sarif
+sbom.spdx.json
+dive-output.txt
