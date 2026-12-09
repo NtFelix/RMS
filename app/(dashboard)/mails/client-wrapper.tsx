@@ -1,16 +1,24 @@
 
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ButtonWithTooltip } from "@/components/ui/button-with-tooltip";
-import { PlusCircle, Mail as MailIcon, Send, Inbox, FileEdit, Star, Archive, RefreshCw } from "lucide-react";
-import { StatCard } from "@/components/common/stat-card";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { Plus, Mail as MailIcon, Send, Inbox, FileEdit, Star, Archive, RefreshCw } from "lucide-react";
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  RailStats,
+  RailStat,
+  PageTopBar,
+  ToolbarIconButton,
+  ToolbarSortMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+} from "@/components/dashboard/shell";
 import { MailsTable } from "@/components/mails-table";
-import { MailDetailPanel } from "@/components/mail-detail-panel";
 import { MailBulkActionBar } from "@/components/mail-bulk-action-bar";
-import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/ui/search-input";
+import { usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
 import { PAGINATION } from "@/constants";
 import {
   getEmailSummary,
@@ -24,25 +32,45 @@ import { useRouter } from "next/navigation";
 import { type LegacyMail, type Mail as DbMail, convertToLegacyMail } from "@/types/Mail";
 import { useToast } from "@/hooks/use-toast";
 
+// Detailansicht (DOMPurify, Anhänge, Größenänderung) erst laden, wenn eine Mail geöffnet wird; im Leerlauf nach dem
+// ersten Rendern vorladen, damit der erste Klick nicht aufs Netz wartet
+const loadMailDetailPanel = () => import("@/components/mail-detail-panel").then((mod) => mod.MailDetailPanel);
+const MailDetailPanel = dynamic(loadMailDetailPanel, { ssr: false });
+
 // Re-export for backward compatibility
 export type Mail = LegacyMail;
 
 interface MailsClientViewProps {
   initialMails: LegacyMail[];
+  /** Gesamtzahl der Mails vom Server; ohne sie (Serverabfrage fehlgeschlagen) lädt die Seite die Liste im Browser nach. */
+  initialTotal?: number | null;
+  /** Kennzahlen vom Server; ohne sie holt die Seite sie im Browser. */
+  initialSummary?: EmailSummary | null;
   userId: string;
 }
 
-function AddMailButton({ onAdd }: { onAdd: () => void }) {
-  return (
-    <ButtonWithTooltip onClick={onAdd} size="sm" className="h-9 sm:w-auto">
-      <PlusCircle className="mr-2 size-4" />
-      Neue E-Mail
-    </ButtonWithTooltip>
-  );
-}
+const FOLDERS = [
+  { id: "inbox", label: "Posteingang", icon: Inbox },
+  { id: "drafts", label: "Entwürfe", icon: FileEdit },
+  { id: "sent", label: "Gesendet", icon: Send },
+  { id: "favorites", label: "Favoriten", icon: Star },
+  { id: "archive", label: "Archiv", icon: Archive },
+] as const;
+
+const SORT_OPTIONS = [
+  { value: "date", label: "Datum" },
+  { value: "subject", label: "Betreff" },
+  { value: "sender", label: "Absender" },
+];
+
+const EMPTY_SUMMARY: EmailSummary = {
+  total: 0, unread: 0, inbox: 0, sent: 0, drafts: 0, archive: 0, trash: 0, spam: 0, favorites: 0
+};
 
 export default function MailsClientView({
   initialMails,
+  initialTotal = null,
+  initialSummary = null,
   userId,
 }: MailsClientViewProps) {
   const router = useRouter();
@@ -54,13 +82,19 @@ export default function MailsClientView({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [mailData, setMailData] = useState<LegacyMail[]>(initialMails);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialTotal === null || initialMails.length < initialTotal);
   const [isLoading, setIsLoading] = useState(false);
   const [sortKey, setSortKey] = useState<string>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
-  // Fetch email summary on mount using efficient RPC function
+  // Summary state from server (more accurate than client-side calculation)
+  const [summary, setSummary] = useState<EmailSummary>(initialSummary ?? EMPTY_SUMMARY);
+
+  usePreloadWhenIdle([loadMailDetailPanel]);
+
+  // Kennzahlen im Browser holen (effizienter RPC), nur wenn der Server sie nicht mitgeliefert hat
   useEffect(() => {
+    if (initialSummary) return;
     const fetchSummary = async () => {
       try {
         const summaryData = await getEmailSummary();
@@ -71,11 +105,6 @@ export default function MailsClientView({
     };
     fetchSummary();
   }, []);
-
-  // Summary state from server (more accurate than client-side calculation)
-  const [summary, setSummary] = useState<EmailSummary>({
-    total: 0, unread: 0, inbox: 0, sent: 0, drafts: 0, archive: 0, trash: 0, spam: 0, favorites: 0
-  });
 
   const handleAddMail = useCallback(() => {
     // TODO: Implement mail creation logic
@@ -187,12 +216,10 @@ export default function MailsClientView({
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `emails_export_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
+    link.href = url;
+    link.download = `emails_export_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
-    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 
     toast({ title: `${selectedMails.size} E-Mails exportiert` });
   }, [selectedMails, mailData, toast]);
@@ -361,129 +388,133 @@ export default function MailsClientView({
     }
   }, [page, hasMore, isLoading, mailData.length, sortKey, sortDirection, toast]);
 
-  // Reload data when sort changes
+  // Reload data when sort changes. Die erste Seite kommt vom Server (gleiche Sortierung und Seitengröße), sie wird beim
+  // Mounten nicht noch einmal geholt: sonst ersetzt die Antwort die Zeilen kurz nach dem Rendern.
   // Note: We intentionally exclude loadMoreMails from deps to avoid infinite loops
   // since loadMoreMails itself depends on mailData.length which it modifies
+  const loadedSortRef = useRef({ sortKey, sortDirection });
   useEffect(() => {
+    const sortChanged = loadedSortRef.current.sortKey !== sortKey || loadedSortRef.current.sortDirection !== sortDirection;
+    loadedSortRef.current = { sortKey, sortDirection };
+    if (!sortChanged && initialTotal !== null) return;
     loadMoreMails(true);
   }, [sortKey, sortDirection]);
 
 
+  const activeFolder = FOLDERS.find((folder) => folder.id === activeTab) ?? FOLDERS[0];
 
-  const tabs = [
-    { id: "inbox", label: "Posteingang", icon: Inbox },
-    { id: "drafts", label: "Entwürfe", icon: FileEdit },
-    { id: "sent", label: "Gesendet", icon: Send },
-    { id: "favorites", label: "Favoriten", icon: Star },
-    { id: "archive", label: "Archiv", icon: Archive },
-  ];
+  // Nur Ordner mit eindeutiger Server-Zahl: Posteingang und Gesendet weichen von der Listenlogik ab (siehe convertToLegacyMail),
+  // und solange die Summary nicht geladen ist (total 0) bleibt der Zähler weg statt kurz "0" zu zeigen.
+  const folderCounts: Partial<Record<(typeof FOLDERS)[number]["id"], number>> =
+    summary.total > 0 ? { drafts: summary.drafts, favorites: summary.favorites, archive: summary.archive } : {};
 
   return (
-    <div className="flex flex-col gap-8 p-8">
-      <div className="flex flex-wrap gap-4">
-        <StatCard
-          title="E-Mails Gesamt"
-          value={summary.total}
-          icon={<MailIcon className="size-4 text-muted-foreground" />}
-          className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-        />
-        <StatCard
-          title="Ungelesen"
-          value={summary.unread}
-          icon={<Inbox className="size-4 text-muted-foreground" />}
-          className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-        />
-        <StatCard
-          title="Gesendet / Entwurf"
-          value={`${summary.sent} / ${summary.drafts}`}
-          icon={<Send className="size-4 text-muted-foreground" />}
-          className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
+    <div className="flex flex-col min-h-full">
+      <SecondaryRail title="E-Mails">
+        <RailSection label="Ordner">
+          {FOLDERS.map((folder) => (
+            <RailNavItem
+              key={folder.id}
+              icon={folder.icon}
+              label={folder.label}
+              active={activeTab === folder.id}
+              count={folderCounts[folder.id]}
+              onClick={() => setActiveTab(folder.id)}
+            />
+          ))}
+        </RailSection>
+
+        <RailSection label="Kennzahlen">
+          <RailStats>
+            <RailStat
+              label="E-Mails gesamt"
+              value={summary.total}
+              icon={<MailIcon className="size-4 text-muted-foreground" />}
+            />
+            <RailStat
+              label="Ungelesen"
+              value={summary.unread}
+              icon={<Inbox className="size-4 text-muted-foreground" />}
+            />
+            <RailStat
+              label="Gesendet / Entwurf"
+              value={`${summary.sent} / ${summary.drafts}`}
+              icon={<Send className="size-4 text-muted-foreground" />}
+            />
+          </RailStats>
+        </RailSection>
+      </SecondaryRail>
+
+      <PageTopBar
+        breadcrumbs={[{ label: "Tools" }, { label: "E-Mails" }, { label: activeFolder.label }]}
+        tools={
+          <>
+            <ToolbarIconButton
+              icon={RefreshCw}
+              label="Aktualisieren"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className={isRefreshing ? "[&_svg]:animate-spin" : undefined}
+            />
+            <ToolbarSortMenu
+              options={SORT_OPTIONS}
+              sortKey={sortKey}
+              direction={sortDirection}
+              onChange={(key, direction) => {
+                setSortKey(key);
+                setSortDirection(direction);
+              }}
+            />
+            <ToolbarSearch
+              data-testid="search-input"
+              placeholder="E-Mails suchen…"
+              value={searchQuery}
+              onChange={setSearchQuery}
+            />
+          </>
+        }
+        actions={
+          <ToolbarPrimaryButton icon={Plus} onClick={handleAddMail}>
+            Neue E-Mail
+          </ToolbarPrimaryButton>
+        }
+      />
+
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
+        <MailsTable
+          mails={filteredMails}
+          selectedMails={selectedMails}
+          onSelectionChange={setSelectedMails}
+          onMailClick={handleMailClick}
+          onToggleRead={handleToggleRead}
+          onToggleFavorite={handleToggleFavorite}
+          onArchive={handleArchive}
+          onDeletePermanently={handleDeletePermanently}
+          hasMore={hasMore}
+          isLoading={isLoading}
+          loadMails={() => loadMoreMails(false)}
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onSortChange={(key, direction) => {
+            setSortKey(key);
+            setSortDirection(direction);
+          }}
         />
       </div>
-      <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-        <CardHeader>
-          <div className="flex flex-row items-start justify-between">
-            <div>
-              <CardTitle>E-Mail-Verwaltung</CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">Verwalten Sie hier alle Ihre E-Mails</p>
-            </div>
-            <div className="mt-1 flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                className="h-9"
-              >
-                <RefreshCw className={`mr-2 size-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                Aktualisieren
-              </Button>
-              <AddMailButton onAdd={handleAddMail} />
-            </div>
-          </div>
-        </CardHeader>
-        <div className="px-6">
-          <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-        </div>
-        <CardContent className="flex flex-col gap-6">
-          <div className="flex flex-col gap-4 mt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {tabs.map(tab => (
-                  <Button
-                    key={tab.id}
-                    variant={activeTab === tab.id ? "default" : "ghost"}
-                    onClick={() => setActiveTab(tab.id)}
-                    className="h-9 rounded-full"
-                  >
-                    <tab.icon className="mr-2 size-4" />
-                    {tab.label}
-                  </Button>
-                ))}
-              </div>
-              <SearchInput
-                mode="table"
-                placeholder="E-Mails suchen..."
-                className="rounded-full"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onClear={() => setSearchQuery("")}
-              />
-            </div>
-          </div>
-          <MailBulkActionBar
-            selectedMails={selectedMails}
-            mails={filteredMails}
-            onClearSelection={() => setSelectedMails(new Set())}
-            onExport={handleBulkExport}
-            onMarkAsRead={handleBulkMarkAsRead}
-            onMarkAsUnread={handleBulkMarkAsUnread}
-            onToggleFavorite={handleBulkToggleFavorite}
-            onArchive={handleBulkArchive}
-            onDeletePermanently={handleBulkDeletePermanently}
-            onMoveToFolder={handleBulkMoveToFolder}
-          />
-          <MailsTable
-            mails={filteredMails}
-            selectedMails={selectedMails}
-            onSelectionChange={setSelectedMails}
-            onMailClick={handleMailClick}
-            onToggleRead={handleToggleRead}
-            onToggleFavorite={handleToggleFavorite}
-            onArchive={handleArchive}
-            onDeletePermanently={handleDeletePermanently}
-            hasMore={hasMore}
-            isLoading={isLoading}
-            loadMails={() => loadMoreMails(false)}
-            sortKey={sortKey}
-            sortDirection={sortDirection}
-            onSortChange={(key, direction) => {
-              setSortKey(key);
-              setSortDirection(direction);
-            }}
-          />
-        </CardContent>
-      </Card>
+
+      <MailBulkActionBar
+        selectedMails={selectedMails}
+        mails={filteredMails}
+        onClearSelection={() => setSelectedMails(new Set())}
+        onExport={handleBulkExport}
+        onMarkAsRead={handleBulkMarkAsRead}
+        onMarkAsUnread={handleBulkMarkAsUnread}
+        onToggleFavorite={handleBulkToggleFavorite}
+        onArchive={handleBulkArchive}
+        onDeletePermanently={handleBulkDeletePermanently}
+        onMoveToFolder={handleBulkMoveToFolder}
+      />
+
       {selectedMail && (
         <MailDetailPanel
           mail={selectedMail}
