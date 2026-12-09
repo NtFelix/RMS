@@ -9,7 +9,7 @@ import { useTenantPayments } from '@/hooks/use-tenant-payments'
 
 jest.mock('@/hooks/use-tenant-payments')
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => ({ openTenantPaymentEditModal: jest.fn(), openTenantPaymentOverviewModal: jest.fn() }),
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = ({ openTenantPaymentEditModal: jest.fn(), openTenantPaymentOverviewModal: jest.fn() }); return selector ? selector(state) : state },
 }))
 
 const base = {

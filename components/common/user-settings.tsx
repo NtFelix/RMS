@@ -6,34 +6,9 @@ import { createClient } from "@/utils/supabase/client"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { m } from "framer-motion"
 import { trackLogout } from "@/lib/posthog-auth-events"
 import { POSTHOG_FEATURE_FLAGS } from "@/lib/constants"
 import { useSupportStore } from "@/hooks/use-support-store"
-
-const triggerVariants = {
-  expanded: {
-    width: "100%",
-    height: "auto",
-    borderRadius: "24px", // rounded-2xl
-    paddingLeft: "12px",
-    paddingRight: "12px",
-    paddingTop: "10px",
-    paddingBottom: "10px",
-    transition: { duration: 0 }
-  },
-  collapsed: {
-    width: "40px",
-    height: "40px",
-    borderRadius: "9999px", // rounded-full
-    paddingLeft: "0px",
-    paddingRight: "0px",
-    paddingTop: "0px",
-    paddingBottom: "0px",
-    transition: { duration: 0 }
-  }
-} as const;
-
 
 import { useUserProfile } from "@/hooks/use-user-profile"
 import { useApartmentUsage } from "@/hooks/use-apartment-usage"
@@ -72,7 +47,8 @@ export function UserSettings({
   const router = useRouter()
   const [isLoadingLogout, setIsLoadingLogout] = useState(false)
   const supabase = createClient()
-  const { openTemplatesModal, openTrashBinModal } = useModalStore()
+  const openTemplatesModal = useModalStore((s) => s.openTemplatesModal)
+  const openTrashBinModal = useModalStore((s) => s.openTrashBinModal)
   const templateModalEnabled = useFeatureFlagEnabled('template-modal-enabled')
   const supportButtonEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SUPPORT_BUTTON)
   const openSupport = useSupportStore((state) => state.openSupport)
@@ -149,19 +125,16 @@ export function UserSettings({
         align={collapsed ? "start" : "end"}
         className="w-56"
         trigger={
-          <m.div
-            variants={triggerVariants}
-            animate={collapsed ? "collapsed" : "expanded"}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
+          <div
+            // Plain div: `m` without LazyMotion applied none of its variants (no inline styles, measured), so the
+            // classes alone always set the geometry; framer-motion stays out of the rail
             className={cn(
               "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg rounded-xl",
               collapsed ? "justify-center p-0" : "pl-1 pr-2 p-1 w-full justify-start"
             )}
             aria-label="User menu"
           >
-            <m.div 
-              className="relative shrink-0"
-            >
+            <div className="relative shrink-0">
               <Avatar className="size-10 border border-zinc-200/40 dark:border-zinc-800/40 shadow-xs">
                 <AvatarFallback className="bg-accent text-accent-foreground font-semibold">
                   {isLoadingUser ? "" : userInitials}
@@ -170,11 +143,9 @@ export function UserSettings({
               {supportButtonEnabled && supportUnreadCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-white dark:ring-[#181818]" />
               )}
-            </m.div>
+            </div>
             {!collapsed && (
-              <m.div
-                initial={false}
-                animate="expanded"
+              <div
                 className="flex flex-col flex-1 text-left min-w-0 overflow-hidden shrink-0 ml-3"
               >
                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
@@ -201,9 +172,9 @@ export function UserSettings({
                     <div className="h-full bg-gray-300 dark:bg-gray-600 rounded-full animate-pulse w-1/2"></div>
                   </div>
                 )}
-              </m.div>
+              </div>
             )}
-          </m.div>
+          </div>
         }
       >
         <CustomDropdownLabel>Mein Konto</CustomDropdownLabel>

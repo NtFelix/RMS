@@ -1,10 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
 import dynamic from "next/dynamic"
-import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
 import {
   DASHBOARD_CONTAINER_CLASS,
   DASHBOARD_FRAME_CLASS,
@@ -12,16 +11,17 @@ import {
   DASHBOARD_ROOT_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
 import { PrimaryRail } from "@/components/dashboard/shell/primary-rail"
+import { OrganisationSwitch } from "@/components/dashboard/shell/organisation-switch"
+import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
 // Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
 import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
+import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useMediaQuery } from "@/hooks/use-media-query"
-
-const emptySubscribe = () => () => {}
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -35,19 +35,20 @@ export function DashboardLayout({
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
+  const mounted = useHydrated()
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
-
-  // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
-  if (!mounted) {
-    return <DashboardLayoutSkeleton />
-  }
+  // Loaded once here, not per page: the switch in the head of the rail remounts with every page
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
 
   return (
-    <TaskDndProvider>
-      <SecondaryRailProvider>
+    <SecondaryRailProvider
+        orgSwitch={
+          <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
+        }
+      >
         <div className={DASHBOARD_ROOT_CLASS}>
           <PrimaryRail sidebarData={sidebarData} />
 
@@ -62,7 +63,6 @@ export function DashboardLayout({
           <SupportLauncher />
         </div>
       </SecondaryRailProvider>
-    </TaskDndProvider>
   )
 }
 
@@ -71,6 +71,8 @@ export function DashboardLayout({
 function ShellContainer({ children }: { children: React.ReactNode }) {
   const { setHostNode, hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
   const pathname = usePathname()
+  // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
+  const showColumn = hasRail || routeHasRail(pathname)
 
   useEffect(() => {
     setDrawerOpen(false)
@@ -120,8 +122,8 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         id={SECONDARY_RAIL_ID}
         aria-label="Kontextnavigation"
         className={cn(
-          "flex-col border-r border-border-subtle bg-surface-container",
-          hasRail ? "flex" : "hidden",
+          "flex-col border-r border-border-subtle bg-surface-rail",
+          showColumn ? "flex" : "hidden",
           // >= lg: fixed column next to main
           "lg:w-[248px] lg:shrink-0",
           // < lg: drawer over the main area; invisible while closed so it cannot take focus

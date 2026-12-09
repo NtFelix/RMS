@@ -16,6 +16,7 @@ import {
   RailNavItem,
   RailStats,
   RailStat,
+  RailMeter,
   PageTopBar,
   ToolbarFilterMenu,
   ToolbarSortMenu,
@@ -28,7 +29,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
-import { HousesDonutChart } from "@/components/dashboard/dashboard-charts";
+import { HousesDonutChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { cn } from "@/lib/utils";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
@@ -598,7 +599,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     isBulkDeleting: false,
   });
   const tableReloadRef = useRef<() => void>(null);
-  const { openHouseModal } = useModalStore();
+  const openHouseModal = useModalStore((s) => s.openHouseModal);
 
   const refreshTable = useCallback(() => {
     if (tableReloadRef.current) {
@@ -852,22 +853,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
   return (
     <div className="flex flex-col min-h-full">
       <SecondaryRail title="Häuser">
-        <RailSection label="Ansichten">
-          <RailNavItem
-            icon={Building2}
-            label="Häuser"
-            active={currentTab === "houses"}
-            onClick={() => setCurrentTab("houses")}
-          />
-          <RailNavItem
-            icon={BarChart3}
-            label="Übersicht"
-            active={currentTab === "overview"}
-            onClick={() => setCurrentTab("overview")}
-          />
-        </RailSection>
-
-        <RailSection label="Kennzahlen">
+        <RailSection label="Übersicht">
           <RailStats>
             <RailStat
               label="Häuser gesamt"
@@ -884,7 +870,29 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
               value={summary.freeApartments}
               icon={<Key className="size-4 text-muted-foreground" />}
             />
+            {summary.totalApartments > 0 && (
+              <RailMeter
+                embedded
+                label="Belegung"
+                value={(summary.totalApartments - summary.freeApartments) / summary.totalApartments}
+              />
+            )}
           </RailStats>
+        </RailSection>
+
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Building2}
+            label="Häuser"
+            active={currentTab === "houses"}
+            onClick={() => setCurrentTab("houses")}
+          />
+          <RailNavItem
+            icon={BarChart3}
+            label="Übersicht"
+            active={currentTab === "overview"}
+            onClick={() => setCurrentTab("overview")}
+          />
         </RailSection>
 
         {currentTab === "houses" && (
