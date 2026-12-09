@@ -12,12 +12,12 @@ describe('FinanzenSkeleton', () => {
     expect(screen.getByRole('status', { name: 'Finanzen werden geladen' })).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('uses the row height of the table (36 px avatar + 2 x 16 px padding + 1 px border) on all widths', () => {
+  it('uses the measured row heights of the table: 69 px on phones, 71 px from md', () => {
     const { container } = render(<FinanzenSkeleton />);
 
     const rows = container.querySelectorAll('[class*="h-[69px]"]');
     expect(rows).toHaveLength(8);
-    rows.forEach((row) => expect(row.className).not.toMatch(/md:h-/));
+    rows.forEach((row) => expect(row).toHaveClass('h-[69px]', 'md:h-[71px]'));
   });
 
   it('uses the column grid and minimum width of the table in header and rows, inside the same scroll wrapper', () => {

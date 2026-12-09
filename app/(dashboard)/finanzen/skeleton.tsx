@@ -22,7 +22,7 @@ function FinanzenTableSkeleton() {
           <div className="flex justify-end px-3"><Skeleton className="h-3.5 w-14" /></div>
         </div>
         {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-          <div key={i} className="grid h-[69px] items-center border-b" style={grid}>
+          <div key={i} className="grid h-[69px] items-center border-b md:h-[71px]" style={grid}>
             <div className="pl-2 md:pl-4"><Skeleton className="size-4 rounded" /></div>
             <div className="flex items-center gap-3 px-3">
               <Skeleton className="size-9 shrink-0 rounded-full" />
@@ -41,9 +41,10 @@ function FinanzenTableSkeleton() {
 }
 
 // Suspense fallback of page.tsx and loading.tsx: same rail sections, top bar, column grid and row height as
-// client-wrapper.tsx (default view "Transaktionen"). The row height is that of FinanceTable: 36px avatar plus 16px
-// padding on both sides plus the 1px border, the same on phones and from md up (all cells are single-line with truncate,
-// so the height does not depend on the data).
+// client-wrapper.tsx (default view "Transaktionen"). Row height of the table (measured with the seed data): 69 px on
+// phones (36px avatar plus 16px padding on both sides plus the 1px border), 71 px from md up (there the action pill of
+// 39px plus padding makes the row taller than the avatar). All cells are single-line with truncate, so the height does
+// not depend on the data.
 export function FinanzenSkeleton() {
   return (
     <ShellPageSkeleton
