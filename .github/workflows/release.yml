@@ -400,14 +400,15 @@ jobs:
           # Build Discord message payload safely with jq
           PAYLOAD=$(jq -n \
             --arg title "$EMOJI Release $NEW_TAG" \
-            --arg description "**$TYPE_TEXT**\n\n**Changelog:**\n$CHANGELOG" \
+            --arg type_text "$TYPE_TEXT" \
+            --arg changelog "$CHANGELOG" \
             --arg url "$RELEASE_URL" \
             --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             '{
               embeds: [
                 {
                   title: $title,
-                  description: $description,
+                  description: ("**" + $type_text + "**\n\n**Changelog:**\n" + $changelog),
                   color: 5814783,
                   url: $url,
                   footer: {

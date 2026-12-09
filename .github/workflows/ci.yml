@@ -317,7 +317,13 @@ jobs:
             exit 0
           fi
 
-          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null | grep -E '^\.github/(workflows/|zizmor\.yml$)' || true)
+          # Fail closed: if the diff cannot be computed, run the lint instead of silently skipping it
+          if ! DIFF_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null); then
+            echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(printf '%s\n' "$DIFF_FILES" | grep -E '^\.github/(workflows/|zizmor\.yml$)' || true)
           if [ -n "$CHANGED" ]; then
             echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
           else

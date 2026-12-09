@@ -1,6 +1,9 @@
 # Zizmor workflow security linting configuration.
-# Enforces least-privilege permissions and injection-safe shell handling on active workflows,
-# while ignoring pre-existing unrelated rules and disabled manual-only workflows.
+# Enforces least-privilege permissions and injection-safe shell handling on active workflows.
+#
+# Pre-existing findings are suppressed per workflow file (not by disabling a rule globally),
+# so new findings of the same rule in other/new workflow files still fail the lint.
+# run-tests.yml and lighthouse-report.yaml are manual-only (workflow_dispatch) workflows.
 rules:
   excessive-permissions:
     ignore:
@@ -10,13 +13,25 @@ rules:
     ignore:
       - run-tests.yml
       - lighthouse-report.yaml
+  # Checkouts that push (release) or are read-only CI runners; credential persistence accepted for now.
   artipacked:
-    disable: true
+    ignore:
+      - backend-ci.yml
+      - ci.yml
+      - lighthouse-report.yaml
+      - preview-cleanup.yml
+      - release.yml
+      - run-tests.yml
   cache-poisoning:
-    disable: true
+    ignore:
+      - backend-ci.yml
   unpinned-images:
-    disable: true
+    ignore:
+      - ci.yml
   adhoc-packages:
-    disable: true
+    ignore:
+      - ci.yml
+      - lighthouse-report.yaml
   superfluous-actions:
-    disable: true
+    ignore:
+      - release.yml
