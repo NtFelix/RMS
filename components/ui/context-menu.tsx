@@ -80,7 +80,7 @@ const ContextMenuItem = React.forwardRef<
   <ContextMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-pointer select-none items-center rounded-lg px-3 py-2 text-sm outline-hidden transition-all duration-150 focus:bg-hover-bg focus:text-foreground hover:bg-hover-bg data-disabled:pointer-events-none data-disabled:opacity-50 dark:context-menu-item",
+      "relative flex cursor-pointer select-none items-center rounded-lg px-3 py-2 text-sm outline-hidden transition-colors duration-150 focus:bg-hover-bg focus:text-foreground hover:bg-hover-bg data-disabled:pointer-events-none data-disabled:opacity-50 dark:context-menu-item",
       inset && "pl-8",
       className
     )}

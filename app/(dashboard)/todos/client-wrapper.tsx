@@ -405,7 +405,7 @@ export default function TodosClientWrapper({ tasks: initialTasks, canCreate = tr
   const [searchQuery, setSearchQuery] = useState('');
   const [sortKey, setSortKey] = useState<TaskSortKey>('faelligkeit');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const { openAufgabeModal } = useModalStore();
+  const openAufgabeModal = useModalStore((s) => s.openAufgabeModal);
   const { setDrawerOpen } = useSecondaryRail();
 
   // Lokales Datum (nicht UTC): Überfällig, Anstehend und Kennzahlen nutzen dieselbe Grenze
