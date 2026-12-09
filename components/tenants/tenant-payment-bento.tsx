@@ -18,7 +18,8 @@ export function TenantPaymentBento() {
     toggleRentPayment
   } = useTenantPayments()
 
-  const { openTenantPaymentEditModal, openTenantPaymentOverviewModal } = useModalStore()
+  const openTenantPaymentEditModal = useModalStore((s) => s.openTenantPaymentEditModal)
+  const openTenantPaymentOverviewModal = useModalStore((s) => s.openTenantPaymentOverviewModal)
 
   // Helper function to determine if payments differ from normal
   const hasDifferentPayments = (tenant: TenantBentoItem) => {

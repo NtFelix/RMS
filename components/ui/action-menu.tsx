@@ -110,7 +110,10 @@ export function ActionMenu({
     return (
         <div
             className={cn(
-                'flex items-center gap-1 bg-background/80 backdrop-blur-xs p-1 shadow-xs border transition-all duration-200',
+                'flex items-center gap-1 bg-background p-1 shadow-xs border',
+                // Blur und Übergang nur, wenn das Menü ein-/ausgeblendet wird; ein dauerhaft sichtbares Menü
+                // (pro Tabellenzeile) bräuchte sonst pro Zeile eine Backdrop-Fläche
+                visibility !== 'always' && 'bg-background/80 backdrop-blur-xs transition-opacity duration-200',
                 isRoundedPill ? 'rounded-full' : 'rounded-lg',
                 visibilityStyles[visibility],
                 className
@@ -153,7 +156,7 @@ export function ActionMenu({
 
             {showEnterHint && (
                 <>
-                    <div className="w-px h-4 bg-border mx-1" aria-hidden="true" />
+                    <div className="w-0 h-4 border-l border-border mx-1" aria-hidden="true" />
                     {onSelect ? (
                         <Button
                             variant="ghost"

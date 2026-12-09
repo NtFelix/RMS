@@ -22,6 +22,11 @@ type ChartContextProps = {
   config: ChartConfig
 }
 
+// Resize-Events werden gedrosselt (Trailing), damit Zoomen/Fenster-Resize nicht
+// pro Zwischenschritt das gesamte Diagramm neu berechnet. Der erste Messwert
+// beim Mount ist davon nicht betroffen (ResponsiveContainer misst sofort).
+export const CHART_RESIZE_DEBOUNCE_MS = 120
+
 const ChartContext = React.createContext<ChartContextProps | null>(null)
 
 function useChart() {
@@ -53,7 +58,7 @@ const ChartContainer = React.forwardRef<
     minWidth,
     minHeight,
     maxHeight,
-    debounce,
+    debounce = CHART_RESIZE_DEBOUNCE_MS,
     onResize,
     ...divProps
   } = props

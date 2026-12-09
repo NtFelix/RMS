@@ -11,7 +11,7 @@ const mockOpenAufgabeModal = jest.fn();
 
 // Mock all dependencies to focus on layout testing
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => ({
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = ({
     openWohnungModal: mockOpenWohnungModal,
     openHouseModal: mockOpenHouseModal,
     openTenantModal: mockOpenTenantModal,
@@ -20,7 +20,7 @@ jest.mock('@/hooks/use-modal-store', () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,
     }),
-  }),
+  }); return selector ? selector(state) : state },
 }));
 
 jest.mock('@/hooks/use-toast', () => ({

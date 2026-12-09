@@ -3,6 +3,7 @@
 import type { NebenkostenChartDatum } from "@/lib/types";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from "recharts";
+import { useAnimateOnce } from "./use-animate-once";
 
 const COLORS = [
   'var(--chart-color-1)',
@@ -54,6 +55,7 @@ const CustomTooltip = ({ active, payload }: TooltipProps) => {
 };
 
 export function NebenkostenChart({ nebenkostenData, year }: NebenkostenChartProps) {
+  const pieAnimation = useAnimateOnce();
   const hasData = nebenkostenData.length > 0;
   const data = hasData ? nebenkostenData : EMPTY_STATE;
   const colors = hasData ? COLORS : [EMPTY_COLOR];
@@ -80,6 +82,7 @@ export function NebenkostenChart({ nebenkostenData, year }: NebenkostenChartProp
               outerRadius="70%"
               fill="#8884d8"
               paddingAngle={2}
+              {...pieAnimation}
             >
               {data.map((entry, idx) => (
                 <Cell
