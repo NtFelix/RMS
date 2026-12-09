@@ -33,7 +33,9 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [selectedRunDetails, setSelectedRunDetails] = useState<RunDetails | null>(null);
-  const [isLoadingRuns, setIsLoadingRuns] = useState(false);
+  // Starts true: the list is fetched right after mount, so the first render (also the server HTML) shows the loading
+  // placeholders instead of flashing "Keine Agent-Ausführungen gefunden" first.
+  const [isLoadingRuns, setIsLoadingRuns] = useState(true);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
   // Fetch agent list for filter dropdown
@@ -73,6 +75,9 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
           setRuns(runArray);
           if (runArray.length > 0 && !selectedRunId) {
             setSelectedRunId(runArray[0].id);
+            // Same commit as the selection: the detail area goes from loading to the details without showing
+            // "Keine Ausführung ausgewählt" in between (the details effect only runs after this render).
+            setIsLoadingDetails(true);
           }
         }
       } catch (err) {
@@ -203,7 +208,7 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
         <div className="xl:col-span-8">
           <AgentRunDetail
             runDetails={selectedRunDetails}
-            isLoading={isLoadingDetails}
+            isLoading={isLoadingDetails || (isLoadingRuns && selectedRunDetails === null)}
           />
         </div>
       </div>
