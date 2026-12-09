@@ -9,6 +9,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ChevronsUpDown, ArrowUp, ArrowDown, Mail, User, Calendar, FileText, Paperclip, Star, Eye, EyeOff, FileEdit, Send, Archive, MailOpen, Loader2, CheckCircle2, Inbox, Trash2, MoreVertical } from "lucide-react"
 import { MailContextMenu } from "@/components/mail-context-menu"
 import { ActionMenu } from "@/components/ui/action-menu"
+import { LazyOnFirstOpen } from "@/components/common/lazy-on-first-open"
+import { MAILS_TABLE_COLUMNS, MAILS_TABLE_MIN_WIDTH, MAILS_TABLE_SENDER_SHARE } from "@/components/mails-table-columns"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -155,7 +157,7 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
 }) {
   return (
     <TableHead
-      className={`${className} group/header h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
       aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
     >
       <div
@@ -273,29 +275,39 @@ export function MailsTable({
   return (
     <div className="rounded-lg">
       <div className="overflow-x-auto -mx-4 sm:mx-0">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite gleich, nur Absender (Anteil) und Betreff
+              (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: MAILS_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: MAILS_TABLE_COLUMNS.select }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.status }} />
+              <col style={{ width: `${MAILS_TABLE_SENDER_SHARE}%` }} />
+              <col />
+              <col style={{ width: MAILS_TABLE_COLUMNS.datum }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.quelle }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle E-Mails auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell {...headerProps} sortKey="status" className="w-[60px]" icon={Mail} sortable={false}>
+                <TableHeaderCell {...headerProps} sortKey="status" icon={Mail} sortable={false}>
                   <span className="sr-only">Status</span>
                 </TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="sender" className="min-w-[200px]" icon={User}>Absender</TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="subject" className="min-w-[250px]" icon={FileText}>Betreff</TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="date" className="w-[160px]" icon={Calendar}>Datum</TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="source" className="w-[100px]" icon={Inbox} sortable={false}>Quelle</TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="" className="w-[160px] pr-4 text-right" icon={MoreVertical} sortable={false}>Aktionen</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="sender" icon={User}>Absender</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="subject" icon={FileText}>Betreff</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="date" icon={Calendar}>Datum</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="source" icon={Inbox} sortable={false}>Quelle</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="" className="text-right md:pr-2" icon={MoreVertical} sortable={false}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -368,27 +380,29 @@ export function MailsTable({
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4">
+                        <TableCell className="py-4 px-3 md:px-3">
                           <StatusIcon mail={mail} />
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6]">
-                          <div className="flex items-center gap-3">
+                        {/* Alle Textzellen einzeilig mit Ellipsis (truncate mit min-w-0 im Flex-Element): bei table-fixed
+                            bestimmen allein die <col>-Breiten das Raster; der volle Text steht im title. */}
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                          <div className="flex min-w-0 items-center gap-3">
                             <Avatar className="size-8 shrink-0">
                               <AvatarImage src="" alt="" />
                               <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                                 {getInitials(mail.sender)}
                               </AvatarFallback>
                             </Avatar>
-                            <span title={mail.sender} className={`block max-w-[150px] truncate ${!mail.read ? 'font-semibold' : ''}`}>
+                            <span title={mail.sender} className={`min-w-0 truncate ${!mail.read ? 'font-semibold' : ''}`}>
                               {mail.sender}
                             </span>
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6]">
-                          <div className="flex items-center gap-2">
-                            <span title={mail.subject} className={`block max-w-[280px] truncate ${!mail.read ? 'font-semibold' : ''}`}>
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span title={mail.subject} className={`min-w-0 truncate ${!mail.read ? 'font-semibold' : ''}`}>
                               {mail.subject}
                             </span>
                             {mail.hasAttachment && (
@@ -406,16 +420,17 @@ export function MailsTable({
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6] text-sm text-muted-foreground whitespace-nowrap">
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6] text-sm text-muted-foreground whitespace-nowrap">
                           {formatDate(mail.date)}
                         </TableCell>
 
-                        <TableCell className="py-4">
+                        <TableCell className="py-4 px-3 md:px-3">
                           <SourceBadge source={mail.source} />
                         </TableCell>
 
                         <TableCell
-                          className="py-2 pr-4 text-right"
+                          // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt
+                          className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <ActionMenu
@@ -496,26 +511,28 @@ export function MailsTable({
         </div>
       </div>
 
-      {/* Delete confirmation dialog */}
-      <AlertDialog open={!!mailToDelete} onOpenChange={(open) => !open && setMailToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>E-Mail löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Diese Aktion kann nicht rückgängig gemacht werden. Die E-Mail und alle Anhänge werden permanent gelöscht.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-            >
-              Löschen
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Delete confirmation dialog: erst beim ersten Öffnen gemountet, nicht mit jeder Tabelle */}
+      <LazyOnFirstOpen open={!!mailToDelete}>
+        <AlertDialog open={!!mailToDelete} onOpenChange={(open) => !open && setMailToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>E-Mail löschen?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Diese Aktion kann nicht rückgängig gemacht werden. Die E-Mail und alle Anhänge werden permanent gelöscht.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteConfirm}
+                className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              >
+                Löschen
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </LazyOnFirstOpen>
     </div>
   )
 }
