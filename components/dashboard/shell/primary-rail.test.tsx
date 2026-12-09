@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
+import { hydrateRoot } from 'react-dom/client'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
 import { SidebarUserData } from '@/lib/server/user-data'
@@ -129,5 +131,29 @@ describe('PrimaryRail', () => {
     expect(screen.getByRole('button', { name: 'Organisation menu' })).toHaveAttribute('data-org-switcher-trigger')
     expect(screen.getByTestId('user-settings')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Benachrichtigungen öffnen' })).toBeInTheDocument()
+  })
+  it('renders the entries behind feature flags only after hydration, so the server HTML matches', async () => {
+    // Server and hydration: no flag entries and no notification button, even if the browser already knows the flags
+    const html = renderToString(<PrimaryRail sidebarData={sidebarData} />)
+    expect(html).not.toContain('href="/dateien"')
+    expect(html).not.toContain('Benachrichtigungen öffnen')
+
+    const host = document.createElement('div')
+    host.innerHTML = html
+    document.body.appendChild(host)
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const recoverable = jest.fn()
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    await act(async () => {
+      root = hydrateRoot(host, <PrimaryRail sidebarData={sidebarData} />, { onRecoverableError: recoverable })
+    })
+    expect(recoverable).not.toHaveBeenCalled()
+    expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0)
+    // After hydration the flags apply
+    expect(host.querySelector('a[href="/dateien"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Benachrichtigungen öffnen"]')).not.toBeNull()
+    act(() => root?.unmount())
+    host.remove()
+    errors.mockRestore()
   })
 })
