@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { useCloudStorageStore, StorageObject, VirtualFolder, BreadcrumbItem, isFolderDeletable } from "@/hooks/use-cloud-storage-store"
 import { useCloudStorageNavigationStore } from "@/hooks/use-cloud-storage-navigation"
 import { useRouter } from "next/navigation"
+import { useShallow } from "zustand/react/shallow"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { useToast } from "@/hooks/use-toast"
 import { cn } from "@/lib/utils"
@@ -55,6 +56,7 @@ import {
     type SortDirection
 } from "@/components/dashboard/shell"
 import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
+import { LazyOnFirstOpen } from "@/components/common/lazy-on-first-open"
 import { useStorageUsage } from "@/hooks/use-storage-usage"
 import { getStorageUsageState, NO_STORAGE_MESSAGE, STORAGE_FULL_MESSAGE } from "@/lib/storage-usage"
 import { useUserProfile } from "@/hooks/use-user-profile"
@@ -95,7 +97,14 @@ export function CloudStorage({
 }: CloudStorageProps) {
     const router = useRouter()
     const { toast } = useToast()
-    const { openUploadModal, openCreateFolderModal, openCreateFileModal } = useModalStore()
+    // Only the three openers (stable functions): other changes of the modal store do not re-render the page
+    const { openUploadModal, openCreateFolderModal, openCreateFileModal } = useModalStore(
+        useShallow((state) => ({
+            openUploadModal: state.openUploadModal,
+            openCreateFolderModal: state.openCreateFolderModal,
+            openCreateFileModal: state.openCreateFileModal,
+        }))
+    )
 
     // Get current user for storage usage hook
     const { user } = useUserProfile()
@@ -139,7 +148,24 @@ export function CloudStorage({
         downloadFile,
         deleteFile,
         deleteFolder
-    } = useCloudStorageStore()
+    } = useCloudStorageStore(
+        // Only the fields used here: upload progress, loading flags and the like do not re-render the page
+        useShallow((state) => ({
+            files: state.files,
+            folders: state.folders,
+            breadcrumbs: state.breadcrumbs,
+            currentPath: state.currentPath,
+            setCurrentPath: state.setCurrentPath,
+            setFiles: state.setFiles,
+            setFolders: state.setFolders,
+            setBreadcrumbs: state.setBreadcrumbs,
+            setLoading: state.setLoading,
+            setError: state.setError,
+            downloadFile: state.downloadFile,
+            deleteFile: state.deleteFile,
+            deleteFolder: state.deleteFolder,
+        }))
+    )
 
     // UI state
     const [viewMode, setViewMode] = useState<ViewMode>('grid')
@@ -864,12 +890,14 @@ export function CloudStorage({
         </CloudStorageDropZone>
 
         {/* Outside of the drop zone: events of a dialog bubble through the React tree, a drop on it must not upload */}
-        <DeleteConfirmationDialog
-            isOpen={isBulkDeleteOpen}
-            onOpenChange={setIsBulkDeleteOpen}
-            onConfirm={handleBulkDelete}
-            itemCount={selectedItems.size}
-        />
+        <LazyOnFirstOpen open={isBulkDeleteOpen}>
+            <DeleteConfirmationDialog
+                isOpen={isBulkDeleteOpen}
+                onOpenChange={setIsBulkDeleteOpen}
+                onConfirm={handleBulkDelete}
+                itemCount={selectedItems.size}
+            />
+        </LazyOnFirstOpen>
         </>
     )
 }

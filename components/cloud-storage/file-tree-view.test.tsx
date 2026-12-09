@@ -28,7 +28,8 @@ describe('FileTreeView', () => {
       pathToHref: jest.fn((path) => `/dateien/${path.replace(/^user_[^/]+\/?/, '')}`)
     })
     
-    mockUseCloudStorageStore.mockReturnValue({
+    // The component reads single fields through selectors: apply the selector to the fake state
+    const storeState = {
       currentPath: 'org_org-1',
       navigateToPath: mockNavigateToPath,
       setBreadcrumbs: mockSetBreadcrumbs,
@@ -56,7 +57,9 @@ describe('FileTreeView', () => {
       closePreview: jest.fn(),
       reset: jest.fn(),
       refreshCurrentPath: jest.fn(),
-    })
+    }
+    mockUseCloudStorageStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState) as unknown as typeof useCloudStorageStore)
   })
 
   it('renders loading state', () => {
@@ -73,6 +76,29 @@ describe('FileTreeView', () => {
     render(<FileTreeView orgId="org-1" userId="user-1" />)
     
     expect(document.querySelector('.animate-pulse')).toBeInTheDocument()
+  })
+
+  it('shows the loading state in the shape of the loaded tree (32 px toolbar, then 32 px rows)', () => {
+    mockUsePropertyHierarchy.mockReturnValue({
+      houses: [],
+      apartments: [],
+      tenants: [],
+      isLoading: true,
+      error: null,
+      errorKind: null,
+      refetch: jest.fn(),
+    })
+
+    const { container } = render(<FileTreeView orgId="org-1" userId="user-1" />)
+
+    // Toolbar row: search field and the two buttons are 32 px high like the real ones
+    const toolbar = container.firstElementChild!.firstElementChild as HTMLElement
+    expect(toolbar.children).toHaveLength(3)
+    expect(toolbar.firstElementChild).toHaveClass('h-8', 'flex-1', 'rounded-full')
+    expect(toolbar.lastElementChild).toHaveClass('size-8')
+    const rows = container.querySelectorAll('.h-8.items-center.px-2')
+    expect(rows).toHaveLength(4)
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('renders error state with a retry that reloads the hierarchy', () => {

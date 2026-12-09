@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo } from "react"
 import { ChevronRight, ChevronDown, Folder, FolderOpen, Home, Building, Users, FileText, AlertCircle, Archive, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useCloudStorageStore, VirtualFolder, BreadcrumbItem } from "@/hooks/use-cloud-storage-store"
 import { orgRoot, sharedRoot, sharedPath, privateRoot, privatePath, ARCHIVE_SEGMENT } from "@/lib/storage-paths"
 import { buildFallbackBreadcrumbs, STORAGE_ROOT_LABEL, SYSTEM_FOLDER_LABELS, ZONE_LABELS } from "@/lib/storage-navigation"
@@ -32,11 +33,9 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(['root', 'private']))
   const [filterQuery, setFilterQuery] = useState('')
 
-  const {
-    currentPath,
-    folders,
-    setFolders
-  } = useCloudStorageStore()
+  const currentPath = useCloudStorageStore((state) => state.currentPath)
+  const folders = useCloudStorageStore((state) => state.folders)
+  const setFolders = useCloudStorageStore((state) => state.setFolders)
 
   const { handleFolderClick, isNavigating } = useFolderNavigation(orgId)
   const { isDirectoryActive, getDirectoryActiveClasses } = useDirectoryActiveState()
@@ -419,11 +418,20 @@ export function FileTreeView({ orgId, userId, className, onFolderClick }: FileTr
 
   if (isLoading) {
     return (
-      <div className={cn("flex flex-col gap-2", className)}>
-        <div className="animate-pulse">
-          <div className="h-4 bg-muted rounded w-3/4 mb-2" />
-          <div className="h-4 bg-muted rounded w-1/2 mb-2" />
-          <div className="h-4 bg-muted rounded w-2/3 mb-2" />
+      // Same layout as the loaded tree (toolbar row of 32 px, then 32 px rows), so the filter and the rows do not
+      // jump when the hierarchy arrives (and the skeleton of the page shows the same shape)
+      <div className={cn("flex flex-col gap-2", className)} aria-hidden="true">
+        <div className="flex items-center gap-1">
+          <Skeleton className="h-8 min-w-0 flex-1 rounded-full" />
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+        </div>
+        <div className="flex flex-col gap-0.5">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex h-8 items-center px-2">
+              <Skeleton className="h-3.5 w-2/3" />
+            </div>
+          ))}
         </div>
       </div>
     )

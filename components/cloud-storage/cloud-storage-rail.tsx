@@ -8,6 +8,7 @@ import { useOptionalSecondaryRail } from "@/components/dashboard/shell/secondary
 import { FileTreeView } from "@/components/cloud-storage/file-tree-view"
 import { CATEGORY_OPTIONS, type CategoryFilter, type FilterType } from "@/components/cloud-storage/storage-view-options"
 import { formatFileSize, getStorageUsageState } from "@/lib/storage-usage"
+import { STORAGE_HINT_CLASS } from "@/components/cloud-storage/storage-rail-classes"
 
 interface CloudStorageRailProps {
   orgId: string
@@ -40,7 +41,24 @@ function StorageUsageStat({
   )
 
   if (isLoading) {
-    return <RailStat label="Speicher" icon={<HardDrive />} value={<Skeleton className="h-4 w-16" />} />
+    return (
+      <RailStat
+        label="Speicher"
+        icon={<HardDrive />}
+        value={
+          // The value line is 20 px high (text-sm); a bare 16 px skeleton would make the row 4 px shorter while loading
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-4 w-16" />
+          </span>
+        }
+        hint={
+          <div className={STORAGE_HINT_CLASS} aria-hidden="true">
+            <Skeleton className="h-1.5 w-full rounded-full" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+        }
+      />
+    )
   }
 
   if (hasNoStorageAccess) {
@@ -49,7 +67,7 @@ function StorageUsageStat({
         label="Speicher"
         icon={<HardDrive />}
         value={<span className="text-destructive">Nicht verfügbar</span>}
-        hint={<span className="text-destructive">Speicher nicht im Tarif enthalten</span>}
+        hint={<div className={cn(STORAGE_HINT_CLASS, "text-destructive")}>Speicher nicht im Tarif enthalten</div>}
       />
     )
   }
@@ -63,7 +81,7 @@ function StorageUsageStat({
       value={<span className={tone}>{formatFileSize(totalSize)}</span>}
       hint={
         hasLimit && limitBytes !== null ? (
-          <div className="flex flex-col gap-1.5">
+          <div className={STORAGE_HINT_CLASS}>
             <div
               role="progressbar"
               aria-label="Speicherauslastung"
@@ -87,7 +105,7 @@ function StorageUsageStat({
             </span>
           </div>
         ) : (
-          "Gesamtgröße"
+          <div className={STORAGE_HINT_CLASS}>Gesamtgröße</div>
         )
       }
     />

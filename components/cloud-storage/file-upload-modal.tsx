@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { useShallow } from "zustand/react/shallow"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { FileUploadZone } from "@/components/cloud-storage/file-upload-zone"
 import { useModalStore } from "@/hooks/use-modal-store"
@@ -13,9 +14,23 @@ export function FileUploadModal() {
     uploadModalOnComplete,
     uploadModalFiles,
     closeUploadModal
-  } = useModalStore()
+  } = useModalStore(
+    useShallow((state) => ({
+      isUploadModalOpen: state.isUploadModalOpen,
+      uploadModalTargetPath: state.uploadModalTargetPath,
+      uploadModalOnComplete: state.uploadModalOnComplete,
+      uploadModalFiles: state.uploadModalFiles,
+      closeUploadModal: state.closeUploadModal,
+    }))
+  )
 
-  const { refreshCurrentPath, addToUploadQueue, processUploadQueue } = useCloudStorageStore()
+  const { refreshCurrentPath, addToUploadQueue, processUploadQueue } = useCloudStorageStore(
+    useShallow((state) => ({
+      refreshCurrentPath: state.refreshCurrentPath,
+      addToUploadQueue: state.addToUploadQueue,
+      processUploadQueue: state.processUploadQueue,
+    }))
+  )
 
   const handleUploadComplete = async () => {
     try {

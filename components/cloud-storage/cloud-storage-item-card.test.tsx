@@ -34,14 +34,17 @@ const mockOnRename = jest.fn()
 describe('CloudStorageItemCard', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-      ; (useModalStore as unknown as jest.Mock).mockReturnValue({
-        openFilePreviewModal: mockOpenFilePreviewModal,
-        openFileRenameModal: mockOpenFileRenameModal
-      })
-      ; (useCloudStorageStore as unknown as jest.Mock).mockReturnValue({
-        currentPath: 'org_org-1/documents',
-        renameFile: mockRenameFile
-      })
+    // The card reads single fields through selectors: apply the selector to the fake state
+    const modalState = {
+      openFilePreviewModal: mockOpenFilePreviewModal,
+      openFileRenameModal: mockOpenFileRenameModal
+    }
+    const storageState = {
+      currentPath: 'org_org-1/documents',
+      renameFile: mockRenameFile
+    }
+    ; (useModalStore as unknown as jest.Mock).mockImplementation((selector: (state: typeof modalState) => unknown) => selector(modalState))
+    ; (useCloudStorageStore as unknown as jest.Mock).mockImplementation((selector: (state: typeof storageState) => unknown) => selector(storageState))
   })
 
   const mockFile = {
