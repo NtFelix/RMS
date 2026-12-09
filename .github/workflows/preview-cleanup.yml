@@ -5,6 +5,9 @@ on:
     types: [closed]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   cleanup-preview:
     name: Cleanup Preview Deployment
@@ -59,11 +62,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
           # Use safer pipe handling
           set -o pipefail
 
-          REPO="europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/mietevo/mietevo"
+          REPO="europe-west1-docker.pkg.dev/$GCP_PROJECT_ID/mietevo/mietevo"
 
           # 1. Delete the specific PR image (fast path if triggered by PR close)
           if [ "$EVENT_NAME" = "pull_request" ]; then

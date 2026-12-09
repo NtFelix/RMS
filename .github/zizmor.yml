@@ -1,0 +1,22 @@
+# Zizmor workflow security linting configuration.
+# Enforces least-privilege permissions and injection-safe shell handling on active workflows,
+# while ignoring pre-existing unrelated rules and disabled manual-only workflows.
+rules:
+  excessive-permissions:
+    ignore:
+      - run-tests.yml
+      - lighthouse-report.yaml
+  template-injection:
+    ignore:
+      - run-tests.yml
+      - lighthouse-report.yaml
+  artipacked:
+    disable: true
+  cache-poisoning:
+    disable: true
+  unpinned-images:
+    disable: true
+  adhoc-packages:
+    disable: true
+  superfluous-actions:
+    disable: true
