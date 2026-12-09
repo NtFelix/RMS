@@ -37,6 +37,8 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { AuditLogDetailSkeleton } from "./organisation-loading-skeletons";
+import { AUDIT_LOG_TABLE_COLUMNS, AUDIT_LOG_TABLE_MIN_WIDTH, AUDIT_LOG_TABLE_USER_MIN } from "./audit-log-table-columns";
+import { useAuditLogHoverCard } from "./audit-log-hover-card";
 import { MODULE_CONFIG, ACTION_CONFIG, getTableIcon } from "@/lib/organisation/permission-utils";
 import { AUDIT_MASKED_PLACEHOLDER, isMaskedAuditValue } from "@/lib/organisation/audit-masking";
 import { AUDIT_PAYLOAD_RETENTION_DAYS, AUDIT_ROW_RETENTION_DAYS, isAuditPayloadPurged } from "@/lib/organisation/audit-retention";
@@ -607,6 +609,8 @@ const ACTION_OPTIONS = [
 export function OrganisationAuditLogTab() {
   const [logs, setLogs] = useState<AuditLogSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // false bis die erste Antwort da ist: bis dahin zeigt die Tabelle Platzhalterzeilen (nicht kurz "Keine Logs gefunden")
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Tracking checkbox selected log IDs
   const [selectedLogIds, setSelectedLogIds] = useState<Set<string>>(new Set());
@@ -654,6 +658,7 @@ export function OrganisationAuditLogTab() {
       );
 
       if (!active) return;
+      setHasLoaded(true);
 
       if (res.success && res.data) {
         const hasNext = res.data.length > limit;
@@ -929,6 +934,11 @@ export function OrganisationAuditLogTab() {
     });
   }, [logs, searchQuery, filterUser, filterTimeframe, customDateFrom, customDateTo]);
 
+  const { tbodyProps, card: hoverCard } = useAuditLogHoverCard({
+    logs: filteredLogs,
+    getTableLabel: (name) => TABLE_NAME_MAP[name] || name,
+  });
+
   const allFilteredSelected = filteredLogs.length > 0 && filteredLogs.every(log => selectedLogIds.has(log.id));
   const someSelected = selectedLogIds.size > 0;
 
@@ -1031,12 +1041,22 @@ export function OrganisationAuditLogTab() {
         )}
 
         <div className="overflow-x-auto -mx-4 sm:mx-0" aria-live="polite">
-          <div className="inline-block min-w-full align-middle">
-            <Table className="min-w-full">
+          <div className="min-w-full align-middle">
+            {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und mit jedem Inhalt gleich, nur
+                "Geändert von" bekommt den Rest. Lange Texte werden mit Ellipsis gekürzt (Hover-Karte zeigt sie ganz). */}
+            <Table className="table-fixed" style={{ minWidth: AUDIT_LOG_TABLE_MIN_WIDTH }}>
+              <colgroup>
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.select }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.zeitpunkt }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.datenbereich }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.aktion }} />
+                <col style={{ minWidth: AUDIT_LOG_TABLE_USER_MIN }} />
+                <col style={{ width: AUDIT_LOG_TABLE_COLUMNS.aktionen }} />
+              </colgroup>
               <TableHeader>
                 {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
                 <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                  <TableHead className="h-10 w-12 pl-4 pr-0 sm:pl-0 hover:bg-transparent dark:hover:bg-transparent">
+                  <TableHead className="h-10 pl-4 pr-0 sm:pl-0 md:pl-4 hover:bg-transparent dark:hover:bg-transparent">
                     <div className="flex items-center">
                       <Checkbox
                         checked={allFilteredSelected ? true : someSelected ? "indeterminate" : false}
@@ -1045,25 +1065,25 @@ export function OrganisationAuditLogTab() {
                       />
                     </div>
                   </TableHead>
-                  <TableHead className="h-10 w-[150px] whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Zeitpunkt</TableHead>
-                  <TableHead className="h-10 w-[160px] whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Datenbereich</TableHead>
-                  <TableHead className="h-10 w-[130px] whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Aktion</TableHead>
-                  <TableHead className="h-10 whitespace-nowrap text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Geändert von</TableHead>
-                  <TableHead className="h-10 w-[80px] whitespace-nowrap pr-4 text-right text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent sm:pr-2">
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Zeitpunkt</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Datenbereich</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Aktion</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent">Geändert von</TableHead>
+                  <TableHead className="h-10 whitespace-nowrap pl-0 pr-4 text-right text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent sm:pr-2 md:pl-0 md:pr-2">
                     <span className="sr-only">Aktionen</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {logs.length === 0 && isPending ? (
+              <TableBody {...tbodyProps}>
+                {!hasLoaded || (logs.length === 0 && isPending) ? (
                   Array.from({ length: 12 }).map((_, i) => (
                     <TableRow key={i} className="h-12 hover:bg-transparent">
-                      <TableCell className="py-0"><Skeleton className="size-4 rounded" /></TableCell>
-                      <TableCell className="py-0"><Skeleton className="h-3.5 w-28" /></TableCell>
-                      <TableCell className="py-0"><Skeleton className="h-3.5 w-20" /></TableCell>
-                      <TableCell className="py-0"><Skeleton className="h-4 w-16" /></TableCell>
-                      <TableCell className="py-0"><Skeleton className="h-3.5 w-36" /></TableCell>
-                      <TableCell className="py-0" />
+                      <TableCell className="py-0 pl-4 pr-0 sm:pl-0 md:py-0 md:pl-4 md:pr-0"><Skeleton className="size-4 rounded" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-28" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-20" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell className="px-3 py-0 md:px-3 md:py-0"><Skeleton className="h-3.5 w-36" /></TableCell>
+                      <TableCell className="px-0 py-0 md:px-0 md:py-0" />
                     </TableRow>
                   ))
                 ) : filteredLogs.length === 0 ? (
@@ -1084,6 +1104,7 @@ export function OrganisationAuditLogTab() {
                     return (
                       <TableRow
                         key={log.id}
+                        data-log-id={log.id}
                         tabIndex={0}
                         data-state={isSelected ? "selected" : undefined}
                         onClick={() => handleSelectLog(log.id)}
@@ -1099,7 +1120,7 @@ export function OrganisationAuditLogTab() {
                           isSelected ? "bg-primary/10 dark:bg-primary/20" : "hover:bg-gray-50 dark:hover:bg-gray-800/50",
                         )}
                       >
-                        <TableCell className="py-0 pl-4 pr-0 sm:pl-0" onClick={(e) => e.stopPropagation()}>
+                        <TableCell className="py-0 pl-4 pr-0 sm:pl-0 md:py-0 md:pl-4 md:pr-0" onClick={(e) => e.stopPropagation()}>
                           {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
                           <div className="flex items-center">
                             <Checkbox
@@ -1119,33 +1140,31 @@ export function OrganisationAuditLogTab() {
                             />
                           </div>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap py-0 text-sm tabular-nums text-muted-foreground" suppressHydrationWarning>
+                        <TableCell className="whitespace-nowrap px-3 py-0 text-sm tabular-nums text-muted-foreground md:px-3 md:py-0" suppressHydrationWarning>
                           {logDateFormatter.format(new Date(log.geaendert_am))}
                         </TableCell>
-                        <TableCell className="py-0">
-                          <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium">
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
+                          <span className="flex items-center gap-1.5 text-sm font-medium">
                             <TableIcon className="size-4 shrink-0 text-muted-foreground" />
-                            {tableLabel}
+                            <span className="min-w-0 truncate" data-hover-anchor="bereich">{tableLabel}</span>
                           </span>
                         </TableCell>
-                        <TableCell className="py-0">
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
                           <Badge variant="outline" className={cn("whitespace-nowrap rounded-md px-1.5 py-0 text-[10px] font-bold uppercase shadow-none", getActionBadgeColor(log.aktion))}>
                             {log.aktion === 'SOFT_DELETE' ? 'Papierkorb' : log.aktion}
                           </Badge>
                         </TableCell>
-                        <TableCell className="max-w-[280px] py-0">
-                          <div
-                            className="flex items-center gap-1.5 text-sm"
-                            title={log.geaendert_von_email ? `${log.geaendert_von_name} (${log.geaendert_von_email})` : log.geaendert_von_name}
-                          >
+                        <TableCell className="px-3 py-0 md:px-3 md:py-0">
+                          <div className="flex items-center gap-1.5 text-sm">
                             <User className="size-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate font-medium">{log.geaendert_von_name}</span>
+                            <span className="min-w-0 truncate font-medium" data-hover-anchor="user">{log.geaendert_von_name}</span>
                             {log.geaendert_von_email && (
-                              <span className="hidden truncate text-xs font-normal text-muted-foreground lg:inline">({log.geaendert_von_email})</span>
+                              <span className="hidden min-w-0 truncate text-xs font-normal text-muted-foreground lg:inline" data-hover-anchor="user">({log.geaendert_von_email})</span>
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="py-0 pr-4 text-right sm:pr-2">
+                        {/* md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 und py-0 sonst überstimmt */}
+                        <TableCell className="py-0 pl-0 pr-4 text-right sm:pr-2 md:py-0 md:pl-0 md:pr-2">
                           <ActionMenu
                             actions={[
                               { id: `open-${log.id}`, icon: Eye, label: "Details anzeigen", onClick: (e) => { e?.stopPropagation(); handleSelectLog(log.id); } },
@@ -1191,6 +1210,7 @@ export function OrganisationAuditLogTab() {
         {/* Reaching it loads the next page */}
         <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       </div>
+      {hoverCard}
 
       <SelectionPill count={selectedLogIds.size} noun={["Eintrag", "Einträge"]} onClear={() => setSelectedLogIds(new Set())}>
         <DropdownMenu>
