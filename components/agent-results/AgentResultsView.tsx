@@ -1,9 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { Bot, ListChecks } from 'lucide-react';
 import { AgentRunList, RunSummary } from './AgentRunList';
 import { AgentRunDetail, RunDetails } from './AgentRunDetail';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { AgentItem } from '@/components/agent-builder/AgentCard';
+import { AGENT_RESULTS_GRID_CLASS } from '@/components/agent-builder/agent-layout-classes';
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  PageTopBar,
+  ToolbarFilterMenu,
+} from '@/components/dashboard/shell';
+
+const STATUS_OPTIONS = [
+  { value: 'abgeschlossen', label: 'Abgeschlossen' },
+  { value: 'laufend', label: 'Laufend' },
+  { value: 'in_warteschlange', label: 'Warteschlange' },
+  { value: 'fehler', label: 'Fehler' },
+  { value: 'zeitueberschreitung', label: 'Timeouts' },
+];
 
 interface AgentResultsViewProps {
   initialAgentId?: string | null;
@@ -11,12 +28,14 @@ interface AgentResultsViewProps {
 
 export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [agents, setAgents] = useState<any[]>([]);
+  const [agents, setAgents] = useState<AgentItem[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(initialAgentId || null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [selectedRunDetails, setSelectedRunDetails] = useState<RunDetails | null>(null);
-  const [isLoadingRuns, setIsLoadingRuns] = useState(false);
+  // Starts true: the list is fetched right after mount, so the first render (also the server HTML) shows the loading
+  // placeholders instead of flashing "Keine Agent-Ausführungen gefunden" first.
+  const [isLoadingRuns, setIsLoadingRuns] = useState(true);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
   // Fetch agent list for filter dropdown
@@ -56,6 +75,9 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
           setRuns(runArray);
           if (runArray.length > 0 && !selectedRunId) {
             setSelectedRunId(runArray[0].id);
+            // Same commit as the selection: the detail area goes from loading to the details without showing
+            // "Keine Ausführung ausgewählt" in between (the details effect only runs after this render).
+            setIsLoadingDetails(true);
           }
         }
       } catch (err) {
@@ -98,52 +120,95 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
     };
   }, [selectedRunId]);
 
+  const agentLabel = (agent: AgentItem) => `${agent.icon || '🤖'} ${agent.name}`;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Agent Ausführungsergebnisse</h2>
-          <p className="text-sm text-muted-foreground">
-            Ergebnisse, Log-Meldungen und Nachrichtenverläufe von Chat- und Hintergrund-Agenten einsehen.
-          </p>
-        </div>
+    <div className="flex min-h-full flex-col">
+      <SecondaryRail title="KI-Agenten">
+        <RailSection label="Ansichten">
+          <RailNavItem icon={Bot} label="Agenten" href="/agenten" />
+          <RailNavItem icon={ListChecks} label="Ergebnisse" active />
+        </RailSection>
 
-        <div className="w-full sm:w-auto flex items-center gap-3">
-          <Select
-            value={selectedAgentId || 'all'}
-            onValueChange={(val) => setSelectedAgentId(val === 'all' ? null : val)}
-          >
-            <SelectTrigger className="w-[200px] text-xs">
-              <SelectValue placeholder="Alle Agenten" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Alle Agenten</SelectItem>
-              {agents.map((agent) => (
-                <SelectItem key={agent.id} value={agent.id}>
-                  {agent.icon || '🤖'} {agent.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        <RailSection label="Agent">
+          <RailNavItem
+            label="Alle Agenten"
+            active={selectedAgentId === null}
+            onClick={() => setSelectedAgentId(null)}
+          />
+          {agents.map((agent) => (
+            <RailNavItem
+              key={agent.id}
+              label={agentLabel(agent)}
+              active={selectedAgentId === agent.id}
+              onClick={() => setSelectedAgentId(agent.id)}
+            />
+          ))}
+        </RailSection>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-4">
+        <RailSection label="Status">
+          <RailNavItem
+            label="Alle Status"
+            active={statusFilter === null}
+            onClick={() => setStatusFilter(null)}
+          />
+          {STATUS_OPTIONS.map(({ value, label }) => (
+            <RailNavItem
+              key={value}
+              label={label}
+              active={statusFilter === value}
+              onClick={() => setStatusFilter(value)}
+            />
+          ))}
+        </RailSection>
+      </SecondaryRail>
+
+      <PageTopBar
+        breadcrumbs={[{ label: 'KI-Agenten', href: '/agenten' }, { label: 'Ergebnisse' }]}
+        tools={
+          <ToolbarFilterMenu
+            groups={[
+              ...(agents.length > 0
+                ? [
+                    {
+                      id: 'agent',
+                      label: 'Agent',
+                      options: agents.map((agent) => ({ value: agent.id, label: agentLabel(agent) })),
+                      selected: selectedAgentId ? [selectedAgentId] : [],
+                      onChange: (selected: string[]) => setSelectedAgentId(selected[0] ?? null),
+                    },
+                  ]
+                : []),
+              {
+                id: 'status',
+                label: 'Status',
+                options: STATUS_OPTIONS,
+                selected: statusFilter ? [statusFilter] : [],
+                onChange: (selected: string[]) => setStatusFilter(selected[0] ?? null),
+              },
+            ]}
+            onReset={() => {
+              setSelectedAgentId(null);
+              setStatusFilter(null);
+            }}
+          />
+        }
+      />
+
+      <div className={`${AGENT_RESULTS_GRID_CLASS} p-4 sm:p-6`}>
+        <div className="xl:col-span-4">
           <AgentRunList
             runs={runs}
             selectedRunId={selectedRunId}
             onSelectRun={setSelectedRunId}
-            statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
             isLoading={isLoadingRuns}
           />
         </div>
 
-        <div className="lg:col-span-8">
+        <div className="xl:col-span-8">
           <AgentRunDetail
             runDetails={selectedRunDetails}
-            isLoading={isLoadingDetails}
+            isLoading={isLoadingDetails || (isLoadingRuns && selectedRunDetails === null)}
           />
         </div>
       </div>
