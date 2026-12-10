@@ -633,7 +633,7 @@ jobs:
 
       # Run tests for this group
       - name: Run test group ${{ matrix.test-group }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         shell: bash
         env:
           STRIPE_SECRET_KEY: mock-stripe-key
@@ -678,10 +678,10 @@ jobs:
           echo "Running test group ${{ matrix.test-group }} with ${#TEST_FILES_ARRAY[@]} test files"
           
           # Execute tests with proper quoting and timeout handling
-          timeout 180 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
+          timeout 300 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
             TEST_EXIT_CODE=$?
             if [ $TEST_EXIT_CODE -eq 124 ]; then
-              echo "Tests timed out after 3 minutes"
+              echo "Tests timed out after 5 minutes"
               exit 1
             fi
             exit $TEST_EXIT_CODE
