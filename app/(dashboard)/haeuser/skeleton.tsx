@@ -1,26 +1,21 @@
-import { Building, Home, Key } from "lucide-react"
-import { PageSkeleton } from "@/components/skeletons/page-skeleton"
-import { StatCardsSkeleton } from "@/components/skeletons/stat-cards-skeleton"
+import { ShellPageSkeleton } from "@/components/dashboard/shell/page-skeleton"
 
-const ICON = "size-4 text-muted-foreground"
-
-// Used as the Suspense fallback of page.tsx and as loading.tsx. It mirrors the list tab of client-wrapper.tsx.
+// Suspense fallback of page.tsx and loading.tsx: same rail sections, top bar and row height as client-wrapper.tsx.
+// Row height of the house table (measured with the seed data): 65 px on phones (p-2 cells), 73 px from md up to
+// 1280 px (the name column wraps to two lines next to the rail), 71 px from 1366 px (one line, the action menu sets
+// the height). The real height depends on the length of the names; the skeleton follows the measured case.
+// Non-overlapping ranges: Tailwind sorts min-[1366px] before md, so md:h-[73px] would win over it.
 export function HaeuserSkeleton() {
   return (
-    <PageSkeleton
+    <ShellPageSkeleton
       label="Häuser werden geladen"
-      hideDescriptionOnMobile
-      tabCount={2}
-      headerTitleWidth="w-40"
-      headerDescriptionWidth="w-64"
-    >
-      <StatCardsSkeleton
-        cards={[
-          { title: "Häuser gesamt", icon: <Building className={ICON} /> },
-          { title: "Wohnungen gesamt", icon: <Home className={ICON} /> },
-          { title: "Freie Wohnungen", icon: <Key className={ICON} /> },
-        ]}
-      />
-    </PageSkeleton>
+      title="Häuser"
+      summary={{ label: "Übersicht", stats: 3, meter: true }}
+      rail={[
+        { label: "Ansichten", items: 2 },
+        { label: "Filter", items: 3 },
+      ]}
+      rowClassName="h-[65px] md:max-[1365.98px]:h-[73px] min-[1366px]:h-[71px]"
+    />
   )
 }

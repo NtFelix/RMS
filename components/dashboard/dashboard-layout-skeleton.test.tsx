@@ -1,12 +1,17 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import { usePathname } from 'next/navigation';
 import { DashboardLayoutSkeleton } from './dashboard-layout-skeleton';
 import {
-  DASHBOARD_CARD_CLASS,
+  DASHBOARD_CONTAINER_CLASS,
+  DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
+  DASHBOARD_RAIL_CLASS,
   DASHBOARD_ROOT_CLASS,
-  DASHBOARD_SIDEBAR_CLASS,
 } from './dashboard-layout-classes';
+
+jest.mock('next/navigation', () => ({ usePathname: jest.fn(() => '/wohnungen') }));
+const mockUsePathname = usePathname as jest.MockedFunction<typeof usePathname>;
 
 // The skeleton is the Suspense fallback of the dashboard layout and the hydration fallback of DashboardLayout:
 // it must keep the geometry of the loaded shell, which it does by sharing the class strings with it.
@@ -17,37 +22,57 @@ describe('DashboardLayoutSkeleton', () => {
     expect(screen.getByRole('status', { name: 'Wird geladen' })).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('uses the class strings of the loaded shell for root, sidebar, main area and content card', () => {
+  it('uses the class strings of the loaded shell for root, icon rail, frame, container and main area', () => {
     const { container } = render(<DashboardLayoutSkeleton />);
     const root = container.firstElementChild as HTMLElement;
 
     expect(root).toHaveClass(...DASHBOARD_ROOT_CLASS.split(' '));
-    expect(root.children[0]).toHaveClass(...DASHBOARD_SIDEBAR_CLASS.split(' '));
+    expect(root.children[0]).toHaveClass(...DASHBOARD_RAIL_CLASS.split(' '));
+    expect(root.children[1]).toHaveClass(...DASHBOARD_FRAME_CLASS.split(' '));
+    expect(root.children[1].firstElementChild).toHaveClass(...DASHBOARD_CONTAINER_CLASS.split(' '));
     expect(root.querySelector('main')).toHaveClass(...DASHBOARD_MAIN_CLASS.split(' '));
-    expect(root.querySelector('main')?.firstElementChild).toHaveClass(...DASHBOARD_CARD_CLASS.split(' '));
   });
 
-  it('switches desktop and mobile navigation with CSS only, so the prerendered HTML needs no JavaScript', () => {
+  it('keeps the icon rail on every viewport (no bottom navigation placeholder, no responsive switching)', () => {
     const { container } = render(<DashboardLayoutSkeleton />);
 
-    expect(container.querySelector('.desktop-sidebar-responsive')).toBeInTheDocument();
-    expect(container.querySelector('nav.mobile-nav-responsive')).toBeInTheDocument();
+    expect(container.querySelector('nav')).not.toBeInTheDocument();
+    expect(container.querySelector('.desktop-sidebar-responsive, .mobile-nav-responsive')).not.toBeInTheDocument();
+    expect(container.querySelector('aside')).not.toHaveClass('hidden');
   });
 
-  it('shows the real entries of the default shell, without the feature-flagged ones', () => {
+  it('shows only the entries every user sees, so no entry of the loaded rail moves', () => {
     render(<DashboardLayoutSkeleton />);
 
-    ['Dashboard', 'Suche', 'Organisationen', 'Häuser', 'Wohnungen', 'Mieter', 'Finanzen', 'Betriebskosten', 'Aufgaben'].forEach(
-      (title) => expect(screen.getByText(title)).toBeInTheDocument(),
+    // Dashboard and Suche come first for everyone; all later entries depend on permissions or feature flags
+    ['Dashboard', 'Suche'].forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
+    ['Organisation', 'Häuser', 'Wohnungen', 'Mieter', 'Kontakte', 'Finanzen', 'Abrechnung', 'Aufgaben', 'Dokumente'].forEach(
+      (title) => expect(screen.queryByText(title)).not.toBeInTheDocument(),
     );
-    ['Dokumente', 'E-Mails', 'KI-Agenten'].forEach((title) => expect(screen.queryByText(title)).not.toBeInTheDocument());
   });
 
-  it('collapses to icons at the tablet breakpoint with CSS only', () => {
+  it('reserves the rail column and shows the top bar on routes with a secondary rail', () => {
+    mockUsePathname.mockReturnValue('/haeuser');
     const { container } = render(<DashboardLayoutSkeleton />);
-    const sidebar = container.firstElementChild?.children[0] as HTMLElement;
+    const shellContainer = container.querySelector('main')!.parentElement!;
 
-    expect(sidebar).toHaveClass('w-64', 'max-lg:w-[4.5rem]');
-    expect(screen.getByText('Mieter')).toHaveClass('max-lg:hidden');
+    // Column first, then main: the same order and classes as the host in ShellContainer (>= lg only)
+    expect(shellContainer.firstElementChild).toHaveClass('hidden', 'lg:flex', 'lg:w-[248px]', 'lg:shrink-0', 'border-r', 'bg-surface-rail');
+    expect(container.querySelector('main')!.firstElementChild).toHaveClass('h-shell-bar');
+  });
+
+  it('leaves column and top bar out on routes without a rail', () => {
+    mockUsePathname.mockReturnValue('/wohnungen');
+    const { container } = render(<DashboardLayoutSkeleton />);
+
+    expect(container.querySelector('main')!.parentElement!.firstElementChild!.tagName).toBe('MAIN');
+    expect(container.querySelector('main')).toBeEmptyDOMElement();
+  });
+
+  it('shows the navigation as one labelled list without group separators', () => {
+    const { container } = render(<DashboardLayoutSkeleton />);
+
+    expect(container.querySelectorAll('aside .h-px')).toHaveLength(0);
+    expect(container.querySelector('aside')).toHaveTextContent('Suche');
   });
 });

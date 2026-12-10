@@ -1,26 +1,27 @@
 "use client"
 
 import type React from "react"
-import { useSyncExternalStore } from "react"
-import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
-import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
+import { useCallback, useEffect, useRef } from "react"
+import { usePathname } from "next/navigation"
+import dynamic from "next/dynamic"
 import {
-  DASHBOARD_CARD_CLASS,
+  DASHBOARD_CONTAINER_CLASS,
+  DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
   DASHBOARD_ROOT_CLASS,
-  DASHBOARD_SIDEBAR_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
-import MobileBottomNavigation from "@/components/common/mobile-bottom-navigation"
+import { PrimaryRail } from "@/components/dashboard/shell/primary-rail"
+import { OrganisationSwitch } from "@/components/dashboard/shell/organisation-switch"
+import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
+// Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
+import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
+import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
+import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
-import { useSidebarStore } from "@/hooks/use-sidebar-store"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
-import dynamic from "next/dynamic"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useMediaQuery } from "@/hooks/use-media-query"
-import { TABLET_BREAKPOINT } from "@/lib/constants"
-
-const emptySubscribe = () => () => {}
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -34,50 +35,115 @@ export function DashboardLayout({
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
+  const mounted = useHydrated()
   const isMobile = useMediaQuery("(max-width: 767px)")
-  const isTabletCollapsed = useMediaQuery(TABLET_BREAKPOINT)
-  const { preference } = useSidebarStore()
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
-  const isCollapsed = isTabletCollapsed || preference === 'collapsed'
-
-  // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
-  if (!mounted) {
-    return <DashboardLayoutSkeleton />
-  }
+  // Loaded once here, not per page: the switch in the head of the rail remounts with every page
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
 
   return (
-    <TaskDndProvider>
-      <div className={DASHBOARD_ROOT_CLASS}>
-        {/* Desktop sidebar */}
-        <div
-          className={DASHBOARD_SIDEBAR_CLASS}
-          style={{
-            width: isCollapsed ? "4.5rem" : "16rem"
-          }}
-        >
-          <DashboardSidebar sidebarData={sidebarData} />
-        </div>
+    <SecondaryRailProvider
+        orgSwitch={
+          <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
+        }
+      >
+        <div className={DASHBOARD_ROOT_CLASS}>
+          <PrimaryRail sidebarData={sidebarData} />
 
-        <main className={cn(
-          DASHBOARD_MAIN_CLASS,
-          // JavaScript-enhanced responsive padding
-          isMobile ? "pb-20 pt-3 px-3" : "py-3 pr-3 pl-0",
-          // Push mode: shift content by adding right margin matching sidebar width
-          isPushMode && "md:mr-[450px]"
-        )}>
           <div className={cn(
-            DASHBOARD_CARD_CLASS,
-            isMobile && "pb-20"
+            DASHBOARD_FRAME_CLASS,
+            // Push mode: shift content by adding right margin matching sidebar width
+            isPushMode && "md:mr-[450px]"
           )}>
-            {children}
+            <ShellContainer>{children}</ShellContainer>
           </div>
-        </main>
 
-        {mounted && isMobile && <MobileBottomNavigation sidebarData={sidebarData} />}
-        <SupportLauncher />
-      </div>
-    </TaskDndProvider>
+          <SupportLauncher />
+        </div>
+      </SecondaryRailProvider>
+  )
+}
+
+// Rounded container with the contextual secondary rail (host of the portals of SecondaryRail) and the main area.
+// Below `lg` the host is a drawer over the main area; it is the same element, so portaled content never remounts.
+function ShellContainer({ children }: { children: React.ReactNode }) {
+  const { setHostNode, hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
+  const pathname = usePathname()
+  // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
+  const showColumn = hasRail || routeHasRail(pathname)
+
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [pathname, setDrawerOpen])
+
+  // Fokus-Führung des Drawers (< lg): beim Öffnen in die Rail, beim Schließen zurück zum Toggle in der Top-Bar
+  const asideRef = useRef<HTMLElement | null>(null)
+  // Stabiler Ref-Callback: ein Inline-Callback würde bei jedem Render mit null und neu aufgerufen
+  const setAsideNode = useCallback(
+    (node: HTMLElement | null) => {
+      asideRef.current = node
+      setHostNode(node)
+    },
+    [setHostNode],
+  )
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    const aside = asideRef.current
+    if (!aside || !window.matchMedia("(max-width: 1023.98px)").matches) {
+      wasOpen.current = drawerOpen
+      return
+    }
+    if (drawerOpen) {
+      aside.querySelector<HTMLElement>("a[href], button:not([disabled]), input, [tabindex]:not([tabindex='-1'])")?.focus()
+    } else if (wasOpen.current) {
+      const active = document.activeElement
+      if (!active || active === document.body || aside.contains(active)) {
+        document.querySelector<HTMLElement>(`[aria-controls="${SECONDARY_RAIL_ID}"]`)?.focus()
+      }
+    }
+    wasOpen.current = drawerOpen
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [drawerOpen, setDrawerOpen])
+
+  return (
+    <div className={DASHBOARD_CONTAINER_CLASS}>
+      <aside
+        ref={setAsideNode}
+        id={SECONDARY_RAIL_ID}
+        aria-label="Kontextnavigation"
+        className={cn(
+          "flex-col border-r border-border-subtle bg-surface-rail",
+          showColumn ? "flex" : "hidden",
+          // >= lg: fixed column next to main
+          "lg:w-[248px] lg:shrink-0",
+          // < lg: drawer over the main area; invisible while closed so it cannot take focus
+          "max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[248px] max-lg:max-w-[85%] max-lg:shadow-xl",
+          "max-lg:transition-[transform,visibility] max-lg:duration-200 max-lg:ease-in-out motion-reduce:transition-none",
+          drawerOpen ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full",
+        )}
+      />
+
+      {hasRail && drawerOpen && (
+        <button
+          type="button"
+          aria-label="Navigation schließen"
+          tabIndex={-1}
+          className="absolute inset-0 z-20 cursor-default bg-background/60 backdrop-blur-xs lg:hidden"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      <main className={DASHBOARD_MAIN_CLASS}>{children}</main>
+    </div>
   )
 }

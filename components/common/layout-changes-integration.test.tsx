@@ -11,7 +11,7 @@ const mockOpenAufgabeModal = jest.fn();
 
 // Mock all dependencies to focus on layout testing
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => ({
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = ({
     openWohnungModal: mockOpenWohnungModal,
     openHouseModal: mockOpenHouseModal,
     openTenantModal: mockOpenTenantModal,
@@ -20,7 +20,7 @@ jest.mock('@/hooks/use-modal-store', () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,
     }),
-  }),
+  }); return selector ? selector(state) : state },
 }));
 
 jest.mock('@/hooks/use-toast', () => ({
@@ -109,9 +109,10 @@ describe('Layout Changes Integration Tests', () => {
       const props = { enrichedHaeuser: [] };
       const { container } = render(<HaeuserClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Hausverwaltung')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Häuser');
       expect(screen.getByRole('button', { name: /Haus hinzufügen/i })).toBeInTheDocument();
+      expect(screen.queryByText('Hausverwaltung')).not.toBeInTheDocument();
     });
 
     it('Mieter page has correct inline header-button layout', async () => {
@@ -326,9 +327,8 @@ describe('Layout Changes Integration Tests', () => {
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
 
-      // Should have proper heading structure
-      const title = screen.getByText('Hausverwaltung');
-      expect(title).toBeInTheDocument();
+      // Seitentitel als Überschrift in der Rail
+      expect(screen.getByRole('heading', { name: 'Häuser' })).toBeInTheDocument();
     });
   });
 
