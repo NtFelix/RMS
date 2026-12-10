@@ -1,8 +1,9 @@
 import { test, expect } from './diagnostics';
-import { login, acceptCookieConsent } from './utils';
+import { login, hasTestCredentials, acceptCookieConsent } from './utils';
 
 test.describe('Organisation Switcher E2E', () => {
   test('Should list organisations and switch context successfully', async ({ page, context }) => {
+    test.skip(!hasTestCredentials(), 'Skipping organisation switch test: No test credentials provided in environment');
     console.log("Logging in...");
     await login(page);
     await acceptCookieConsent(page);
@@ -51,7 +52,7 @@ test.describe('Organisation Switcher E2E', () => {
     await page.waitForTimeout(1000);
 
     const cookies = await context.cookies();
-    console.log("Browser cookies after switch:", cookies.map(c => `${c.name}=${c.value}`));
+    console.log("Browser cookie names after switch:", cookies.map(c => c.name));
 
     await userMenuTrigger.click();
 
