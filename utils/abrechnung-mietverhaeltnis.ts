@@ -25,6 +25,9 @@
  *  - "pro Mieter" distributions count persons, not tenancies: the merged tenant keeps the stay of every row in
  *    `personen_zeitraeume`, and the distribution adds up the person-days of these rows. A couple with one contract
  *    therefore pays the same "pro Mieter" share as before the merge (two persons), and the other tenants too.
+ *    If "Personen im Haushalt" is entered for the tenancy, the loader additionally sets `personenzahl_verlauf` on the (merged)
+ *    tenant: the distribution then counts that number of persons per day instead of the rows (see
+ *    `calculateProMieterDistribution`; before the first entry the rows count as described here).
  *
  * Rows without apartment, rows of different apartments and rows without a tenancy stay untouched. Security
  * relevant (money): not production ready until the maintainer has reviewed it.

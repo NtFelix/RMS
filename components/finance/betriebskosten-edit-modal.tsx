@@ -225,7 +225,7 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
   // Map of tooltip texts for each Berechnungsart
   const tooltipMap: Record<BerechnungsartValue | '', string> = {
     'pro Flaeche': 'Kosten werden anteilig nach Wohnungsfläche verteilt.',
-    'pro Mieter': 'Kosten werden gleichmäßig auf alle Mieter aufgeteilt.',
+    'pro Mieter': 'Kosten werden nach Personen und Tagen verteilt (Personentage). Ohne erfasste Personenzahl zählt jeder Mieter als eine Person.',
     'pro Wohnung': 'Kosten werden gleichmäßig auf alle Wohnungen aufgeteilt.',
     'nach Rechnung': 'Beträge werden je Mieter manuell erfasst.',
     '': ''
