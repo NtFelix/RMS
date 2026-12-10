@@ -392,6 +392,7 @@ jobs:
           config: .github/zizmor.yml
           online-audits: false
           advanced-security: false
+          version: "1.33.1"
           annotations: true
 
   react-doctor:

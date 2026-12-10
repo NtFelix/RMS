@@ -19,7 +19,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 When modifying files under `.github/workflows/` or `.github/zizmor.yml`, run the local workflow security lint check (matching the `Workflow Security Lint` job in `.github/workflows/ci.yml`) before pushing:
 
 ```bash
-uvx zizmor --offline --config .github/zizmor.yml .github/workflows
+uvx zizmor@1.33.1 --offline --config .github/zizmor.yml .github/workflows
 ```
 
 This verifies least-privilege `permissions:` blocks and guards against shell template injection (`${{ ... }}` interpolation in `run:` steps) across all active workflows.
