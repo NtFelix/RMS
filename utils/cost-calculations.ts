@@ -104,10 +104,15 @@ export function calculateProMieterDistribution(
     occupancyDays: number;
   }> = [];
 
+  const daysOf = (stay: Mieter) => is360
+    ? calculateTenantRechentage(stay, startdatum, enddatum).rechentage
+    : calculateTenantOccupancy(stay, startdatum, enddatum).occupancyDays;
+
   tenants.forEach(tenant => {
-    const occupancyDays = is360
-      ? calculateTenantRechentage(tenant, startdatum, enddatum).rechentage
-      : calculateTenantOccupancy(tenant, startdatum, enddatum).occupancyDays;
+    // A merged tenancy (couple with one contract) counts every person, i.e. the days of each merged row
+    const occupancyDays = tenant.personen_zeitraeume?.length
+      ? tenant.personen_zeitraeume.reduce((sum, stay) => sum + daysOf({ ...tenant, einzug: stay.einzug, auszug: stay.auszug }), 0)
+      : daysOf(tenant);
     totalOccupancyDays += occupancyDays;
     tenantOccupancies.push({ tenant, occupancyDays });
   });

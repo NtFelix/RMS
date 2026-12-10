@@ -1,6 +1,6 @@
 {
   "name": "mietevo",
-  "version": "3.0.114",
+  "version": "3.0.117",
   "private": true,
   "engines": {
     "node": "^26.0.0"
@@ -124,7 +124,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "identity-obj-proxy": "3.0.0",
     "jest": "30.5.2",
-    "jest-axe": "10.0.0",
+    "jest-axe": "11.0.0",
     "jest-environment-jsdom": "30.5.2",
     "jest-location-mock": "^4.0.1",
     "postcss": "8.5.34",

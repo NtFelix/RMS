@@ -247,22 +247,93 @@ describe('fasseGemeinsameMietverhaeltnisseZusammen', () => {
     });
   });
 
-  describe('"pro Mieter": a shared tenancy counts once', () => {
-    // Müllabfuhr 730 € "pro Mieter" on the calendar basis. Tenant-days: apartment A 365 (merged) + apartment B 365 = 730,
-    // so 1 € per tenant-day -> A 365 €, B 365 €. (Without merging, three rows would share 730 / 1095 = 0.6667 € per day.)
-    it('splits 730 € evenly between the tenancy and the single tenant', () => {
+  describe('"pro Mieter" counts persons: a shared tenancy counts each of its rows', () => {
+    // Müllabfuhr 730 € "pro Mieter" on the calendar basis. Person-days: a1 365 + a2 365 (merged into one tenancy)
+    // + b1 365 = 1095, so 730 / 1095 = 0.6667 € per person-day -> tenancy A 730 x 730 / 1095 = 486.6667 €,
+    // B 730 x 365 / 1095 = 243.3333 €. The same as without merging (a1 243.3333 + a2 243.3333 = 486.6667 €).
+    const proMieter = (rechenbasis: (typeof BASES)[number], betrag: number) =>
+      nebenkosten(rechenbasis, { nebenkostenart: ['Müllabfuhr'], betrag: [betrag], berechnungsart: ['pro Mieter'] });
+    const kosten = (tenants: Mieter[], nk: Nebenkosten) => {
+      const wg = computeWgFactorsByTenant(tenants, nk.startdatum, nk.enddatum, nk.rechenbasis);
+      return Object.fromEntries(tenants.map(t => [
+        t.id,
+        calculateCompleteTenantResult(t, nk, tenants, [], [], undefined, 'scheduled', [], wg).operatingCosts.totalCost,
+      ]));
+    };
+    const paar = () => [
+      zeileA('a1', 'mv-a', '2023-01-01', null, [['2025-01-01', '100']]),
+      zeileA('a2', 'mv-a', '2023-01-01', null, [['2025-01-01', '50']]),
+      mieterB(),
+    ];
+
+    it('couple with one contract, whole year: 486.67 € for the couple, 243.33 € for the single tenant', () => {
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(paar());
+      const ergebnis = kosten(tenants, proMieter('kalendertage', 730));
+      expect(ergebnis.a1).toBeCloseTo(486.6667, EUR);
+      expect(ergebnis.b1).toBeCloseTo(243.3333, EUR);
+    });
+
+    it('360 days: 360 + 360 + 360 Rechentage, 720 € -> 480 € for the couple, 240 € for the single tenant', () => {
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(paar());
+      const ergebnis = kosten(tenants, proMieter('360_tage', 720));
+      expect(ergebnis.a1).toBeCloseTo(480, EUR);
+      expect(ergebnis.b1).toBeCloseTo(240, EUR);
+    });
+
+    it('change of person inside one contract counts like one person all year (181 + 184 = 365 days)', () => {
+      // p1 until 30.06.2025 (181 days), p2 from 01.07.2025 (184 days), b1 365 days: 730 € / 730 days -> 365 € each.
       const zeilen = [
-        zeileA('a1', 'mv-a', '2023-01-01', null, [['2025-01-01', '100']]),
-        zeileA('a2', 'mv-a', '2023-01-01', null, [['2025-01-01', '50']]),
+        zeileA('p1', 'mv-p', '2020-01-01', '2025-06-30', [['2020-01-01', '100']]),
+        zeileA('p2', 'mv-p', '2025-07-01', null, [['2025-07-01', '120']]),
         mieterB(),
       ];
       const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(zeilen);
-      const nk = nebenkosten('kalendertage', { nebenkostenart: ['Müllabfuhr'], betrag: [730], berechnungsart: ['pro Mieter'] });
-      const wg = computeWgFactorsByTenant(tenants, nk.startdatum, nk.enddatum, nk.rechenbasis);
-      const a = calculateCompleteTenantResult(tenants[0], nk, tenants, [], [], undefined, 'scheduled', [], wg);
-      const b = calculateCompleteTenantResult(tenants[1], nk, tenants, [], [], undefined, 'scheduled', [], wg);
-      expect(a.operatingCosts.totalCost).toBeCloseTo(365, EUR);
-      expect(b.operatingCosts.totalCost).toBeCloseTo(365, EUR);
+      const ergebnis = kosten(tenants, proMieter('kalendertage', 730));
+      expect(ergebnis.p1).toBeCloseTo(365, EUR);
+      expect(ergebnis.b1).toBeCloseTo(365, EUR);
+    });
+
+    it('a row without move-in date adds no person-days', () => {
+      // a2 has no move-in: a1 365 + b1 365 = 730 days -> 365 € each.
+      const zeilen = [
+        zeileA('a1', 'mv-a', '2023-01-01', null, [['2025-01-01', '100']]),
+        { ...zeileA('a2', 'mv-a', '2023-01-01', null, []), einzug: null },
+        mieterB(),
+      ];
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(zeilen);
+      const ergebnis = kosten(tenants, proMieter('kalendertage', 730));
+      expect(ergebnis.a1).toBeCloseTo(365, EUR);
+      expect(ergebnis.b1).toBeCloseTo(365, EUR);
+    });
+
+    it.each(BASES)('%s: merging never changes "pro Mieter" amounts (merged = sum of its rows, others unchanged)', basis => {
+      // Equivalence for several stays: couple moving out 30.06., a flat share of three with staggered move-ins, b1.
+      const zeilen = [
+        zeileA('c1', 'mv-c', '2023-01-01', '2025-06-30', []),
+        zeileA('c2', 'mv-c', '2023-01-01', '2025-06-30', []),
+        { ...buildTenant('w1', 'apt-w', APT_B, '2023-01-01', null, []), mietverhaeltnis_id: 'mv-w' },
+        { ...buildTenant('w2', 'apt-w', APT_B, '2025-03-15', null, []), mietverhaeltnis_id: 'mv-w' },
+        { ...buildTenant('w3', 'apt-w', APT_B, '2025-09-01', '2025-11-30', []), mietverhaeltnis_id: 'mv-w' },
+        mieterB(),
+      ];
+      const nk = proMieter(basis, 1000);
+      const einzeln = kosten(zeilen, nk);
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(zeilen);
+      const zusammen = kosten(tenants, nk);
+      expect(Object.keys(zusammen).sort()).toEqual(['b1', 'c1', 'w1']);
+      expect(zusammen.c1).toBeCloseTo(einzeln.c1 + einzeln.c2, 6);
+      expect(zusammen.w1).toBeCloseTo(einzeln.w1 + einzeln.w2 + einzeln.w3, 6);
+      expect(zusammen.b1).toBeCloseTo(einzeln.b1, 6);
+      expect(zusammen.c1 + zusammen.w1 + zusammen.b1).toBeCloseTo(1000, 6);
+    });
+
+    it('keeps the stay of every merged row on the merged tenant', () => {
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen(paar());
+      expect(tenants.find(t => t.id === 'a1')?.personen_zeitraeume).toEqual([
+        { einzug: '2023-01-01', auszug: null },
+        { einzug: '2023-01-01', auszug: null },
+      ]);
+      expect(tenants.find(t => t.id === 'b1')?.personen_zeitraeume).toBeUndefined();
     });
   });
 

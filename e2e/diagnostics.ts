@@ -20,6 +20,12 @@ const pathOf = (url: string) => {
   }
 };
 
+// /api/support/identity antwortet 503, solange POSTHOG_SUPPORT_SECRET fehlt (in CI nicht gesetzt). Der Aufruf kommt
+// erst nach erfolgreichem Login und ist für Testfehler irrelevant; daher als erwartet markieren statt als Fehler.
+const EXPECTED_SUPPORT_IDENTITY_NOTE = 'expected: POSTHOG_SUPPORT_SECRET not set in CI, not a test failure';
+const isExpectedSupportIdentity503 = (status: number, url: string) =>
+  status === 503 && pathOf(url) === '/api/support/identity';
+
 export const test = base.extend<{ diagnostics: void }>({
   diagnostics: [
     async ({ page }, use, testInfo) => {
@@ -32,7 +38,10 @@ export const test = base.extend<{ diagnostics: void }>({
       };
 
       page.on('console', msg => {
-        if (msg.type() === 'error') push(`console.error: ${redact(msg.text())}`);
+        if (msg.type() !== 'error') return;
+        // Browser-Meldung "Failed to load resource ... 503" zum bekannten 503; die HTTP-Zeile unten markiert ihn schon
+        if (/\b503\b/.test(msg.text()) && isExpectedSupportIdentity503(503, msg.location().url)) return;
+        push(`console.error: ${redact(msg.text())}`);
       });
       page.on('pageerror', error => push(`pageerror: ${redact(error.message)}`));
       page.on('requestfailed', request =>
@@ -40,7 +49,8 @@ export const test = base.extend<{ diagnostics: void }>({
       );
       page.on('response', response => {
         if (response.status() >= 400) {
-          push(`HTTP ${response.status()} ${response.request().method()} ${pathOf(response.url())}`);
+          const note = isExpectedSupportIdentity503(response.status(), response.url()) ? ` (${EXPECTED_SUPPORT_IDENTITY_NOTE})` : '';
+          push(`HTTP ${response.status()} ${response.request().method()} ${pathOf(response.url())}${note}`);
         }
       });
       page.on('framenavigated', frame => {
