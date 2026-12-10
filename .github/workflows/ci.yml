@@ -11,6 +11,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   NODE_VERSION: '26'
   # Opt into Node 24 for actions to avoid deprecation warnings
@@ -2135,6 +2139,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [docker-build, check-runs]
     if: needs.check-runs.outputs.should-run-deploy-preview == 'true' && github.actor != 'dependabot[bot]'
+    concurrency:
+      group: preview-env-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     environment:
       name: Preview
       url: ${{ steps.deploy.outputs.url }}
@@ -2280,6 +2287,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [docker-build, check-runs]
     if: needs.check-runs.outputs.should-run-deploy-production == 'true' && github.actor != 'dependabot[bot]'
+    concurrency:
+      group: production-cloudrun-mietevo
+      cancel-in-progress: false
     environment:
       name: Production
     permissions:

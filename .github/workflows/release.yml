@@ -20,6 +20,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 # Default read-only permissions; write scope is granted only to publish-release
 permissions:
   contents: read
