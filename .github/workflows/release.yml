@@ -20,6 +20,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 # Required permissions for creating releases and pushing commits/tags
 permissions:
   contents: write
