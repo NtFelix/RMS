@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     # Fork protection: Don't run on PRs from forks as they lack secrets
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: preview-env-pr-${{ github.event.pull_request.number || 'manual' }}
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
