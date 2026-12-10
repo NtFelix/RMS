@@ -52,7 +52,7 @@ test.describe('Organisation Switcher E2E', () => {
     await page.waitForTimeout(1000);
 
     const cookies = await context.cookies();
-    console.log("Browser cookies after switch:", cookies.map(c => `${c.name}=${c.value}`));
+    console.log("Browser cookie names after switch:", cookies.map(c => c.name));
 
     await userMenuTrigger.click();
 
