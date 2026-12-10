@@ -1,8 +1,9 @@
 import { test, expect } from './diagnostics';
-import { login, acceptCookieConsent } from './utils';
+import { login, hasTestCredentials, acceptCookieConsent } from './utils';
 
 test.describe('Organisation Switcher E2E', () => {
   test('Should list organisations and switch context successfully', async ({ page, context }) => {
+    test.skip(!hasTestCredentials(), 'Skipping organisation switch test: No test credentials provided in environment');
     console.log("Logging in...");
     await login(page);
     await acceptCookieConsent(page);
