@@ -32,7 +32,7 @@ function createBuilder(result: Result, row: unknown) {
 function setup() {
   const builder = createBuilder({ data: [], count: 0, error: null }, TRANSACTION);
   const from = jest.fn(() => builder);
-  const rpc = jest.fn(async () => ({ data: [], error: null }));
+  const rpc = jest.fn(async (): Promise<{ data: unknown[]; error: { message: string } | null }> => ({ data: [], error: null }));
   const auth = { getUser: jest.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null })) };
   (createSupabaseServerClient as jest.Mock).mockResolvedValue({ from, rpc, auth });
   return { from, rpc, builder };
@@ -109,4 +109,32 @@ describe('GET /api/finanzen/analytics: finanzen:ansehen', () => {
     expect(from).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it('antwortet bei action=available-years mit 200 und den verfuegbaren Jahren', async () => {
+    mockFinanzenAnsehen('allowed');
+    const { rpc } = setup();
+    rpc.mockResolvedValueOnce({ data: [{ year: 2025 }, { year: 2026 }], error: null });
+
+    const res = await GET(new Request('http://localhost/api/finanzen/analytics?action=available-years'));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([2026, 2025]);
+    expect(checkPermission).toHaveBeenCalledWith('finanzen', 'ansehen');
+    expect(rpc).toHaveBeenCalledWith('get_available_finance_years');
+  });
+
+  it.each(['filtered-summary', 'chart-data', 'unknown'])(
+    'antwortet bei veralteter oder unbekannter action=%s mit 400 Invalid action parameter',
+    async (action) => {
+      mockFinanzenAnsehen('allowed');
+      const { from, rpc } = setup();
+
+      const res = await GET(new Request(`http://localhost/api/finanzen/analytics?action=${action}`));
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'Invalid action parameter' });
+      expect(from).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+    }
+  );
 });
