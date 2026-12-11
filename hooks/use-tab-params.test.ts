@@ -22,8 +22,9 @@ describe("useTabParams", () => {
     pushStateMock = jest.fn();
     window.history.replaceState = replaceStateMock;
     window.history.pushState = pushStateMock;
-    delete (window as any).location;
-    (window as any).location = new URL("http://localhost:3000/organisation");
+    // window.location is non-configurable in jsdom (and replaced by jest-location-mock),
+    // so it must not be deleted/redefined. Navigate via href instead (works on Node 24 and 26).
+    window.location.href = "http://localhost:3000/organisation";
   });
 
   afterEach(() => {
@@ -76,7 +77,7 @@ describe("useTabParams", () => {
 
   it("should remove tab param when switching back to default tab", () => {
     mockSearchParams = new URLSearchParams("tab=members");
-    (window as any).location = new URL("http://localhost:3000/organisation?tab=members");
+    window.location.href = "http://localhost:3000/organisation?tab=members";
 
     const { result } = renderHook(() =>
       useTabParams("overview", ["overview", "members", "policies"])

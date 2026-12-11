@@ -1,7 +1,7 @@
 # =============================================================================
 # Automated Release Workflow with Label-Based Semantic Versioning
 # =============================================================================
-# 
+#
 # This workflow automatically creates releases when PRs are merged to main.
 # Version bumps are determined by PR labels:
 #   - "major" label → Breaking changes (1.x.x → 2.0.0)
@@ -24,126 +24,129 @@ concurrency:
   group: release-main
   cancel-in-progress: false
 
-# Required permissions for creating releases and pushing commits/tags
+# Default read-only permissions; write scope is granted only to publish-release
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Create Release
+  # ===========================================================================
+  # Job 1: Prepare Release (Read-Only)
+  # ===========================================================================
+  prepare-release:
+    name: Prepare Release
     # Only run if the PR was actually merged (not just closed)
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      bump_level: ${{ steps.bump.outputs.bump_level }}
+      current_tag: ${{ steps.current.outputs.current_tag }}
+      new_version: ${{ steps.version.outputs.new_version }}
+      new_tag: ${{ steps.version.outputs.new_tag }}
 
     steps:
-      # =========================================================================
+      # =======================================================================
       # Step 1: Checkout Repository
-      # =========================================================================
-      # We need full git history (fetch-depth: 0) to:
-      # - Access all tags for version detection
-      # - Generate accurate changelog from commits
+      # =======================================================================
+      # We need full git history (fetch-depth: 0) to access all tags for version detection
       - name: Checkout Repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
-      # =========================================================================
-      # Step 2: Setup Node.js Environment
-      # =========================================================================
-      - name: Setup Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
-        with:
-          node-version: '26.x'
-
-      # =========================================================================
-      # Step 3: Determine Version Bump Level from PR Labels
-      # =========================================================================
-      # Parse PR labels to determine the version bump type
+      # =======================================================================
+      # Step 2: Determine Version Bump Level from PR Labels
+      # =======================================================================
+      # Parse PR labels safely via environment variable and jq
       # Priority: major > minor > patch (default)
       - name: Determine Bump Level
         id: bump
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           echo "📋 Analyzing PR labels for version bump..."
-          
-          # Get all labels from the PR as a JSON array
-          LABELS='${{ toJSON(github.event.pull_request.labels.*.name) }}'
-          echo "PR Labels: $LABELS"
-          
+          printf 'PR Labels: %s\n' "$PR_LABELS"
+
           # Default to patch if no version label is found
           BUMP_LEVEL="patch"
-          
+
           # Check for version labels (priority: major > minor > patch)
-          if echo "$LABELS" | grep -qi '"major"'; then
+          if printf '%s\n' "$PR_LABELS" | jq -e 'map(ascii_downcase) | index("major") != null' > /dev/null; then
             BUMP_LEVEL="major"
             echo "🚀 Found 'major' label - breaking change release"
-          elif echo "$LABELS" | grep -qi '"minor"'; then
+          elif printf '%s\n' "$PR_LABELS" | jq -e 'map(ascii_downcase) | index("minor") != null' > /dev/null; then
             BUMP_LEVEL="minor"
             echo "✨ Found 'minor' label - new feature release"
-          elif echo "$LABELS" | grep -qi '"patch"'; then
+          elif printf '%s\n' "$PR_LABELS" | jq -e 'map(ascii_downcase) | index("patch") != null' > /dev/null; then
             BUMP_LEVEL="patch"
             echo "🐛 Found 'patch' label - bugfix release"
           else
             echo "📦 No version label found - defaulting to 'patch'"
           fi
-          
-          echo "bump_level=$BUMP_LEVEL" >> $GITHUB_OUTPUT
+
+          echo "bump_level=$BUMP_LEVEL" >> "$GITHUB_OUTPUT"
           echo "Determined bump level: $BUMP_LEVEL"
 
-      # =========================================================================
-      # Step 4: Get Current Version from Latest Git Tag
-      # =========================================================================
+      # =======================================================================
+      # Step 3: Get Current Version from Latest Git Tag
+      # =======================================================================
       # Fetch the latest semantic version tag, default to v0.0.0 if none exist
       - name: Get Current Version
         id: current
         run: |
           echo "🔍 Looking for existing version tags..."
-          
+
           # Get the latest tag matching semantic versioning pattern
           # Sort by version to get the highest version number
           LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)
-          
+
           if [ -z "$LATEST_TAG" ]; then
             LATEST_TAG="v0.0.0"
             echo "⚠️  No existing version tags found, starting from v0.0.0"
           else
             echo "📌 Found latest tag: $LATEST_TAG"
           fi
-          
-          echo "current_tag=$LATEST_TAG" >> $GITHUB_OUTPUT
-          
+
+          echo "current_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+
           # Extract version numbers (remove 'v' prefix)
           VERSION="${LATEST_TAG#v}"
           MAJOR=$(echo "$VERSION" | cut -d. -f1)
           MINOR=$(echo "$VERSION" | cut -d. -f2)
           PATCH=$(echo "$VERSION" | cut -d. -f3)
-          
-          echo "current_major=$MAJOR" >> $GITHUB_OUTPUT
-          echo "current_minor=$MINOR" >> $GITHUB_OUTPUT
-          echo "current_patch=$PATCH" >> $GITHUB_OUTPUT
-          
+
+          echo "current_major=$MAJOR" >> "$GITHUB_OUTPUT"
+          echo "current_minor=$MINOR" >> "$GITHUB_OUTPUT"
+          echo "current_patch=$PATCH" >> "$GITHUB_OUTPUT"
+
           echo "Current version breakdown: Major=$MAJOR, Minor=$MINOR, Patch=$PATCH"
 
-      # =========================================================================
-      # Step 5: Calculate New Version
-      # =========================================================================
+      # =======================================================================
+      # Step 4: Calculate New Version
+      # =======================================================================
       # Increment the appropriate version segment and reset lower segments
       # - major: increment major, reset minor and patch to 0
       # - minor: increment minor, reset patch to 0
       # - patch: increment patch only
       - name: Calculate New Version
         id: version
+        env:
+          BUMP_LEVEL: ${{ steps.bump.outputs.bump_level }}
+          CURRENT_MAJOR: ${{ steps.current.outputs.current_major }}
+          CURRENT_MINOR: ${{ steps.current.outputs.current_minor }}
+          CURRENT_PATCH: ${{ steps.current.outputs.current_patch }}
         run: |
           echo "🧮 Calculating new version..."
-          
-          BUMP_LEVEL="${{ steps.bump.outputs.bump_level }}"
-          MAJOR=${{ steps.current.outputs.current_major }}
-          MINOR=${{ steps.current.outputs.current_minor }}
-          PATCH=${{ steps.current.outputs.current_patch }}
-          
+
+          MAJOR="$CURRENT_MAJOR"
+          MINOR="$CURRENT_MINOR"
+          PATCH="$CURRENT_PATCH"
+
           echo "Bump level: $BUMP_LEVEL"
           echo "Current version: $MAJOR.$MINOR.$PATCH"
-          
+
           case "$BUMP_LEVEL" in
             major)
               NEW_MAJOR=$((MAJOR + 1))
@@ -160,41 +163,67 @@ jobs:
               NEW_MINOR=$MINOR
               NEW_PATCH=$((PATCH + 1))
               ;;
+            *)
+              echo "❌ Unexpected bump level: $BUMP_LEVEL"
+              exit 1
+              ;;
           esac
-          
+
           NEW_VERSION="$NEW_MAJOR.$NEW_MINOR.$NEW_PATCH"
           NEW_TAG="v$NEW_VERSION"
-          
-          echo "new_version=$NEW_VERSION" >> $GITHUB_OUTPUT
-          echo "new_tag=$NEW_TAG" >> $GITHUB_OUTPUT
-          
+
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
+
           echo "✅ New version: $NEW_VERSION (tag: $NEW_TAG)"
 
-      # =========================================================================
-      # Step 6: Update package.json Version
-      # =========================================================================
+  # ===========================================================================
+  # Job 2: Publish Release (contents: write)
+  # ===========================================================================
+  publish-release:
+    name: Publish Release
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_url: ${{ steps.release.outputs.url }}
+
+    steps:
+      # =======================================================================
+      # Step 1: Checkout Repository
+      # =======================================================================
+      # Full git history is required for changelog generation and pushing bump commit/tag
+      - name: Checkout Repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # =======================================================================
+      # Step 2: Update package.json Version
+      # =======================================================================
       # Use jq to safely update the version field in package.json
-      # This handles edge cases like missing version field
       - name: Update package.json Version
+        env:
+          NEW_VERSION: ${{ needs.prepare-release.outputs.new_version }}
         run: |
           echo "📝 Updating package.json version..."
-          
-          NEW_VERSION="${{ steps.version.outputs.new_version }}"
-          
+
           # Check if version field exists
           if jq -e '.version' package.json > /dev/null 2>&1; then
             echo "Version field exists, updating..."
           else
             echo "Version field missing, adding..."
           fi
-          
+
           # Update or add version field using jq
           jq --arg version "$NEW_VERSION" '.version = $version' package.json > package.json.tmp
           mv package.json.tmp package.json
-          
+
           # Show the updated version
           echo "Updated package.json version to: $(jq -r '.version' package.json)"
-          
+
           # Also update package-lock.json if it exists
           if [ -f "package-lock.json" ]; then
             echo "📝 Updating package-lock.json version..."
@@ -203,70 +232,70 @@ jobs:
             echo "Updated package-lock.json version to: $(jq -r '.version' package-lock.json)"
           fi
 
-      # =========================================================================
-      # Step 7: Commit Version Changes
-      # =========================================================================
+      # =======================================================================
+      # Step 3: Commit Version Changes
+      # =======================================================================
       # Configure git with github-actions bot user and commit changes
       # Using [skip ci] to prevent infinite workflow loops
       - name: Commit Version Changes
+        env:
+          NEW_TAG: ${{ needs.prepare-release.outputs.new_tag }}
         run: |
           echo "📤 Committing version bump..."
-          
-          NEW_TAG="${{ steps.version.outputs.new_tag }}"
-          
+
           # Configure git with github-actions bot credentials
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          
+
           # Stage version files
           git add package.json
           if [ -f "package-lock.json" ]; then
             git add package-lock.json
           fi
-          
+
           # Commit with [skip ci] to prevent infinite workflow loops
           git commit -m "chore: bump version to $NEW_TAG [skip ci]" || echo "No changes to commit"
-          
+
           echo "✅ Version bump committed"
 
-      # =========================================================================
-      # Step 8: Push Commit to Main Branch
-      # =========================================================================
+      # =======================================================================
+      # Step 4: Push Commit to Main Branch
+      # =======================================================================
       - name: Push Commit
         run: |
           echo "📤 Pushing commit to main..."
           git push origin main
           echo "✅ Commit pushed successfully"
 
-      # =========================================================================
-      # Step 9: Create and Push Git Tag
-      # =========================================================================
+      # =======================================================================
+      # Step 5: Create and Push Git Tag
+      # =======================================================================
       - name: Create and Push Tag
+        env:
+          NEW_TAG: ${{ needs.prepare-release.outputs.new_tag }}
         run: |
           echo "🏷️  Creating and pushing tag..."
-          
-          NEW_TAG="${{ steps.version.outputs.new_tag }}"
-          
+
           # Create annotated tag
           git tag -a "$NEW_TAG" -m "Release $NEW_TAG"
-          
+
           # Push the tag
           git push origin "$NEW_TAG"
-          
+
           echo "✅ Tag $NEW_TAG created and pushed"
 
-      # =========================================================================
-      # Step 10: Generate Changelog
-      # =========================================================================
+      # =======================================================================
+      # Step 6: Generate Changelog
+      # =======================================================================
       # Generate changelog from commits between previous and new tag
       - name: Generate Changelog
         id: changelog
+        env:
+          PREVIOUS_TAG: ${{ needs.prepare-release.outputs.current_tag }}
+          NEW_TAG: ${{ needs.prepare-release.outputs.new_tag }}
         run: |
           echo "📋 Generating changelog..."
-          
-          PREVIOUS_TAG="${{ steps.current.outputs.current_tag }}"
-          NEW_TAG="${{ steps.version.outputs.new_tag }}"
-          
+
           # Generate changelog with commit messages
           if [ "$PREVIOUS_TAG" = "v0.0.0" ]; then
             # First release - get all commits
@@ -277,28 +306,38 @@ jobs:
             echo "Getting commits between $PREVIOUS_TAG and $NEW_TAG"
             CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges "${PREVIOUS_TAG}..HEAD")
           fi
-          
+
           # Handle empty changelog
           if [ -z "$CHANGELOG" ]; then
             CHANGELOG="- No notable changes"
           fi
-          
+
           # Write changelog to file for multi-line output
-          echo "$CHANGELOG" > changelog.txt
-          
+          printf '%s\n' "$CHANGELOG" > changelog.txt
+
           echo "Generated changelog:"
           cat changelog.txt
 
-      # =========================================================================
-      # Step 11: Create GitHub Release
-      # =========================================================================
+      # =======================================================================
+      # Step 7: Upload Changelog Artifact
+      # =======================================================================
+      - name: Upload Changelog Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: release-changelog
+          path: changelog.txt
+          retention-days: 1
+
+      # =======================================================================
+      # Step 8: Create GitHub Release
+      # =======================================================================
       # Create release with tag, changelog, and auto-generated notes
       - name: Create GitHub Release
         id: release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          tag_name: ${{ steps.version.outputs.new_tag }}
-          name: Release ${{ steps.version.outputs.new_tag }}
+          tag_name: ${{ needs.prepare-release.outputs.new_tag }}
+          name: Release ${{ needs.prepare-release.outputs.new_tag }}
           body_path: changelog.txt
           generate_release_notes: true
           draft: false
@@ -306,24 +345,42 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # =========================================================================
-      # Step 12: Send Discord Notification
-      # =========================================================================
+  # ===========================================================================
+  # Job 3: Notify Release (Read-Only)
+  # ===========================================================================
+  notify-release:
+    name: Notify Release
+    needs: [prepare-release, publish-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      # =======================================================================
+      # Step 1: Download Changelog Artifact
+      # =======================================================================
+      - name: Download Changelog Artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: release-changelog
+          path: .
+
+      # =======================================================================
+      # Step 2: Send Discord Notification
+      # =======================================================================
       # Send release notification to Discord webhook
       - name: Send Discord Notification
+        env:
+          NEW_TAG: ${{ needs.prepare-release.outputs.new_tag }}
+          BUMP_LEVEL: ${{ needs.prepare-release.outputs.bump_level }}
+          RELEASE_URL: ${{ needs.publish-release.outputs.release_url }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
           echo "📢 Sending Discord notification..."
-          
-          NEW_TAG="${{ steps.version.outputs.new_tag }}"
-          BUMP_LEVEL="${{ steps.bump.outputs.bump_level }}"
-          RELEASE_URL="${{ steps.release.outputs.url }}"
-          
+
           # Read changelog content
           CHANGELOG=$(cat changelog.txt)
-          
-          # Escape special characters for JSON (newlines, quotes, backslashes)
-          CHANGELOG_ESCAPED=$(echo "$CHANGELOG" | sed 's/\\/\\\\/g' | sed 's/"/\\"/g' | sed ':a;N;$!ba;s/\n/\\n/g')
-          
+
           # Determine emoji based on bump type
           case "$BUMP_LEVEL" in
             major)
@@ -338,63 +395,77 @@ jobs:
               EMOJI="🐛"
               TYPE_TEXT="Patch Release"
               ;;
+            *)
+              EMOJI="📦"
+              TYPE_TEXT="Release"
+              ;;
           esac
-          
-          # Build Discord message payload
-          PAYLOAD=$(cat <<EOF
-          {
-            "embeds": [
-              {
-                "title": "$EMOJI Release $NEW_TAG",
-                "description": "**$TYPE_TEXT**\n\n**Changelog:**\n$CHANGELOG_ESCAPED",
-                "color": 5814783,
-                "url": "$RELEASE_URL",
-                "footer": {
-                  "text": "Mietevo Release Bot"
-                },
-                "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-              }
-            ]
-          }
-          EOF
-          )
-          
+
+          # Build Discord message payload safely with jq
+          PAYLOAD=$(jq -n \
+            --arg title "$EMOJI Release $NEW_TAG" \
+            --arg type_text "$TYPE_TEXT" \
+            --arg changelog "$CHANGELOG" \
+            --arg url "$RELEASE_URL" \
+            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{
+              embeds: [
+                {
+                  title: $title,
+                  description: ("**" + $type_text + "**\n\n**Changelog:**\n" + $changelog),
+                  color: 5814783,
+                  url: $url,
+                  footer: {
+                    text: "Mietevo Release Bot"
+                  },
+                  timestamp: $timestamp
+                }
+              ]
+            }')
+
           # Send to Discord webhook
           curl -X POST \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" \
-            "${{ secrets.DISCORD_RELEASE_WEBHOOK }}"
-          
+            "$DISCORD_RELEASE_WEBHOOK"
+
           echo "✅ Discord notification sent"
 
-      # =========================================================================
-      # Step 13: Output Summary
-      # =========================================================================
+      # =======================================================================
+      # Step 3: Output Summary
+      # =======================================================================
       # Display summary with release details and URL
       - name: Output Summary
+        env:
+          NEW_TAG: ${{ needs.prepare-release.outputs.new_tag }}
+          BUMP_LEVEL: ${{ needs.prepare-release.outputs.bump_level }}
+          PREVIOUS_TAG: ${{ needs.prepare-release.outputs.current_tag }}
+          RELEASE_URL: ${{ needs.publish-release.outputs.release_url }}
         run: |
           echo ""
           echo "=============================================="
           echo "🎉 RELEASE CREATED SUCCESSFULLY!"
           echo "=============================================="
           echo ""
-          echo "📦 Version: ${{ steps.version.outputs.new_tag }}"
-          echo "📋 Bump Type: ${{ steps.bump.outputs.bump_level }}"
-          echo "📌 Previous Tag: ${{ steps.current.outputs.current_tag }}"
-          echo "🔗 Release URL: ${{ steps.release.outputs.url }}"
+          echo "📦 Version: $NEW_TAG"
+          echo "📋 Bump Type: $BUMP_LEVEL"
+          echo "📌 Previous Tag: $PREVIOUS_TAG"
+          echo "🔗 Release URL: $RELEASE_URL"
           echo ""
           echo "=============================================="
-          
+
           # Add to GitHub Actions summary
-          echo "## 🎉 Release Created Successfully!" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| **Version** | \`${{ steps.version.outputs.new_tag }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Bump Type** | ${{ steps.bump.outputs.bump_level }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Previous Tag** | \`${{ steps.current.outputs.current_tag }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Release URL** | [${{ steps.version.outputs.new_tag }}](${{ steps.release.outputs.url }}) |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📋 Changelog" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          cat changelog.txt >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## 🎉 Release Created Successfully!"
+            echo ""
+            echo "| Property | Value |"
+            echo "|----------|-------|"
+            echo "| **Version** | \`$NEW_TAG\` |"
+            echo "| **Bump Type** | $BUMP_LEVEL |"
+            echo "| **Previous Tag** | \`$PREVIOUS_TAG\` |"
+            echo "| **Release URL** | [$NEW_TAG]($RELEASE_URL) |"
+            echo ""
+            echo "### 📋 Changelog"
+            echo ""
+            cat changelog.txt
+          } >> "$GITHUB_STEP_SUMMARY"

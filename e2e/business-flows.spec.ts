@@ -1,5 +1,6 @@
 import { test, expect } from './diagnostics';
-import { login, hasTestCredentials, makeE2ERandomId, isStaleE2EName, acceptCookieConsent, getUiErrorMessage } from './utils';
+import { hasTestCredentials, makeE2ERandomId, isStaleE2EName, getUiErrorMessage } from './utils';
+import { sharedAuthState } from './auth-state';
 
 
 import { Page } from '@playwright/test';
@@ -120,6 +121,8 @@ async function deleteE2EEntries(page: Page, entity: CleanupEntity, deadline: num
 test.describe('Business Logic Flows', () => {
   // Use serial mode because we are creating dependencies (House -> Apt -> Tenant)
   test.describe.configure({ mode: 'serial' });
+  // Geteilter Login aus dem Setup-Projekt statt login() vor jedem Test (e2e/auth-state.ts)
+  test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
 
   const randomId = makeE2ERandomId();
   const houseName = `E2E House ${randomId}`;
@@ -132,13 +135,10 @@ test.describe('Business Logic Flows', () => {
     }
   });
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(() => {
     if (!hasTestCredentials()) {
       test.skip();
     }
-    // In serial mode, each test gets a fresh page context, so we need to log in each time
-    await login(page);
-    await acceptCookieConsent(page);
   });
 
   test('Create a House', async ({ page }) => {
@@ -387,7 +387,7 @@ test.describe('Business Logic Flows', () => {
     await expect(page.getByText(tenantName).first()).toBeVisible({ timeout: 10000 });
   });
 
-  test.afterAll(async ({ browser }) => {
+  test.afterAll(async ({ browser, browserName }) => {
     // Only cleanup if we have credentials
     if (!hasTestCredentials()) return;
 
@@ -396,14 +396,11 @@ test.describe('Business Logic Flows', () => {
     test.setTimeout(180000);
     const cleanupDeadline = Date.now() + 140000;
 
-    // Fresh browser context for cleanup
-    const context = await browser.newContext();
+    // Eigener Context für das Cleanup, mit dem geteilten Login aus dem Setup-Projekt
+    const context = await browser.newContext({ storageState: sharedAuthState(browserName) });
     const page = await context.newPage();
 
     try {
-      await login(page);
-      await acceptCookieConsent(page);
-
       // Reihenfolge: Mieter -> Wohnung -> Haus. Fehler pro Entität werden mit Grund geloggt,
       // lassen den Test aber nicht scheitern.
       const entities: CleanupEntity[] = [

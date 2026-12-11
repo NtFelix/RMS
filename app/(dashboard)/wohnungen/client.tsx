@@ -27,6 +27,8 @@ import { ApartmentsSizeDonutChart, ApartmentsOccupancyDonutChart, ApartmentsRent
 import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { APARTMENT_CSV_HEADERS, mapApartmentToCsvRow } from "@/lib/csv-export-mappers";
 
 // Props for the main client view component, matching what page.tsx will pass
 interface WohnungenClientViewProps {
@@ -153,47 +155,20 @@ export default function WohnungenClientView({
     window.dispatchEvent(new CustomEvent('refresh-sidebar-insights'));
   }, []);
 
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
-
   const handleBulkExport = useCallback(() => {
     const selectedApartmentsData = apartments.filter(a => selectedApartments.has(a.id))
-
-    const headers = ['Name', 'Größe (m²)', 'Miete (€)', 'Miete pro m²', 'Haus', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedApartmentsData.map(a => {
-      const row = [
-        a.name,
-        a.groesse?.toString() || '',
-        a.miete?.toString() || '',
-        a.groesse && a.miete ? (a.miete / a.groesse).toFixed(2) : '',
-        a.Haeuser?.name || '',
-        a.status || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `wohnungen_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const csvContent = buildCsvContent(
+      APARTMENT_CSV_HEADERS,
+      selectedApartmentsData.map(mapApartmentToCsvRow)
+    )
+    downloadCsv(csvContent, `wohnungen_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
       description: `${selectedApartments.size} Wohnungen exportiert.`,
       variant: "success",
     })
-  }, [selectedApartments, apartments, escapeCsvValue])
+  }, [selectedApartments, apartments])
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedApartments.size === 0) return;
