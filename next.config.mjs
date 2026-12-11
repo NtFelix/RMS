@@ -3,8 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { withPostHogConfig } from '@posthog/nextjs-config';
 import posthogProxyConfig from './lib/posthog-proxy.js';
+import securityHeadersConfig from './lib/security-headers.js';
 
 const { POSTHOG_PROXY_PATH, POSTHOG_INGEST_HOST, POSTHOG_ASSETS_HOST } = posthogProxyConfig;
+const { buildNextHeaders } = securityHeadersConfig;
 const POSTHOG_PROXY_MODE = process.env.POSTHOG_PROXY_MODE;
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -36,11 +38,27 @@ will not resolve to uploaded sourcemaps for this deployment.
 `);
 }
 
+const exposeTestingApi = process.env.EXPOSE_TESTING_API === '1';
+
+if (exposeTestingApi) {
+  console.warn(`
+============================================================
+EXPOSE_TESTING_API=1: INSTANT-NAVIGATION TEST HOOK IS COMPILED IN
+============================================================
+This build exposes a testing API in the production bundle.
+Use it only for e2e/instant-navigation.spec.ts, never deploy it.
+============================================================
+`);
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
+    // Inlined at build time: the footer must not call `new Date()` while rendering, which would move it out
+    // of the prerendered HTML (the year is as fresh as the deployment).
+    NEXT_PUBLIC_BUILD_YEAR: String(new Date().getFullYear()),
   },
   outputFileTracingRoot: projectRoot,
   reactStrictMode: true,
@@ -55,7 +73,7 @@ const nextConfig = {
   },
   images: {
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 60,
+    minimumCacheTTL: 2592000,
     unoptimized: false,
     remotePatterns: [
       {
@@ -67,7 +85,13 @@ const nextConfig = {
     ],
   },
   cacheComponents: true,
+  // Part of the Cache Components model (default in Next.js 17): each <Link> prefetches the route's static
+  // App Shell instead of the whole page. Revert to `false` to get the previous prefetching behaviour.
+  partialPrefetching: true,
   experimental: {
+    // Only for the test build that runs e2e/instant-navigation.spec.ts (EXPOSE_TESTING_API=1 next build).
+    // Off by default: it exposes a testing hook in the production bundle.
+    exposeTestingApiInProductionBuild: exposeTestingApi,
     scrollRestoration: true,
     optimizePackageImports: [
       'recharts',
@@ -104,22 +128,9 @@ const nextConfig = {
     };
   },
   async headers() {
-    if (robotsIndexingEnabled) {
-      return [];
-    }
-
-    return [
-      {
-        // Apply noindex to all routes except internal assets and common static files
-        source: '/((?!api/|_next/|favicon.ico|robots.txt).*)',
-        headers: [
-          {
-            key: 'X-Robots-Tag',
-            value: 'noindex, nofollow, noarchive',
-          },
-        ],
-      },
-    ];
+    // Basis-Sicherheits-Header fuer alle Routen (auch oeffentliche Seiten, /api/*, statische Dateien,
+    // die der Proxy-Matcher nicht abdeckt) plus X-Robots-Tag, wenn die Indexierung deaktiviert ist.
+    return buildNextHeaders({ robotsIndexingEnabled });
   },
   webpack: (config, { isServer, webpack }) => {
     // Stub ws module on the client side only to prevent breaking server components
