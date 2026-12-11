@@ -1,20 +1,9 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
-import { calculateFinancialSummary, type FinanceTransaction } from "@/utils/financeCalculations";
+import { calculateFinancialSummary } from "@/utils/financeCalculations";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
 import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
-
-interface FinanceRecord {
-  betrag: number;
-  ist_einnahmen: boolean;
-  datum: string;
-  wohnung_id?: string;
-  name?: string;
-  notiz?: string;
-}
-
-import type { MonthlyData } from "@/utils/financeCalculations";
 
 export async function GET(request: Request) {
   try {
@@ -37,16 +26,6 @@ export async function GET(request: Request) {
       case 'summary':
         console.log(`📊 [Finance Analytics] Handling summary request for year ${year}`);
         response = await handleSummary(supabase, year);
-        break;
-      case 'filtered-summary':
-        console.log(`🔍 [Finance Analytics] Handling filtered summary request (DEPRECATED - use Supabase RPC instead)`);
-        response = await handleFilteredSummary(supabase, searchParams);
-        break;
-      case 'chart-data':
-        console.log(`📈 [Finance Analytics] Chart data action deprecated - use /api/finanzen/charts instead`);
-        return NextResponse.json({ 
-          error: 'Chart data action deprecated. Use /api/finanzen/charts endpoint instead.' 
-        }, { status: 410, headers: NO_CACHE_HEADERS });
         break;
       case 'available-years':
         console.log(`📅 [Finance Analytics] Handling available years request`);
@@ -155,107 +134,6 @@ async function handleSummary(supabase: any, year: number): Promise<Response> {
   return NextResponse.json(summary, { status: 200, headers: NO_CACHE_HEADERS });
 }
 
-async function handleFilteredSummary(supabase: any, searchParams: URLSearchParams): Promise<Response> {
-  const searchQuery = searchParams.get('searchQuery') || '';
-  const selectedApartment = searchParams.get('selectedApartment') || '';
-  const selectedYear = searchParams.get('selectedYear') || '';
-  const selectedType = searchParams.get('selectedType') || '';
-
-  console.log(`🔍 [Finance Analytics] Filtered Summary - Filters: Query="${searchQuery}", Apartment="${selectedApartment}", Year="${selectedYear}", Type="${selectedType}"`);
-
-  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
-  const wohnungIds = await getAccessibleWohnungIds();
-
-  if (wohnungIds !== null && wohnungIds.length === 0) {
-    return NextResponse.json({ totalBalance: 0, totalIncome: 0, totalExpenses: 0 }, { status: 200, headers: NO_CACHE_HEADERS });
-  }
-
-  // Build the query with filters
-  let query = supabase
-    .from('Finanzen')
-    .select('betrag, ist_einnahmen, datum, wohnung_id, name, notiz');
-
-  if (wohnungIds !== null) {
-    query = query.in('wohnung_id', wohnungIds);
-  }
-
-  let appliedFilters: string[] = [];
-
-  // Apply filters
-  if (searchQuery) {
-    query = query.or(`name.ilike.%${searchQuery}%,notiz.ilike.%${searchQuery}%`);
-    appliedFilters.push(`text search: "${searchQuery}"`);
-  }
-
-  if (selectedApartment && selectedApartment !== 'Alle Wohnungen') {
-    // Get apartment ID first
-    const { data: apartmentData } = await supabase
-      .from('Wohnungen')
-      .select('id')
-      .eq('name', selectedApartment)
-      .single();
-    
-    if (apartmentData) {
-      query = query.eq('wohnung_id', apartmentData.id);
-      appliedFilters.push(`apartment: "${selectedApartment}"`);
-    }
-  }
-
-  if (selectedYear && selectedYear !== 'Alle Jahre') {
-    const startDate = `${selectedYear}-01-01`;
-    const endDate = `${selectedYear}-12-31`;
-    query = query.gte('datum', startDate).lte('datum', endDate);
-    appliedFilters.push(`year: ${selectedYear}`);
-  }
-
-  if (selectedType && selectedType !== 'Alle Transaktionen') {
-    const isEinnahme = selectedType === 'Einnahme';
-    query = query.eq('ist_einnahmen', isEinnahme);
-    appliedFilters.push(`type: ${selectedType}`);
-  }
-
-  console.log(`🎯 [Finance Analytics] Applied filters: ${appliedFilters.length > 0 ? appliedFilters.join(', ') : 'none'}`);
-  
-  const queryStartTime = Date.now();
-  
-  // Fetch all records with pagination to handle large datasets
-  const pageSize = 1000;
-  let page = 0;
-  let allRecords: any[] = [];
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await query
-      .range(page * pageSize, (page + 1) * pageSize - 1);
-    
-    if (error) {
-      console.error('❌ [Finance Analytics] Filtered summary database error:', error);
-      return NextResponse.json({ error: 'Database query failed' }, { status: 500, headers: NO_CACHE_HEADERS });
-    }
-    
-    if (data && data.length > 0) {
-      allRecords.push(...data);
-      
-      // If we got fewer records than the page size, we've reached the end
-      if (data.length < pageSize) {
-        hasMore = false;
-      } else {
-        page++;
-      }
-    } else {
-      hasMore = false;
-    }
-  }
-
-  const queryDuration = Date.now() - queryStartTime;
-  console.log(`📊 [Finance Analytics] Filtered query returned ${allRecords.length} transactions in ${page + 1} pages (${queryDuration}ms)`);
-  
-  const summary = calculateFilteredSummary(allRecords);
-  console.log(`💰 [Finance Analytics] Filtered results: Balance: €${summary.totalBalance}, Income: €${summary.totalIncome}, Expenses: €${summary.totalExpenses}`);
-  
-  return NextResponse.json(summary, { status: 200, headers: NO_CACHE_HEADERS });
-}
-
 async function handleAvailableYears(supabase: any): Promise<Response> {
   try {
     console.log(`📅 [Finance Analytics] Available Years: Fetching distinct years from database`);
@@ -320,24 +198,4 @@ async function handleAvailableYears(supabase: any): Promise<Response> {
     console.error('❌ [Finance Analytics] Available Years: Fallback error:', error);
     return NextResponse.json({ error: 'Failed to fetch available years' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
-}
-
-function calculateFilteredSummary(transactions: FinanceRecord[]) {
-  let totalIncome = 0;
-  let totalExpenses = 0;
-
-  transactions.forEach(transaction => {
-    const amount = Number(transaction.betrag);
-    if (transaction.ist_einnahmen) {
-      totalIncome += amount;
-    } else {
-      totalExpenses += amount;
-    }
-  });
-
-  return {
-    totalBalance: totalIncome - totalExpenses,
-    totalIncome,
-    totalExpenses
-  };
 }

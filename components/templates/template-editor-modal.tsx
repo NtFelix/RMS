@@ -38,7 +38,7 @@ import { TemplateEditor } from '@/components/templates/template-editor';
 import { TEMPLATE_CATEGORIES, TemplateCategory, TEMPLATE_TYPE_CONFIGS, TEMPLATE_ICON_MAP } from '@/lib/template-constants';
 import { ARIA_LABELS, KEYBOARD_SHORTCUTS } from '@/lib/accessibility-constants';
 import { TemplateEditorModalProps } from '@/types/template';
-import { validateTemplate, validateMentionVariables, isEmptyTipTapContent } from '@/lib/template-validation';
+import { validateTemplate, validateMentionVariables, validateBedingungen, isEmptyTipTapContent } from '@/lib/template-validation';
 import { toast } from '@/hooks/use-toast';
 import {
   ArrowLeft,
@@ -59,16 +59,14 @@ import { Badge } from '@/components/ui/badge';
 // Enhanced form validation schemas
 const categorySchema = z.object({
   kategorie: z.enum(TEMPLATE_CATEGORIES, {
-    required_error: 'Bitte wählen Sie eine Kategorie aus.',
-    invalid_type_error: 'Ungültige Kategorie ausgewählt.',
+    message: 'Bitte wählen Sie eine Kategorie aus.',
   }),
 });
 
 const templateSchema = z.object({
   titel: z
     .string({
-      required_error: 'Der Titel ist erforderlich.',
-      invalid_type_error: 'Der Titel muss ein Text sein.',
+        error: (issue) => issue.input === undefined ? 'Der Titel ist erforderlich.' : 'Der Titel muss ein Text sein.'
     })
     .min(3, 'Der Titel muss mindestens 3 Zeichen lang sein.')
     .max(100, 'Der Titel darf maximal 100 Zeichen lang sein.')
@@ -92,8 +90,7 @@ const templateSchema = z.object({
     }
   ),
   kategorie: z.enum(TEMPLATE_CATEGORIES, {
-    required_error: 'Bitte wählen Sie eine Kategorie aus.',
-    invalid_type_error: 'Ungültige Kategorie ausgewählt.',
+    message: 'Bitte wählen Sie eine Kategorie aus.',
   }),
 });
 
@@ -214,7 +211,7 @@ export function TemplateEditorModal({
       if (!editorContent) {
         templateForm.setError('inhalt', {
           type: 'required',
-          message: 'Der Inhalt darf nicht leer sein.',
+          message: 'Der Inhalt darf nicht leer sein.'
         });
         return;
       }
@@ -258,12 +255,27 @@ export function TemplateEditorModal({
         setValidationErrors(mentionErrors);
 
         templateForm.setError('inhalt', {
-          message: 'Der Inhalt enthält ungültige Variablen.',
+          message: 'Der Inhalt enthält ungültige Variablen.'
         });
 
         toast({
           title: 'Ungültige Variablen',
           description: 'Bitte überprüfen Sie die verwendeten @-Variablen.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Bedingungsblöcke getrennt prüfen, damit die genaue Meldung (z. B. "Bitte eine Variable auswählen") ankommt.
+      const bedingungsValidation = validateBedingungen(editorContent);
+      if (!bedingungsValidation.isValid) {
+        setValidationErrors(bedingungsValidation.errors.map(error => error.message));
+        templateForm.setError('inhalt', {
+          message: 'Mindestens ein Bedingungsblock ist unvollständig.',
+        });
+        toast({
+          title: 'Unvollständige Bedingung',
+          description: 'Bitte prüfen Sie die Bedingungsblöcke (Variable, Operator, Vergleichswert).',
           variant: 'destructive',
         });
         return;

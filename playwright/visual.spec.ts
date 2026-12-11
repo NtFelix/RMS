@@ -1,5 +1,6 @@
 import { test, type Page } from '@playwright/test';
-import { login, acceptCookieConsent, VISUAL_TEST_EMAIL, VISUAL_TEST_PASSWORD } from '../e2e/utils';
+import { acceptCookieConsent } from '../e2e/utils';
+import { sharedAuthState } from '../e2e/auth-state';
 import path from 'path';
 import fs from 'fs';
 
@@ -127,10 +128,14 @@ for (const theme of themes) {
 
   test.describe(`@visual Visual Review - Dashboard Pages (${theme} mode)`, () => {
     test.use({ colorScheme: theme });
+    // Geteilter Login aus dem Setup-Projekt statt login() vor jedem Screenshot (e2e/auth-state.ts)
+    test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName, 'visual')) });
 
-    test.beforeEach(async ({ page }) => {
-      await login(page, VISUAL_TEST_EMAIL, VISUAL_TEST_PASSWORD);
-      await acceptCookieConsent(page);
+    test.beforeEach(({ browserName }) => {
+      // Ohne Zustand würden die Screenshots still die Login-Seite zeigen
+      if (!sharedAuthState(browserName, 'visual')) {
+        throw new Error(`No auth state for ${browserName}: setup-${browserName} did not log in (VISUAL_TEST_EMAIL/TEST_EMAIL and password set?)`);
+      }
     });
 
     for (const pathStr of dashboardPages) {

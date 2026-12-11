@@ -3,8 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { withPostHogConfig } from '@posthog/nextjs-config';
 import posthogProxyConfig from './lib/posthog-proxy.js';
+import securityHeadersConfig from './lib/security-headers.js';
 
 const { POSTHOG_PROXY_PATH, POSTHOG_INGEST_HOST, POSTHOG_ASSETS_HOST } = posthogProxyConfig;
+const { buildNextHeaders } = securityHeadersConfig;
 const POSTHOG_PROXY_MODE = process.env.POSTHOG_PROXY_MODE;
 const require = createRequire(import.meta.url);
 const { version } = require('./package.json');
@@ -71,7 +73,7 @@ const nextConfig = {
   },
   images: {
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 60,
+    minimumCacheTTL: 2592000,
     unoptimized: false,
     remotePatterns: [
       {
@@ -126,22 +128,9 @@ const nextConfig = {
     };
   },
   async headers() {
-    if (robotsIndexingEnabled) {
-      return [];
-    }
-
-    return [
-      {
-        // Apply noindex to all routes except internal assets and common static files
-        source: '/((?!api/|_next/|favicon.ico|robots.txt).*)',
-        headers: [
-          {
-            key: 'X-Robots-Tag',
-            value: 'noindex, nofollow, noarchive',
-          },
-        ],
-      },
-    ];
+    // Basis-Sicherheits-Header fuer alle Routen (auch oeffentliche Seiten, /api/*, statische Dateien,
+    // die der Proxy-Matcher nicht abdeckt) plus X-Robots-Tag, wenn die Indexierung deaktiviert ist.
+    return buildNextHeaders({ robotsIndexingEnabled });
   },
   webpack: (config, { isServer, webpack }) => {
     // Stub ws module on the client side only to prevent breaking server components
