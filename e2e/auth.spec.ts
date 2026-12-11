@@ -1,7 +1,11 @@
 import { test, expect } from './diagnostics';
 import { login, hasTestCredentials, acceptCookieConsent, limitLogoutToCurrentSession } from './utils';
+import { anonymousStorageState } from './auth-state';
 
 test.describe('Authentication Flows', () => {
+  // Bewusst ohne den geteilten Login (e2e/auth-state.ts): diese Specs testen den Login selbst, und der Logout
+  // widerriefe sonst die Session, die alle anderen Tests des Browser-Projekts aus der Datei laden.
+  test.use({ storageState: ({ baseURL }, use) => use(anonymousStorageState(baseURL!)) });
 
   test('Login page should render correctly', async ({ page }) => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });

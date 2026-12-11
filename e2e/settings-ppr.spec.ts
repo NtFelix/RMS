@@ -1,16 +1,14 @@
 import { test, expect } from './diagnostics';
-import { login, hasTestCredentials, acceptCookieConsent } from './utils';
+import { hasTestCredentials } from './utils';
+import { sharedAuthState } from './auth-state';
 
 test.describe('Settings Pages PPR & Navigation', () => {
+  // Geteilter Login aus dem Setup-Projekt statt eigenem login() (e2e/auth-state.ts)
+  test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
 
-  test.beforeEach(async ({ page }) => {
+  // Kein Skip mehr bei Login-Fehlern: scheitert der Login im Setup, laufen diese Tests gar nicht und das Setup schlägt fehl
+  test.beforeEach(() => {
     test.skip(!hasTestCredentials(), 'Skipping settings PPR test: No test credentials provided in environment');
-    try {
-      await login(page);
-      await acceptCookieConsent(page);
-    } catch (error) {
-      test.skip(true, `Skipping test: Login unavailable (${error instanceof Error ? error.message : error})`);
-    }
   });
 
   test('Settings pages render sidebar layout shell correctly', async ({ page }) => {
