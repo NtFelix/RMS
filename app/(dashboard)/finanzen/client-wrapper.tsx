@@ -46,6 +46,8 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { useDebounce } from "@/hooks/use-debounce";
 import { toast } from "@/hooks/use-toast";
 import { API_PERMISSION_DENIED_CODE } from "@/lib/permissions-core";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { FINANCE_CSV_HEADERS, mapFinanceToCsvRow } from "@/lib/csv-export-mappers";
 
 interface Finanz {
   id: string;
@@ -740,17 +742,6 @@ export default function FinanzenClientWrapper({
     return map
   }, [wohnungen]);
 
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
-
   const handleBulkDelete = useCallback(async () => {
     if (selectedFinances.size === 0) return;
 
@@ -794,32 +785,12 @@ export default function FinanzenClientWrapper({
 
   const handleBulkExport = useCallback(() => {
     const selectedFinancesData = finData.filter(f => selectedFinances.has(f.id))
-
-    // Create CSV header
-    const headers = ['Bezeichnung', 'Wohnung', 'Datum', 'Betrag', 'Typ', 'Notiz']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedFinancesData.map(f => {
-      const row = [
-        f.name,
-        f.Wohnungen?.name || '',
-        f.datum || '',
-        f.betrag.toString(),
-        f.ist_einnahmen ? 'Einnahme' : 'Ausgabe',
-        f.notiz || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-  }, [selectedFinances, finData, escapeCsvValue]);
+    const csvContent = buildCsvContent(
+      FINANCE_CSV_HEADERS,
+      selectedFinancesData.map(mapFinanceToCsvRow)
+    )
+    downloadCsv(csvContent, `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`)
+  }, [selectedFinances, finData]);
 
   const fetchAvailableYears = useCallback(async () => {
     try {
