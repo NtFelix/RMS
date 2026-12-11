@@ -1,12 +1,13 @@
 import type { RechentageDetails } from "@/types/optimized-betriebskosten";
 import type { Rechenbasis } from "@/utils/rechentage";
+import type { WorkerRequestType, WorkerTemplate } from "@/lib/constants/worker";
 import type { HaeuserAddress } from "@/lib/types";
 
 export const MIETEVO_BACKEND_URL = (process.env.MIETEVO_BACKEND_URL || process.env.NEXT_PUBLIC_MIETEVO_BACKEND_URL || 'https://backend.mietevo.de').trim();
 
 const isBrowser = typeof window !== 'undefined';
 
-async function safeFetch(body: any): Promise<Response> {
+async function safeFetch(body: { type: WorkerRequestType; template?: WorkerTemplate; [key: string]: unknown }): Promise<Response> {
     const url = isBrowser ? '/api/worker' : MIETEVO_BACKEND_URL;
 
     try {
@@ -28,10 +29,6 @@ async function safeFetch(body: any): Promise<Response> {
         console.error('[WorkerClient] Error calling backend:', err);
         throw err;
     }
-}
-
-export async function generateCSV(data: unknown[], filename?: string): Promise<Response> {
-    return safeFetch({ data, filename, type: 'csv' });
 }
 
 export async function generateZIP(data: Record<string, unknown[]> | unknown[], filename?: string): Promise<Response> {

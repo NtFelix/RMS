@@ -1,5 +1,6 @@
 import { test, type Page } from '@playwright/test';
-import { login, acceptCookieConsent, VISUAL_TEST_EMAIL, VISUAL_TEST_PASSWORD } from '../e2e/utils';
+import { acceptCookieConsent } from '../e2e/utils';
+import { sharedAuthState } from '../e2e/auth-state';
 import path from 'path';
 import fs from 'fs';
 
@@ -127,10 +128,14 @@ for (const theme of themes) {
 
   test.describe(`@visual Visual Review - Dashboard Pages (${theme} mode)`, () => {
     test.use({ colorScheme: theme });
+    // Geteilter Login aus dem Setup-Projekt statt login() vor jedem Screenshot (e2e/auth-state.ts)
+    test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName, 'visual')) });
 
-    test.beforeEach(async ({ page }) => {
-      await login(page, VISUAL_TEST_EMAIL, VISUAL_TEST_PASSWORD);
-      await acceptCookieConsent(page);
+    test.beforeEach(({ browserName }) => {
+      // Ohne Zustand würden die Screenshots still die Login-Seite zeigen
+      if (!sharedAuthState(browserName, 'visual')) {
+        throw new Error(`No auth state for ${browserName}: setup-${browserName} did not log in (VISUAL_TEST_EMAIL/TEST_EMAIL and password set?)`);
+      }
     });
 
     for (const pathStr of dashboardPages) {
@@ -139,7 +144,9 @@ for (const theme of themes) {
 
       test(`Dashboard Page: ${pathStr}`, async ({ page }, testInfo) => {
         await page.goto(pathStr);
-        await page.waitForLoadState('networkidle');
+        // Dashboard pages keep background requests open (e.g. slow external APIs); a request that never
+        // settles must not fail the test, the waits for main content below decide when the page is ready
+        await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
         await disableAnimations(page);
 
         // Force the theme using classList.toggle
@@ -154,8 +161,8 @@ for (const theme of themes) {
         // Scroll the page to trigger all animations
         await triggerScrollAnimations(page);
 
-        await page.waitForLoadState('networkidle');
-        
+        await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+
         // Instead of a hard timeout, wait for main content or chart containers
         // This is much faster and more reliable
         await page.locator('main').waitFor({ state: 'visible' });

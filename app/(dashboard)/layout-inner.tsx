@@ -7,6 +7,8 @@ import { Suspense, useEffect, useState } from "react"
 import { CommandMenu } from "@/components/search/command-menu"
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
 import { useModalStore } from "@/hooks/use-modal-store" // Added
+import { KautionDialogGate } from "@/components/kaution/kaution-dialog-gate"
+import { KautionAuswahlDialog } from "@/components/kaution/kaution-auswahl-dialog"
 import dynamic from 'next/dynamic'
 
 // Importing server action from its new location
@@ -27,9 +29,6 @@ const AblesungenModal = dynamic(() => import('@/components/meters/ablesungen-mod
 const ZaehlerModal = dynamic(() => import('@/components/meters/zaehler-modal').then(mod => mod.ZaehlerModal), { ssr: false })
 const KautionDialog = dynamic(() => import('@/components/kaution/kaution-dialog').then(mod => mod.KautionDialog), { ssr: false })
 const KautionLoeschUebersichtSheet = dynamic(() => import('@/components/kaution/kaution-loesch-uebersicht-sheet').then(mod => mod.KautionLoeschUebersichtSheet), { ssr: false })
-const HausOverviewModal = dynamic(() => import('@/components/houses/haus-overview-modal').then(mod => mod.HausOverviewModal), { ssr: false })
-const WohnungOverviewModal = dynamic(() => import('@/components/apartments/wohnung-overview-modal').then(mod => mod.WohnungOverviewModal), { ssr: false })
-const ApartmentTenantDetailsModal = dynamic(() => import('@/components/apartments/apartment-tenant-details-modal').then(mod => mod.ApartmentTenantDetailsModal), { ssr: false })
 const FileUploadModal = dynamic(() => import('@/components/cloud-storage/file-upload-modal').then(mod => mod.FileUploadModal), { ssr: false })
 const FileRenameModal = dynamic(() => import('@/components/cloud-storage/file-rename-modal').then(mod => mod.FileRenameModal), { ssr: false })
 const CreateFolderModal = dynamic(() => import('@/components/cloud-storage/create-folder-modal').then(mod => mod.CreateFolderModal), { ssr: false })
@@ -130,7 +129,6 @@ export default function DashboardInnerLayout({
         <Suspense fallback={null}>
           <EmailVerificationNotifier />
         </Suspense>
-        {/* <GlobalDragDropProvider> */}
         <CommandMenu />
         <DashboardLayout sidebarData={sidebarData}>{children}</DashboardLayout>
         {/* Render modals: They control their own open/close state via the store */}
@@ -157,15 +155,13 @@ export default function DashboardInnerLayout({
         {/* AblesungenModal - Manages meter readings for all meter types */}
         <AblesungenModal />
         {/* KautionDialog - Kautionsmanagement (GH-6); lädt seine Daten selbst über die Server Actions in app/kautionen-actions.ts */}
-        <KautionDialog />
+        <KautionDialogGate>
+          {/* KautionAuswahlDialog - bei mehreren Kautionen eines Mieters: welche soll geöffnet werden (GH-6) */}
+          <KautionAuswahlDialog />
+          <KautionDialog />
+        </KautionDialogGate>
         {/* Übersicht "Kautionen werden mitgelöscht": erscheint beim Löschen von Haus/Wohnung/Mieter mit gebuchter Kaution (lib/kautionen-loeschen.ts) */}
         {loeschUebersichtGeladen && <KautionLoeschUebersichtSheet />}
-        {/* HausOverviewModal - Displays Haus overview with all Wohnungen */}
-        <HausOverviewModal />
-        {/* WohnungOverviewModal - Displays Wohnung overview with all Mieter */}
-        <WohnungOverviewModal />
-        {/* ApartmentTenantDetailsModal - Displays detailed apartment-tenant information */}
-        <ApartmentTenantDetailsModal />
         {/* FileUploadModal - Global file upload modal */}
         <FileUploadModal />
         {/* FileRenameModal - Global file rename modal */}
@@ -249,8 +245,7 @@ export default function DashboardInnerLayout({
         <TenantMailTemplatesModal
           isOpen={isTenantMailTemplatesModalOpen}
           onClose={closeTenantMailTemplatesModal}
-          tenantName={tenantMailTemplatesModalData?.tenantName}
-          tenantEmail={tenantMailTemplatesModalData?.tenantEmail}
+          mieter={tenantMailTemplatesModalData}
         />
         {/* Tenant Payment Edit Modal */}
         <TenantPaymentEditModal />
