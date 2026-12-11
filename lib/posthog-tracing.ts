@@ -18,7 +18,7 @@ import { diag, DiagLogLevel } from '@opentelemetry/api';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { MeterProvider } from '@opentelemetry/sdk-metrics';
 
-import { SERVICE_NAME, POSTHOG_API_KEY, getTracesEndpoint, getSdkResourceAttributes, registerShutdownHandler } from './otlp-utils';
+import { SERVICE_NAME, POSTHOG_API_KEY, POSTHOG_HOST, getTracesEndpoint, getSdkResourceAttributes, registerShutdownHandler } from './otlp-utils';
 import { posthogLogger } from './posthog-logger';
 import { extractPostHogContextFromHeaders } from './posthog-context-extractor';
 import '@supabase/supabase-js/tracing';
@@ -72,16 +72,51 @@ diag.setLogger(createPostHogDiagLogger(), DiagLogLevel.INFO);
 
 let sdk: NodeSDK | null = null;
 
+const IGNORED_INCOMING_PREFIXES = ['/_next/static', '/_next/image'];
+const IGNORED_INCOMING_PATHS = new Set([
+  '/favicon.ico',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/api/health',
+]);
+
+const POSTHOG_HOSTNAME = (() => {
+  try {
+    return new URL(POSTHOG_HOST).hostname.toLowerCase();
+  } catch {
+    return 'eu.i.posthog.com';
+  }
+})();
+
+/**
+ * Skip tracing for static Next.js assets, metadata files, and healthchecks.
+ */
+export function shouldIgnoreIncomingRequest(request: { url?: string }): boolean {
+  const pathname = request.url?.split('?')[0] ?? '';
+  if (!pathname) return false;
+  if (IGNORED_INCOMING_PATHS.has(pathname)) return true;
+  return IGNORED_INCOMING_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/**
+ * Skip tracing outgoing telemetry calls to PostHog itself.
+ */
+export function shouldIgnoreOutgoingRequest(request: {
+  hostname?: string | null;
+  host?: string | null;
+}): boolean {
+  const rawHost = request.hostname || request.host || '';
+  const hostname = rawHost.split(':')[0].toLowerCase();
+  if (!hostname) return false;
+  return hostname === POSTHOG_HOSTNAME || hostname.endsWith('.posthog.com');
+}
+
 export function initTracing(): void {
   if (sdk) return;
 
   // Prevent the SDK from creating a default PeriodicExportingMetricReader
   // that would try to export to localhost:4318 and fail.
   process.env.OTEL_METRICS_EXPORTER = 'none';
-
-  // Enable verbose Next.js OpenTelemetry spans (render, metadata, component
-  // resolution, etc.) that are hidden by default.
-  process.env.NEXT_OTEL_VERBOSE = '1';
 
   const endpoint = getTracesEndpoint();
 
@@ -107,6 +142,8 @@ export function initTracing(): void {
   // Built-in HTTP metrics are not exported: give the instrumentation a meter provider without a reader,
   // so this no longer depends on whether initMetrics() has registered the global provider yet.
   const httpInstrumentation = new HttpInstrumentation({
+    ignoreIncomingRequestHook: shouldIgnoreIncomingRequest,
+    ignoreOutgoingRequestHook: shouldIgnoreOutgoingRequest,
     requestHook: (span, request) => {
       try {
         // Inbound requests only: outgoing ClientRequests carry no client tracing headers.
