@@ -11,6 +11,13 @@ const tsconfig = JSON.parse(
 // Must be set here, before workers start: assigning process.env.TZ inside a test has no effect.
 process.env.TZ = 'Europe/Berlin'
 
+// Cap each worker's heap so a full local run stays below about 8 GB (4 workers x 1.5 GB + main process).
+// Like TZ, this only reaches workers that start after this line, so it has no effect with --runInBand (CI).
+// An explicit --max-old-space-size in NODE_OPTIONS wins.
+if (!/--max-old-space-size/.test(process.env.NODE_OPTIONS ?? '')) {
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=1536`.trim()
+}
+
 const createJestConfig = nextJest({
   // Provide the path to your Next.js app to load next.config.js and .env files in your test environment
   dir: './',
@@ -52,22 +59,25 @@ const customJestConfig = {
     '^.+\\.(js|jsx|ts|tsx)$': ['babel-jest', { presets: ['next/babel'] }],
   },
   // Memory optimization settings
-  maxWorkers: 1, // Limit the number of worker processes to prevent hanging
-  workerIdleMemoryLimit: '256MB', // Restart workers when they use too much memory
+  maxWorkers: 4, // With the 1.5 GB heap cap above: at most about 8 GB for a full local run
+  workerIdleMemoryLimit: '1GB', // Restart a worker between test files once it holds more than this
   // Increase timeout for slow tests
   testTimeout: 5000,
-  // Exclude Playwright, Workers/Vitest, and agent skill template tests
+  // Exclude Playwright, Workers/Vitest, test utilities, and agent skill template tests
   testPathIgnorePatterns: [
     '/e2e/',
     '/playwright/',
     '/\\.agents/',
     '/agent/',
     '/workers/',
+    '/__tests__/utils/',
   ],
   // Force exit after tests complete
   forceExit: true,
-  // Detect open handles that prevent Jest from exiting
-  detectOpenHandles: true,
+  // Off: detectOpenHandles forces --runInBand, so all files share one process, maxWorkers and
+  // workerIdleMemoryLimit do nothing, and a full run dies with "heap out of memory".
+  // To hunt a leaking handle, run single files with: npx jest --detectOpenHandles <file>
+  detectOpenHandles: false,
 }
 
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async

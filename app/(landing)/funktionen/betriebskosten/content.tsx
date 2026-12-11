@@ -122,12 +122,12 @@ function SpreadsheetHeroTable({
         <table className="w-full text-xs font-mono border-collapse">
           <thead>
             <tr className="bg-muted/10 border-b border-border/20 text-muted-foreground">
-              <th className="w-10 h-8 border-r border-border/20 text-center font-medium bg-muted/30">#</th>
+              <th className="sticky left-0 z-20 w-12 min-w-12 h-8 px-3 border-r border-border/20 text-center font-medium bg-muted/40 backdrop-blur-xs">#</th>
               {COLUMNS.map((col, j) => (
                 <th
                   key={col}
                   className={cn(
-                    "px-4 h-8 border-r border-border/10 font-medium whitespace-nowrap transition-colors",
+                    "px-3 h-8 border-r border-border/10 font-medium whitespace-nowrap transition-colors",
                     j >= 3 && "text-right",
                     selectedCell?.col === j && "bg-primary/[0.06] text-primary"
                   )}
@@ -158,8 +158,8 @@ function SpreadsheetHeroTable({
                   {/* Row number */}
                   <td
                     className={cn(
-                      "sticky left-0 z-10 w-10 h-9 border-r border-b border-border/10 text-xs font-semibold text-muted-foreground/30 text-center bg-muted/[0.02] cursor-[cell] select-none transition-colors",
-                      selectedCell?.row === i && "bg-primary/[0.06] text-primary"
+                      "sticky left-0 z-10 w-12 min-w-12 h-9 px-3 border-r border-b border-border/10 text-xs font-semibold text-muted-foreground/50 text-center bg-card cursor-[cell] select-none transition-colors",
+                      selectedCell?.row === i && "bg-primary/10 text-primary"
                     )}
                   >
                     {i + 1}
@@ -208,7 +208,7 @@ function SpreadsheetHeroTable({
                         ) : (
                           <span
                             className={cn(
-                              "block px-4 leading-9 text-sm truncate",
+                              "block px-3 leading-9 text-sm truncate",
                               isNumeric && "text-right font-mono tabular-nums text-foreground/80",
                               !isNumeric && "text-left text-foreground/70",
                               j >= 7 && "font-semibold text-foreground/90",
