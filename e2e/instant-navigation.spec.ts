@@ -16,7 +16,7 @@ import { instant } from '@next/playwright';
  */
 test.skip(process.env.EXPOSE_TESTING_API !== '1', 'needs a build with EXPOSE_TESTING_API=1');
 
-test.describe('Instant navigation: public routes', () => {
+test.describe('Instant navigation: public routes', { tag: '@instant' }, () => {
   test('static legal page content is part of the shell on a page load', async ({ page, baseURL }) => {
     await instant(
       page,
