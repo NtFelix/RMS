@@ -416,6 +416,7 @@ jobs:
           fetch-depth: 0 # Required for diffing branches
 
       - name: React Doctor
+        id: react-doctor
         uses: millionco/react-doctor@695e46eee203a5d1855020191aa7e9c010a1250e # v2
         with:
           scope: changed
@@ -425,38 +426,35 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_LIGHTHOUSE_REPORTS }}
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          REACT_DOCTOR_SCORE: ${{ steps.react-doctor.outputs.score }}
+          REACT_DOCTOR_ERROR_COUNT: ${{ steps.react-doctor.outputs.error-count }}
+          REACT_DOCTOR_WARNING_COUNT: ${{ steps.react-doctor.outputs.warning-count }}
+          REACT_DOCTOR_AFFECTED_FILES: ${{ steps.react-doctor.outputs.affected-files }}
+          REACT_DOCTOR_TOTAL_ISSUES: ${{ steps.react-doctor.outputs.total-issues }}
         with:
           script: |
-            const fs = require('fs').promises;
-            const { execSync } = require('child_process');
-
             const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
             if (!webhookUrl) {
               console.log('Discord webhook secret is not set. Skipping Discord notification.');
               return;
             }
 
-            console.log('Running React Doctor scan for Discord payload...');
-            let report;
-            try {
-              execSync(`npx react-doctor@latest . --diff ${process.env.GITHUB_BASE_REF} --json > react-doctor-report.json || true`);
-              const rawData = await fs.readFile('react-doctor-report.json', 'utf8');
-              report = JSON.parse(rawData);
-            } catch (error) {
-              console.error('Failed to run react-doctor or parse JSON report:', error);
-              return;
-            }
+            const errors = Number(process.env.REACT_DOCTOR_ERROR_COUNT || '0') || 0;
+            const warnings = Number(process.env.REACT_DOCTOR_WARNING_COUNT || '0') || 0;
+            const affectedFiles = Number(process.env.REACT_DOCTOR_AFFECTED_FILES || '0') || 0;
+            const totalDiagnostics = Number(process.env.REACT_DOCTOR_TOTAL_ISSUES || '0') || 0;
 
-            const summary = report.summary || {};
-            const errors = summary.errorCount || 0;
-            const warnings = summary.warningCount || 0;
-            const affectedFiles = summary.affectedFileCount || 0;
-            const totalDiagnostics = summary.totalDiagnosticCount || 0;
-
-            const scoreVal = (summary.score !== undefined && summary.score !== null) ? summary.score : null;
+            const rawScore = process.env.REACT_DOCTOR_SCORE;
+            const parsedScore = rawScore !== undefined && rawScore !== '' ? Number(rawScore) : NaN;
+            const scoreVal = Number.isFinite(parsedScore) ? parsedScore : null;
             const displayScore = scoreVal !== null ? `${scoreVal}/100` : 'N/A';
-            const scoreLabel = summary.scoreLabel || (affectedFiles === 0 ? 'No Changes' : 'Unknown');
+            const getScoreLabel = (score, files) => {
+              if (score === null) return files === 0 ? 'No Changes' : 'Unknown';
+              if (score >= 90) return 'Great';
+              if (score >= 70) return 'Good';
+              return 'Needs Work';
+            };
+            const scoreLabel = getScoreLabel(scoreVal, affectedFiles);
 
             const getScoreColor = (score) => {
               if (score === null || score === undefined) return 0x94A3B8; // Slate-400
@@ -564,7 +562,7 @@ jobs:
       contents: read
       security-events: write
     container:
-      image: semgrep/semgrep
+      image: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
     env:
       SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
     steps:
@@ -850,14 +848,11 @@ jobs:
           category: trivy-docker
 
       - name: Generate SBOM
-        env:
-          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy image --format spdx-json \
-            --output sbom.spdx.json \
-            "$IMAGE_FULL_NAME"
-          echo "✓ SBOM generated"
+        uses: aquasecurity/trivy-action@314ff8b43182423b84c50b1670b0e10f858f2d98 # master
+        with:
+          image-ref: ${{ steps.image.outputs.full_name }}
+          format: spdx-json
+          output: sbom.spdx.json
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -872,7 +867,7 @@ jobs:
           IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            wagoodman/dive:latest \
+            wagoodman/dive:v0.13.1@sha256:f1886e6c32c094fc41a623c1989f5cb3e48aa766da5f0be233f911fc1d85ce10 \
             "$IMAGE_FULL_NAME" --ci --lowestEfficiency 0.85 \
             > dive-output.txt 2>&1 || true
 
@@ -1018,7 +1013,7 @@ jobs:
     name: E2E Smoke Check
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
     needs: [check-runs, build-app, lint, type-check]
@@ -1071,7 +1066,7 @@ jobs:
     name: E2E Tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
     needs: [check-runs, build-app, lint, type-check, e2e-smoke]
@@ -1462,6 +1457,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
@@ -1471,19 +1471,14 @@ jobs:
         id: lhci-cache
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: |
-            lhci-tools/node_modules
-            lhci-tools/package.json
-            lhci-tools/package-lock.json
-          key: lhci-tools-${{ runner.os }}-0.12.x
+          path: .github/lhci/node_modules
+          key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
 
-      - name: Create package.json and install LHCI tools
+      - name: Install LHCI tools
         if: steps.lhci-cache.outputs.cache-hit != 'true'
+        working-directory: .github/lhci
         run: |
-          mkdir -p lhci-tools
-          cd lhci-tools
-          echo '{"name":"lhci-tools","private":true}' > package.json
-          npm install @lhci/cli@0.12.x wait-on
+          npm ci --ignore-scripts
           echo "✓ LHCI tools installed and cached"
 
   lighthouse:
@@ -1552,17 +1547,14 @@ jobs:
       - name: Restore LHCI tools cache
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: |
-            lhci-tools/node_modules
-            lhci-tools/package.json
-            lhci-tools/package-lock.json
-          key: lhci-tools-${{ runner.os }}-0.12.x
+          path: .github/lhci/node_modules
+          key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
 
       - name: Verify LHCI tools
         run: |
           echo "Verifying LHCI tools..."
-          npx --prefix lhci-tools lhci --version
-          npx --prefix lhci-tools wait-on --version
+          npx --prefix .github/lhci lhci --version
+          npx --prefix .github/lhci wait-on --version
           echo "✓ LHCI tools verified"
 
       - name: Run Lighthouse audit
@@ -1595,14 +1587,14 @@ jobs:
           trap cleanup EXIT
 
           echo "Waiting for server on http://localhost:$PORT..."
-          npx --prefix lhci-tools wait-on --timeout 60000 http://localhost:$PORT
+          npx --prefix .github/lhci wait-on --timeout 60000 http://localhost:$PORT
 
           SETTINGS="--settings.emulatedFormFactor=$FORM_FACTOR"
           if [ -n "$VIEWPORT_WIDTH" ]; then
             SETTINGS="$SETTINGS --settings.screenEmulation.width=$VIEWPORT_WIDTH --settings.screenEmulation.height=$VIEWPORT_HEIGHT"
           fi
 
-          npx --prefix lhci-tools lhci collect \
+          npx --prefix .github/lhci lhci collect \
             --url=http://localhost:$PORT \
             --numberOfRuns=1 \
             $SETTINGS \
@@ -2013,7 +2005,7 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
     needs: [lint, type-check, check-runs, build-app, e2e-smoke]
@@ -2066,11 +2058,16 @@ jobs:
       - name: Install PostHog Visual Review CLI
         if: always()
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/PostHog/posthog.git /tmp/posthog
+          POSTHOG_COMMIT="91bf421c3992a75773e7b2a5194978f76b57fa22"
+          git init /tmp/posthog
           cd /tmp/posthog
+          git remote add origin https://github.com/PostHog/posthog.git
+          git sparse-checkout init --cone
           git sparse-checkout set products/visual_review/cli
+          git fetch --depth 1 --filter=blob:none origin "$POSTHOG_COMMIT"
+          git checkout --detach "$POSTHOG_COMMIT"
           cd products/visual_review/cli
-          npm install --no-audit
+          npm ci --no-audit --ignore-scripts
 
       - name: Create PostHog Visual Review run
         if: always()

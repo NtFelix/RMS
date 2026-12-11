@@ -22,5 +22,11 @@ When modifying files under `.github/workflows/` or `.github/zizmor.yml`, run the
 uvx zizmor@1.33.1 --offline --config .github/zizmor.yml .github/workflows
 ```
 
-This verifies least-privilege `permissions:` blocks and guards against shell template injection (`${{ ... }}` interpolation in `run:` steps) across all active workflows.
+This verifies least-privilege `permissions:` blocks, guards against shell template injection (`${{ ... }}` interpolation in `run:` steps), and enforces container image digest pinning (`unpinned-images`) and lockfile-based package installation (`adhoc-packages`) on `.github/workflows/ci.yml` across active workflows.
+
+When updating Lighthouse CI tools (`@lhci/cli` or `wait-on`), update `.github/lhci/package.json` and refresh the committed lockfile before pushing:
+
+```bash
+npm --prefix .github/lhci install --package-lock-only --ignore-scripts
+```
 
