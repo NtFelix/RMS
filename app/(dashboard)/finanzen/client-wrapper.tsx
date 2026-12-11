@@ -1,5 +1,6 @@
 "use client";
 
+import { mietHistorieQuery } from "@/lib/mietverhaeltnis-historie-query";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { motion } from "framer-motion";
@@ -45,6 +46,8 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { useDebounce } from "@/hooks/use-debounce";
 import { toast } from "@/hooks/use-toast";
 import { API_PERMISSION_DENIED_CODE } from "@/lib/permissions-core";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { FINANCE_CSV_HEADERS, mapFinanceToCsvRow } from "@/lib/csv-export-mappers";
 
 interface Finanz {
   id: string;
@@ -115,13 +118,15 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 0 
 });
 
+const EMPTY_WOHNUNGEN: Wohnung[] = [];
+const EMPTY_AVAILABLE_YEARS: number[] = [];
 const VALID_FINANZEN_TABS = ["finance", "overview"] as const;
 
 export default function FinanzenClientWrapper({
   finances: initialFinances,
-  wohnungen = [],
+  wohnungen = EMPTY_WOHNUNGEN,
   summaryData: initialSummaryData,
-  initialAvailableYears = [],
+  initialAvailableYears = EMPTY_AVAILABLE_YEARS,
   initialYear,
   isUsingFallbackYear = false,
   currentYear = new Date().getFullYear(),
@@ -188,7 +193,7 @@ export default function FinanzenClientWrapper({
     const fetchTenantPayments = async () => {
       try {
         setIsTenantPaymentsLoading(true);
-        const response = await fetch("/api/tenants-data");
+        const response = await fetch(`/api/tenants-data${mietHistorieQuery()}`);
         if (response.status === 403) {
           const body = await response.json().catch(() => null);
           if (body?.code === API_PERMISSION_DENIED_CODE) {
@@ -209,9 +214,7 @@ export default function FinanzenClientWrapper({
     fetchTenantPayments();
   }, [currentTab, tenantPaymentsData.length, tenantPaymentsNoAccess]);
 
-  const monthlyChartSource = useMemo(() => {
-    return chartFinances.length > 0 ? chartFinances : finData;
-  }, [chartFinances, finData]);
+  const monthlyChartSource = chartFinances.length > 0 ? chartFinances : finData;
 
   // Compute stats for finance dashboard overview
   const financeStats = useMemo(() => {
@@ -292,13 +295,10 @@ export default function FinanzenClientWrapper({
     };
 
     const metrics = tenantPaymentsData.reduce((acc, t) => {
-      // 1. Exclude applicants
-      if (t.status === "bewerber") return acc;
-      
-      // 2. Must have a valid apartment assigned
+      // 1. Must have a valid apartment assigned (applicants are not in the tenant data: they live in "Bewerber")
       if (!t.wohnung_id && !t.Wohnungen?.id) return acc;
       
-      // 3. Must have an expected rent or has paid something
+      // 2. Must have an expected rent or has paid something
       const expectedRent = Number(t.Wohnungen?.miete) || 0;
       if (expectedRent <= 0 && (Number(t.actualRent) || 0) <= 0) return acc;
       
@@ -672,11 +672,17 @@ export default function FinanzenClientWrapper({
     fetchBalance();
   }, [refreshSummaryData, fetchBalance]);
 
-  const handleSuccess = useCallback((data: Finanz | Finanz[]) => {
+  const handleSuccess = useCallback((data: (Finanz & { deleted?: boolean }) | Finanz[]) => {
     if (data) {
-      handleAddFinance(data as Finanz);
+      if (!Array.isArray(data) && data.deleted) {
+        setFinData(prev => prev.filter(item => item.id !== data.id));
+        refreshSummaryData();
+        fetchBalance();
+      } else {
+        handleAddFinance(data as Finanz);
+      }
     }
-  }, [handleAddFinance]);
+  }, [handleAddFinance, refreshSummaryData, fetchBalance]);
 
   // Use server-provided summary data or fallback to default values
   const averageMonthlyIncome = summaryData?.averageMonthlyIncome ?? 0;
@@ -700,9 +706,11 @@ export default function FinanzenClientWrapper({
   }, [wohnungen, handleSuccess]);
 
   const refreshFinances = useCallback(async () => {
-    await loadMoreTransactions(true);
-    await refreshSummaryData();
-    await fetchBalance();
+    await Promise.all([
+      loadMoreTransactions(true),
+      refreshSummaryData(),
+      fetchBalance(),
+    ]);
   }, [loadMoreTransactions, refreshSummaryData, fetchBalance]);
 
   // Constants for filter options
@@ -733,17 +741,6 @@ export default function FinanzenClientWrapper({
     wohnungen?.forEach(w => { map[w.id] = w.name })
     return map
   }, [wohnungen]);
-
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedFinances.size === 0) return;
@@ -788,32 +785,12 @@ export default function FinanzenClientWrapper({
 
   const handleBulkExport = useCallback(() => {
     const selectedFinancesData = finData.filter(f => selectedFinances.has(f.id))
-
-    // Create CSV header
-    const headers = ['Bezeichnung', 'Wohnung', 'Datum', 'Betrag', 'Typ', 'Notiz']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedFinancesData.map(f => {
-      const row = [
-        f.name,
-        f.Wohnungen?.name || '',
-        f.datum || '',
-        f.betrag.toString(),
-        f.ist_einnahmen ? 'Einnahme' : 'Ausgabe',
-        f.notiz || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-  }, [selectedFinances, finData, escapeCsvValue]);
+    const csvContent = buildCsvContent(
+      FINANCE_CSV_HEADERS,
+      selectedFinancesData.map(mapFinanceToCsvRow)
+    )
+    downloadCsv(csvContent, `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`)
+  }, [selectedFinances, finData]);
 
   const fetchAvailableYears = useCallback(async () => {
     try {
@@ -1268,11 +1245,11 @@ export default function FinanzenClientWrapper({
                 <div className="flex flex-col gap-2.5 overflow-y-auto pr-2 custom-scrollbar h-[250px]">
                   {unitProfitability
                     .filter(u => u.name.toLowerCase().includes(unitSearch.toLowerCase()))
-                    .map((unit, idx) => {
+                    .map((unit) => {
                       const isProfitable = unit.netProfit >= 0;
                       return (
                         <div 
-                          key={idx}
+                          key={unit.id}
                           className="group flex items-center justify-between gap-4 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 hover:shadow-xs transition-all duration-200"
                         >
                           <div className="flex items-center gap-3">

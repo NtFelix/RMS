@@ -19,11 +19,12 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
-import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Eye } from "lucide-react"
-import { useModalStore } from "@/hooks/use-modal-store"
+import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil } from "lucide-react"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { formatPlzOrt } from "@/lib/address"
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
+import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
 
 export interface House {
   id: string
@@ -183,15 +184,6 @@ function BulkActionBar({
   );
 }
 
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const stringValue = String(value)
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
-}
-
 function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: SortKey; sortKey: SortKey; sortDirection: SortDirection }) {
   if (currentSortKey !== sortKey) {
     return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
@@ -322,11 +314,11 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             contextMenuRefs.current.delete(house.id)
           }
         }}
-        className={`relative cursor-pointer transition-all duration-200 ease-out transform hover:scale-[1.005] active:scale-[0.998] ${isSelected
+        className={`relative transition-all duration-200 ease-out transform ${flags.canEdit ? 'cursor-pointer hover:scale-[1.005] active:scale-[0.998]' : ''} ${isSelected
           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
         }`}
-        onClick={() => flags.canEdit ? onEdit(house) : useModalStore.getState().openHausOverviewModal(house.id)}
+        onClick={flags.canEdit ? () => onEdit(house) : undefined}
       >
         <TableCell
           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
@@ -375,13 +367,6 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
                 variant: 'primary',
                 disabled: !flags.canEdit,
                 tooltip: !flags.canEdit ? "Keine Berechtigung zum Bearbeiten" : undefined,
-              },
-              {
-                id: `overview-${house.id}`,
-                icon: Eye,
-                label: "Übersicht",
-                onClick: () => useModalStore.getState().openHausOverviewModal(house.id),
-                variant: 'default',
               },
               {
                 id: `more-${house.id}`,
@@ -691,29 +676,11 @@ function useHouseTable({ filter, searchQuery, reloadRef, initialHouses, selected
 
   const handleBulkExport = () => {
     const selectedHousesData = houses.filter(h => selectedHouses.has(h.id))
-
-    const headers = ['Haus', 'Ort', 'Größe (m²)', 'Miete (€)', '€/m²', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedHousesData.map(h => {
-      const row = [
-        h.name,
-        h.ort || '',
-        h.size || '',
-        h.rent || '',
-        h.pricePerSqm || '',
-        `${(h.totalApartments ?? 0) - (h.freeApartments ?? 0)}/${h.totalApartments ?? 0} belegt`
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const csvContent = buildCsvContent(
+      HOUSE_CSV_HEADERS,
+      selectedHousesData.map(mapHouseToCsvRow)
+    )
+    downloadCsv(csvContent, `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
