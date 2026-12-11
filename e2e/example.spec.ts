@@ -1,7 +1,7 @@
 import { test, expect } from './diagnostics';
 
 test.describe('Landing Page', () => {
-  test('should load the homepage successfully', async ({ page }) => {
+  test('should load the homepage successfully', { tag: '@smoke' }, async ({ page }) => {
     // Use domcontentloaded - faster and more reliable than networkidle
     // networkidle can hang on persistent WebSocket connections
     await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -51,7 +51,7 @@ test.describe('Landing Page', () => {
 });
 
 test.describe('Authentication Flow', () => {
-  test('login page should be accessible', async ({ page }) => {
+  test('login page should be accessible', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded', timeout: 30000 });
 
     // Check title or URL to confirm we're on the right page
@@ -67,7 +67,7 @@ test.describe('Authentication Flow', () => {
     expect(pageText).toMatch(/anmelden|login|email|passwort|password/);
   });
 
-  test('registration page should be accessible', async ({ page }) => {
+  test('registration page should be accessible', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/auth/register', { waitUntil: 'domcontentloaded', timeout: 30000 });
 
     // Check URL to confirm we're on the right page

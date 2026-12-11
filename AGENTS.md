@@ -24,3 +24,23 @@ uvx zizmor@1.33.1 --offline --config .github/zizmor.yml .github/workflows
 
 This verifies least-privilege `permissions:` blocks and guards against shell template injection (`${{ ... }}` interpolation in `run:` steps) across all active workflows.
 
+## E2E Testing (Playwright)
+
+Authenticated E2E tests reuse a per-browser session stored in `playwright/.auth/<browser>.json` via `e2e/auth.setup.ts` (gitignored). Provide `TEST_EMAIL` and `TEST_PASSWORD` (e.g. in `.env.local` or inline) to run authenticated checks.
+
+- **Smoke check** (public routes + fresh login check in Chromium, matching `e2e-smoke`):
+  ```bash
+  npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list
+  ```
+- **Full E2E suite** (excludes `@visual` and `@instant` specs, matching `e2e-test`; substitute `firefox` or `webkit` for other browsers):
+  ```bash
+  npx playwright test --project=chromium --grep-invert "@visual|@instant"
+  ```
+- **Instant-navigation / Cache Components tests** (Chromium only; requires a dedicated build with `EXPOSE_TESTING_API=1` — never deploy a build made with this flag):
+  ```bash
+  EXPOSE_TESTING_API=1 npm run build
+  CI=true NODE_ENV=production EXPOSE_TESTING_API=1 npx playwright test e2e/instant-navigation.spec.ts e2e/instant-navigation-dashboard.spec.ts --project=chromium
+  ```
+  (Against a local `npm run dev` server, the testing API is exposed automatically; pass `EXPOSE_TESTING_API=1` when invoking Playwright so the specs do not skip.)
+
+

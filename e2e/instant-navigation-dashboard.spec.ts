@@ -23,7 +23,7 @@ const ROUTES = [
   { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungsverwaltung' },
 ];
 
-test.describe('Instant navigation: dashboard list routes', () => {
+test.describe('Instant navigation: dashboard list routes', { tag: '@instant' }, () => {
   // Geteilter Login aus dem Setup-Projekt statt eigenem login() (e2e/auth-state.ts)
   test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
 
