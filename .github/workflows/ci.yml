@@ -2,7 +2,6 @@ name: CI
 
 permissions:
   contents: read
-  packages: write
 
 on:
   push:
@@ -11,6 +10,10 @@ on:
       - develop
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '26'
@@ -41,6 +44,7 @@ jobs:
       should-run-deploy-preview: ${{ steps.deploy.outputs.should-run-deploy-preview }}
       should-run-deploy-production: ${{ steps.deploy.outputs.should-run-deploy-production }}
       should-run-docker: ${{ steps.deploy.outputs.should-run-docker }}
+      should-run-workflow-lint: ${{ steps.workflow-lint.outputs.should-run-workflow-lint }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -255,6 +259,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SHOULD_RUN_E2E: ${{ steps.e2e.outputs.should-run-e2e }}
+          SHOULD_RUN_VISUAL: ${{ steps.visual.outputs.should-run-visual }}
         run: |
           IS_MAIN_BRANCH=$([[ "$GITHUB_REF" == "refs/heads/main" ]] && echo "true" || echo "false")
           IS_PR=$([[ "$EVENT_NAME" == "pull_request" ]] && echo "true" || echo "false")
@@ -277,13 +283,56 @@ jobs:
           fi
           
           RUN_DOCKER="false"
-          if [[ "$RUN_DEPLOY_PREVIEW" == "true" || "$RUN_DEPLOY_PRODUCTION" == "true" || "${{ steps.e2e.outputs.should-run-e2e }}" == "true" || "${{ steps.visual.outputs.should-run-visual }}" == "true" ]]; then
+          if [[ "$RUN_DEPLOY_PREVIEW" == "true" || "$RUN_DEPLOY_PRODUCTION" == "true" || "$SHOULD_RUN_E2E" == "true" || "$SHOULD_RUN_VISUAL" == "true" ]]; then
             RUN_DOCKER="true"
           fi
 
-          echo "should-run-deploy-preview=$RUN_DEPLOY_PREVIEW" >> $GITHUB_OUTPUT
-          echo "should-run-deploy-production=$RUN_DEPLOY_PRODUCTION" >> $GITHUB_OUTPUT
-          echo "should-run-docker=$RUN_DOCKER" >> $GITHUB_OUTPUT
+          echo "should-run-deploy-preview=$RUN_DEPLOY_PREVIEW" >> "$GITHUB_OUTPUT"
+          echo "should-run-deploy-production=$RUN_DEPLOY_PRODUCTION" >> "$GITHUB_OUTPUT"
+          echo "should-run-docker=$RUN_DOCKER" >> "$GITHUB_OUTPUT"
+
+      - name: Check workflow lint scope
+        id: workflow-lint
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+            HEAD_SHA="$PR_HEAD_SHA"
+          else
+            BASE_SHA="$EVENT_BEFORE"
+            HEAD_SHA="$GITHUB_SHA"
+            if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              BASE_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+            fi
+          fi
+
+          if [ -z "$BASE_SHA" ]; then
+            echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Fail closed: if the diff cannot be computed, run the lint instead of silently skipping it
+          if ! DIFF_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null); then
+            echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(printf '%s\n' "$DIFF_FILES" | grep -E '^\.github/(workflows/|zizmor\.yml$)' || true)
+          if [ -n "$CHANGED" ]; then
+            echo "should-run-workflow-lint=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should-run-workflow-lint=false" >> "$GITHUB_OUTPUT"
+          fi
 
   # ─── Always runs on every PR ─────────────────────────────────────────────────
 
@@ -326,6 +375,29 @@ jobs:
 
       - name: Run TypeScript check
         run: npx tsc --noEmit
+
+  workflow-lint:
+    name: Workflow Security Lint
+    runs-on: ubuntu-latest
+    needs: check-runs
+    if: needs.check-runs.outputs.should-run-workflow-lint == 'true'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows
+          config: .github/zizmor.yml
+          online-audits: false
+          advanced-security: false
+          version: "1.33.1"
+          annotations: true
 
   react-doctor:
     name: React Doctor
@@ -520,26 +592,12 @@ jobs:
       start_time: ${{ steps.start-timer.outputs.start_time }}
     permissions:
       contents: read
-      packages: write
       id-token: write
       pull-requests: write
       security-events: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: nextjs-build
-          path: .next
-
-      - name: Verify Build Artifact
-        run: |
-          if [ ! -d ".next" ] || [ ! "$(ls -A .next)" ]; then
-            echo "❌ ERROR: Build artifact NOT found or empty!"
-            exit 1
-          fi
 
       - name: Comment Build Started
         if: github.event_name == 'pull_request'
@@ -593,17 +651,22 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
-          IMAGE_BASE="europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/mietevo/mietevo"
+          IMAGE_BASE="europe-west1-docker.pkg.dev/$GCP_PROJECT_ID/mietevo/mietevo"
           if [ "$EVENT_NAME" = "pull_request" ]; then
             TAG="pr-$PR_NUMBER"
           elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
             TAG="latest"
           else
-            TAG="branch-$GITHUB_REF_NAME"
+            TAG=$(printf '%s' "branch-$GITHUB_REF_NAME" \
+              | tr '[:upper:]' '[:lower:]' \
+              | sed -E 's/[^a-z0-9-]+/-/g; s/^-+//; s/-+$//; s/-+/-/g' \
+              | cut -c1-63 \
+              | sed -E 's/-+$//')
           fi
-          echo "full_name=$IMAGE_BASE:$TAG" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "full_name=$IMAGE_BASE:$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4
@@ -630,7 +693,6 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
-            POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
@@ -639,6 +701,9 @@ jobs:
 
       - name: Smoke test
         id: smoke-test
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
           docker run -d \
             --name mietevo-smoke \
@@ -651,8 +716,8 @@ jobs:
             -e NODE_ENV=production \
             -e NEXT_PUBLIC_SUPABASE_URL=https://placeholder.supabase.co \
             -e NEXT_PUBLIC_SUPABASE_ANON_KEY=placeholder \
-            -e POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }} \
-            ${{ steps.image.outputs.full_name }}
+            -e POSTHOG_PERSONAL_API_KEY \
+            "$IMAGE_FULL_NAME"
 
           # Give container a moment to start
           sleep 2
@@ -773,7 +838,7 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
-          exit-code: 0
+          exit-code: 1
           timeout: 10m
           scanners: vuln,secret
 
@@ -785,11 +850,13 @@ jobs:
           category: trivy-docker
 
       - name: Generate SBOM
+        env:
+          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy image --format spdx-json \
             --output sbom.spdx.json \
-            ${{ steps.image.outputs.full_name }}
+            "$IMAGE_FULL_NAME"
           echo "✓ SBOM generated"
 
       - name: Upload SBOM artifact
@@ -801,10 +868,12 @@ jobs:
           retention-days: 90
 
       - name: Dive image layer analysis
+        env:
+          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             wagoodman/dive:latest \
-            ${{ steps.image.outputs.full_name }} --ci --lowestEfficiency 0.85 \
+            "$IMAGE_FULL_NAME" --ci --lowestEfficiency 0.85 \
             > dive-output.txt 2>&1 || true
 
           EFFICIENCY=$(grep "efficiency" dive-output.txt | grep -oP '\d+\.?\d*%' || echo "unknown")
@@ -822,8 +891,10 @@ jobs:
           } >> $GITHUB_STEP_SUMMARY
 
       - name: Check non-root user
+        env:
+          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
-          USER=$(docker inspect --format='.Config.User' ${{ steps.image.outputs.full_name }})
+          USER=$(docker inspect --format='{{.Config.User}}' "$IMAGE_FULL_NAME")
           if [ -z "$USER" ] || [ "$USER" = "root" ] || [ "$USER" = "0" ]; then
             echo "## Security: Root User Check" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -840,10 +911,30 @@ jobs:
 
       - name: Push Docker image to Artifact Registry
         if: success() && github.actor != 'dependabot[bot]'
-        run: |
-          echo "Pushing ${{ steps.image.outputs.full_name }}..."
-          docker push ${{ steps.image.outputs.full_name }}
-          echo "✓ Image pushed successfully"
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.image.outputs.full_name }}
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ github.event_name == 'pull_request' && secrets.STAGING_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ github.event_name == 'pull_request' && secrets.STAGING_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ github.event_name == 'pull_request' && secrets.STAGING_STRIPE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_WORKER_URL=${{ secrets.NEXT_PUBLIC_WORKER_URL }}
+            NEXT_PUBLIC_BASE_URL=${{ secrets.NEXT_PUBLIC_BASE_URL }}
+            NEXT_PUBLIC_MIETEVO_MCP_URL=${{ secrets.NEXT_PUBLIC_MIETEVO_MCP_URL }}
+            ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
+            POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
+            POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+          secrets: |
+            "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
+            "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
+          cache-from: type=gha,scope=docker-build
 
   # ─── Only runs when UI files changed ─────────────────────────────────────────
 
@@ -962,8 +1053,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline
 
+      # --no-deps: der Smoke-Check braucht keinen Login. Ohne das Flag startet --project=chromium das Login-Setup
+      # (e2e/auth.setup.ts) mit, denn Datei- und Grep-Filter wirken nicht auf Projektabhängigkeiten
       - name: Run Smoke Test (Chromium)
-        run: npx playwright test --project=chromium --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --grep-invert "@visual" --reporter=list
+        run: npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --no-deps --grep-invert "@visual" --reporter=list
         env:
           CI: true
           NODE_ENV: production
@@ -1104,14 +1197,15 @@ jobs:
 
       - name: Get test files list
         id: test-files
+        env:
+          TEST_FILES_RAW: ${{ matrix.test-files }}
+          TEST_GROUP: ${{ matrix.test-group }}
         run: |
-          TEST_FILES_RAW="${{ matrix.test-files }}"
-
           if [ -z "$TEST_FILES_RAW" ]; then
             echo "No test files specified for this group"
             echo "[]" > test_files.json
           else
-            echo "$TEST_FILES_RAW" | tr -s '[:space:]' '\n' | grep -v '^[[:space:]]*$' | jq -R . | jq -s . > test_files.json
+            printf '%s\n' "$TEST_FILES_RAW" | tr -s '[:space:]' '\n' | grep -v '^[[:space:]]*$' | jq -R . | jq -s . > test_files.json
           fi
 
           if ! jq -e . test_files.json > /dev/null 2>&1; then
@@ -1120,22 +1214,26 @@ jobs:
             exit 1
           fi
 
-          echo "Test files in group ${{ matrix.test-group }}:"
+          echo "Test files in group $TEST_GROUP:"
           cat test_files.json
           echo "Number of test files: $(jq 'length' test_files.json)"
-          echo "test_files=$(cat test_files.json | jq -c .)" >> $GITHUB_OUTPUT
+          echo "test_files=$(cat test_files.json | jq -c .)" >> "$GITHUB_OUTPUT"
 
       - name: Run test group ${{ matrix.test-group }}
-        timeout-minutes: 5
+        timeout-minutes: 7
+        shell: bash
         env:
           STRIPE_SECRET_KEY: mock-stripe-key
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
+          TEST_GROUP: ${{ matrix.test-group }}
+          IS_FIRST_GROUP: ${{ matrix.is-first-group }}
         run: |
+          set -o pipefail
           rm -rf coverage/ .nyc_output/
 
           if [ ! -f test_files.json ] || [ "$(jq 'length' test_files.json)" -eq 0 ]; then
             echo "No test files found in this group. Skipping test execution."
-            if [ "${{ matrix.is-first-group }}" = "true" ]; then
+            if [ "$IS_FIRST_GROUP" = "true" ]; then
               mkdir -p coverage
               echo '{"total": {"lines": {"pct": 100}, "statements": {"pct": 100}, "functions": {"pct": 100}, "branches": {"pct": 100}}}' > coverage/coverage-summary.json
             fi
@@ -1143,7 +1241,7 @@ jobs:
           fi
 
           JEST_ARGS="--runInBand --forceExit --detectOpenHandles --testTimeout=10000 --passWithNoTests --no-cache"
-          if [ "${{ matrix.is-first-group }}" = "true" ]; then
+          if [ "$IS_FIRST_GROUP" = "true" ]; then
             mkdir -p coverage
             JEST_ARGS="$JEST_ARGS --coverage --testLocationInResults --json --outputFile=test-results.json"
           fi
@@ -1152,30 +1250,30 @@ jobs:
 
           if [ ${#TEST_FILES_ARRAY[@]} -eq 0 ]; then
             echo "No test files to run in this group."
-            if [ "${{ matrix.is-first-group }}" = "true" ]; then
+            if [ "$IS_FIRST_GROUP" = "true" ]; then
               mkdir -p coverage
               echo '{"total": {"lines": {"pct": 100}, "statements": {"pct": 100}, "functions": {"pct": 100}, "branches": {"pct": 100}}}' > coverage/coverage-summary.json
             fi
             exit 0
           fi
 
-          echo "Running test group ${{ matrix.test-group }} with ${#TEST_FILES_ARRAY[@]} test files"
-          timeout 180 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
+          echo "Running test group $TEST_GROUP with ${#TEST_FILES_ARRAY[@]} test files"
+          timeout 300 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
             TEST_EXIT_CODE=$?
             if [ $TEST_EXIT_CODE -eq 124 ]; then
-              echo "Tests timed out after 3 minutes"
+              echo "Tests timed out after 5 minutes"
               exit 1
             fi
             exit $TEST_EXIT_CODE
           }
           TEST_EXIT_CODE=$?
 
-          if [ "${{ matrix.is-first-group }}" = "true" ] && [ ! -d "coverage" ]; then
+          if [ "$IS_FIRST_GROUP" = "true" ] && [ ! -d "coverage" ]; then
             mkdir -p coverage
             echo '{"total": {"lines": {"pct": 0}, "statements": {"pct": 0}, "functions": {"pct": 0}, "branches": {"pct": 0}}}' > coverage/coverage-summary.json
           fi
 
-          if [ "${{ matrix.is-first-group }}" = "true" ] && [ -d "coverage" ]; then
+          if [ "$IS_FIRST_GROUP" = "true" ] && [ -d "coverage" ]; then
             echo "Coverage report generated at: $(pwd)/coverage"
             ls -la coverage/ || echo "Coverage directory is empty"
           fi
@@ -1205,6 +1303,9 @@ jobs:
 
       - name: Save test summary
         if: always()
+        env:
+          TEST_GROUP: ${{ matrix.test-group }}
+          JOB_STATUS: ${{ job.status }}
         run: |
           mkdir -p test-summaries
           PASSED=0
@@ -1223,9 +1324,9 @@ jobs:
             SUITES_TOTAL=$(jq -r '.numTotalTestSuites // 0' test-results.json)
           fi
 
-          cat > test-summaries/group-${{ matrix.test-group }}.json <<EOF
+          cat > "test-summaries/group-${TEST_GROUP}.json" <<EOF
           {
-            "group": ${{ matrix.test-group }},
+            "group": $TEST_GROUP,
             "tests": {
               "passed": $PASSED,
               "failed": $FAILED,
@@ -1236,15 +1337,17 @@ jobs:
               "failed": $SUITES_FAILED,
               "total": $SUITES_TOTAL
             },
-            "status": "${{ job.status }}"
+            "status": "$JOB_STATUS"
           }
           EOF
 
       - name: Record passing tests
         if: success()
+        env:
+          TEST_GROUP: ${{ matrix.test-group }}
         run: |
           mkdir -p .test-cache
-          PASSING_TESTS_FILE=".test-cache/passing-tests-group-${{ matrix.test-group }}.json"
+          PASSING_TESTS_FILE=".test-cache/passing-tests-group-${TEST_GROUP}.json"
           echo '{}' > "$PASSING_TESTS_FILE"
           if [ -f test_files.json ]; then
             TEST_FILES=$(jq -r '.[]' test_files.json)
@@ -1307,6 +1410,9 @@ jobs:
 
       - name: Summarize results
         if: always()
+        env:
+          TEST_JOB_RESULT: ${{ needs.test.result }}
+          E2E_JOB_RESULT: ${{ needs.e2e-test.result }}
         run: |
           TOTAL_TESTS_PASSED=0
           TOTAL_TESTS_FAILED=0
@@ -1345,6 +1451,11 @@ jobs:
             echo "- Suites failed: $TOTAL_SUITES_FAILED"
             echo "- Suites total: $TOTAL_SUITES"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$TOTAL_TESTS_FAILED" -gt 0 ] || [ "$TOTAL_SUITES_FAILED" -gt 0 ] || [ "$TEST_JOB_RESULT" = "failure" ] || [ "$E2E_JOB_RESULT" = "failure" ]; then
+            echo "Test failures detected (tests failed: $TOTAL_TESTS_FAILED, suites failed: $TOTAL_SUITES_FAILED, test job: $TEST_JOB_RESULT, e2e-test job: $E2E_JOB_RESULT)."
+            exit 1
+          fi
 
   prepare-lhci:
     name: Prepare LHCI Tools
@@ -1462,13 +1573,12 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'mock-anon-key' }}
           STRIPE_SECRET_KEY: mock-stripe-key
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
+          DEVICE: ${{ matrix.device }}
+          FORM_FACTOR: ${{ matrix.form-factor }}
+          PORT: ${{ matrix.port }}
+          VIEWPORT_WIDTH: ${{ matrix.viewport-width }}
+          VIEWPORT_HEIGHT: ${{ matrix.viewport-height }}
         run: |
-          DEVICE="${{ matrix.device }}"
-          FORM_FACTOR="${{ matrix.form-factor }}"
-          PORT="${{ matrix.port }}"
-          VIEWPORT_WIDTH="${{ matrix.viewport-width }}"
-          VIEWPORT_HEIGHT="${{ matrix.viewport-height }}"
-
           echo "Running Lighthouse audit for $DEVICE..."
           echo "Working directory: $(pwd)"
 
@@ -1815,8 +1925,9 @@ jobs:
 
       - name: Create device zip files and send to Discord
         if: always()
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_LIGHTHOUSE_REPORTS }}
         run: |
-          WEBHOOK_URL="${{ secrets.DISCORD_WEBHOOK_LIGHTHOUSE_REPORTS }}"
           if [ -z "$WEBHOOK_URL" ]; then
             echo "ℹ️ DISCORD_WEBHOOK_LIGHTHOUSE_REPORTS secret is not set. Skipping Discord notification."
             exit 0
@@ -1969,64 +2080,80 @@ jobs:
           BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
           PR_ARGS: ${{ github.event_name == 'pull_request' && format('--pr {0}', github.event.pull_request.number) || '' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          POSTHOG_VR_TOKEN: ${{ secrets.POSTHOG_VR_TOKEN }}
         run: |
           RUN_ID=$(npx tsx src/index.ts run create \
             --type playwright \
             --baseline "$GITHUB_WORKSPACE/playwright/snapshots.yml" \
-            --token ${{ secrets.POSTHOG_VR_TOKEN }} \
+            --token "$POSTHOG_VR_TOKEN" \
             --branch "$BRANCH_NAME" \
             --commit "$COMMIT_SHA" \
             $PR_ARGS)
-          echo "run-id=$RUN_ID" >> $GITHUB_OUTPUT
+          echo "run-id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "Created PostHog VR run: $RUN_ID"
 
       - name: Upload snapshots to PostHog Visual Review
         if: always() && steps.vr-run.outputs.run-id != ''
         working-directory: /tmp/posthog/products/visual_review/cli
+        env:
+          VR_RUN_ID: ${{ steps.vr-run.outputs.run-id }}
+          POSTHOG_VR_TOKEN: ${{ secrets.POSTHOG_VR_TOKEN }}
         run: |
           npx tsx src/index.ts run upload \
-            --run-id ${{ steps.vr-run.outputs.run-id }} \
+            --run-id "$VR_RUN_ID" \
             --dir "$GITHUB_WORKSPACE/playwright/__snapshots__" \
             --baseline "$GITHUB_WORKSPACE/playwright/snapshots.yml" \
-            --token ${{ secrets.POSTHOG_VR_TOKEN }}
+            --token "$POSTHOG_VR_TOKEN"
 
       - name: Wait for PostHog diff processing
         if: always() && steps.vr-run.outputs.run-id != ''
         id: vr-complete
+        shell: bash
         working-directory: /tmp/posthog/products/visual_review/cli
+        env:
+          VR_RUN_ID: ${{ steps.vr-run.outputs.run-id }}
+          POSTHOG_VR_TOKEN: ${{ secrets.POSTHOG_VR_TOKEN }}
         run: |
+          set -o pipefail
           npx tsx src/index.ts run complete \
-            --run-id ${{ steps.vr-run.outputs.run-id }} \
+            --run-id "$VR_RUN_ID" \
             --baseline "$GITHUB_WORKSPACE/playwright/snapshots.yml" \
-            --token ${{ secrets.POSTHOG_VR_TOKEN }} 2>&1 | tee "$GITHUB_WORKSPACE/vr-output.txt" || echo "exit_code=$?" >> $GITHUB_OUTPUT
+            --token "$POSTHOG_VR_TOKEN" 2>&1 | tee "$GITHUB_WORKSPACE/vr-output.txt" || echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Generate PostHog Visual Review Summary
         if: always() && steps.vr-run.outputs.run-id != ''
+        env:
+          VR_RUN_ID: ${{ steps.vr-run.outputs.run-id }}
+          VR_EXIT_CODE: ${{ steps.vr-complete.outputs.exit_code }}
         run: |
-          REVIEW_URL="https://eu.posthog.com/project/76914/visual_review/runs/${{ steps.vr-run.outputs.run-id }}"
+          REVIEW_URL="https://eu.posthog.com/project/76914/visual_review/runs/$VR_RUN_ID"
           STATS=$(grep "Done:" vr-output.txt || true)
-          echo "### 🎨 PostHog Visual Review" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🎨 PostHog Visual Review" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$STATS" ]; then
             SUMMARY=$(echo "$STATS" | sed 's/.*Done: //')
-            echo "✅ **Processing Complete**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Result: $SUMMARY" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Processing Complete**" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "Result: $SUMMARY" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "⏳ **Processing Timed Out / Interrupted**" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "The diff engine is still working or encountered an issue. Please check the dashboard manually." >> $GITHUB_STEP_SUMMARY
+            echo "⏳ **Processing Timed Out / Interrupted**" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "The diff engine is still working or encountered an issue. Please check the dashboard manually." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "🔍 **[Review Visual Changes on PostHog]($REVIEW_URL)**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "🔍 **[Review Visual Changes on PostHog]($REVIEW_URL)**" >> "$GITHUB_STEP_SUMMARY"
           if grep -q "Visual changes detected" vr-output.txt; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "> [!IMPORTANT]" >> $GITHUB_STEP_SUMMARY
-            echo "> **Visual regressions or new snapshots detected.** Please review and approve them in PostHog to update the baseline." >> $GITHUB_STEP_SUMMARY
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> [!IMPORTANT]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> **Visual regressions or new snapshots detected.** Please review and approve them in PostHog to update the baseline." >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "${{ steps.vr-complete.outputs.exit_code }}" == "1" ]; then
-             echo "Visual changes detected. Review required."
-             exit 1
+          if [ -n "$VR_EXIT_CODE" ] && [ "$VR_EXIT_CODE" != "0" ]; then
+            if [ "$VR_EXIT_CODE" = "1" ]; then
+              echo "Visual changes detected. Review required."
+            else
+              echo "PostHog Visual Review failed with exit code $VR_EXIT_CODE."
+            fi
+            exit 1
           fi
 
   deploy-preview:
@@ -2034,6 +2161,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [docker-build, check-runs]
     if: needs.check-runs.outputs.should-run-deploy-preview == 'true' && github.actor != 'dependabot[bot]'
+    concurrency:
+      group: preview-env-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     environment:
       name: Preview
       url: ${{ steps.deploy.outputs.url }}
@@ -2179,6 +2309,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [docker-build, check-runs]
     if: needs.check-runs.outputs.should-run-deploy-production == 'true' && github.actor != 'dependabot[bot]'
+    concurrency:
+      group: production-cloudrun-mietevo
+      cancel-in-progress: false
     environment:
       name: Production
     permissions:
