@@ -52,9 +52,10 @@ export default defineConfig({
     /* Set larger viewport to "zoom out" and see more of the app */
     viewport: { width: 1920, height: 1080 },
 
-    /* Traces enthalten Login-Request und Tokens und landen als Artefakte; deshalb nur für Wiederholungen.
-     * Den Erstversuch deckt e2e/diagnostics.ts ab. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    /* Traces enthalten Cookies und Netzverkehr samt Session-Tokens des Testaccounts. Das Repo ist öffentlich und
+     * CI-Artefakte sind für jeden GitHub-Nutzer abrufbar; deshalb in CI keine Traces. Fehlschläge in CI erklärt
+     * e2e/diagnostics.ts; lokal bleibt der Trace für Wiederholungen. See https://playwright.dev/docs/trace-viewer */
+    trace: process.env.CI ? 'off' : 'on-first-retry',
 
     /* Capture screenshot on failure */
     screenshot: 'only-on-failure',

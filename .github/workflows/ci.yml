@@ -1138,7 +1138,10 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.browser }}
-          path: playwright-report/
+          # Traces (ZIP) enthalten Session-Cookies; Artefakte sind im öffentlichen Repo frei abrufbar
+          path: |
+            playwright-report/
+            !playwright-report/**/*.zip
           retention-days: 30
           if-no-files-found: ignore
 
@@ -1147,7 +1150,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-test-results-${{ matrix.browser }}
-          path: test-results/
+          path: |
+            test-results/
+            !test-results/**/trace.zip
           retention-days: 7
           if-no-files-found: ignore
 
