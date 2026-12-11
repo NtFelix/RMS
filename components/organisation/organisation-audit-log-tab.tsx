@@ -33,6 +33,8 @@ import { toast } from "@/hooks/use-toast";
 import { AuditLogDetailSkeleton } from "./organisation-loading-skeletons";
 import { MODULE_CONFIG, ACTION_CONFIG, getTableIcon } from "@/lib/organisation/permission-utils";
 import { AUDIT_MASKED_PLACEHOLDER, isMaskedAuditValue } from "@/lib/organisation/audit-masking";
+import { AUDIT_PAYLOAD_RETENTION_DAYS, AUDIT_ROW_RETENTION_DAYS, isAuditPayloadPurged } from "@/lib/organisation/audit-retention";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
 
 interface AuditLogSummary {
   id: string;
@@ -56,6 +58,8 @@ const TABLE_NAME_MAP: Record<string, string> = {
   Haeuser: "Häuser",
   Wohnungen: "Wohnungen",
   Mieter: "Mieter",
+  Personen: "Personen",
+  Bewerber: "Bewerber",
   Finanzen: "Finanzen",
   Dokumente_Metadaten: "Dokumente",
   Aufgaben: "Aufgaben",
@@ -74,6 +78,8 @@ const TABLE_NAME_MAP: Record<string, string> = {
   Kautionen_Raten: "Kautionsraten",
   Kautionen_Zinsstaffel: "Kautions-Zinsstaffel",
   Kautionen_Bewegungen: "Kautionsbuchungen",
+  Mieter_Mietverhaeltnisse: "Mietverhältnisse",
+  Mieter_Mietverhaeltnisse_Mieten: "Miethistorie",
 };
 
 const FRIENDLY_COLUMN_MAP: Record<string, string> = {
@@ -91,10 +97,17 @@ const FRIENDLY_COLUMN_MAP: Record<string, string> = {
   nebenkosten: "Nebenkosten",
   telefon: "Telefonnummer",
   email: "E-Mail-Adresse",
+  anrede: "Anrede",
+  vorname: "Vorname",
+  nachname: "Nachname",
+  person_id: "Person",
+  bewerbung_score: "Bewerbungsscore",
+  bewerbung_mail_id: "Bewerbungs-E-Mail",
   rolle: "Rolle",
   status: "Status",
   erstellt_am: "Erstellt am",
   geaendert_am: "Geändert am",
+  erklaert_am: "Erklärt am",
   einstellungen: "Einstellungen",
   einheiten: "Einheiten",
   zaehlernummer: "Zählernummer",
@@ -148,9 +161,21 @@ const FRIENDLY_COLUMN_MAP: Record<string, string> = {
   bank: "Bank",
   getrennt_angelegt: "Getrennt angelegt",
   buerge: "Bürge / Versicherer",
+  buerge_versicherer: "Bürge / Versicherer",
   urkundennummer: "Urkundennummer",
   einbehalt_grund: "Einbehalt (Grund)",
   einbehalt_seit: "Einbehalt seit",
+  // Mietverhältnis und Miethistorie (GH-17)
+  vertragsbeginn: "Vertragsbeginn",
+  vertragsende: "Vertragsende",
+  befristet_bis: "Befristet bis",
+  kuendigung_eingang_am: "Kündigung eingegangen am",
+  kuendigung_zum: "Kündigung zum",
+  kuendigung_durch: "Kündigung durch",
+  abrechnungsmodus: "Abrechnungsmodus",
+  vertrag_dokument_id: "Vertragsdokument",
+  mietverhaeltnis_id: "Mietverhältnis",
+  aenderungsart: "Änderungsart",
 };
 
 
@@ -731,15 +756,6 @@ export function OrganisationAuditLogTab() {
     });
   };
 
-  const escapeCsvValue = (value: string | null | undefined): string => {
-    if (!value) return '';
-    const s = String(value);
-    if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-
   const selectedLogsData = useMemo(() =>
     logs.filter(l => selectedLogIds.has(l.id)),
     [logs, selectedLogIds]
@@ -758,18 +774,9 @@ export function OrganisationAuditLogTab() {
 
     if (format === 'csv') {
       const headers = Object.keys(rows[0] || {});
-      const csvHeader = headers.map(h => escapeCsvValue(h)).join(',');
-      const csvRows = rows.map(r => headers.map(h => escapeCsvValue(String((r as any)[h] ?? ''))).join(','));
-      const content = [csvHeader, ...csvRows].join('\n');
-      const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `audit-log_${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const csvRows = rows.map(r => headers.map(h => (r as Record<string, string | number | null | undefined>)[h] ?? ''));
+      const content = buildCsvContent(headers, csvRows);
+      downloadCsv(content, `audit-log_${new Date().toISOString().split('T')[0]}.csv`);
       toast({ title: "Export erfolgreich", description: `${data.length} Logs als CSV exportiert.`, variant: "success" });
     } else {
       const XLSX = await import('xlsx');
@@ -831,7 +838,7 @@ export function OrganisationAuditLogTab() {
       // 3. Time period filter
       if (filterTimeframe !== "all") {
         const logDate = new Date(log.geaendert_am);
-        const now = new Date();
+        const now = new Date(Date.now());
         
         if (filterTimeframe === "today") {
           const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1080,6 +1087,9 @@ Audit-Log
                   <TableCell colSpan={6} className="h-36 text-center text-xs text-muted-foreground">
                     <Info className="size-6 mx-auto mb-1.5 text-zinc-400 stroke-1" />
                     Keine Logs gefunden.
+                    <span className="block mt-1 text-[11px] text-muted-foreground/70">
+                      Einträge werden nach {AUDIT_ROW_RETENTION_DAYS} Tagen gelöscht.
+                    </span>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1275,11 +1285,21 @@ Audit-Log
                       <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-muted-foreground/50 uppercase tracking-widest">
                         Änderungen
                       </div>
-                      <SimpleDiff 
-                        aktion={detailedLog.aktion} 
-                        alteDaten={detailedLog.alte_daten} 
-                        neueDaten={detailedLog.neue_daten} 
-                      />
+                      {isAuditPayloadPurged(detailedLog) ? (
+                        <div className="flex items-start gap-2 p-4 rounded-2xl border border-zinc-200/50 dark:border-zinc-800/50 text-sm text-muted-foreground/70">
+                          <Info className="size-4 shrink-0 mt-0.5 text-muted-foreground/40" />
+                          <span>
+                            Die geänderten Feldwerte werden nach {AUDIT_PAYLOAD_RETENTION_DAYS} Tagen aus Datenschutzgründen entfernt und sind für diesen Eintrag nicht mehr verfügbar.
+                            Wer wann welchen Datensatz geändert hat, bleibt weiterhin nachvollziehbar.
+                          </span>
+                        </div>
+                      ) : (
+                        <SimpleDiff
+                          aktion={detailedLog.aktion}
+                          alteDaten={detailedLog.alte_daten}
+                          neueDaten={detailedLog.neue_daten}
+                        />
+                      )}
                     </div>
                   </div>
                 ) : (
