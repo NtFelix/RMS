@@ -202,8 +202,13 @@ for (const theme of themes) {
         }, theme);
 
         if (tabInfo) {
-          // Scope button selection to main content and match exact accessible name to avoid colliding with action buttons
-          await page.locator('main').getByRole('button', { name: tabInfo.tabText, exact: true }).click();
+          // Only the tab switcher's buttons carry aria-pressed; scoping to them avoids collisions with action
+          // buttons of the same name (e.g. a second "Häuser" button on /haeuser).
+          await page
+            .locator('main button[aria-pressed]:visible')
+            .filter({ hasText: new RegExp(`^\\s*${tabInfo.tabText}\\s*$`) })
+            .first()
+            .click();
         }
 
         // Small wait to allow theme switch and tab transitions to settle
