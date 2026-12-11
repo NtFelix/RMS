@@ -68,8 +68,7 @@ const createPostHogDiagLogger = () => {
   };
 };
 
-diag.setLogger(createPostHogDiagLogger(), DiagLogLevel.INFO);
-
+let diagLoggerConfigured = false;
 let sdk: NodeSDK | null = null;
 
 const IGNORED_INCOMING_PREFIXES = ['/_next/static', '/_next/image'];
@@ -80,19 +79,42 @@ const IGNORED_INCOMING_PATHS = new Set([
   '/api/health',
 ]);
 
-const POSTHOG_HOSTNAME = (() => {
+const POSTHOG_TARGET = (() => {
   try {
-    return new URL(POSTHOG_HOST).hostname.toLowerCase();
+    const parsed = new URL(POSTHOG_HOST);
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    return {
+      hostname: parsed.hostname.toLowerCase(),
+      pathPrefix: pathname && pathname !== '/' ? pathname : '',
+    };
   } catch {
-    return 'eu.i.posthog.com';
+    return { hostname: 'eu.i.posthog.com', pathPrefix: '' };
   }
 })();
+
+function extractPathname(rawUrl?: string): string {
+  if (!rawUrl) return '';
+  try {
+    return new URL(rawUrl, 'http://localhost').pathname;
+  } catch {
+    return rawUrl.split('?')[0] ?? '';
+  }
+}
+
+function extractHostname(rawHost: string): string {
+  const trimmed = rawHost.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('[')) {
+    return trimmed.replace(/]:\d+$/, ']').toLowerCase();
+  }
+  return (trimmed.split(':')[0] ?? '').toLowerCase();
+}
 
 /**
  * Skip tracing for static Next.js assets, metadata files, and healthchecks.
  */
 export function shouldIgnoreIncomingRequest(request: { url?: string }): boolean {
-  const pathname = request.url?.split('?')[0] ?? '';
+  const pathname = extractPathname(request.url);
   if (!pathname) return false;
   if (IGNORED_INCOMING_PATHS.has(pathname)) return true;
   return IGNORED_INCOMING_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -104,15 +126,28 @@ export function shouldIgnoreIncomingRequest(request: { url?: string }): boolean 
 export function shouldIgnoreOutgoingRequest(request: {
   hostname?: string | null;
   host?: string | null;
+  path?: string | null;
 }): boolean {
-  const rawHost = request.hostname || request.host || '';
-  const hostname = rawHost.split(':')[0].toLowerCase();
+  const hostname = extractHostname(request.hostname || request.host || '');
   if (!hostname) return false;
-  return hostname === POSTHOG_HOSTNAME || hostname.endsWith('.posthog.com');
+  if (hostname === 'posthog.com' || hostname.endsWith('.posthog.com')) {
+    return true;
+  }
+  if (hostname === POSTHOG_TARGET.hostname) {
+    if (!POSTHOG_TARGET.pathPrefix) return true;
+    const reqPath = extractPathname(request.path ?? undefined);
+    return reqPath === POSTHOG_TARGET.pathPrefix || reqPath.startsWith(`${POSTHOG_TARGET.pathPrefix}/`);
+  }
+  return false;
 }
 
 export function initTracing(): void {
   if (sdk) return;
+
+  if (!diagLoggerConfigured) {
+    diag.setLogger(createPostHogDiagLogger(), DiagLogLevel.INFO);
+    diagLoggerConfigured = true;
+  }
 
   // Prevent the SDK from creating a default PeriodicExportingMetricReader
   // that would try to export to localhost:4318 and fail.
