@@ -599,19 +599,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          name: nextjs-build
-          path: .next
-
-      - name: Verify Build Artifact
-        run: |
-          if [ ! -d ".next" ] || [ ! "$(ls -A .next)" ]; then
-            echo "❌ ERROR: Build artifact NOT found or empty!"
-            exit 1
-          fi
-
       - name: Comment Build Started
         if: github.event_name == 'pull_request'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
@@ -706,7 +693,6 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
-            POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
@@ -852,7 +838,7 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
-          exit-code: 0
+          exit-code: 1
           timeout: 10m
           scanners: vuln,secret
 
@@ -908,7 +894,7 @@ jobs:
         env:
           IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
-          USER=$(docker inspect --format='.Config.User' "$IMAGE_FULL_NAME")
+          USER=$(docker inspect --format='{{.Config.User}}' "$IMAGE_FULL_NAME")
           if [ -z "$USER" ] || [ "$USER" = "root" ] || [ "$USER" = "0" ]; then
             echo "## Security: Root User Check" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -925,12 +911,30 @@ jobs:
 
       - name: Push Docker image to Artifact Registry
         if: success() && github.actor != 'dependabot[bot]'
-        env:
-          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
-        run: |
-          echo "Pushing $IMAGE_FULL_NAME..."
-          docker push "$IMAGE_FULL_NAME"
-          echo "✓ Image pushed successfully"
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.image.outputs.full_name }}
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ github.event_name == 'pull_request' && secrets.STAGING_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ github.event_name == 'pull_request' && secrets.STAGING_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ github.event_name == 'pull_request' && secrets.STAGING_STRIPE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_WORKER_URL=${{ secrets.NEXT_PUBLIC_WORKER_URL }}
+            NEXT_PUBLIC_BASE_URL=${{ secrets.NEXT_PUBLIC_BASE_URL }}
+            NEXT_PUBLIC_MIETEVO_MCP_URL=${{ secrets.NEXT_PUBLIC_MIETEVO_MCP_URL }}
+            ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
+            POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
+            POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+          secrets: |
+            "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
+            "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
+          cache-from: type=gha,scope=docker-build
 
   # ─── Only runs when UI files changed ─────────────────────────────────────────
 
@@ -1049,8 +1053,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline
 
+      # --no-deps: der Smoke-Check braucht keinen Login. Ohne das Flag startet --project=chromium das Login-Setup
+      # (e2e/auth.setup.ts) mit, denn Datei- und Grep-Filter wirken nicht auf Projektabhängigkeiten
       - name: Run Smoke Test (Chromium)
-        run: npx playwright test --project=chromium --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --grep-invert "@visual" --reporter=list
+        run: npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --no-deps --grep-invert "@visual" --reporter=list
         env:
           CI: true
           NODE_ENV: production
