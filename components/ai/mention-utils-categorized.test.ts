@@ -8,7 +8,10 @@ import { MENTION_VARIABLES, CATEGORY_CONFIGS } from '@/lib/template-constants';
 describe('Mention Utils - Categorized Display', () => {
   describe('groupMentionVariablesByCategory', () => {
     it('should group variables by category', () => {
-      const testVariables = MENTION_VARIABLES.slice(0, 6); // Mix of categories
+      const testVariables = [
+        ...MENTION_VARIABLES.filter((variable) => variable.category === 'mieter').slice(0, 3),
+        ...MENTION_VARIABLES.filter((variable) => variable.category === 'wohnung').slice(0, 3),
+      ]; // Mix of categories
       const grouped = groupMentionVariablesByCategory(testVariables);
       
       expect(grouped).toHaveProperty('mieter');

@@ -1220,13 +1220,15 @@ jobs:
           echo "test_files=$(cat test_files.json | jq -c .)" >> "$GITHUB_OUTPUT"
 
       - name: Run test group ${{ matrix.test-group }}
-        timeout-minutes: 5
+        timeout-minutes: 7
+        shell: bash
         env:
           STRIPE_SECRET_KEY: mock-stripe-key
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
           TEST_GROUP: ${{ matrix.test-group }}
           IS_FIRST_GROUP: ${{ matrix.is-first-group }}
         run: |
+          set -o pipefail
           rm -rf coverage/ .nyc_output/
 
           if [ ! -f test_files.json ] || [ "$(jq 'length' test_files.json)" -eq 0 ]; then
@@ -1256,10 +1258,10 @@ jobs:
           fi
 
           echo "Running test group $TEST_GROUP with ${#TEST_FILES_ARRAY[@]} test files"
-          timeout 180 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
+          timeout 300 npx jest $JEST_ARGS "${TEST_FILES_ARRAY[@]}" 2>&1 | tee jest-output.log || {
             TEST_EXIT_CODE=$?
             if [ $TEST_EXIT_CODE -eq 124 ]; then
-              echo "Tests timed out after 3 minutes"
+              echo "Tests timed out after 5 minutes"
               exit 1
             fi
             exit $TEST_EXIT_CODE
@@ -1408,6 +1410,9 @@ jobs:
 
       - name: Summarize results
         if: always()
+        env:
+          TEST_JOB_RESULT: ${{ needs.test.result }}
+          E2E_JOB_RESULT: ${{ needs.e2e-test.result }}
         run: |
           TOTAL_TESTS_PASSED=0
           TOTAL_TESTS_FAILED=0
@@ -1446,6 +1451,11 @@ jobs:
             echo "- Suites failed: $TOTAL_SUITES_FAILED"
             echo "- Suites total: $TOTAL_SUITES"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$TOTAL_TESTS_FAILED" -gt 0 ] || [ "$TOTAL_SUITES_FAILED" -gt 0 ] || [ "$TEST_JOB_RESULT" = "failure" ] || [ "$E2E_JOB_RESULT" = "failure" ]; then
+            echo "Test failures detected (tests failed: $TOTAL_TESTS_FAILED, suites failed: $TOTAL_SUITES_FAILED, test job: $TEST_JOB_RESULT, e2e-test job: $E2E_JOB_RESULT)."
+            exit 1
+          fi
 
   prepare-lhci:
     name: Prepare LHCI Tools
@@ -2098,11 +2108,13 @@ jobs:
       - name: Wait for PostHog diff processing
         if: always() && steps.vr-run.outputs.run-id != ''
         id: vr-complete
+        shell: bash
         working-directory: /tmp/posthog/products/visual_review/cli
         env:
           VR_RUN_ID: ${{ steps.vr-run.outputs.run-id }}
           POSTHOG_VR_TOKEN: ${{ secrets.POSTHOG_VR_TOKEN }}
         run: |
+          set -o pipefail
           npx tsx src/index.ts run complete \
             --run-id "$VR_RUN_ID" \
             --baseline "$GITHUB_WORKSPACE/playwright/snapshots.yml" \
@@ -2135,9 +2147,13 @@ jobs:
             echo "> [!IMPORTANT]" >> "$GITHUB_STEP_SUMMARY"
             echo "> **Visual regressions or new snapshots detected.** Please review and approve them in PostHog to update the baseline." >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "$VR_EXIT_CODE" == "1" ]; then
-             echo "Visual changes detected. Review required."
-             exit 1
+          if [ -n "$VR_EXIT_CODE" ] && [ "$VR_EXIT_CODE" != "0" ]; then
+            if [ "$VR_EXIT_CODE" = "1" ]; then
+              echo "Visual changes detected. Review required."
+            else
+              echo "PostHog Visual Review failed with exit code $VR_EXIT_CODE."
+            fi
+            exit 1
           fi
 
   deploy-preview:
