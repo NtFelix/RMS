@@ -13,12 +13,16 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ActionMenu } from "@/components/ui/action-menu"
 
 import { useModalStore } from "@/hooks/use-modal-store"
+import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
 import { deleteTenantAction } from "@/app/mieter-actions"
+import { bewerberLoeschenAction } from "@/app/bewerber-actions"
 import { toast } from "@/hooks/use-toast"
 
 import { Tenant, NebenkostenEntry } from "@/types/Tenant";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
 import { formatFailureReasons, summarizeBulkDeleteResults } from "@/lib/bulk-delete-summary";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { TENANT_CSV_HEADERS, mapTenantToCsvRow } from "@/lib/csv-export-mappers";
 
 type TenantSortKey = "name" | "email" | "telefonnummer" | "wohnung" | "nebenkosten" | ""
 type SortDirection = "asc" | "desc"
@@ -266,15 +270,6 @@ function BulkDeleteConfirmDialog({
   );
 }
 
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const stringValue = String(value)
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
-}
-
 function getInitials(name: string) {
   return name
     .split(' ')
@@ -300,6 +295,7 @@ function TenantTableContent({
   canViewKautionen,
   contextMenuRefs,
   wohnungsMap,
+  wohnungen,
   mode,
   router,
   handleOpenKaution,
@@ -319,6 +315,7 @@ function TenantTableContent({
   canViewKautionen: boolean;
   contextMenuRefs: React.MutableRefObject<Map<string, HTMLElement>>;
   wohnungsMap: Record<string, string>;
+  wohnungen: { id: string; name: string }[];
   mode: "tenants" | "applicants";
   router: ReturnType<typeof import("next/navigation").useRouter>;
   handleOpenKaution: (tenant: Tenant) => void;
@@ -369,6 +366,7 @@ function TenantTableContent({
                     canEdit={canEdit}
                     canDelete={canDelete}
                     canViewKautionen={canViewKautionen}
+                    wohnungen={wohnungen}
                   >
                     <TableRow
                       ref={(el) => {
@@ -470,7 +468,7 @@ function TenantTableContent({
                             }] : []),
                             // Kaution (GH-6): nur mit Modulrecht `kautionen: ansehen`; der Dialog bekommt seine Rechte
                             // (erstellen/bearbeiten/löschen) autoritativ vom Server, die Datenbank prüft erneut.
-                            ...(canViewKautionen ? [{
+                            ...(canViewKautionen && tenant.status !== "bewerber" ? [{
                               id: `kaution-${tenant.id}`,
                               icon: Euro,
                               label: "Kaution",
@@ -600,9 +598,11 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
   }, [tenants, filter, searchQuery, sortKey, sortDirection, wohnungsMap, mode])
 
   // Der Kautionsdialog lädt seine Daten selbst (getKautionDetailsAction); der Store bekommt nur den Mieter.
+  // Mehrere Kautionen eines Mieters: zuerst die Auswahl (hooks/use-kaution-oeffnen.ts).
+  const oeffneKaution = useKautionOeffnen()
   const handleOpenKaution = useCallback((tenant: Tenant) => {
-    useModalStore.getState().openKautionModal({ id: tenant.id, name: tenant.name, wohnung_id: tenant.wohnung_id })
-  }, [])
+    void oeffneKaution({ id: tenant.id, name: tenant.name, wohnung_id: tenant.wohnung_id })
+  }, [oeffneKaution])
 
   const visibleTenantIds = useMemo(() => sortedAndFilteredData.map((tenant) => tenant.id), [sortedAndFilteredData])
 
@@ -639,8 +639,10 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
     dispatchDialog({ type: "SET_BULK_DELETING", payload: true })
     const selectedIds = Array.from(selectedTenants)
 
+    // Bewerber liegen in "Bewerber" und werden dort gelöscht; alle anderen Zeilen sind Mieter.
+    const bewerberIds = new Set(tenants.filter((t) => t.status === "bewerber").map((t) => t.id))
     const results = await Promise.allSettled(
-      selectedIds.map((id) => deleteTenantAction(id))
+      selectedIds.map((id) => (bewerberIds.has(id) ? bewerberLoeschenAction(id) : deleteTenantAction(id)))
     )
     // Gründe der abgelehnten Löschungen (z. B. Mieter mit hinterlegter Kaution) werden angezeigt, nicht verworfen.
     const { successCount, errorCount, reasons } = summarizeBulkDeleteResults(results)
@@ -668,29 +670,11 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
 
   const handleBulkExport = () => {
     const selectedTenantsData = tenants.filter(t => selectedTenants.has(t.id))
-
-    const headers = ['Name', 'Email', 'Telefon', 'Wohnung', 'Einzug', 'Auszug']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedTenantsData.map(t => {
-      const row = [
-        t.name,
-        t.email || '',
-        t.telefonnummer || '',
-        t.wohnung_id ? wohnungsMap[t.wohnung_id] || '' : '',
-        t.einzug || '',
-        t.auszug || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `mieter_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const csvContent = buildCsvContent(
+      TENANT_CSV_HEADERS,
+      selectedTenantsData.map(t => mapTenantToCsvRow(t, wohnungsMap))
+    )
+    downloadCsv(csvContent, `mieter_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
@@ -734,6 +718,7 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
         canViewKautionen={canViewKautionen}
         contextMenuRefs={contextMenuRefs}
         wohnungsMap={wohnungsMap}
+        wohnungen={wohnungen}
         mode={mode}
         router={router}
         handleOpenKaution={handleOpenKaution}
