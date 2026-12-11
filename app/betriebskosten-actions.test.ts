@@ -11,13 +11,14 @@ import {
   deleteRechnungenByNebenkostenId,
   createRechnungenBatch,
   getAbrechnungModalDataAction,
-  createAbrechnungCalculationAction,
-  createAbrechnungCalculationOptimizedAction
+  createAbrechnungCalculationAction
 } from './betriebskosten-actions';
+import { metrics, type MeterProvider } from '@opentelemetry/api';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { safeRpcCall } from '@/lib/error-handling';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logging-middleware';
+import { logger } from '@/utils/logger';
 
 // Mock dependencies
 jest.mock('@/lib/supabase-server', () => ({
@@ -131,7 +132,7 @@ describe('betriebskosten-actions', () => {
       expect(mockSupabase.insert).toHaveBeenCalledWith([
         mockFormData
       ]);
-      expect(revalidatePath).toHaveBeenCalledWith('/dashboard/betriebskosten');
+      expect(revalidatePath).toHaveBeenCalledWith('/betriebskosten');
     });
 
     it('trims cost names before inserting', async () => {
@@ -289,7 +290,7 @@ describe('betriebskosten-actions', () => {
       });
       expect(mockSupabase.update).toHaveBeenCalledWith({ wasserkosten: 50 });
       expect(mockSupabase.eq).toHaveBeenCalledWith('id', 'nb1');
-      expect(revalidatePath).toHaveBeenCalledWith('/dashboard/betriebskosten');
+      expect(revalidatePath).toHaveBeenCalledWith('/betriebskosten');
     });
 
     it('rejects cost items without their Berechnungsart on update', async () => {
@@ -525,6 +526,38 @@ describe('betriebskosten-actions', () => {
 
       expect(result).toEqual({ success: false, message: 'Not found' });
     });
+
+    describe('server_action.duration metric (withTiming wrapper)', () => {
+      const record = jest.fn();
+
+      beforeAll(() => {
+        metrics.setGlobalMeterProvider({
+          getMeter: () => ({ createCounter: () => ({ add: jest.fn() }), createHistogram: () => ({ record }) }),
+        } as unknown as MeterProvider);
+      });
+
+      beforeEach(() => record.mockClear());
+
+      afterAll(() => metrics.disable());
+
+      it('records success for a successful call', async () => {
+        mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user123' } }, error: null });
+        mockSupabase.single.mockResolvedValue({ data: { id: 'nb1', user_id: 'user123' }, error: null });
+
+        await getNebenkostenDetailsAction('nb1');
+
+        expect(record).toHaveBeenCalledWith(expect.any(Number), { action: 'getNebenkostenDetailsAction', status: 'success' });
+      });
+
+      it('records failed for a success:false result', async () => {
+        mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user123' } }, error: null });
+        mockSupabase.single.mockResolvedValue({ data: null, error: { message: 'Not found' } });
+
+        await getNebenkostenDetailsAction('nb1');
+
+        expect(record).toHaveBeenCalledWith(expect.any(Number), { action: 'getNebenkostenDetailsAction', status: 'failed' });
+      });
+    });
   });
 
   describe('deleteRechnungenByNebenkostenId', () => {
@@ -537,6 +570,134 @@ describe('betriebskosten-actions', () => {
       const result = await deleteRechnungenByNebenkostenId('nb1');
 
       expect(result).toEqual({ success: true });
+    });
+  });
+
+  describe('zaehlerkosten runtime validation', () => {
+    const baseFormData = {
+      startdatum: '2023-01-01',
+      enddatum: '2023-12-31',
+      nebenkostenart: ['Grundsteuer'],
+      betrag: [100],
+      berechnungsart: ['pro Flaeche'],
+      haeuser_id: 'house1',
+    };
+    const SECRET_LIKE_VALUE = '987654';
+
+    beforeEach(() => {
+      mockSupabase.single.mockResolvedValue({ data: { id: 'nb1' }, error: null });
+    });
+
+    it.each([
+      ['positive numbers', { kaltwasser: 12.5, warmwasser: 3 }],
+      ['negative numbers (credits)', { kaltwasser: -40 }],
+      ['zero', { kaltwasser: 0, warmwasser: 0 }],
+      ['an empty map', {}],
+      ['a null-prototype object', Object.assign(Object.create(null), { kaltwasser: 10 })],
+    ])('accepts a map of finite numbers (%s) and passes it to Supabase on create', async (_name, zaehlerkosten) => {
+      const result = await createNebenkosten({ ...baseFormData, zaehlerkosten });
+
+      expect(result.success).toBe(true);
+      expect(mockSupabase.insert).toHaveBeenCalledWith([expect.objectContaining({ zaehlerkosten })]);
+    });
+
+    it.each([
+      ['positive numbers', { kaltwasser: 12.5, warmwasser: 3 }],
+      ['negative numbers (credits)', { kaltwasser: -40 }],
+      ['zero', { kaltwasser: 0, warmwasser: 0 }],
+      ['an empty map', {}],
+    ])('accepts a map of finite numbers (%s) and passes it to Supabase on update', async (_name, zaehlerkosten) => {
+      const result = await updateNebenkosten('nb1', { zaehlerkosten });
+
+      expect(result.success).toBe(true);
+      expect(mockSupabase.update).toHaveBeenCalledWith({ zaehlerkosten });
+    });
+
+    it.each([
+      ['a string value', { kaltwasser: '12' }],
+      ['one invalid value among valid ones', { kaltwasser: 10, warmwasser: '5' }],
+      ['NaN', { kaltwasser: NaN }],
+      ['Infinity', { kaltwasser: Infinity }],
+      ['-Infinity', { kaltwasser: -Infinity }],
+      ['null as value', { kaltwasser: null }],
+      ['undefined as value', { kaltwasser: undefined }],
+      ['a boolean as value', { kaltwasser: true }],
+      ['an array as value', { kaltwasser: [1, 2] }],
+      ['a nested object as value', { kaltwasser: { betrag: 10 } }],
+      ['an array instead of an object', [1, 2]],
+      ['a string instead of an object', 'kaltwasser'],
+      ['a number instead of an object', 42],
+      ['a boolean instead of an object', true],
+      ['a Date instance', new Date()],
+      ['a Map instance', new Map([['kaltwasser', 10]])],
+      ['a Set instance', new Set([10])],
+      ['a RegExp instance', /kaltwasser/],
+      ['an empty key', { '': 10 }],
+      ['a whitespace-only key', { '   ': 10 }],
+      ['a constructor key', { constructor: 10 }],
+      ['a toString key', { toString: 10 }],
+      ['a prototype key', { prototype: 10 }],
+      ['an own __proto__ key', JSON.parse('{"__proto__": 10}')],
+      ['a Symbol key', { [Symbol('kaltwasser')]: 10 }],
+    ])('rejects %s on create without touching Supabase', async (_name, zaehlerkosten) => {
+      const result = await createNebenkosten({ ...baseFormData, zaehlerkosten: zaehlerkosten as any });
+
+      expect(result).toEqual({
+        success: false,
+        message: 'Ungültige Zählerkosten: Werte müssen Zahlen sein.',
+        data: null,
+      });
+      expect(mockSupabase.insert).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a string value', { kaltwasser: SECRET_LIKE_VALUE as any }],
+      ['NaN', { kaltwasser: NaN }],
+      ['Infinity', { kaltwasser: Infinity }],
+      ['an array as value', { kaltwasser: [5] }],
+      ['a Date instance', new Date()],
+      ['an empty key', { '': 10 }],
+      ['an own __proto__ key', JSON.parse('{"__proto__": 10}')],
+    ])('rejects %s on update without touching Supabase', async (_name, zaehlerkosten) => {
+      const result = await updateNebenkosten('nb1', { enddatum: '2023-12-30', zaehlerkosten: zaehlerkosten as any });
+
+      expect(result.success).toBe(false);
+      expect(result.message).toBe('Ungültige Zählerkosten: Werte müssen Zahlen sein.');
+      expect(mockSupabase.from).not.toHaveBeenCalled();
+      expect(mockSupabase.update).not.toHaveBeenCalled();
+    });
+
+    it('does not echo the rejected input value in the message or the log', async () => {
+      const createResult = await createNebenkosten({ ...baseFormData, zaehlerkosten: { kaltwasser: SECRET_LIKE_VALUE as any } });
+      const updateResult = await updateNebenkosten('nb1', { zaehlerkosten: { kaltwasser: SECRET_LIKE_VALUE as any } });
+
+      expect(createResult.message).not.toContain(SECRET_LIKE_VALUE);
+      expect(updateResult.message).not.toContain(SECRET_LIKE_VALUE);
+      expect(JSON.stringify((logAction as jest.Mock).mock.calls)).not.toContain(SECRET_LIKE_VALUE);
+    });
+
+    it.each([
+      ['null on create', null],
+      ['undefined on create', undefined],
+    ])('allows %s', async (_name, zaehlerkosten) => {
+      const result = await createNebenkosten({ ...baseFormData, zaehlerkosten: zaehlerkosten as any });
+
+      expect(result.success).toBe(true);
+      expect(mockSupabase.insert).toHaveBeenCalledTimes(1);
+    });
+
+    it('allows null on update (clears the map)', async () => {
+      const result = await updateNebenkosten('nb1', { zaehlerkosten: null });
+
+      expect(result.success).toBe(true);
+      expect(mockSupabase.update).toHaveBeenCalledWith({ zaehlerkosten: null });
+    });
+
+    it('allows an update without zaehlerkosten key (unchanged behaviour)', async () => {
+      const result = await updateNebenkosten('nb1', { wasserkosten: 50 });
+
+      expect(result.success).toBe(true);
+      expect(mockSupabase.update).toHaveBeenCalledWith({ wasserkosten: 50 });
     });
   });
 });
@@ -703,19 +864,6 @@ describe('Abrechnung actions — nach Rechnung', () => {
       'createAbrechnungCalculationAction',
       createAbrechnungCalculationAction,
       { nebenkosten_data: nebenkosten, tenants, rechnungen, meters: [], readings: [] }
-    ],
-    [
-      'createAbrechnungCalculationOptimizedAction',
-      createAbrechnungCalculationOptimizedAction,
-      {
-        // Copy: the optimized action writes gesamtFlaeche onto nebenkosten_data
-        nebenkosten_data: { ...nebenkosten },
-        tenants_with_occupancy: tenants,
-        rechnungen,
-        wasserzaehler_meters: [],
-        wasserzaehler_readings: [],
-        house_metrics: { totalArea: 100 }
-      }
     ]
   ])('%s bills each tenant their own Einzelbetrag', async (_name, action, rpcData) => {
     mockSupabaseWithTables({});
@@ -725,5 +873,28 @@ describe('Abrechnung actions — nach Rechnung', () => {
 
     expect(result.success).toBe(true);
     expect(sharesByTenant(result)).toEqual({ a: 100, b: 200 });
+  });
+
+  it('protokolliert fehlende Vorauszahlungsdaten nur mit IDs, nicht mit Mieternamen', async () => {
+    mockSupabaseWithTables({});
+    (safeRpcCall as jest.Mock).mockResolvedValue({
+      success: true,
+      data: [{ nebenkosten_data: nebenkosten, tenants, rechnungen, meters: [], readings: [] }],
+    });
+
+    const result = await createAbrechnungCalculationAction('nk1', { prepaymentMode: 'scheduled' });
+
+    expect(result.success).toBe(true);
+    expect(result.message).toContain('Fehlende Vorauszahlungsdaten');
+    const warnAufrufe = (logger.warn as jest.Mock).mock.calls.filter(
+      ([nachricht]) => typeof nachricht === 'string' && nachricht.startsWith('Prepayment schedule data missing')
+    );
+    expect(warnAufrufe).toHaveLength(1);
+    const kontext = warnAufrufe[0][1] as { affectedTenants: Array<Record<string, unknown>> };
+    expect(kontext.affectedTenants.map((t) => t.tenantId).sort()).toEqual(['a', 'b']);
+    for (const eintrag of kontext.affectedTenants) {
+      expect(eintrag).not.toHaveProperty('tenantName');
+    }
+    expect(JSON.stringify(warnAufrufe)).not.toMatch(/tenantName/);
   });
 });

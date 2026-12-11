@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 import { SettingsSidebar } from "@/components/settings/sidebar"
+import { SETTINGS_CONTENT_CLASS, SETTINGS_LAYOUT_CLASS } from "@/components/settings/settings-layout-classes"
 import type { Tab } from "@/types/settings"
 import {
   User as UserIcon,
@@ -23,12 +24,15 @@ interface SettingsLayoutClientProps {
   children: React.ReactNode
   apiZugriffAktiviert?: boolean
   canManageOrg?: boolean
+  /** Data export is owner/admin only (enforced by GET /api/export; the tab is only a convenience) */
+  canExportData?: boolean
 }
 
 export function SettingsLayoutClient({
   children,
   apiZugriffAktiviert = false,
   canManageOrg = false,
+  canExportData = false,
 }: SettingsLayoutClientProps) {
   const mailsEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.MAILS_TAB)
   const aiAgentEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.MIETEVO_AI_AGENT)
@@ -40,7 +44,7 @@ export function SettingsLayoutClient({
       { value: "abo", label: "Abo", icon: CreditCard, group: "Konto" },
       ...(mailsEnabled ? [{ value: "mail", label: "E-Mail", icon: Mail, group: "Konto" }] : []),
       { value: "darstellung", label: "Darstellung", icon: Monitor, group: "Konto" },
-      { value: "datenexport", label: "Datenexport", icon: DownloadCloud, group: "Konto" },
+      ...(canExportData ? [{ value: "datenexport", label: "Datenexport", icon: DownloadCloud, group: "Konto" }] : []),
       { value: "vorschau", label: "Vorschau", icon: FlaskConical, group: "Konto" },
       ...(aiAgentEnabled ? [{ value: "ki", label: "KI", icon: Brain, group: "Konto" }] : []),
       { value: "mietevo", label: "Mietevo", icon: Info, group: "Konto" },
@@ -49,13 +53,13 @@ export function SettingsLayoutClient({
       ...(apiZugriffAktiviert ? [{ value: "api-keys", label: "API-Keys", icon: Key, group: "Organisation" }] : []),
       ...(canManageOrg ? [{ value: "mcp", label: "MCP-Server", icon: Bot, group: "Organisation" }] : []),
     ],
-    [mailsEnabled, aiAgentEnabled, apiZugriffAktiviert, canManageOrg],
+    [mailsEnabled, aiAgentEnabled, apiZugriffAktiviert, canManageOrg, canExportData],
   )
 
   return (
-    <div className="flex h-full gap-3 p-4">
+    <div className={SETTINGS_LAYOUT_CLASS}>
       <SettingsSidebar tabs={tabs} />
-      <div className="flex-1 overflow-y-auto min-w-0 p-4">
+      <div className={SETTINGS_CONTENT_CLASS}>
         {children}
       </div>
     </div>

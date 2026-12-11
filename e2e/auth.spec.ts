@@ -1,7 +1,11 @@
-import { test, expect } from '@playwright/test';
-import { login, hasTestCredentials, acceptCookieConsent } from './utils';
+import { test, expect } from './diagnostics';
+import { login, hasTestCredentials, acceptCookieConsent, limitLogoutToCurrentSession } from './utils';
+import { anonymousStorageState } from './auth-state';
 
 test.describe('Authentication Flows', () => {
+  // Bewusst ohne den geteilten Login (e2e/auth-state.ts): diese Specs testen den Login selbst, und der Logout
+  // widerriefe sonst die Session, die alle anderen Tests des Browser-Projekts aus der Datei laden.
+  test.use({ storageState: ({ baseURL }, use) => use(anonymousStorageState(baseURL!)) });
 
   test('Login page should render correctly', async ({ page }) => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
@@ -46,6 +50,8 @@ test.describe('Authentication Flows', () => {
   test('Should be able to log out', async ({ page }) => {
     test.skip(!hasTestCredentials(), 'Skipping logout test: No credentials provided');
 
+    // Verhindert, dass der Logout die Sessions der parallelen Jobs auf demselben Testaccount beendet
+    const logoutRewrites = await limitLogoutToCurrentSession(page);
     await login(page);
     await acceptCookieConsent(page);
     // Wait for the page content to stabilize (React hydration)
@@ -89,5 +95,8 @@ test.describe('Authentication Flows', () => {
     // UserSettings uses window.location.href = '/'
     // We check for URL containing /auth/login (with optional query params) or just / (root)
     await expect(page).toHaveURL(/(\/auth\/login(\?.*)?$)|(\/$)/, { timeout: 15000 });
+
+    // Sonst hat der Logout womöglich alle Sessions des Testaccounts widerrufen (siehe limitLogoutToCurrentSession)
+    expect(logoutRewrites(), 'Logout lief nicht als Browser-Request an /auth/v1/logout; scope=local wurde nicht erzwungen').toBeGreaterThan(0);
   });
 });

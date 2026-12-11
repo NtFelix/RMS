@@ -5,12 +5,18 @@ on:
     types: [closed]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   cleanup-preview:
     name: Cleanup Preview Deployment
     runs-on: ubuntu-latest
     # Fork protection: Don't run on PRs from forks as they lack secrets
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: preview-env-pr-${{ github.event.pull_request.number || 'manual' }}
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -59,11 +65,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
         run: |
           # Use safer pipe handling
           set -o pipefail
 
-          REPO="europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/mietevo/mietevo"
+          REPO="europe-west1-docker.pkg.dev/$GCP_PROJECT_ID/mietevo/mietevo"
 
           # 1. Delete the specific PR image (fast path if triggered by PR close)
           if [ "$EVENT_NAME" = "pull_request" ]; then

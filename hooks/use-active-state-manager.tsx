@@ -6,6 +6,9 @@ import { useEffect, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
 import type { BreadcrumbItem } from './use-cloud-storage-store'
 
+const isPathActive = (pathname: string, route: string) => pathname === route || pathname.startsWith(`${route}/`)
+const routeClasses = (active: boolean) => (active ? "bg-accent text-accent-foreground" : "text-muted-foreground")
+
 export interface ActiveStateInfo {
   currentRoute: string
   currentDirectory: string
@@ -79,8 +82,7 @@ export const useActiveStateStore = create<ActiveStateManager>()(
     
     isRouteActive: (route: string) => {
       const { activeState } = get()
-      return activeState.currentRoute === route || 
-             activeState.currentRoute.startsWith(`${route}/`)
+      return isPathActive(activeState.currentRoute, route)
     },
     
     isDirectoryActive: (path: string) => {
@@ -93,10 +95,7 @@ export const useActiveStateStore = create<ActiveStateManager>()(
     },
     
     getActiveStateClasses: (route: string) => {
-      const isActive = get().isRouteActive(route)
-      return isActive 
-        ? "bg-accent text-accent-foreground" 
-        : "text-muted-foreground"
+      return routeClasses(get().isRouteActive(route))
     },
     
     getDirectoryActiveClasses: (path: string) => {
@@ -128,13 +127,15 @@ export const useActiveStateStore = create<ActiveStateManager>()(
  * Centralizes pathname syncing logic to avoid repetition across multiple hooks
  */
 function useSyncPathnameWithStore() {
-  const store = useActiveStateStore()
+  // The whole store on purpose: useActiveStateManager and useComprehensiveActiveState hand it to their consumers
+  const store = useActiveStateStore((state) => state)
+  const updateActiveRoute = useActiveStateStore((state) => state.updateActiveRoute)
   const pathname = usePathname()
   
   // Sync with Next.js router changes
   useEffect(() => {
-    store.updateActiveRoute(pathname)
-  }, [pathname, store.updateActiveRoute])
+    updateActiveRoute(pathname)
+  }, [pathname, updateActiveRoute])
   
   return store
 }
@@ -151,13 +152,27 @@ export function useActiveStateManager() {
  * Hook specifically for sidebar navigation active states
  */
 export function useSidebarActiveState() {
-  const store = useSyncPathnameWithStore()
-  
+  const pathname = usePathname()
+  // Select only the (stable) action: subscribing to the whole store would re-render the sidebar again each time
+  // the store is written, which happens after every navigation.
+  const updateActiveRoute = useActiveStateStore((state) => state.updateActiveRoute)
+
+  // Keep the store in sync for the consumers that still read the route from it.
+  useEffect(() => {
+    updateActiveRoute(pathname)
+  }, [pathname, updateActiveRoute])
+
+  // The store only learns about a new route in that effect, one render after usePathname() changed. Reading it for
+  // the highlight would paint the old item for a frame (and no item at all on the first paint, as it starts empty),
+  // which shows as flicker in the sidebar. So everything here is derived from the pathname in the same render.
+  const isRouteActive = useCallback((route: string) => isPathActive(pathname, route), [pathname])
+  const getActiveStateClasses = useCallback((route: string) => routeClasses(isRouteActive(route)), [isRouteActive])
+
   return {
-    isRouteActive: store.isRouteActive,
-    getActiveStateClasses: store.getActiveStateClasses,
-    currentRoute: store.activeState.currentRoute,
-    isCloudStorageActive: store.activeState.isCloudStorageActive
+    isRouteActive,
+    getActiveStateClasses,
+    currentRoute: pathname,
+    isCloudStorageActive: pathname.startsWith('/dateien')
   }
 }
 
@@ -165,14 +180,20 @@ export function useSidebarActiveState() {
  * Hook for breadcrumb navigation active states
  */
 export function useBreadcrumbActiveState() {
-  const store = useActiveStateStore()
+  // One selector per value: a write to another part of the store (e.g. the route) does not re-render the consumer.
+  // isDirectoryActive and getDirectoryActiveClasses read activeDirectoryPath, which is subscribed here.
+  const breadcrumbs = useActiveStateStore((state) => state.activeState.breadcrumbs)
+  const activeDirectoryPath = useActiveStateStore((state) => state.activeState.activeDirectoryPath)
+  const updateBreadcrumbs = useActiveStateStore((state) => state.updateBreadcrumbs)
+  const isDirectoryActive = useActiveStateStore((state) => state.isDirectoryActive)
+  const getDirectoryActiveClasses = useActiveStateStore((state) => state.getDirectoryActiveClasses)
   
   return {
-    breadcrumbs: store.activeState.breadcrumbs,
-    updateBreadcrumbs: store.updateBreadcrumbs,
-    isDirectoryActive: store.isDirectoryActive,
-    getDirectoryActiveClasses: store.getDirectoryActiveClasses,
-    activeDirectoryPath: store.activeState.activeDirectoryPath
+    breadcrumbs,
+    updateBreadcrumbs,
+    isDirectoryActive,
+    getDirectoryActiveClasses,
+    activeDirectoryPath
   }
 }
 
@@ -180,15 +201,21 @@ export function useBreadcrumbActiveState() {
  * Hook for directory-specific active states
  */
 export function useDirectoryActiveState() {
-  const store = useActiveStateStore()
+  // isDirectoryActive and getDirectoryActiveClasses read activeDirectoryPath, which is subscribed here
+  const activeDirectoryPath = useActiveStateStore((state) => state.activeState.activeDirectoryPath)
+  const currentDirectory = useActiveStateStore((state) => state.activeState.currentDirectory)
+  const updateActiveDirectory = useActiveStateStore((state) => state.updateActiveDirectory)
+  const isDirectoryActive = useActiveStateStore((state) => state.isDirectoryActive)
+  const getDirectoryActiveClasses = useActiveStateStore((state) => state.getDirectoryActiveClasses)
+  const syncWithNavigation = useActiveStateStore((state) => state.syncWithNavigation)
   
   return {
-    activeDirectoryPath: store.activeState.activeDirectoryPath,
-    currentDirectory: store.activeState.currentDirectory,
-    updateActiveDirectory: store.updateActiveDirectory,
-    isDirectoryActive: store.isDirectoryActive,
-    getDirectoryActiveClasses: store.getDirectoryActiveClasses,
-    syncWithNavigation: store.syncWithNavigation
+    activeDirectoryPath,
+    currentDirectory,
+    updateActiveDirectory,
+    isDirectoryActive,
+    getDirectoryActiveClasses,
+    syncWithNavigation
   }
 }
 
@@ -196,25 +223,28 @@ export function useDirectoryActiveState() {
  * Hook that automatically syncs active state with cloud storage navigation
  */
 export function useActiveStateSync() {
-  const store = useActiveStateStore()
+  const activeState = useActiveStateStore((state) => state.activeState)
+  const syncWithNavigation = useActiveStateStore((state) => state.syncWithNavigation)
+  const updateActiveDirectoryInStore = useActiveStateStore((state) => state.updateActiveDirectory)
+  const updateBreadcrumbsInStore = useActiveStateStore((state) => state.updateBreadcrumbs)
   
   const syncActiveState = useCallback((currentPath: string, breadcrumbs: BreadcrumbItem[]) => {
-    store.syncWithNavigation(currentPath, breadcrumbs)
-  }, [store.syncWithNavigation])
+    syncWithNavigation(currentPath, breadcrumbs)
+  }, [syncWithNavigation])
   
   const updateActiveDirectory = useCallback((path: string, breadcrumbs?: BreadcrumbItem[]) => {
-    store.updateActiveDirectory(path, breadcrumbs)
-  }, [store.updateActiveDirectory])
+    updateActiveDirectoryInStore(path, breadcrumbs)
+  }, [updateActiveDirectoryInStore])
   
   const updateBreadcrumbs = useCallback((breadcrumbs: BreadcrumbItem[]) => {
-    store.updateBreadcrumbs(breadcrumbs)
-  }, [store.updateBreadcrumbs])
+    updateBreadcrumbsInStore(breadcrumbs)
+  }, [updateBreadcrumbsInStore])
   
   return {
     syncActiveState,
     updateActiveDirectory,
     updateBreadcrumbs,
-    activeState: store.activeState
+    activeState
   }
 }
 
