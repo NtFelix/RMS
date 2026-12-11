@@ -6,6 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 import dotenv from 'dotenv';
 import path from 'path';
+import { anonymousStorageState } from './e2e/auth-state';
 dotenv.config({ path: path.resolve(__dirname, '.env.local') });
 
 const baseURL = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -45,11 +46,9 @@ export default defineConfig({
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL,
-    /* Cookie-Banner für jeden Context aus dem page-Fixture abwählen (Schlüssel: components/common/cookie-consent-banner.tsx) */
-    storageState: {
-      cookies: [],
-      origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'cookieConsent', value: 'necessary' }] }],
-    },
+    /* Anonym mit abgewähltem Cookie-Banner. Specs mit eingeloggtem Nutzer holen sich per test.use den Zustand
+     * aus dem Setup-Projekt (e2e/auth-state.ts), statt selbst login() aufzurufen. */
+    storageState: anonymousStorageState(baseURL),
     /* Set larger viewport to "zoom out" and see more of the app */
     viewport: { width: 1920, height: 1080 },
 
@@ -68,20 +67,41 @@ export default defineConfig({
   },
 
   /* Configure projects for major browsers */
+  /* Jedes Browser-Projekt hängt von einem Setup-Projekt ab, das den Testaccount einmal anmeldet und den
+   * storageState speichert (e2e/auth.setup.ts). --project=<browser> startet das passende Setup mit. */
   projects: [
+    {
+      name: 'setup-chromium',
+      testMatch: /e2e\/auth\.setup\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'setup-firefox',
+      testMatch: /e2e\/auth\.setup\.ts$/,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'setup-webkit',
+      testMatch: /e2e\/auth\.setup\.ts$/,
+      use: { ...devices['Desktop Safari'] },
+    },
+
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup-chromium'],
     },
 
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
+      dependencies: ['setup-firefox'],
     },
 
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
+      dependencies: ['setup-webkit'],
     },
 
     /* Test against mobile viewports. */

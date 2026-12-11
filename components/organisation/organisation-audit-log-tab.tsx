@@ -34,6 +34,7 @@ import { AuditLogDetailSkeleton } from "./organisation-loading-skeletons";
 import { MODULE_CONFIG, ACTION_CONFIG, getTableIcon } from "@/lib/organisation/permission-utils";
 import { AUDIT_MASKED_PLACEHOLDER, isMaskedAuditValue } from "@/lib/organisation/audit-masking";
 import { AUDIT_PAYLOAD_RETENTION_DAYS, AUDIT_ROW_RETENTION_DAYS, isAuditPayloadPurged } from "@/lib/organisation/audit-retention";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
 
 interface AuditLogSummary {
   id: string;
@@ -755,15 +756,6 @@ export function OrganisationAuditLogTab() {
     });
   };
 
-  const escapeCsvValue = (value: string | null | undefined): string => {
-    if (!value) return '';
-    const s = String(value);
-    if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-
   const selectedLogsData = useMemo(() =>
     logs.filter(l => selectedLogIds.has(l.id)),
     [logs, selectedLogIds]
@@ -782,18 +774,9 @@ export function OrganisationAuditLogTab() {
 
     if (format === 'csv') {
       const headers = Object.keys(rows[0] || {});
-      const csvHeader = headers.map(h => escapeCsvValue(h)).join(',');
-      const csvRows = rows.map(r => headers.map(h => escapeCsvValue(String((r as any)[h] ?? ''))).join(','));
-      const content = [csvHeader, ...csvRows].join('\n');
-      const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `audit-log_${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const csvRows = rows.map(r => headers.map(h => (r as Record<string, string | number | null | undefined>)[h] ?? ''));
+      const content = buildCsvContent(headers, csvRows);
+      downloadCsv(content, `audit-log_${new Date().toISOString().split('T')[0]}.csv`);
       toast({ title: "Export erfolgreich", description: `${data.length} Logs als CSV exportiert.`, variant: "success" });
     } else {
       const XLSX = await import('xlsx');

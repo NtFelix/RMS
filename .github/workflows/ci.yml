@@ -972,8 +972,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline
 
+      # --no-deps: der Smoke-Check braucht keinen Login. Ohne das Flag startet --project=chromium das Login-Setup
+      # (e2e/auth.setup.ts) mit, denn Datei- und Grep-Filter wirken nicht auf Projektabhängigkeiten
       - name: Run Smoke Test (Chromium)
-        run: npx playwright test --project=chromium --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --grep-invert "@visual" --reporter=list
+        run: npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --no-deps --grep-invert "@visual" --reporter=list
         env:
           CI: true
           NODE_ENV: production
