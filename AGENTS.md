@@ -22,5 +22,18 @@ When modifying files under `.github/workflows/` or `.github/zizmor.yml`, run the
 uvx zizmor@1.33.1 --offline --config .github/zizmor.yml .github/workflows
 ```
 
-This verifies least-privilege `permissions:` blocks and guards against shell template injection (`${{ ... }}` interpolation in `run:` steps) across all active workflows.
+This verifies least-privilege `permissions:` blocks, guards against shell template injection (`${{ ... }}` interpolation in `run:` steps), and enforces container image digest pinning (`unpinned-images`) and lockfile-based package installation (`adhoc-packages`) on `.github/workflows/ci.yml` across active workflows.
+
+When updating Lighthouse CI tools (`@lhci/cli` or `wait-on`), update `.github/lhci/package.json` and refresh the committed lockfile before pushing:
+
+```bash
+npm --prefix .github/lhci install --package-lock-only --ignore-scripts
+```
+
+## CI Dependency Warming & Jest Caching
+
+- `.github/workflows/ci.yml` warms `node_modules` once in `install-deps` using a normalized SHA-256 hash of root `package-lock.json` (excluding `.version` and `.packages[""].version`) so release version bumps and worker lockfile changes do not bust frontend caches.
+- Downstream CI jobs restore `node_modules` via `actions/cache/restore` and fall back to `npm ci --prefer-offline` only on cache miss.
+- Jest uses `cacheDirectory: '<rootDir>/.jest/cache'` (configured in `jest.config.mjs` and ignored in `.gitignore`), and CI runs `npx jest` without `--no-cache` so transforms are reused across runs.
+
 

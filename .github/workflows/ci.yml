@@ -152,9 +152,6 @@ jobs:
 
       - name: Discover & Filter Test Files
         id: tests
-        env:
-          GITHUB_REF: ${{ github.ref }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           ALL_TEST_FILES=$(find . -type f \( -name "*.test.ts" -o -name "*.test.tsx" \) \
             -not -path "./node_modules/*" \
@@ -164,51 +161,8 @@ jobs:
             | sed 's|^\./||' \
             | sort)
 
-          mapfile -t ALL_FILES_ARRAY <<< "$ALL_TEST_FILES"
-          TOTAL_ALL_FILES=${#ALL_FILES_ARRAY[@]}
-
-          IS_FULL_RUN=false
-          if [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            IS_FULL_RUN=true
-          fi
-
-          PASSING_TESTS_FILE=".test-cache/passing-tests.json"
-          if [ ! -f "$PASSING_TESTS_FILE" ]; then
-            IS_FULL_RUN=true
-          fi
-
-          CHANGED_FILES=$(cat changed_files.txt)
-          if [ "$CHANGED_FILES" = "ALL" ]; then
-            IS_FULL_RUN=true
-          fi
-
-          TEST_FILES_TO_RUN=""
-          if [ "$IS_FULL_RUN" = "true" ]; then
-            TEST_FILES_TO_RUN="$ALL_TEST_FILES"
-          else
-            for TEST_FILE in "${ALL_FILES_ARRAY[@]}"; do
-              SHOULD_RUN=false
-              if grep -Fxq "$TEST_FILE" changed_files.txt 2>/dev/null; then
-                SHOULD_RUN=true
-              fi
-              SOURCE_FILE=$(echo "$TEST_FILE" | sed 's|__tests__/||g' | sed 's|\.test\.tsx\?$|.tsx|' | sed 's|\.test\.ts$|.ts|')
-              if grep -q "$SOURCE_FILE" changed_files.txt 2>/dev/null; then
-                SHOULD_RUN=true
-              fi
-              if [ "$SHOULD_RUN" = "false" ]; then
-                if [ -f "$TEST_FILE" ]; then
-                  FILE_HASH=$(md5sum "$TEST_FILE" | cut -d' ' -f1)
-                  CACHED_HASH=$(jq -r --arg file "$TEST_FILE" '.[$file] // ""' "$PASSING_TESTS_FILE")
-                  if [ "$FILE_HASH" != "$CACHED_HASH" ]; then
-                    SHOULD_RUN=true
-                  fi
-                fi
-              fi
-              if [ "$SHOULD_RUN" = "true" ]; then
-                TEST_FILES_TO_RUN="$TEST_FILES_TO_RUN $TEST_FILE"
-              fi
-            done
-          fi
+          IS_FULL_RUN=true
+          TEST_FILES_TO_RUN="$ALL_TEST_FILES"
 
           TEST_FILES_TO_RUN=$(echo "$TEST_FILES_TO_RUN" | xargs)
           if [ -z "$TEST_FILES_TO_RUN" ]; then
@@ -338,12 +292,51 @@ jobs:
             echo "should-run-workflow-lint=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # ─── Dependency Warming ──────────────────────────────────────────────────────
+
+  install-deps:
+    name: Install Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      deps-hash: ${{ steps.deps-hash.outputs.hash }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Compute normalized dependency hash
+        id: deps-hash
+        run: |
+          HASH=$(jq -c 'del(.version, .packages[""].version)' package-lock.json | sha256sum | cut -d' ' -f1)
+          echo "hash=${HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ steps.deps-hash.outputs.hash }}
+          # Nur prüfen, ob der Cache existiert: Dieser Job ist Gate für alle weiteren Jobs und braucht node_modules
+          # selbst nicht. Bei einem Treffer spart das den Download (~1 GB); bei einem Fehlschlag speichert der Post-Step.
+          lookup-only: true
+
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
+
   # ─── Always runs on every PR ─────────────────────────────────────────────────
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
-    needs: check-runs
+    needs: [check-runs, install-deps]
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -353,8 +346,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
       - name: Run ESLint
@@ -363,7 +365,7 @@ jobs:
   type-check:
     name: Type Check
     runs-on: ubuntu-latest
-    needs: check-runs
+    needs: [check-runs, install-deps]
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -373,8 +375,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
       - name: Run TypeScript check
@@ -420,6 +431,7 @@ jobs:
           fetch-depth: 0 # Required for diffing branches
 
       - name: React Doctor
+        id: react-doctor
         uses: millionco/react-doctor@695e46eee203a5d1855020191aa7e9c010a1250e # v2
         with:
           scope: changed
@@ -429,38 +441,35 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_LIGHTHOUSE_REPORTS }}
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          REACT_DOCTOR_SCORE: ${{ steps.react-doctor.outputs.score }}
+          REACT_DOCTOR_ERROR_COUNT: ${{ steps.react-doctor.outputs.error-count }}
+          REACT_DOCTOR_WARNING_COUNT: ${{ steps.react-doctor.outputs.warning-count }}
+          REACT_DOCTOR_AFFECTED_FILES: ${{ steps.react-doctor.outputs.affected-files }}
+          REACT_DOCTOR_TOTAL_ISSUES: ${{ steps.react-doctor.outputs.total-issues }}
         with:
           script: |
-            const fs = require('fs').promises;
-            const { execSync } = require('child_process');
-
             const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
             if (!webhookUrl) {
               console.log('Discord webhook secret is not set. Skipping Discord notification.');
               return;
             }
 
-            console.log('Running React Doctor scan for Discord payload...');
-            let report;
-            try {
-              execSync(`npx react-doctor@latest . --diff ${process.env.GITHUB_BASE_REF} --json > react-doctor-report.json || true`);
-              const rawData = await fs.readFile('react-doctor-report.json', 'utf8');
-              report = JSON.parse(rawData);
-            } catch (error) {
-              console.error('Failed to run react-doctor or parse JSON report:', error);
-              return;
-            }
+            const errors = Number(process.env.REACT_DOCTOR_ERROR_COUNT || '0') || 0;
+            const warnings = Number(process.env.REACT_DOCTOR_WARNING_COUNT || '0') || 0;
+            const affectedFiles = Number(process.env.REACT_DOCTOR_AFFECTED_FILES || '0') || 0;
+            const totalDiagnostics = Number(process.env.REACT_DOCTOR_TOTAL_ISSUES || '0') || 0;
 
-            const summary = report.summary || {};
-            const errors = summary.errorCount || 0;
-            const warnings = summary.warningCount || 0;
-            const affectedFiles = summary.affectedFileCount || 0;
-            const totalDiagnostics = summary.totalDiagnosticCount || 0;
-
-            const scoreVal = (summary.score !== undefined && summary.score !== null) ? summary.score : null;
+            const rawScore = process.env.REACT_DOCTOR_SCORE;
+            const parsedScore = rawScore !== undefined && rawScore !== '' ? Number(rawScore) : NaN;
+            const scoreVal = Number.isFinite(parsedScore) ? parsedScore : null;
             const displayScore = scoreVal !== null ? `${scoreVal}/100` : 'N/A';
-            const scoreLabel = summary.scoreLabel || (affectedFiles === 0 ? 'No Changes' : 'Unknown');
+            const getScoreLabel = (score, files) => {
+              if (score === null) return files === 0 ? 'No Changes' : 'Unknown';
+              if (score >= 90) return 'Great';
+              if (score >= 70) return 'Good';
+              return 'Needs Work';
+            };
+            const scoreLabel = getScoreLabel(scoreVal, affectedFiles);
 
             const getScoreColor = (score) => {
               if (score === null || score === undefined) return 0x94A3B8; // Slate-400
@@ -568,7 +577,7 @@ jobs:
       contents: read
       security-events: write
     container:
-      image: semgrep/semgrep
+      image: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
     env:
       SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
     steps:
@@ -854,14 +863,11 @@ jobs:
           category: trivy-docker
 
       - name: Generate SBOM
-        env:
-          IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy image --format spdx-json \
-            --output sbom.spdx.json \
-            "$IMAGE_FULL_NAME"
-          echo "✓ SBOM generated"
+        uses: aquasecurity/trivy-action@314ff8b43182423b84c50b1670b0e10f858f2d98 # master
+        with:
+          image-ref: ${{ steps.image.outputs.full_name }}
+          format: spdx-json
+          output: sbom.spdx.json
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -876,7 +882,7 @@ jobs:
           IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            wagoodman/dive:latest \
+            wagoodman/dive:v0.13.1@sha256:f1886e6c32c094fc41a623c1989f5cb3e48aa766da5f0be233f911fc1d85ce10 \
             "$IMAGE_FULL_NAME" --ci --lowestEfficiency 0.85 \
             > dive-output.txt 2>&1 || true
 
@@ -945,7 +951,7 @@ jobs:
   build-app:
     name: Build Application
     runs-on: ubuntu-latest
-    needs: check-runs
+    needs: [check-runs, install-deps]
     if: needs.check-runs.outputs.should-run-tests == 'true' || needs.check-runs.outputs.should-run-docker == 'true' || needs.check-runs.outputs.should-run-lighthouse == 'true' || needs.check-runs.outputs.should-run-e2e == 'true' || needs.check-runs.outputs.should-run-visual == 'true'
     outputs:
       build-cache-key: ${{ steps.build-key.outputs.key }}
@@ -958,20 +964,31 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Install dependencies
-        run: npm_config_legacy_peer_deps=true npm ci --prefer-offline
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Generate build cache key
         id: build-key
+        env:
+          LOCK_HASH: ${{ needs.install-deps.outputs.deps-hash }}
+          CONFIG_HASH: ${{ hashFiles('next.config.*', 'tsconfig.json', '.env.example', 'proxy.ts', 'instrumentation.js') }}
+          RUNNER_OS: ${{ runner.os }}
         run: |
           # Deterministic cache key based on critical build inputs
-          # Includes: package-lock.json, config files, and source code hash
-          LOCK_HASH=${{ hashFiles('**/package-lock.json') }}
-          CONFIG_HASH=${{ hashFiles('next.config.*', 'tsconfig.json', '.env.example', 'proxy.ts', 'instrumentation.js') }}
+          # Includes: normalized package-lock.json hash, config files, and source code hash
           SOURCE_HASH=$(find app components lib hooks types utils -type f \( -name "*.ts" -o -name "*.tsx" \) -exec sha256sum {} \; 2>/dev/null | sort | sha256sum | cut -d' ' -f1 || echo "no-source")
-          echo "key=${{ runner.os }}-nextjs-build-${LOCK_HASH:0:12}-${CONFIG_HASH:0:12}-${SOURCE_HASH:0:12}" >> $GITHUB_OUTPUT
-          echo "Cache key: ${{ runner.os }}-nextjs-build-${LOCK_HASH:0:12}-${CONFIG_HASH:0:12}-${SOURCE_HASH:0:12}"
+          echo "key=${RUNNER_OS}-nextjs-build-${LOCK_HASH:0:12}-${CONFIG_HASH:0:12}-${SOURCE_HASH:0:12}" >> "$GITHUB_OUTPUT"
+          echo "Cache key: ${RUNNER_OS}-nextjs-build-${LOCK_HASH:0:12}-${CONFIG_HASH:0:12}-${SOURCE_HASH:0:12}"
 
       - name: Restore build cache
         id: build-cache
@@ -1022,10 +1039,10 @@ jobs:
     name: E2E Smoke Check
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
-    needs: [check-runs, build-app, lint, type-check]
+    needs: [check-runs, install-deps, build-app, lint, type-check]
     if: needs.check-runs.outputs.should-run-e2e == 'true' || needs.check-runs.outputs.should-run-visual == 'true'
     timeout-minutes: 5
     steps:
@@ -1037,6 +1054,14 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Download Build Artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -1055,6 +1080,7 @@ jobs:
           fi
 
       - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
       # --no-deps: der Smoke-Check braucht keinen Login. Ohne das Flag startet --project=chromium das Login-Setup
@@ -1075,10 +1101,10 @@ jobs:
     name: E2E Tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
-    needs: [check-runs, build-app, lint, type-check, e2e-smoke]
+    needs: [check-runs, install-deps, build-app, lint, type-check, e2e-smoke]
     if: needs.check-runs.outputs.should-run-e2e == 'true'
     timeout-minutes: 30
     strategy:
@@ -1094,15 +1120,14 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
 
-      - name: Cache node_modules
+      - name: Restore node_modules
         id: cache-node-modules
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-modules-
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Download Build Artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -1147,7 +1172,10 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.browser }}
-          path: playwright-report/
+          # Traces (ZIP) enthalten Session-Cookies; Artefakte sind im öffentlichen Repo frei abrufbar
+          path: |
+            playwright-report/
+            !playwright-report/**/*.zip
           retention-days: 30
           if-no-files-found: ignore
 
@@ -1156,14 +1184,16 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-test-results-${{ matrix.browser }}
-          path: test-results/
+          path: |
+            test-results/
+            !test-results/**/trace.zip
           retention-days: 7
           if-no-files-found: ignore
 
   test:
     name: Run Tests (Group ${{ matrix.test-group }})
     runs-on: ubuntu-latest
-    needs: [check-runs, build-app, type-check, lint]
+    needs: [check-runs, install-deps, build-app, type-check, lint]
     if: needs.check-runs.outputs.should-run-tests == 'true'
     strategy:
       fail-fast: false
@@ -1176,24 +1206,27 @@ jobs:
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
 
-      - name: Cache node_modules
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      - name: Restore node_modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         id: cache-node-modules
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-modules-
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Cache Jest
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         id: cache-jest
         with:
           path: .jest/cache
-          key: ${{ runner.os }}-jest-${{ hashFiles('**/*.test.ts', '**/*.test.tsx') }}-${{ hashFiles('**/package-lock.json') }}
+          # Cache-Keys sind unveränderlich: pro Lauf und Gruppe ein eigener Key, damit neue Transformationen gespeichert
+          # werden; Wiederherstellung über das Präfix (gleiche Abhängigkeiten, zuerst gleiche Gruppe)
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-${{ matrix.test-group }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-jest-
+            ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-${{ matrix.test-group }}-
+            ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-
 
       - name: Install dependencies
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
@@ -1244,7 +1277,7 @@ jobs:
             exit 0
           fi
 
-          JEST_ARGS="--runInBand --forceExit --detectOpenHandles --testTimeout=10000 --passWithNoTests --no-cache"
+          JEST_ARGS="--runInBand --forceExit --detectOpenHandles --testTimeout=10000 --passWithNoTests"
           if [ "$IS_FIRST_GROUP" = "true" ]; then
             mkdir -p coverage
             JEST_ARGS="$JEST_ARGS --coverage --testLocationInResults --json --outputFile=test-results.json"
@@ -1345,32 +1378,6 @@ jobs:
           }
           EOF
 
-      - name: Record passing tests
-        if: success()
-        env:
-          TEST_GROUP: ${{ matrix.test-group }}
-        run: |
-          mkdir -p .test-cache
-          PASSING_TESTS_FILE=".test-cache/passing-tests-group-${TEST_GROUP}.json"
-          echo '{}' > "$PASSING_TESTS_FILE"
-          if [ -f test_files.json ]; then
-            TEST_FILES=$(jq -r '.[]' test_files.json)
-            for TEST_FILE in $TEST_FILES; do
-              if [ -f "$TEST_FILE" ]; then
-                FILE_HASH=$(md5sum "$TEST_FILE" | cut -d' ' -f1)
-                jq --arg file "$TEST_FILE" --arg hash "$FILE_HASH" '. + {($file): $hash}' "$PASSING_TESTS_FILE" > tmp.json && mv tmp.json "$PASSING_TESTS_FILE"
-              fi
-            done
-          fi
-
-      - name: Upload passing tests data
-        if: success()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: passing-tests-group-${{ matrix.test-group }}
-          path: .test-cache/passing-tests-group-${{ matrix.test-group }}.json
-          retention-days: 30
-
       - name: Upload test summary
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -1401,14 +1408,6 @@ jobs:
         with:
           pattern: playwright-report-*
           path: playwright-reports
-          merge-multiple: true
-        continue-on-error: true
-
-      - name: Download passing tests data
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
-        with:
-          pattern: passing-tests-group-*
-          path: passing-tests-data
           merge-multiple: true
         continue-on-error: true
 
@@ -1466,6 +1465,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
@@ -1475,25 +1479,20 @@ jobs:
         id: lhci-cache
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: |
-            lhci-tools/node_modules
-            lhci-tools/package.json
-            lhci-tools/package-lock.json
-          key: lhci-tools-${{ runner.os }}-0.12.x
+          path: .github/lhci/node_modules
+          key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
 
-      - name: Create package.json and install LHCI tools
+      - name: Install LHCI tools
         if: steps.lhci-cache.outputs.cache-hit != 'true'
+        working-directory: .github/lhci
         run: |
-          mkdir -p lhci-tools
-          cd lhci-tools
-          echo '{"name":"lhci-tools","private":true}' > package.json
-          npm install @lhci/cli@0.12.x wait-on
+          npm ci --ignore-scripts
           echo "✓ LHCI tools installed and cached"
 
   lighthouse:
     name: Lighthouse Audit (${{ matrix.device }})
     runs-on: ubuntu-latest
-    needs: [check-runs, build-app, lint, type-check, prepare-lhci]
+    needs: [check-runs, install-deps, build-app, lint, type-check, prepare-lhci]
     if: needs.check-runs.outputs.should-run-lighthouse == 'true'
     timeout-minutes: 10
     strategy:
@@ -1523,15 +1522,14 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
 
-      - name: Cache node_modules
+      - name: Restore node_modules
         id: cache-node-modules
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-modules-
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Download Build Artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -1556,17 +1554,14 @@ jobs:
       - name: Restore LHCI tools cache
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: |
-            lhci-tools/node_modules
-            lhci-tools/package.json
-            lhci-tools/package-lock.json
-          key: lhci-tools-${{ runner.os }}-0.12.x
+          path: .github/lhci/node_modules
+          key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
 
       - name: Verify LHCI tools
         run: |
           echo "Verifying LHCI tools..."
-          npx --prefix lhci-tools lhci --version
-          npx --prefix lhci-tools wait-on --version
+          npx --prefix .github/lhci lhci --version
+          npx --prefix .github/lhci wait-on --version
           echo "✓ LHCI tools verified"
 
       - name: Run Lighthouse audit
@@ -1599,14 +1594,14 @@ jobs:
           trap cleanup EXIT
 
           echo "Waiting for server on http://localhost:$PORT..."
-          npx --prefix lhci-tools wait-on --timeout 60000 http://localhost:$PORT
+          npx --prefix .github/lhci wait-on --timeout 60000 http://localhost:$PORT
 
           SETTINGS="--settings.emulatedFormFactor=$FORM_FACTOR"
           if [ -n "$VIEWPORT_WIDTH" ]; then
             SETTINGS="$SETTINGS --settings.screenEmulation.width=$VIEWPORT_WIDTH --settings.screenEmulation.height=$VIEWPORT_HEIGHT"
           fi
 
-          npx --prefix lhci-tools lhci collect \
+          npx --prefix .github/lhci lhci collect \
             --url=http://localhost:$PORT \
             --numberOfRuns=1 \
             $SETTINGS \
@@ -2017,10 +2012,10 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.61.0-noble
+      image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
     env:
       HOME: /root
-    needs: [lint, type-check, check-runs, build-app, e2e-smoke]
+    needs: [lint, type-check, check-runs, install-deps, build-app, e2e-smoke]
     if: needs.check-runs.outputs.should-run-visual == 'true'
     steps:
       - name: Checkout (latest branch tip)
@@ -2033,9 +2028,18 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Install dependencies
-        run: npm_config_legacy_peer_deps=true npm ci --prefer-offline
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Download Build Artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -2070,11 +2074,16 @@ jobs:
       - name: Install PostHog Visual Review CLI
         if: always()
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/PostHog/posthog.git /tmp/posthog
+          POSTHOG_COMMIT="91bf421c3992a75773e7b2a5194978f76b57fa22"
+          git init /tmp/posthog
           cd /tmp/posthog
+          git remote add origin https://github.com/PostHog/posthog.git
+          git sparse-checkout init --cone
           git sparse-checkout set products/visual_review/cli
+          git fetch --depth 1 --filter=blob:none origin "$POSTHOG_COMMIT"
+          git checkout --detach "$POSTHOG_COMMIT"
           cd products/visual_review/cli
-          npm install --no-audit
+          npm ci --no-audit --ignore-scripts
 
       - name: Create PostHog Visual Review run
         if: always()
