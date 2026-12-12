@@ -323,7 +323,7 @@ describe('Pricing Component: Vorschau-Phase copy', () => {
     interval: 'month',
     features: [],
     position: 1,
-    status: 'demo',
+    status: 'preview',
     metadata: { feat_units: 'Bis zu 50' },
   };
   const paidYearly = { ...paidMonthly, id: 'price_basis_y', priceId: 'price_basis_y', price: 9600, interval: 'year' };
