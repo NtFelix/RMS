@@ -26,7 +26,7 @@ import { Profile } from '@/types/supabase';
 import { POSTHOG_FEATURE_FLAGS, BRAND_NAME } from '@/lib/constants';
 import { trackBillingCycleChanged, trackPricingPlanSelected, trackPricingViewAllClicked, type BillingCycle } from '@/lib/posthog-landing-events';
 import { cn } from "@/lib/utils";
-import { isPlanPurchasable, parsePlanStatus, type PlanStatus } from "@/lib/stripe-plan-status";
+import { isPlanPurchasable, isPlanVisible, parsePlanStatus, type PlanStatus } from "@/lib/stripe-plan-status";
 
 // Updated Plan interface to match the API response structure
 interface Plan {
@@ -54,13 +54,18 @@ const formatDisplayPrice = (amount: number, currency: string, interval: string |
   });
 };
 
-// Demo plans are only a preview: the price is shown as a possible price ("~ 10,00 €").
+// Preview plans are only a preview: the price is shown as a possible price ("~ 10,00 €").
 const withPreviewPrefix = (price: string, status: PlanStatus): string =>
-  status === 'demo' ? `~ ${price}` : price;
+  status === 'preview' ? `~ ${price}` : price;
 
 const PLAN_STATUS_BUTTON: Record<Exclude<PlanStatus, 'active'>, { text: string; tooltip?: string }> = {
-  demo: { text: 'Bald verfügbar' },
-  paused: { text: 'Derzeit nicht verfügbar', tooltip: 'Dieser Plan ist derzeit nicht verfügbar' },
+  preview: { text: 'Bald verfügbar' },
+  paused: {
+    text: 'Neuanmeldungen pausiert',
+    tooltip: 'Für diesen Plan sind derzeit keine Neuanmeldungen möglich. Bestehende Abonnements sind nicht betroffen.',
+  },
+  // inactive plans are hidden, the entry only keeps the record exhaustive
+  inactive: { text: 'Nicht verfügbar' },
 };
 
 interface PricingProps {
@@ -79,7 +84,7 @@ interface GroupedPlan {
   annually: Plan | null;
   position?: number;
   popular?: boolean; // Added popular flag
-  status: PlanStatus; // Stripe product metadata `status` (active | demo | paused)
+  status: PlanStatus; // Stripe product metadata `status` (active | preview | paused | inactive)
 }
 
 interface PlanButtonState {
@@ -446,7 +451,10 @@ export default function Pricing({
       }
     });
 
-    const sortedGroups = Object.values(groups).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+    // inactive plans are not shown at all (neither as card nor in the comparison table)
+    const sortedGroups = Object.values(groups)
+      .filter(group => isPlanVisible(group.status))
+      .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
 
     return sortedGroups;
   }, [allPlans]);
@@ -485,7 +493,7 @@ export default function Pricing({
       (userProfile.stripe_subscription_status === 'active' || userProfile.stripe_subscription_status === 'trialing') &&
       planPriceId === userProfile.stripe_price_id;
 
-    // Demo/paused plans can't be bought: no checkout, no redirect to login.
+    // Preview/paused/inactive plans can't be bought: no checkout, no redirect to login.
     if (status !== 'active' && !isCurrentSubscribedPlan) {
       const { text: statusText, tooltip } = PLAN_STATUS_BUTTON[status];
       return { text: statusText, disabled: true, tooltip };
@@ -744,7 +752,7 @@ export default function Pricing({
                   if (!planToDisplay) return null;
 
                   const buttonState = getButtonTextAndState(planToDisplay, group.status);
-                  const isDemo = group.status === 'demo';
+                  const isPreview = group.status === 'preview';
 
                   return (
                     <Card
@@ -753,7 +761,7 @@ export default function Pricing({
                       className={cn(
                         "relative flex flex-col rounded-[2.5rem]",
                         group.popular ? "border-primary shadow-lg scale-105" : "border-border",
-                        isDemo && "opacity-60 grayscale"
+                        isPreview && "opacity-60 grayscale"
                       )}
                     >
                       {group.popular && (
@@ -773,7 +781,7 @@ export default function Pricing({
                               /{billingCycle === "monthly" ? "Monat" : "Jahr"}
                             </span>
                           </div>
-                          {isDemo && (
+                          {isPreview && (
                             <p className="mt-1 text-xs text-muted-foreground">Möglicher Preis (Vorschau)</p>
                           )}
                         </div>

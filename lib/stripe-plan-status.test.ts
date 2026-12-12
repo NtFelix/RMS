@@ -3,6 +3,7 @@ import {
   PLAN_STATUSES,
   getPlanStatus,
   isPlanPurchasable,
+  isPlanVisible,
   parsePlanStatus,
 } from './stripe-plan-status';
 
@@ -20,12 +21,14 @@ describe('parsePlanStatus', () => {
   });
 
   it('ignores case and surrounding whitespace', () => {
-    expect(parsePlanStatus(' Demo ')).toBe('demo');
+    expect(parsePlanStatus(' Preview ')).toBe('preview');
+    expect(parsePlanStatus('INACTIVE')).toBe('inactive');
     expect(parsePlanStatus('PAUSED')).toBe('paused');
   });
 
   it('fails closed: unknown values never make a plan purchasable', () => {
     expect(parsePlanStatus('disabled')).toBe('paused');
+    expect(parsePlanStatus('demo')).toBe('paused');
     expect(parsePlanStatus('actve')).toBe('paused');
     expect(parsePlanStatus('true')).toBe('paused');
     expect(parsePlanStatus(1)).toBe('paused');
@@ -35,7 +38,7 @@ describe('parsePlanStatus', () => {
 
 describe('getPlanStatus', () => {
   it('reads the status key from metadata', () => {
-    expect(getPlanStatus({ status: 'demo' })).toBe('demo');
+    expect(getPlanStatus({ status: 'preview' })).toBe('preview');
     expect(getPlanStatus({ feat_units: 'Bis zu 5' })).toBe('active');
     expect(getPlanStatus(undefined)).toBe('active');
     expect(getPlanStatus(null)).toBe('active');
@@ -45,7 +48,17 @@ describe('getPlanStatus', () => {
 describe('isPlanPurchasable', () => {
   it('only allows active plans', () => {
     expect(isPlanPurchasable('active')).toBe(true);
-    expect(isPlanPurchasable('demo')).toBe(false);
+    expect(isPlanPurchasable('preview')).toBe(false);
     expect(isPlanPurchasable('paused')).toBe(false);
+    expect(isPlanPurchasable('inactive')).toBe(false);
+  });
+});
+
+describe('isPlanVisible', () => {
+  it('hides only inactive plans', () => {
+    expect(isPlanVisible('active')).toBe(true);
+    expect(isPlanVisible('preview')).toBe(true);
+    expect(isPlanVisible('paused')).toBe(true);
+    expect(isPlanVisible('inactive')).toBe(false);
   });
 });
