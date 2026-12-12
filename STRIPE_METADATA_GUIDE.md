@@ -27,6 +27,7 @@ Der Metadata-Key `status` wird am **Product** gesetzt (nicht am Price) und steue
 - **Unbekannte Werte (z. B. `actve`) gelten als `paused`.** Ein Tippfehler macht einen Plan also nie versehentlich buchbar.
 - Der Checkout (`POST /api/stripe/checkout-session`) prüft den Status serverseitig und antwortet bei `demo`/`paused` mit `403` und `code: "plan_not_available"`.
 - Bestehende Abonnenten sehen für ihren aktuellen Plan weiterhin "Abonnement verwalten", auch wenn der Plan später auf `paused` gesetzt wird.
+- **Kundenportal:** Der Status gilt nur für den Checkout dieser App. Ist im Stripe-Kundenportal "Abonnement ändern" aktiviert, dürfen dort keine `demo`/`paused`-Produkte hinterlegt sein, sonst könnten Abonnenten darüber wechseln.
 - Empfohlene Belegung in der Vorschau-Phase: kostenloser Plan `active`, alle bezahlten Pläne `demo`. Zum Release alle bezahlten Pläne auf `active` setzen (oder den Key entfernen).
 
 ## Metadata Keys
