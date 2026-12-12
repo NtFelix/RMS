@@ -6,6 +6,7 @@
  * Release-Checkliste (siehe Notion "Release-Vorbereitung: Stripe-Status und Vorschau-Texte"):
  * 1. Stripe: `status` der bezahlten Produkte von `demo` auf `active` setzen.
  * 2. Hier `IS_PREVIEW_PHASE` auf `false` setzen.
+ * 3. Die Texttests (pricing.test.tsx, faq.test.tsx) prüfen die Vorschau-Texte und müssen dabei auf die Release-Texte angepasst werden.
  */
 export const IS_PREVIEW_PHASE = true;
 
