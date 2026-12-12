@@ -25,12 +25,8 @@ rules:
   cache-poisoning:
     ignore:
       - backend-ci.yml
-  unpinned-images:
-    ignore:
-      - ci.yml
   adhoc-packages:
     ignore:
-      - ci.yml
       - lighthouse-report.yaml
   superfluous-actions:
     ignore:
