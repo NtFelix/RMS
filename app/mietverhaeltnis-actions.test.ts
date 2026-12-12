@@ -20,6 +20,9 @@ import {
   mieterUmzugAction,
   vertragsdatenSpeichernAction,
   restflaecheVerteilenSetzenAction,
+  personenzahlLadenAction,
+  personenzahlSetzenAction,
+  personenzahlEntfernenAction,
 } from "@/app/mietverhaeltnis-actions";
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
@@ -958,5 +961,231 @@ describe("restflaecheVerteilenSetzenAction", () => {
     mieterOhneMietverhaeltnis();
     expect(fehlercode(await restflaecheVerteilenSetzenAction({ mieterId: MIETER_ID, wert: true }))).toBe("MV003");
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("person count (Personen im Haushalt)", () => {
+  const PZ_ID = "99999999-9999-4999-8999-999999999999";
+  const PZ_ID_2 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const FREMDER_PZ_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const setzen = (overrides: Record<string, unknown> = {}) => ({
+    mieterId: MIETER_ID,
+    gueltigAb: "2026-03-01",
+    anzahl: 3,
+    notiz: "Kind geboren",
+    ...overrides,
+  });
+  const zeilen = [
+    { personenzahl_id: PZ_ID, gueltig_ab: "2025-01-01", anzahl: 2, notiz: null, quelle: "app" },
+    { personenzahl_id: PZ_ID_2, gueltig_ab: "2026-03-01", anzahl: 3, notiz: "Kind geboren", quelle: "app" },
+  ];
+
+  beforeEach(() => {
+    rpcErgebnisse.get_mietverhaeltnis_personenzahl = { data: zeilen, error: null };
+    rpcErgebnisse.mietverhaeltnis_personenzahl_setzen = { data: PZ_ID, error: null };
+    rpcErgebnisse.mietverhaeltnis_personenzahl_entfernen = { data: null, error: null };
+  });
+
+  describe("personenzahlLadenAction", () => {
+    it("reads the history through the RPC and returns it as it is (no revalidation)", async () => {
+      const result = await personenzahlLadenAction(MIETER_ID);
+      expect(result).toEqual({ success: true, data: zeilen });
+      expect(mockRpc).toHaveBeenCalledWith("get_mietverhaeltnis_personenzahl", { p_mietverhaeltnis_id: MV_ID });
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockLogAction).toHaveBeenCalledWith("personenzahlLaden", "success", {});
+    });
+
+    it("returns an empty list for a tenancy without entries", async () => {
+      rpcErgebnisse.get_mietverhaeltnis_personenzahl = { data: [], error: null };
+      expect(await personenzahlLadenAction(MIETER_ID)).toEqual({ success: true, data: [] });
+    });
+
+    it("returns MV003 for a tenant without tenancy and for an unknown tenant, no RPC call", async () => {
+      mieterOhneMietverhaeltnis();
+      expect(fehlercode(await personenzahlLadenAction(MIETER_ID))).toBe("MV003");
+      tableResults.Mieter = { data: null, error: null };
+      expect(fehlercode(await personenzahlLadenAction(MIETER_ID))).toBe("MV003");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("returns PZ004 for an invalid ID without database access", async () => {
+      expect(fehlercode(await personenzahlLadenAction("kein-uuid"))).toBe("PZ004");
+      expect(fehlercode(await personenzahlLadenAction(undefined as never))).toBe("PZ004");
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it("returns MV001 when not signed in and 42501 without the right, no RPC call", async () => {
+      mockEnsureAuth.mockRejectedValueOnce(new Error("Nicht authentifiziert"));
+      expect(fehlercode(await personenzahlLadenAction(MIETER_ID))).toBe("MV001");
+      mockHasPermission.mockResolvedValueOnce(false);
+      expect(fehlercode(await personenzahlLadenAction(MIETER_ID))).toBe("42501");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["PZ001", "Bitte melden Sie sich erneut an."],
+      ["PZ003", "Das Mietverhältnis oder der Eintrag wurde nicht gefunden."],
+      ["42501", "Für diese Aktion fehlt die Berechtigung (Modul Mieter)."],
+    ])("maps database error %s to a fixed message and drops the database text", async (code, message) => {
+      rpcErgebnisse.get_mietverhaeltnis_personenzahl = { data: null, error: { code, message: "PERSONENZAHL_X: Wert Max Muster", details: "key=abc" } };
+      expect(await personenzahlLadenAction(MIETER_ID)).toEqual({ success: false, error: { code, message } });
+    });
+
+    it("returns UNBEKANNT for an answer of the wrong shape instead of guessing", async () => {
+      for (const data of [null, {}, [{ personenzahl_id: PZ_ID, gueltig_ab: "2025-01-01", anzahl: "2" }], [{ personenzahl_id: "x", gueltig_ab: "2025-01-01", anzahl: 2 }]]) {
+        rpcErgebnisse.get_mietverhaeltnis_personenzahl = { data, error: null };
+        expect(fehlercode(await personenzahlLadenAction(MIETER_ID))).toBe("UNBEKANNT");
+      }
+    });
+  });
+
+  describe("personenzahlSetzenAction", () => {
+    it("calls the RPC with exactly the validated values, revalidates and returns the ID", async () => {
+      const result = await personenzahlSetzenAction(setzen());
+      expect(result).toEqual({ success: true, data: { personenzahlId: PZ_ID } });
+      expect(mockRpc).toHaveBeenCalledWith("mietverhaeltnis_personenzahl_setzen", {
+        p_mietverhaeltnis_id: MV_ID,
+        p_gueltig_ab: "2026-03-01",
+        p_anzahl: 3,
+        p_notiz: "Kind geboren",
+      });
+      expect(mockRevalidatePath).toHaveBeenCalledWith("/mieter");
+      expect(mockRevalidatePath).toHaveBeenCalledWith("/finanzen");
+    });
+
+    it("ignores a tenancy ID sent by the client", async () => {
+      await personenzahlSetzenAction({ ...setzen(), mietverhaeltnisId: FREMDE_MIETE_ID, p_mietverhaeltnis_id: FREMDE_MIETE_ID } as never);
+      expect(mockRpc).toHaveBeenCalledWith("mietverhaeltnis_personenzahl_setzen", expect.objectContaining({ p_mietverhaeltnis_id: MV_ID }));
+    });
+
+    it("returns MV003 for a tenant without tenancy and does not call the RPC", async () => {
+      mieterOhneMietverhaeltnis();
+      expect(fehlercode(await personenzahlSetzenAction(setzen()))).toBe("MV003");
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("trims the note and sends null for a missing or empty note; 0 and 99 are valid", async () => {
+      await personenzahlSetzenAction(setzen({ notiz: "  Auszug Kind  ", anzahl: 0 }));
+      expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_personenzahl_setzen", expect.objectContaining({ p_notiz: "Auszug Kind", p_anzahl: 0 }));
+      await personenzahlSetzenAction(setzen({ notiz: "   ", anzahl: 99 }));
+      expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_personenzahl_setzen", expect.objectContaining({ p_notiz: null, p_anzahl: 99 }));
+      await personenzahlSetzenAction({ mieterId: MIETER_ID, gueltigAb: "2026-03-01", anzahl: 1 });
+      expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_personenzahl_setzen", expect.objectContaining({ p_notiz: null }));
+    });
+
+    it.each([
+      ["tenant ID no UUID", { mieterId: "x" }],
+      ["date missing", { gueltigAb: undefined }],
+      ["date not ISO", { gueltigAb: "01.03.2026" }],
+      ["date not a real day", { gueltigAb: "2026-02-30" }],
+      ["date before 1900", { gueltigAb: "1899-12-31" }],
+      ["date after 2100", { gueltigAb: "2101-01-01" }],
+      ["count negative", { anzahl: -1 }],
+      ["count above 99", { anzahl: 100 }],
+      ["count a fraction", { anzahl: 2.5 }],
+      ["count a string", { anzahl: "3" }],
+      ["count NaN", { anzahl: Number.NaN }],
+      ["count missing", { anzahl: undefined }],
+      ["note not a string", { notiz: 5 }],
+      ["note above 500 characters", { notiz: "x".repeat(501) }],
+    ])("rejects %s with PZ004 and no RPC call", async (_name, overrides) => {
+      expect(await personenzahlSetzenAction(setzen(overrides))).toEqual({
+        success: false,
+        error: { code: "PZ004", message: "Die Eingabe ist ungültig. Bitte prüfen Sie das Datum und die Anzahl der Personen (0 bis 99)." },
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("accepts a note of exactly 500 characters", async () => {
+      expect((await personenzahlSetzenAction(setzen({ notiz: "x".repeat(500) }))).success).toBe(true);
+    });
+
+    it("requires bearbeiten AND ansehen: a missing right gives 42501 and no RPC call", async () => {
+      for (const fehlend of ["bearbeiten", "ansehen"]) {
+        mockHasPermission.mockImplementation(async (_modul: string, aktion: string) => aktion !== fehlend);
+        expect(fehlercode(await personenzahlSetzenAction(setzen()))).toBe("42501");
+      }
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("returns MV001 without database access when not signed in", async () => {
+      mockEnsureAuth.mockRejectedValueOnce(new Error("Nicht authentifiziert"));
+      expect(fehlercode(await personenzahlSetzenAction(setzen()))).toBe("MV001");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["PZ001", "Bitte melden Sie sich erneut an."],
+      ["PZ003", "Das Mietverhältnis oder der Eintrag wurde nicht gefunden."],
+      ["PZ004", "Die Eingabe ist ungültig. Bitte prüfen Sie das Datum und die Anzahl der Personen (0 bis 99)."],
+      ["42501", "Für diese Aktion fehlt die Berechtigung (Modul Mieter)."],
+    ])("maps database error %s to a fixed message, drops the database text and does not revalidate", async (code, message) => {
+      rpcErgebnisse.mietverhaeltnis_personenzahl_setzen = { data: null, error: { code, message: "PERSONENZAHL_X: Kind geboren, Max Muster", details: "key=abc" } };
+      expect(await personenzahlSetzenAction(setzen())).toEqual({ success: false, error: { code, message } });
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("returns UNBEKANNT when the RPC answers without an ID, and logs only the action name, the event and the code", async () => {
+      rpcErgebnisse.mietverhaeltnis_personenzahl_setzen = { data: null, error: null };
+      expect(fehlercode(await personenzahlSetzenAction(setzen()))).toBe("UNBEKANNT");
+      rpcErgebnisse.mietverhaeltnis_personenzahl_setzen = { data: PZ_ID, error: null };
+      mockLogAction.mockClear();
+      await personenzahlSetzenAction(setzen());
+      expect(mockLogAction).toHaveBeenCalledWith("personenzahlSetzen", "success", {});
+      const alleAttribute = JSON.stringify(mockLogAction.mock.calls);
+      expect(alleAttribute).not.toContain("Kind geboren");
+      expect(alleAttribute).not.toContain(MV_ID);
+    });
+  });
+
+  describe("personenzahlEntfernenAction", () => {
+    const eingabe = (personenzahlId = PZ_ID) => ({ mieterId: MIETER_ID, personenzahlId });
+
+    it("removes an entry of the tenancy history through the RPC and revalidates", async () => {
+      expect(await personenzahlEntfernenAction(eingabe())).toEqual({ success: true, data: undefined });
+      expect(mockRpc).toHaveBeenCalledWith("get_mietverhaeltnis_personenzahl", { p_mietverhaeltnis_id: MV_ID });
+      expect(mockRpc).toHaveBeenCalledWith("mietverhaeltnis_personenzahl_entfernen", { p_eintrag_id: PZ_ID });
+      expect(mockRevalidatePath).toHaveBeenCalledWith("/mieter");
+    });
+
+    it("returns MV003 for an entry of another tenancy and does not remove it", async () => {
+      expect(fehlercode(await personenzahlEntfernenAction(eingabe(FREMDER_PZ_ID)))).toBe("MV003");
+      expect(mockRpc).not.toHaveBeenCalledWith("mietverhaeltnis_personenzahl_entfernen", expect.anything());
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("returns MV003 for a tenant without tenancy, no RPC call", async () => {
+      mieterOhneMietverhaeltnis();
+      expect(fehlercode(await personenzahlEntfernenAction(eingabe()))).toBe("MV003");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("rejects invalid IDs with PZ004 and no database access", async () => {
+      expect(fehlercode(await personenzahlEntfernenAction({ mieterId: MIETER_ID, personenzahlId: "x" }))).toBe("PZ004");
+      expect(fehlercode(await personenzahlEntfernenAction({ mieterId: "x", personenzahlId: PZ_ID }))).toBe("PZ004");
+      expect(fehlercode(await personenzahlEntfernenAction(undefined as never))).toBe("PZ004");
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it("requires bearbeiten AND ansehen: a missing right gives 42501 and no RPC call", async () => {
+      mockHasPermission.mockImplementation(async (_modul: string, aktion: string) => aktion === "ansehen");
+      expect(fehlercode(await personenzahlEntfernenAction(eingabe()))).toBe("42501");
+      mockHasPermission.mockImplementation(async (_modul: string, aktion: string) => aktion === "bearbeiten");
+      expect(fehlercode(await personenzahlEntfernenAction(eingabe()))).toBe("42501");
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("maps PZ003 from the removal to its fixed message and does not revalidate", async () => {
+      rpcErgebnisse.mietverhaeltnis_personenzahl_entfernen = { data: null, error: { code: "PZ003", message: "PERSONENZAHL_NICHT_GEFUNDEN: Eintrag nicht gefunden." } };
+      expect(await personenzahlEntfernenAction(eingabe())).toEqual({
+        success: false,
+        error: { code: "PZ003", message: "Das Mietverhältnis oder der Eintrag wurde nicht gefunden." },
+      });
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
   });
 });

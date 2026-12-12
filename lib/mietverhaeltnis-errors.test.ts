@@ -24,6 +24,9 @@ describe("mapMietverhaeltnisError", () => {
     ["MV011", "Das Dokument wurde nicht gefunden oder Sie haben keinen Zugriff darauf."],
     ["MV012", "Der Mieter gehört bereits zu einem Mietverhältnis."],
     ["MV013", "Das Mietverhältnis hat weitere Mieter. Bitte trennen Sie zuerst den Mieter vom gemeinsamen Mietverhältnis."],
+    ["PZ001", "Bitte melden Sie sich erneut an."],
+    ["PZ003", "Das Mietverhältnis oder der Eintrag wurde nicht gefunden."],
+    ["PZ004", "Die Eingabe ist ungültig. Bitte prüfen Sie das Datum und die Anzahl der Personen (0 bis 99)."],
   ])("maps %s to a fixed German message with the same code", (code, message) => {
     expect(mapMietverhaeltnisError({ code, message: "MV004: interner Text mit Wert 1234" })).toEqual({ code, message });
   });

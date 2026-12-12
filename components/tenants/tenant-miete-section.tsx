@@ -28,6 +28,7 @@ import { VertragsdatenForm } from "@/components/tenants/mietverhaeltnis/vertrags
 import { VertragsdokumentSection } from "@/components/tenants/mietverhaeltnis/vertragsdokument-section";
 import { UmzugForm } from "@/components/tenants/mietverhaeltnis/umzug-form";
 import { MitmieterSection } from "@/components/tenants/mietverhaeltnis/mitmieter-section";
+import { PersonenzahlSection } from "@/components/tenants/mietverhaeltnis/personenzahl-section";
 import {
   aktuelleMiete,
   formatDatum,
@@ -52,7 +53,9 @@ function artAnzeige(text: string): string {
 /**
  * Tenancy and rent history in the tenant dialog (GH-17). Without a tenancy it offers to create one (not for
  * applicants); with a tenancy it shows contract data, the rent history and the form for rent changes. Rights are
- * checked by the server actions. The app calculates no deadlines and gives no legal advice.
+ * checked by the server actions. The app calculates no deadlines and gives no legal advice. The section is shown only behind the
+ * feature flag `mietverhaeltnis-miethistorie` (the tenant dialog renders it only when `useMietverhaeltnisSichtbar` is true), so the
+ * person count ("Personen im Haushalt", `PersonenzahlSection`) is behind the same flag.
  */
 export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug }: TenantMieteSectionProps) {
   const id = useId();
@@ -239,6 +242,8 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug }: Tenant
           />
 
           <MitmieterSection mieterId={mieterId} mietverhaeltnis={mietverhaeltnis} onGeaendert={() => void laden(true)} />
+
+          <PersonenzahlSection mieterId={mieterId} />
 
           {umzugOptionen.length > 0 && (
             <div className="space-y-3">
