@@ -319,6 +319,9 @@ jobs:
         with:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ steps.deps-hash.outputs.hash }}
+          # Nur prüfen, ob der Cache existiert: Dieser Job ist Gate für alle weiteren Jobs und braucht node_modules
+          # selbst nicht. Bei einem Treffer spart das den Download (~1 GB); bei einem Fehlschlag speichert der Post-Step.
+          lookup-only: true
 
       - name: Install dependencies
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
@@ -1214,9 +1217,12 @@ jobs:
         id: cache-jest
         with:
           path: .jest/cache
-          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}
+          # Cache-Keys sind unveränderlich: pro Lauf und Gruppe ein eigener Key, damit neue Transformationen gespeichert
+          # werden; Wiederherstellung über das Präfix (gleiche Abhängigkeiten, zuerst gleiche Gruppe)
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-${{ matrix.test-group }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-
+            ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-${{ matrix.test-group }}-
+            ${{ runner.os }}-node-${{ env.NODE_VERSION }}-jest-${{ needs.install-deps.outputs.deps-hash }}-
 
       - name: Install dependencies
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
