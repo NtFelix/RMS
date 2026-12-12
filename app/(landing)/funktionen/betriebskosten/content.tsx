@@ -28,6 +28,7 @@ import { CTAButton } from '@/components/ui/cta-button';
 import { LazyMotion, m, domMax, useScroll, useTransform } from 'framer-motion';
 import { EXAMPLE_BILL_PDF_URL } from '@/lib/constants';
 import BottomCTA from '@/components/ui/bottom-cta';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { cn } from '@/lib/utils';
 
 interface ExcelRow {
@@ -305,7 +306,7 @@ function SpreadsheetHero() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <CTAButton
                 variant="primary"
-                text="14 Tage kostenlos testen"
+                text={PREVIEW_PHASE_COPY.ctaLabel}
                 href="/?getStarted=true"
                 icon={ArrowRight}
                 iconPosition="right"
