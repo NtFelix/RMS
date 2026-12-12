@@ -218,6 +218,27 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
     expect(container.textContent).not.toContain('~\u00A010,00');
   });
 
+  it('applies the status in the comparison table too (button and ~ price)', async () => {
+    const withFeatures = planWithStatus('demo').map((plan) => ({ ...plan, metadata: { feat_units: 'Bis zu 5' } }));
+    mockFetchWith(withFeatures);
+    const onSelectPlan = jest.fn();
+    render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
+
+    await screen.findByText('Funktionen im Vergleich');
+    // one button in the card, one in the comparison table
+    const buttons = screen.getAllByRole('button', { name: 'Bald verfügbar' });
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => {
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    });
+    expect(onSelectPlan).not.toHaveBeenCalled();
+
+    // table price row also shows the possible-price marker (card + table = 2x)
+    const marked = document.body.textContent?.match(/~\u00A010,00/g) ?? [];
+    expect(marked).toHaveLength(2);
+  });
+
   it('treats an unknown status value like paused', async () => {
     mockFetchWith(planWithStatus('actve'));
     render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
