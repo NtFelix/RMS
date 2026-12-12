@@ -18,7 +18,7 @@ import { diag, DiagLogLevel } from '@opentelemetry/api';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { MeterProvider } from '@opentelemetry/sdk-metrics';
 
-import { SERVICE_NAME, POSTHOG_API_KEY, getTracesEndpoint, getSdkResourceAttributes, registerShutdownHandler } from './otlp-utils';
+import { SERVICE_NAME, POSTHOG_API_KEY, POSTHOG_HOST, getTracesEndpoint, getSdkResourceAttributes, registerShutdownHandler } from './otlp-utils';
 import { posthogLogger } from './posthog-logger';
 import { extractPostHogContextFromHeaders } from './posthog-context-extractor';
 import '@supabase/supabase-js/tracing';
@@ -68,20 +68,90 @@ const createPostHogDiagLogger = () => {
   };
 };
 
-diag.setLogger(createPostHogDiagLogger(), DiagLogLevel.INFO);
-
+let diagLoggerConfigured = false;
 let sdk: NodeSDK | null = null;
+
+const IGNORED_INCOMING_PREFIXES = ['/_next/static', '/_next/image'];
+const IGNORED_INCOMING_PATHS = new Set([
+  '/favicon.ico',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/api/health',
+]);
+
+const POSTHOG_TARGET = (() => {
+  try {
+    const parsed = new URL(POSTHOG_HOST);
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    return {
+      hostname: parsed.hostname.toLowerCase(),
+      pathPrefix: pathname && pathname !== '/' ? pathname : '',
+    };
+  } catch {
+    return { hostname: 'eu.i.posthog.com', pathPrefix: '' };
+  }
+})();
+
+function extractPathname(rawUrl?: string): string {
+  if (!rawUrl) return '';
+  try {
+    return new URL(rawUrl, 'http://localhost').pathname;
+  } catch {
+    return rawUrl.split('?')[0] ?? '';
+  }
+}
+
+function extractHostname(rawHost: string): string {
+  const trimmed = rawHost.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('[')) {
+    return trimmed.replace(/]:\d+$/, ']').toLowerCase();
+  }
+  return (trimmed.split(':')[0] ?? '').toLowerCase();
+}
+
+/**
+ * Skip tracing for static Next.js assets, metadata files, and healthchecks.
+ */
+export function shouldIgnoreIncomingRequest(request: { url?: string }): boolean {
+  const pathname = extractPathname(request.url);
+  if (!pathname) return false;
+  if (IGNORED_INCOMING_PATHS.has(pathname)) return true;
+  return IGNORED_INCOMING_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/**
+ * Skip tracing outgoing telemetry calls to PostHog itself.
+ */
+export function shouldIgnoreOutgoingRequest(request: {
+  hostname?: string | null;
+  host?: string | null;
+  path?: string | null;
+}): boolean {
+  const hostname = extractHostname(request.hostname || request.host || '');
+  if (!hostname) return false;
+  if (hostname === 'posthog.com' || hostname.endsWith('.posthog.com')) {
+    return true;
+  }
+  if (hostname === POSTHOG_TARGET.hostname) {
+    if (!POSTHOG_TARGET.pathPrefix) return true;
+    const reqPath = extractPathname(request.path ?? undefined);
+    return reqPath === POSTHOG_TARGET.pathPrefix || reqPath.startsWith(`${POSTHOG_TARGET.pathPrefix}/`);
+  }
+  return false;
+}
 
 export function initTracing(): void {
   if (sdk) return;
 
+  if (!diagLoggerConfigured) {
+    diag.setLogger(createPostHogDiagLogger(), DiagLogLevel.INFO);
+    diagLoggerConfigured = true;
+  }
+
   // Prevent the SDK from creating a default PeriodicExportingMetricReader
   // that would try to export to localhost:4318 and fail.
   process.env.OTEL_METRICS_EXPORTER = 'none';
-
-  // Enable verbose Next.js OpenTelemetry spans (render, metadata, component
-  // resolution, etc.) that are hidden by default.
-  process.env.NEXT_OTEL_VERBOSE = '1';
 
   const endpoint = getTracesEndpoint();
 
@@ -107,6 +177,8 @@ export function initTracing(): void {
   // Built-in HTTP metrics are not exported: give the instrumentation a meter provider without a reader,
   // so this no longer depends on whether initMetrics() has registered the global provider yet.
   const httpInstrumentation = new HttpInstrumentation({
+    ignoreIncomingRequestHook: shouldIgnoreIncomingRequest,
+    ignoreOutgoingRequestHook: shouldIgnoreOutgoingRequest,
     requestHook: (span, request) => {
       try {
         // Inbound requests only: outgoing ClientRequests carry no client tracing headers.

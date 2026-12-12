@@ -853,8 +853,10 @@ jobs:
         env:
           IMAGE_FULL_NAME: ${{ steps.image.outputs.full_name }}
         run: |
+          # Fest gepinnt (Version + Digest) und von GHCR statt Docker Hub: kein Pull-Limit, kein unbemerkter Wechsel
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy image --format spdx-json \
+            ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --format spdx-json \
             --output sbom.spdx.json \
             "$IMAGE_FULL_NAME"
           echo "✓ SBOM generated"
@@ -1143,7 +1145,10 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-report-${{ matrix.browser }}
-          path: playwright-report/
+          # Traces (ZIP) enthalten Session-Cookies; Artefakte sind im öffentlichen Repo frei abrufbar
+          path: |
+            playwright-report/
+            !playwright-report/**/*.zip
           retention-days: 30
           if-no-files-found: ignore
 
@@ -1152,7 +1157,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: playwright-test-results-${{ matrix.browser }}
-          path: test-results/
+          path: |
+            test-results/
+            !test-results/**/trace.zip
           retention-days: 7
           if-no-files-found: ignore
 
