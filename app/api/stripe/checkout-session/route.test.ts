@@ -4,7 +4,7 @@
 
 /**
  * Tests of POST /api/stripe/checkout-session: the checkout may only be started for plans whose
- * Stripe product has `status: active` (or no status key). Demo and paused plans are refused on the
+ * Stripe product has `status: active` (or no status key). Preview, paused and inactive plans are refused on the
  * server, so the greyed-out buttons on the pricing page are not the only protection.
  * Stripe and Supabase are mocks; ids are synthetic.
  */
@@ -92,8 +92,10 @@ describe('POST /api/stripe/checkout-session plan status guard', () => {
   });
 
   it.each([
-    ['demo', { status: 'demo' }],
+    ['preview', { status: 'preview' }],
     ['paused', { status: 'paused' }],
+    ['inactive', { status: 'inactive' }],
+    ['old name demo', { status: 'demo' }],
     ['unknown value (typo)', { status: 'actve' }],
   ])('refuses a plan with status %s and creates no session', async (_label, metadata) => {
     mockRetrieve.mockResolvedValue(price(metadata));

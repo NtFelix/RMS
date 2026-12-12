@@ -5,14 +5,16 @@
  * Plans-API und Checkout-Route dieselbe Auslegung verwenden.
  *
  * Werte:
- * - `active`: Plan ist buchbar (Standard, wenn der Schlüssel fehlt oder leer ist).
- * - `demo`:   Plan wird nur als Vorschau gezeigt (ausgegraut, "~ Preis", nicht buchbar).
- * - `paused`: Plan ist vorübergehend nicht buchbar (sichtbar, Button gesperrt).
+ * - `active`:   Plan ist buchbar (Standard, wenn der Schlüssel fehlt oder leer ist).
+ * - `preview`:  Plan wird nur als Vorschau gezeigt (ausgegraut, "~ Preis", nicht buchbar).
+ * - `paused`:   Neuanmeldungen sind pausiert. Plan bleibt sichtbar, bestehende Abonnements sind nicht betroffen.
+ * - `inactive`: Plan ist nicht verfügbar und wird auf der Preisseite nicht angezeigt.
+ *               Die Plans-API liefert ihn weiter (bestehende Abonnenten brauchen ihre Limits).
  *
  * Unbekannte Werte (z. B. Tippfehler im Dashboard) gelten als `paused`: Ein
  * falsch geschriebener Wert darf einen Plan nicht versehentlich buchbar machen.
  */
-export const PLAN_STATUSES = ['active', 'demo', 'paused'] as const;
+export const PLAN_STATUSES = ['active', 'preview', 'paused', 'inactive'] as const;
 
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
@@ -38,7 +40,12 @@ export function getPlanStatus(metadata: Record<string, string> | null | undefine
   return parsePlanStatus(metadata?.[PLAN_STATUS_METADATA_KEY]);
 }
 
-/** Nur aktive Pläne dürfen einen Checkout starten. */
+/** Nur aktive Pläne dürfen einen Checkout starten (Neuanmeldung). */
 export function isPlanPurchasable(status: PlanStatus): boolean {
   return status === 'active';
+}
+
+/** Nur `inactive` wird auf der Preisseite komplett ausgeblendet. */
+export function isPlanVisible(status: PlanStatus): boolean {
+  return status !== 'inactive';
 }

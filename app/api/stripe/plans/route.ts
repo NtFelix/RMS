@@ -87,7 +87,7 @@ export async function GET() {
         limit_wohnungen: limit_wohnungen ?? null,
         storage_limit: storageLimit, // Storage limit in bytes, 0 means no storage access
         position: position, // This position is used to sort products
-        status: getPlanStatus(product.metadata), // active (Standard) | demo | paused
+        status: getPlanStatus(product.metadata), // active (Standard) | preview | paused | inactive; inactive stays in the list (subscribers need their limits), the page hides it
         description: product.description || '',
         metadata: product.metadata, // Pass all metadata to frontend
       };

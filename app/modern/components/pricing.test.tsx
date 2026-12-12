@@ -182,8 +182,8 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
     expect(onSelectPlan).toHaveBeenCalledWith('price_Basis_m');
   });
 
-  it('shows demo plans as a greyed-out preview that cannot be selected', async () => {
-    mockFetchWith(planWithStatus('demo'));
+  it('shows preview plans as a greyed-out preview that cannot be selected', async () => {
+    mockFetchWith(planWithStatus('preview'));
     const onSelectPlan = jest.fn();
     const { container } = render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
 
@@ -198,17 +198,17 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
 
     expect(screen.queryByRole('button', { name: 'Kostenlos testen' })).not.toBeInTheDocument();
     expect(screen.getByText('Möglicher Preis (Vorschau)')).toBeInTheDocument();
-    expect(container.querySelector('[data-plan-status="demo"]')).toHaveClass('grayscale');
+    expect(container.querySelector('[data-plan-status="preview"]')).toHaveClass('grayscale');
     // price is marked as possible price
     expect(container.textContent).toContain('~\u00A010,00');
   });
 
-  it('shows paused plans with a blocked button and no preview price marker', async () => {
+  it('shows paused plans as visible with new sign-ups paused and no preview price marker', async () => {
     mockFetchWith(planWithStatus('paused'));
     const onSelectPlan = jest.fn();
     const { container } = render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
 
-    const buttons = await screen.findAllByRole('button', { name: 'Derzeit nicht verfügbar' });
+    const buttons = await screen.findAllByRole('button', { name: 'Neuanmeldungen pausiert' });
     buttons.forEach((button) => {
       expect(button).toBeDisabled();
       fireEvent.click(button);
@@ -219,7 +219,7 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
   });
 
   it('applies the status in the comparison table too (button and ~ price)', async () => {
-    const withFeatures = planWithStatus('demo').map((plan) => ({ ...plan, metadata: { feat_units: 'Bis zu 5' } }));
+    const withFeatures = planWithStatus('preview').map((plan) => ({ ...plan, metadata: { feat_units: 'Bis zu 5' } }));
     mockFetchWith(withFeatures);
     const onSelectPlan = jest.fn();
     render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
@@ -243,21 +243,45 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
     mockFetchWith(planWithStatus('actve'));
     render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
 
-    const buttons = await screen.findAllByRole('button', { name: 'Derzeit nicht verfügbar' });
+    const buttons = await screen.findAllByRole('button', { name: 'Neuanmeldungen pausiert' });
     buttons.forEach((button) => expect(button).toBeDisabled());
+  });
+
+  it('hides inactive plans completely (card and comparison table) while other plans stay', async () => {
+    const withFeatures = (plans: ReturnType<typeof planWithStatus>) =>
+      plans.map((plan) => ({ ...plan, metadata: { feat_units: 'Bis zu 5' } }));
+    mockFetchWith([
+      ...withFeatures(planWithStatus('active', 'Basis', 1)),
+      ...withFeatures(planWithStatus('inactive', 'Aufsteigend', 2)),
+    ]);
+    const { container } = render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    await screen.findByText('Funktionen im Vergleich');
+    expect(screen.queryByText('Aufsteigend')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-plan-status="inactive"]')).toBeNull();
+    // Basis: card + comparison table column
+    expect(screen.getAllByText('Basis').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Kostenlos testen' })).toHaveLength(2);
+  });
+
+  it('shows the empty state when every plan is inactive', async () => {
+    mockFetchWith(planWithStatus('inactive'));
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    expect(await screen.findByText('Keine Tarife verfügbar')).toBeInTheDocument();
   });
 
   it('mixes statuses per product: only active plans stay buyable', async () => {
     mockFetchWith([
       ...planWithStatus('active', 'Basis', 1),
-      ...planWithStatus('demo', 'Aufsteigend', 2),
+      ...planWithStatus('preview', 'Aufsteigend', 2),
     ]);
     render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
 
     const enabled = await screen.findAllByRole('button', { name: 'Kostenlos testen' });
-    const demo = await screen.findAllByRole('button', { name: 'Bald verfügbar' });
+    const preview = await screen.findAllByRole('button', { name: 'Bald verfügbar' });
     enabled.forEach((button) => expect(button).toBeEnabled());
-    demo.forEach((button) => expect(button).toBeDisabled());
+    preview.forEach((button) => expect(button).toBeDisabled());
   });
 
   it('keeps "Abonnement verwalten" for the current plan of a subscriber even if it was paused', async () => {

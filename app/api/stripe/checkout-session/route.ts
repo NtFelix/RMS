@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     const price = await stripe.prices.retrieve(requestedPriceId, { expand: ['product'] });
     const isFreePlan = price.unit_amount === 0;
 
-    // Server-side guard: the pricing page greys out demo/paused plans, but the
+    // Server-side guard: the pricing page greys out or hides non-active plans, but the
     // checkout must not be reachable by calling this endpoint directly either.
     // A missing/deleted product is treated like a paused plan (fail closed).
     const product = typeof price.product === 'object' && price.product !== null && !('deleted' in price.product && price.product.deleted)

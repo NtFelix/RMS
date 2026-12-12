@@ -4,7 +4,7 @@
 
 /**
  * Tests of GET /api/stripe/plans: every plan carries the normalised `status` of its Stripe product
- * (active | demo | paused). A missing key means active; unknown values fail closed to paused.
+ * (active | preview | paused | inactive). A missing key means active; unknown values fail closed to paused.
  * Stripe is a mock; products and prices are synthetic.
  */
 
@@ -48,9 +48,10 @@ describe('GET /api/stripe/plans status', () => {
       data: [
         price('p_active', { status: 'active' }, '1'),
         price('p_default', {}, '2'),
-        price('p_demo', { status: ' Demo ' }, '3'),
+        price('p_preview', { status: ' Preview ' }, '3'),
         price('p_paused', { status: 'paused' }, '4'),
-        price('p_typo', { status: 'actve' }, '5'),
+        price('p_inactive', { status: 'inactive' }, '5'),
+        price('p_typo', { status: 'actve' }, '6'),
       ],
     });
 
@@ -60,8 +61,10 @@ describe('GET /api/stripe/plans status', () => {
     expect(plans.map((p: { id: string; status: string }) => [p.id, p.status])).toEqual([
       ['p_active', 'active'],
       ['p_default', 'active'],
-      ['p_demo', 'demo'],
+      ['p_preview', 'preview'],
       ['p_paused', 'paused'],
+      // inactive plans stay in the API response: subscribers need their limits (use-apartment-usage)
+      ['p_inactive', 'inactive'],
       ['p_typo', 'paused'],
     ]);
   });
