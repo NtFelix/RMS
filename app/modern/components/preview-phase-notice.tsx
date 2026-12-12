@@ -1,12 +1,21 @@
+'use client';
+
+import { useFeatureFlagEnabled } from 'posthog-js/react';
 import { Info } from 'lucide-react';
+import { POSTHOG_FEATURE_FLAGS } from '@/lib/constants';
 import { IS_PREVIEW_PHASE, PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 
 /**
  * Sachlicher Hinweis oben auf der Preisseite, solange nur der kostenlose Tarif nutzbar ist.
  * Rendert nichts, sobald `IS_PREVIEW_PHASE` auf false steht.
+ *
+ * Ist das PostHog-Flag für den Geschenk-Container (`PreviewLimitNoticeBanner`) an, übernimmt
+ * dieser den Hinweis mit mehr Text. Dann bleibt dieser Hinweis weg, es gibt nie zwei Container.
  */
 export function PreviewPhaseNotice() {
-  if (!IS_PREVIEW_PHASE) return null;
+  const bonusBannerEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.PRICING_PAGE_PREVIEW_LIMIT_NOTICE);
+
+  if (!IS_PREVIEW_PHASE || bonusBannerEnabled) return null;
 
   return (
     <div

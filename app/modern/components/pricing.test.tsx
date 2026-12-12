@@ -346,6 +346,17 @@ describe('Pricing Component: Vorschau-Phase copy', () => {
     );
   });
 
+  it('shows no second container when the gift banner flag is on', async () => {
+    // only the gift banner flag is on (the waitlist flag stays off)
+    (useFeatureFlagEnabled as jest.Mock).mockImplementation(
+      (flag: string) => flag === 'pricing-page-preview-limit-notice'
+    );
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    await screen.findByText('PreviewLimitNoticeBanner');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
   it('replaces the 14-day trial hint with the preview-phase hint', async () => {
     render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
 

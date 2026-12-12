@@ -19,6 +19,17 @@ export const PREVIEW_PHASE_COPY = {
   /** Hinweis oben auf der Preisseite (nur in der Vorschau-Phase sichtbar). */
   banner: `Vorschau-Phase: Aktuell ist ausschließlich der kostenlose Tarif (bis zu ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen) nutzbar. Kostenpflichtige Tarife sind nicht buchbar.`,
 
+  /**
+   * Text im Container mit dem Geschenk-Symbol (PostHog-Flag `pricing-page-preview-limit-notice`).
+   * Ist das Flag an, ersetzt dieser Container den sachlichen Hinweis `banner`, es gibt also nie zwei Container.
+   */
+  bonusBanner: {
+    title: `Vorschau-Bonus: ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos`,
+    intro: `Aktuell ist ausschließlich der kostenlose Tarif nutzbar. Während der Vorschau-Phase enthält er bis zu ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen.`,
+    details:
+      'Kostenpflichtige Tarife sind noch nicht buchbar, die angezeigten Preise sind mögliche Preise (Vorschau). Eine Zahlungsmethode ist nicht erforderlich.',
+  },
+
   /** Hinweis unter den Plan-Karten. */
   pricingNote: pick(
     'Aktuell kostenlose Vorschau-Phase – keine Zahlungsmethode erforderlich.',
