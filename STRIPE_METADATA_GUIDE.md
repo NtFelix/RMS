@@ -13,6 +13,22 @@ To populate the feature comparison table on the pricing page dynamically, you ne
 
 Repeat this for all your products.
 
+## Plan Status (`status`)
+
+Der Metadata-Key `status` wird am **Product** gesetzt (nicht am Price) und steuert, ob ein Plan gebucht werden kann. Änderungen in Stripe wirken ohne Redeploy (die Preisseite lädt die Pläne bei jedem Aufruf).
+
+| Wert | Bedeutung | Pricing-Seite |
+| :--- | :--- | :--- |
+| `active` | Plan ist buchbar. **Standard**, wenn der Key fehlt oder leer ist. | Normaler Kaufen-Button |
+| `demo` | Vorschau-Plan, noch nicht buchbar. | Karte ausgegraut, Preis als `~ 10,00 €` mit "Möglicher Preis (Vorschau)", Button "Bald verfügbar" (deaktiviert) |
+| `paused` | Plan ist vorübergehend nicht buchbar. | Karte normal sichtbar, Button "Derzeit nicht verfügbar" (deaktiviert) mit Tooltip |
+
+- Groß-/Kleinschreibung und Leerzeichen werden ignoriert (`Demo ` = `demo`).
+- **Unbekannte Werte (z. B. `actve`) gelten als `paused`.** Ein Tippfehler macht einen Plan also nie versehentlich buchbar.
+- Der Checkout (`POST /api/stripe/checkout-session`) prüft den Status serverseitig und antwortet bei `demo`/`paused` mit `403` und `code: "plan_not_available"`.
+- Bestehende Abonnenten sehen für ihren aktuellen Plan weiterhin "Abonnement verwalten", auch wenn der Plan später auf `paused` gesetzt wird.
+- Empfohlene Belegung in der Vorschau-Phase: kostenloser Plan `active`, alle bezahlten Pläne `demo`. Zum Release alle bezahlten Pläne auf `active` setzen (oder den Key entfernen).
+
 ## Metadata Keys
 
 ### General Features (Allgemeine Funktionen)

@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 import { logApiRoute } from '@/lib/logging-middleware';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
+import { getPlanStatus, isPlanPurchasable } from '@/lib/stripe-plan-status';
 
 import { isTestEnv, isStripeMocked } from '@/lib/test-utils';
 
@@ -101,9 +102,34 @@ export async function POST(req: Request) {
       });
     }
 
-    // Retrieve the price details to check if it's a free plan
-    const price = await stripe.prices.retrieve(requestedPriceId);
+    // Retrieve the price (with product) to check availability and whether it's a free plan
+    const price = await stripe.prices.retrieve(requestedPriceId, { expand: ['product'] });
     const isFreePlan = price.unit_amount === 0;
+
+    // Server-side guard: the pricing page greys out demo/paused plans, but the
+    // checkout must not be reachable by calling this endpoint directly either.
+    // A missing/deleted product is treated like a paused plan (fail closed).
+    const product = typeof price.product === 'object' && price.product !== null && !('deleted' in price.product && price.product.deleted)
+      ? price.product as Stripe.Product
+      : null;
+    const planStatus = product ? getPlanStatus(product.metadata) : 'paused';
+
+    if (!price.active || !isPlanPurchasable(planStatus)) {
+      logApiRoute('/api/stripe/checkout-session', 'POST', 'error', {
+        error_message: 'Plan not available for checkout',
+        user_id: user.id,
+        price_id: requestedPriceId,
+        plan_status: planStatus,
+      });
+      return NextResponse.json({
+        error: 'Dieser Plan ist derzeit nicht buchbar.',
+        code: 'plan_not_available',
+        status: planStatus,
+      }, {
+        status: 403,
+        headers: NO_CACHE_HEADERS,
+      });
+    }
 
     // Prepare parameters for Stripe session creation
     const sessionParams: Stripe.Checkout.SessionCreateParams = {

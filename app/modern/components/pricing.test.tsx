@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import Pricing from './pricing';
 import { usePostHog, useFeatureFlagEnabled } from 'posthog-js/react';
 
@@ -130,5 +130,128 @@ describe('Pricing Component', () => {
       expect(screen.getByText('Keine Tarife verfügbar')).toBeInTheDocument();
       expect(screen.getByText('Aktualisieren')).toBeInTheDocument();
     });
+  });
+});
+
+describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
+  const planWithStatus = (status: string | undefined, productName = 'Basis', position = 1) => [
+    {
+      id: `price_${productName}_m`,
+      priceId: `price_${productName}_m`,
+      productName,
+      price: 1000,
+      currency: 'eur',
+      interval: 'month',
+      features: ['Feature 1'],
+      position,
+      ...(status ? { status } : {}),
+    },
+    {
+      id: `price_${productName}_y`,
+      priceId: `price_${productName}_y`,
+      productName,
+      price: 9600,
+      currency: 'eur',
+      interval: 'year',
+      features: ['Feature 1'],
+      position,
+      ...(status ? { status } : {}),
+    },
+  ];
+
+  const mockFetchWith = (plans: unknown[]) => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve(plans) })
+    ) as jest.Mock;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (usePostHog as jest.Mock).mockReturnValue({ capture: jest.fn() });
+    (useFeatureFlagEnabled as jest.Mock).mockReturnValue(false);
+  });
+
+  it('keeps plans without a status buyable (backwards compatible)', async () => {
+    mockFetchWith(planWithStatus(undefined));
+    const onSelectPlan = jest.fn();
+    render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Kostenlos testen' });
+    expect(buttons[0]).toBeEnabled();
+    fireEvent.click(buttons[0]);
+    expect(onSelectPlan).toHaveBeenCalledWith('price_Basis_m');
+  });
+
+  it('shows demo plans as a greyed-out preview that cannot be selected', async () => {
+    mockFetchWith(planWithStatus('demo'));
+    const onSelectPlan = jest.fn();
+    const { container } = render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Bald verfügbar' });
+    // card button + comparison table button
+    expect(buttons.length).toBeGreaterThanOrEqual(1);
+    buttons.forEach((button) => {
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    });
+    expect(onSelectPlan).not.toHaveBeenCalled();
+
+    expect(screen.queryByRole('button', { name: 'Kostenlos testen' })).not.toBeInTheDocument();
+    expect(screen.getByText('Möglicher Preis (Vorschau)')).toBeInTheDocument();
+    expect(container.querySelector('[data-plan-status="demo"]')).toHaveClass('grayscale');
+    // price is marked as possible price
+    expect(container.textContent).toContain('~\u00A010,00');
+  });
+
+  it('shows paused plans with a blocked button and no preview price marker', async () => {
+    mockFetchWith(planWithStatus('paused'));
+    const onSelectPlan = jest.fn();
+    const { container } = render(<Pricing onSelectPlan={onSelectPlan} userProfile={null} />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Derzeit nicht verfügbar' });
+    buttons.forEach((button) => {
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+    });
+    expect(onSelectPlan).not.toHaveBeenCalled();
+    expect(screen.queryByText('Möglicher Preis (Vorschau)')).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain('~\u00A010,00');
+  });
+
+  it('treats an unknown status value like paused', async () => {
+    mockFetchWith(planWithStatus('actve'));
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    const buttons = await screen.findAllByRole('button', { name: 'Derzeit nicht verfügbar' });
+    buttons.forEach((button) => expect(button).toBeDisabled());
+  });
+
+  it('mixes statuses per product: only active plans stay buyable', async () => {
+    mockFetchWith([
+      ...planWithStatus('active', 'Basis', 1),
+      ...planWithStatus('demo', 'Aufsteigend', 2),
+    ]);
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    const enabled = await screen.findAllByRole('button', { name: 'Kostenlos testen' });
+    const demo = await screen.findAllByRole('button', { name: 'Bald verfügbar' });
+    enabled.forEach((button) => expect(button).toBeEnabled());
+    demo.forEach((button) => expect(button).toBeDisabled());
+  });
+
+  it('keeps "Abonnement verwalten" for the current plan of a subscriber even if it was paused', async () => {
+    mockFetchWith(planWithStatus('paused'));
+    const onSelectPlan = jest.fn();
+    render(
+      <Pricing
+        onSelectPlan={onSelectPlan}
+        userProfile={{ stripe_subscription_status: 'active', stripe_price_id: 'price_Basis_m' } as never}
+      />
+    );
+
+    const manage = await screen.findAllByRole('button', { name: 'Abonnement verwalten' });
+    expect(manage[0]).toBeEnabled();
+    fireEvent.click(manage[0]);
+    expect(onSelectPlan).toHaveBeenCalledWith('price_Basis_m');
   });
 });

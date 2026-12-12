@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 import { StripePlan } from '@/types/stripe';
 import { parseStorageString } from '@/lib/stripe-server';
+import { getPlanStatus } from '@/lib/stripe-plan-status';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 
 import { isStripeMocked } from '@/lib/test-utils';
@@ -86,6 +87,7 @@ export async function GET() {
         limit_wohnungen: limit_wohnungen ?? null,
         storage_limit: storageLimit, // Storage limit in bytes, 0 means no storage access
         position: position, // This position is used to sort products
+        status: getPlanStatus(product.metadata), // active (Standard) | demo | paused
         description: product.description || '',
         metadata: product.metadata, // Pass all metadata to frontend
       };
