@@ -69,9 +69,9 @@ snapshots:
     chromium-datenschutz-light:
         hash: v1.k04ffa068.9fdf9a27b00e4c0ba974c47e9b671ba3517b04b9cc1f36878f3d34fefdf67bd0.d2coGO94KvElDDQfPZaSvWxMEfNeCuJw7vPQo1B6zpM
     chromium-funktionen-betriebskosten-dark:
-        hash: v1.k04ffa068.6bb9988313c32d859955eec1731499aef482074db72e0f5b21c0d47140f25093.zLCES7t8uGWOnUzdvwMpx3qpPR0f3zIHKkQNb9N7DWU
+        hash: v1.k04ffa068.8b7b8e4d3c30a3c6d408d56e3cf3418405a857d729b097279c54130c21404a84.z095N9AHxfwyRU_cGjRHm9PK6gX-9l1HeiTHrg00bYs
     chromium-funktionen-betriebskosten-light:
-        hash: v1.k04ffa068.52126aa0e2568465fe42acbc33be149f5bf6b5606551b1b1459a41c2f5b564cc.rTKUJMlMaTv8pmlUub9Py2PtpCXywbxsgNzviWl35SE
+        hash: v1.k04ffa068.bd477175924c39f0bff484efe74765f073bf00a7dcc9072b5d4f945b882cb9bf.9xpfSW6a9efieQup7OAB1OHFLvjRsaCbBlZgs--3DhI
     chromium-funktionen-finanzverwaltung-dark:
         hash: v1.k04ffa068.43405f93299c64dee62a647e1d62c61eea76c8c3ff92a4029dbeb4a42907b5bf.JaxEOCkAwyWCU0IcrpiPVKy4Go-1AT-FJh79zf4uIek
     chromium-funktionen-finanzverwaltung-light:
