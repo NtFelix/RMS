@@ -46,7 +46,8 @@ ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN --mount=type=secret,id=POSTHOG_PERSONAL_API_KEY \
+RUN --mount=type=cache,target=/app/.next/cache \
+    --mount=type=secret,id=POSTHOG_PERSONAL_API_KEY \
     POSTHOG_PERSONAL_API_KEY=$(cat /run/secrets/POSTHOG_PERSONAL_API_KEY 2>/dev/null || echo "") \
     npm run build
 

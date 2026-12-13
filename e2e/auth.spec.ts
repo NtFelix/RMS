@@ -32,7 +32,7 @@ test.describe('Authentication Flows', () => {
   });
 
   // Conditional test: Only runs if credentials are provided
-  test('Should be able to log in with valid credentials', async ({ page }) => {
+  test('Should be able to log in with valid credentials', { tag: '@smoke' }, async ({ page }) => {
     test.skip(!hasTestCredentials(), 'Skipping login test: No credentials provided in environment variables');
 
     await login(page);
