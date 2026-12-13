@@ -85,9 +85,9 @@ snapshots:
     chromium-impressum-light:
         hash: v1.k04ffa068.02e0e45b93144a590b54b87084d09350465e4cc4168a27edbd33e2da7830911c.DMCLR7FF9RyX3MAJbptTjKEO2iCa-zM-1pX8MHY7iS4
     chromium-landing-dark:
-        hash: v1.k04ffa068.23d82be026aa682375370d80d485358312e0c77ad0a50726d2271cae6200a379.aeuNo3yBMN3aPM-4IcQJM9wwnLoZUc8FpEOyh5WcEz8
+        hash: v1.k04ffa068.c3a64e29b0b161f7a76232d9489f4e3c0eb3623facf656a3ce96f90f362c725b.vm7tfPQh5IQMWQWq92C--SnpmZ16S9qCeuN_baoQIPQ
     chromium-landing-light:
-        hash: v1.k04ffa068.11bd7268a71b8df3a657c6351ab2896fa847b5e995908bb9c77042ed3a136710.oi5os4AjaPAqeGvoJqz-sgvDxb8IYgQYK1sSc3PyTSY
+        hash: v1.k04ffa068.ea923eeae01b653605e82c6d7259479d85d14d368add520228ba1feade927fd4.JfX85rVxTQ2zWfQwTNTEb57ni6KjEGFYZOxPLwm3eIM
     chromium-loesungen-grosse-hausverwaltungen-dark:
         hash: v1.k04ffa068.500e10c01224f32d3555c0d0ccb399cc0cb2136b6fc45028201cc7a3d44da1a5.R9frR2RmRpZURoJPg8Qzhf8S2gq1q7ibAjGMXegqBmY
     chromium-loesungen-grosse-hausverwaltungen-light:
