@@ -33,7 +33,9 @@ async function freezeLongTimers(page: Page) {
     const nativeSetTimeout = window.setTimeout.bind(window);
     window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
       if (typeof timeout === 'number' && timeout >= 4000) {
-        return 0;
+        // Truthy dummy id: code that checks `if (timerId)` must not treat the timer as "not scheduled".
+        // clearTimeout() with an unknown id is a no-op.
+        return -1;
       }
       return nativeSetTimeout(handler, timeout, ...args);
     }) as typeof window.setTimeout;
