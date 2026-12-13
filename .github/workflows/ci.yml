@@ -1083,10 +1083,10 @@ jobs:
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
-      # --no-deps: der Smoke-Check braucht keinen Login. Ohne das Flag startet --project=chromium das Login-Setup
-      # (e2e/auth.setup.ts) mit, denn Datei- und Grep-Filter wirken nicht auf Projektabhängigkeiten
+      # --no-deps: e2e/auth.spec.ts prüft den frischen Login direkt ohne setup-chromium, sodass kein doppelter Login
+      # stattfindet. Ohne Fallback schlägt der Smoke-Check sofort fehl, wenn @smoke nichts findet oder Auth bricht.
       - name: Run Smoke Test (Chromium)
-        run: npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list || npx playwright test e2e/example.spec.ts --project=chromium --no-deps --grep-invert "@visual" --reporter=list
+        run: npx playwright test --project=chromium --no-deps --grep "@smoke" --reporter=list
         env:
           CI: true
           NODE_ENV: production
@@ -1098,7 +1098,7 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
 
   e2e-test:
-    name: E2E Tests (${{ matrix.browser }})
+    name: E2E Tests (${{ matrix.label }})
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.61.0-noble@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a
@@ -1110,7 +1110,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - browser: chromium
+            label: chromium
+            artifact: chromium
+            instant: false
+          - browser: firefox
+            label: firefox
+            artifact: firefox
+            instant: false
+          - browser: webkit
+            label: webkit
+            artifact: webkit
+            instant: false
+          - browser: chromium
+            label: instant-navigation (chromium)
+            artifact: instant-navigation
+            instant: true
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -1130,12 +1146,14 @@ jobs:
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Download Build Artifact
+        if: ${{ !matrix.instant }}
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: nextjs-build
           path: .next
 
       - name: Verify Build Artifact
+        if: ${{ !matrix.instant }}
         run: |
           echo "Verifying build artifact in .next directory..."
           if [ -d ".next" ] && [ "$(ls -A .next)" ]; then
@@ -1149,13 +1167,31 @@ jobs:
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
+      # Eigener Test-Build mit EXPOSE_TESTING_API=1 (darf niemals in build-app / nextjs-build / docker-build landen)
+      - name: Build Next.js app (testing API enabled)
+        if: ${{ matrix.instant }}
+        run: npm run build
+        env:
+          EXPOSE_TESTING_API: '1'
+          NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+          NEXT_PUBLIC_POSTHOG_HOST: https://eu.i.posthog.com
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          STRIPE_SECRET_KEY: mock-stripe-key
+
       # Reporter kommen aus playwright.config.ts (list, github, json, html); ein CLI-Override würde sie verdrängen
-      - name: Run Playwright tests (${{ matrix.browser }})
+      - name: Run Playwright tests (${{ matrix.label }})
         id: playwright
-        run: npx playwright test --project=${{ matrix.browser }} --grep-invert @visual
+        run: |
+          if [ "${{ matrix.instant }}" = "true" ]; then
+            npx playwright test e2e/instant-navigation.spec.ts e2e/instant-navigation-dashboard.spec.ts --project=${{ matrix.browser }}
+          else
+            npx playwright test --project=${{ matrix.browser }} --grep-invert "@visual|@instant"
+          fi
         env:
           CI: true
           NODE_ENV: production
+          EXPOSE_TESTING_API: ${{ matrix.instant && '1' || '' }}
           TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://localhost:54321' }}
@@ -1163,15 +1199,15 @@ jobs:
           STRIPE_SECRET_KEY: mock-stripe-key
           NEXT_PUBLIC_BASE_URL: http://localhost:3000
 
-      - name: E2E summary (${{ matrix.browser }})
+      - name: E2E summary (${{ matrix.label }})
         if: ${{ !cancelled() }}
-        run: node scripts/e2e-summary.mjs test-results/results.json "E2E ${{ matrix.browser }}"
+        run: node scripts/e2e-summary.mjs test-results/results.json "E2E ${{ matrix.label }}"
 
-      - name: Upload Playwright report (${{ matrix.browser }})
+      - name: Upload Playwright report (${{ matrix.label }})
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.artifact }}
           # Traces (ZIP) enthalten Session-Cookies; Artefakte sind im öffentlichen Repo frei abrufbar
           path: |
             playwright-report/
@@ -1179,11 +1215,11 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      - name: Upload Playwright test results (${{ matrix.browser }})
+      - name: Upload Playwright test results (${{ matrix.label }})
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-test-results-${{ matrix.browser }}
+          name: playwright-test-results-${{ matrix.artifact }}
           path: |
             test-results/
             !test-results/**/trace.zip
