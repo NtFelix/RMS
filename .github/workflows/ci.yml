@@ -213,16 +213,20 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SHOULD_RUN_E2E: ${{ steps.e2e.outputs.should-run-e2e }}
-          SHOULD_RUN_VISUAL: ${{ steps.visual.outputs.should-run-visual }}
         run: |
           IS_MAIN_BRANCH=$([[ "$GITHUB_REF" == "refs/heads/main" ]] && echo "true" || echo "false")
           IS_PR=$([[ "$EVENT_NAME" == "pull_request" ]] && echo "true" || echo "false")
           
           if [[ "$IS_PR" == "true" ]]; then
-            APP_CHANGED=$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" 2>/dev/null | grep -E '^(app|components|lib|hooks|public|styles|playwright|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|Dockerfile|\.github/workflows' || true)
+            PR_CHANGED_FILES=$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" 2>/dev/null || true)
+            APP_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
+              | grep -vE '^(docs|e2e|playwright|workers|__tests__|tests)/|^playwright\.config\.ts$' \
+              | grep -E '^(app|components|constants|lib|hooks|public|scripts|styles|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|\.github/workflows' || true)
+            DOCKER_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
+              | grep -E '^(Dockerfile|\.dockerignore)$' || true)
           else
             APP_CHANGED="true"
+            DOCKER_CHANGED=""
           fi
 
           RUN_DEPLOY_PREVIEW="false"
@@ -237,7 +241,7 @@ jobs:
           fi
           
           RUN_DOCKER="false"
-          if [[ "$RUN_DEPLOY_PREVIEW" == "true" || "$RUN_DEPLOY_PRODUCTION" == "true" || "$SHOULD_RUN_E2E" == "true" || "$SHOULD_RUN_VISUAL" == "true" ]]; then
+          if [[ "$RUN_DEPLOY_PREVIEW" == "true" || "$RUN_DEPLOY_PRODUCTION" == "true" || -n "$DOCKER_CHANGED" ]]; then
             RUN_DOCKER="true"
           fi
 
@@ -595,7 +599,7 @@ jobs:
   docker-build:
     name: Docker Build & Push
     runs-on: ubuntu-latest
-    needs: [lint, type-check, build-app, check-runs]
+    needs: [lint, type-check, check-runs]
     if: needs.check-runs.outputs.should-run-docker == 'true'
     outputs:
       start_time: ${{ steps.start-timer.outputs.start_time }}
@@ -609,7 +613,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
       - name: Comment Build Started
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.check-runs.outputs.should-run-deploy-preview == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         id: start-timer
         with:
@@ -948,7 +952,7 @@ jobs:
     name: Build Application
     runs-on: ubuntu-latest
     needs: [check-runs, install-deps]
-    if: needs.check-runs.outputs.should-run-tests == 'true' || needs.check-runs.outputs.should-run-docker == 'true' || needs.check-runs.outputs.should-run-lighthouse == 'true'
+    if: needs.check-runs.outputs.should-run-tests == 'true' || needs.check-runs.outputs.should-run-docker == 'true' || needs.check-runs.outputs.should-run-lighthouse == 'true' || needs.check-runs.outputs.should-run-e2e == 'true' || needs.check-runs.outputs.should-run-visual == 'true'
     outputs:
       build-cache-key: ${{ steps.build-key.outputs.key }}
     steps:

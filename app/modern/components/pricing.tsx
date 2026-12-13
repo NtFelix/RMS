@@ -13,6 +13,7 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Check, Minus, HelpCircle, SquareArrowOutUpRight, Sparkles, WifiOff, RotateCw } from "lucide-react";
 import { useEffect, useState, useMemo, useCallback, Fragment } from 'react';
@@ -25,6 +26,7 @@ import { Profile } from '@/types/supabase';
 import { POSTHOG_FEATURE_FLAGS, BRAND_NAME } from '@/lib/constants';
 import { trackBillingCycleChanged, trackPricingPlanSelected, trackPricingViewAllClicked, type BillingCycle } from '@/lib/posthog-landing-events';
 import { cn } from "@/lib/utils";
+import { isPlanPurchasable, isPlanVisible, parsePlanStatus, type PlanStatus } from "@/lib/stripe-plan-status";
 
 // Updated Plan interface to match the API response structure
 interface Plan {
@@ -40,6 +42,8 @@ interface Plan {
   position?: number;
   productName: string; // A common name for the product, e.g. "Basic", "Pro"
   description?: string; // To hold description from API (Stripe Product description)
+  /** Aus Stripe-Product-Metadata `status`. Fehlt das Feld (alte Antwort), gilt `active`. */
+  status?: PlanStatus;
   metadata?: Record<string, string>;
 }
 
@@ -48,6 +52,20 @@ const formatDisplayPrice = (amount: number, currency: string, interval: string |
   return (amount / 100).toLocaleString('de-DE', {
     minimumFractionDigits: 2,
   });
+};
+
+// Preview plans are only a preview: the price is shown as a possible price ("~ 10,00 €").
+const withPreviewPrefix = (price: string, status: PlanStatus): string =>
+  status === 'preview' ? `~ ${price}` : price;
+
+const PLAN_STATUS_BUTTON: Record<Exclude<PlanStatus, 'active'>, { text: string; tooltip?: string }> = {
+  preview: { text: 'Bald verfügbar' },
+  paused: {
+    text: 'Neuanmeldungen pausiert',
+    tooltip: 'Für diesen Plan sind derzeit keine Neuanmeldungen möglich. Bestehende Abonnements sind nicht betroffen.',
+  },
+  // inactive plans are hidden, the entry only keeps the record exhaustive
+  inactive: { text: 'Nicht verfügbar' },
 };
 
 interface PricingProps {
@@ -66,6 +84,45 @@ interface GroupedPlan {
   annually: Plan | null;
   position?: number;
   popular?: boolean; // Added popular flag
+  status: PlanStatus; // Stripe product metadata `status` (active | preview | paused | inactive)
+}
+
+interface PlanButtonState {
+  text: string;
+  disabled: boolean;
+  tooltip?: string;
+}
+
+interface PlanCtaButtonProps extends PlanButtonState {
+  onClick: () => void;
+  variant: 'default' | 'outline';
+}
+
+function PlanCtaButton({ text, disabled, tooltip, onClick, variant }: PlanCtaButtonProps) {
+  const button = (
+    <Button
+      onClick={onClick}
+      className="w-full rounded-xl"
+      variant={variant}
+      size="lg"
+      disabled={disabled}
+    >
+      {text}
+    </Button>
+  );
+
+  if (!tooltip) return button;
+
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="w-full cursor-not-allowed">{button}</div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{tooltip}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }
 
 // Configuration for the comparison table mapping features to Stripe metadata keys
@@ -124,7 +181,7 @@ interface ComparisonTableProps {
   plans: GroupedPlan[];
   billingCycle: "monthly" | "yearly";
   onSelectPlan: (priceId: string) => void;
-  getButtonTextAndState: (priceId: string) => { text: string; disabled: boolean };
+  getButtonTextAndState: (plan: Plan, status: PlanStatus) => PlanButtonState;
 }
 
 function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndState }: ComparisonTableProps) {
@@ -186,7 +243,10 @@ function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndSt
                   <span className="text-xl font-semibold text-muted-foreground">
                     <AnimatedPrice
                       key={billingCycle}
-                      value={formatDisplayPrice(planVariant.price, planVariant.currency, planVariant.interval)}
+                      value={withPreviewPrefix(
+                        formatDisplayPrice(planVariant.price, planVariant.currency, planVariant.interval),
+                        plan.status
+                      )}
                     />
                     <span className="text-sm font-normal ml-1">
                       {billingCycle === "monthly" ? " € /Monat" : " € /Jahr"}
@@ -205,19 +265,18 @@ function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndSt
             const planVariant = billingCycle === 'monthly' ? plan.monthly : plan.annually;
             if (!planVariant) return <div key={`${plan.productName}-btn-top`} className="p-4"></div>;
 
-            const { text, disabled } = getButtonTextAndState(planVariant.priceId);
+            const buttonState = getButtonTextAndState(planVariant, plan.status);
 
             return (
               <div key={`${plan.productName}-btn-top`} className="p-4 flex justify-center items-center min-h-[60px] pb-6">
-                <Button
-                  onClick={() => onSelectPlan(planVariant.priceId)}
-                  className="w-full rounded-xl"
+                <PlanCtaButton
+                  {...buttonState}
+                  onClick={() => {
+                    if (buttonState.disabled) return;
+                    onSelectPlan(planVariant.priceId);
+                  }}
                   variant={plan.popular ? "default" : "outline"}
-                  size="lg"
-                  disabled={disabled}
-                >
-                  {text}
-                </Button>
+                />
               </div>
             );
           })}
@@ -376,6 +435,7 @@ export default function Pricing({
           annually: null,
           position: plan.position,
           popular: false, // Default to false
+          status: parsePlanStatus(plan.status),
         };
       }
 
@@ -391,7 +451,10 @@ export default function Pricing({
       }
     });
 
-    const sortedGroups = Object.values(groups).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
+    // inactive plans are not shown at all (neither as card nor in the comparison table)
+    const sortedGroups = Object.values(groups)
+      .filter(group => isPlanVisible(group.status))
+      .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
 
     return sortedGroups;
   }, [allPlans]);
@@ -406,7 +469,7 @@ export default function Pricing({
 
   // Handler for the PreviewLimitNoticeBanner "Get Started" button
   const handleFreePlanGetStarted = () => {
-    if (freePlan) {
+    if (freePlan && isPlanPurchasable(parsePlanStatus(freePlan.status))) {
       onSelectPlan(freePlan.priceId);
     }
   };
@@ -419,9 +482,22 @@ export default function Pricing({
     return !userProfile.stripe_price_id;
   }, [userProfile]);
 
-  const getButtonTextAndState = (planPriceId: string) => {
+  const getButtonTextAndState = (plan: Plan, status: PlanStatus): PlanButtonState => {
+    const planPriceId = plan.priceId;
     let text = 'Loslegen';
     let disabled = false;
+
+    // Subscribers keep access to "Abonnement verwalten" for their current plan, even if it was paused later.
+    const isCurrentSubscribedPlan =
+      !!userProfile &&
+      (userProfile.stripe_subscription_status === 'active' || userProfile.stripe_subscription_status === 'trialing') &&
+      planPriceId === userProfile.stripe_price_id;
+
+    // Preview/paused/inactive plans can't be bought: no checkout, no redirect to login.
+    if (status !== 'active' && !isCurrentSubscribedPlan) {
+      const { text: statusText, tooltip } = PLAN_STATUS_BUTTON[status];
+      return { text: statusText, disabled: true, tooltip };
+    }
 
     if (isCheckoutProcessing) { // isLoading prop from LandingPage
       text = 'Wird verarbeitet...';
@@ -675,12 +751,18 @@ export default function Pricing({
                   const planToDisplay = billingCycle === 'monthly' ? group.monthly : group.annually;
                   if (!planToDisplay) return null;
 
-                  const { text, disabled } = getButtonTextAndState(planToDisplay.priceId);
+                  const buttonState = getButtonTextAndState(planToDisplay, group.status);
+                  const isPreview = group.status === 'preview';
 
                   return (
                     <Card
                       key={group.productName}
-                      className={`relative flex flex-col rounded-[2.5rem] ${group.popular ? "border-primary shadow-lg scale-105" : "border-border"}`}
+                      data-plan-status={group.status}
+                      className={cn(
+                        "relative flex flex-col rounded-[2.5rem]",
+                        group.popular ? "border-primary shadow-lg scale-105" : "border-border",
+                        isPreview && "opacity-60 grayscale"
+                      )}
                     >
                       {group.popular && (
                         <Badge className="absolute -top-3 left-1/2 transform -translate-x-1/2">Am beliebtesten</Badge>
@@ -692,13 +774,16 @@ export default function Pricing({
                           <div className="flex items-end justify-center gap-1">
                             <AnimatedPrice
                               key={billingCycle}
-                              value={`${formatDisplayPrice(planToDisplay.price, planToDisplay.currency, planToDisplay.interval)} €`}
+                              value={`${withPreviewPrefix(formatDisplayPrice(planToDisplay.price, planToDisplay.currency, planToDisplay.interval), group.status)} €`}
                               className="text-4xl font-bold"
                             />
                             <span className="mb-1 text-sm text-muted-foreground">
                               /{billingCycle === "monthly" ? "Monat" : "Jahr"}
                             </span>
                           </div>
+                          {isPreview && (
+                            <p className="mt-1 text-xs text-muted-foreground">Möglicher Preis (Vorschau)</p>
+                          )}
                         </div>
                         <CardDescription className="mt-4 text-center text-sm leading-relaxed text-muted-foreground">
                           {group.description || `Unser ${group.productName} Plan.`}
@@ -706,8 +791,10 @@ export default function Pricing({
                       </CardHeader>
 
                       <CardContent className="grow flex flex-col gap-6">
-                        <Button
+                        <PlanCtaButton
+                          {...buttonState}
                           onClick={() => {
+                            if (buttonState.disabled) return
                             trackPricingPlanSelected(
                               group.productName,
                               planToDisplay.priceId,
@@ -717,13 +804,8 @@ export default function Pricing({
                             )
                             onSelectPlan(planToDisplay.priceId)
                           }}
-                          className="w-full rounded-xl"
                           variant={group.popular ? "default" : "outline"}
-                          size="lg"
-                          disabled={disabled}
-                        >
-                          {text}
-                        </Button>
+                        />
 
                         <ul className="space-y-3">
                           {group.features.map((feature, featureIndex) => (
