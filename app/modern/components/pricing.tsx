@@ -22,6 +22,8 @@ import { motion } from "framer-motion";
 import { WaitlistButton } from './waitlist-button';
 import { FAQ } from './faq';
 import { PreviewLimitNoticeBanner } from './preview-limit-notice-banner';
+import { PreviewPhaseNotice } from './preview-phase-notice';
+import { IS_PREVIEW_PHASE, PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { Profile } from '@/types/supabase';
 import { POSTHOG_FEATURE_FLAGS, BRAND_NAME } from '@/lib/constants';
 import { trackBillingCycleChanged, trackPricingPlanSelected, trackPricingViewAllClicked, type BillingCycle } from '@/lib/posthog-landing-events';
@@ -177,6 +179,17 @@ const comparisonConfig: CategoryConfig[] = [
   }
 ];
 
+/**
+ * Variant of a plan for the selected billing cycle. The free plan usually exists only once (e.g. monthly),
+ * so it falls back to that variant instead of disappearing when the cycle is switched.
+ */
+function getVariantForCycle(plan: GroupedPlan, billingCycle: "monthly" | "yearly"): Plan | null {
+  const preferred = billingCycle === 'monthly' ? plan.monthly : plan.annually;
+  if (preferred) return preferred;
+  const fallback = plan.monthly ?? plan.annually;
+  return fallback && fallback.price === 0 ? fallback : null;
+}
+
 interface ComparisonTableProps {
   plans: GroupedPlan[];
   billingCycle: "monthly" | "yearly";
@@ -236,7 +249,7 @@ function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndSt
           {/* Price Row */}
           <div className="p-4 pl-6 min-h-[60px]"></div> {/* Empty cell for left column */}
           {plans.map((plan, index) => {
-            const planVariant = billingCycle === 'monthly' ? plan.monthly : plan.annually;
+            const planVariant = getVariantForCycle(plan, billingCycle);
             return (
               <div key={`${plan.productName}-price`} className="p-4 flex justify-center items-center min-h-[60px]">
                 {planVariant ? (
@@ -249,7 +262,7 @@ function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndSt
                       )}
                     />
                     <span className="text-sm font-normal ml-1">
-                      {billingCycle === "monthly" ? " € /Monat" : " € /Jahr"}
+                      {planVariant.price === 0 ? " €" : billingCycle === "monthly" ? " € /Monat" : " € /Jahr"}
                     </span>
                   </span>
                 ) : (
@@ -262,7 +275,7 @@ function ComparisonTable({ plans, billingCycle, onSelectPlan, getButtonTextAndSt
           {/* Button Row */}
           <div className="p-4 pl-6 min-h-[60px]"></div> {/* Empty cell for left column */}
           {plans.map((plan) => {
-            const planVariant = billingCycle === 'monthly' ? plan.monthly : plan.annually;
+            const planVariant = getVariantForCycle(plan, billingCycle);
             if (!planVariant) return <div key={`${plan.productName}-btn-top`} className="p-4"></div>;
 
             const buttonState = getButtonTextAndState(planVariant, plan.status);
@@ -484,6 +497,8 @@ export default function Pricing({
 
   const getButtonTextAndState = (plan: Plan, status: PlanStatus): PlanButtonState => {
     const planPriceId = plan.priceId;
+    // A free plan has no trial: "Kostenlos nutzen" instead of "Kostenlos testen" / "Abo auswählen".
+    const isFreePlan = plan.price === 0;
     let text = 'Loslegen';
     let disabled = false;
 
@@ -521,7 +536,9 @@ export default function Pricing({
 
         // User has no active subscription.
         // The isTrialEligible flag, which is now more accurate, determines the button text.
-        if (isTrialEligible) {
+        if (isFreePlan) {
+          text = 'Kostenlos nutzen';
+        } else if (isTrialEligible) {
           text = 'Kostenlos testen'; // Corrected German text for "Start Free Trial"
         } else {
           text = 'Abo auswählen'; // "Select Subscription" for users who are not eligible for a trial
@@ -529,7 +546,7 @@ export default function Pricing({
       }
     } else {
       // Default for logged-out users, implies trial eligibility.
-      text = 'Kostenlos testen';
+      text = isFreePlan ? 'Kostenlos nutzen' : 'Kostenlos testen';
     }
 
     return { text, disabled };
@@ -690,6 +707,8 @@ export default function Pricing({
             </div>
           ) : (
             <>
+              <PreviewPhaseNotice />
+
               <PreviewLimitNoticeBanner
                 onGetStarted={handleFreePlanGetStarted}
                 isSignedIn={!!userProfile}
@@ -823,9 +842,9 @@ export default function Pricing({
                 })}
               </div>
 
-              {isTrialEligible && (
+              {(IS_PREVIEW_PHASE || isTrialEligible) && (
                 <div className="text-center mt-12">
-                  <p className="text-muted-foreground">Alle Pläne beinhalten eine 14-tägige kostenlose Testversion. Keine Kreditkarte erforderlich.</p>
+                  <p className="text-muted-foreground">{PREVIEW_PHASE_COPY.pricingNote}</p>
                 </div>
               )}
 

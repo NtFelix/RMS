@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BRAND_NAME } from '@/lib/constants';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { trackFAQQuestionExpanded } from '@/lib/posthog-landing-events';
 
 // Export FAQ items for SEO schema markup (FAQPage structured data)
@@ -15,15 +16,15 @@ export const faqItems = [
     },
     {
         question: "Gibt es eine kostenlose Testphase?",
-        answer: "Ja, wir bieten eine 14-tägige kostenlose Testphase für alle Pläne an. Sie können alle Funktionen uneingeschränkt testen, bevor Sie sich entscheiden."
+        answer: PREVIEW_PHASE_COPY.faq.trial
     },
     {
         question: "Welche Zahlungsmethoden werden akzeptiert?",
-        answer: "Wir akzeptieren alle gängigen Kreditkarten (Visa, Mastercard) sowie SEPA-Lastschriftverfahren."
+        answer: PREVIEW_PHASE_COPY.faq.payment
     },
     {
         question: "Was passiert, wenn ich das Limit für Wohneinheiten erreiche?",
-        answer: "Wenn Sie das Limit Ihres aktuellen Plans erreichen, werden Sie benachrichtigt. Sie können dann ganz einfach auf den nächsthöheren Plan upgraden, um weitere Einheiten hinzuzufügen."
+        answer: PREVIEW_PHASE_COPY.faq.unitLimit
     }
 ];
 

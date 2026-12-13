@@ -85,9 +85,9 @@ snapshots:
     chromium-impressum-light:
         hash: v1.k04ffa068.02e0e45b93144a590b54b87084d09350465e4cc4168a27edbd33e2da7830911c.DMCLR7FF9RyX3MAJbptTjKEO2iCa-zM-1pX8MHY7iS4
     chromium-landing-dark:
-        hash: v1.k04ffa068.60f0621d78f57b7a0f5a2c18bfb867aaa1d8b8c236d1a6f92f405847c70df2b7.5bPA0W7LCEllMFEj8Km_-24oYHGbwsQM0zzT-SzPB1k
+        hash: v1.k04ffa068.23d82be026aa682375370d80d485358312e0c77ad0a50726d2271cae6200a379.aeuNo3yBMN3aPM-4IcQJM9wwnLoZUc8FpEOyh5WcEz8
     chromium-landing-light:
-        hash: v1.k04ffa068.f44e878d95237fb06e4af662759c977dc23c3a17eb0e6362ab70472f89c1e830.jWFJ96GddKe8pS7mABf41DAyJDPAubssb5G0bu21uE4
+        hash: v1.k04ffa068.11bd7268a71b8df3a657c6351ab2896fa847b5e995908bb9c77042ed3a136710.oi5os4AjaPAqeGvoJqz-sgvDxb8IYgQYK1sSc3PyTSY
     chromium-loesungen-grosse-hausverwaltungen-dark:
         hash: v1.k04ffa068.500e10c01224f32d3555c0d0ccb399cc0cb2136b6fc45028201cc7a3d44da1a5.R9frR2RmRpZURoJPg8Qzhf8S2gq1q7ibAjGMXegqBmY
     chromium-loesungen-grosse-hausverwaltungen-light:
@@ -101,9 +101,9 @@ snapshots:
     chromium-loesungen-privatvermieter-light:
         hash: v1.k04ffa068.f43b13f735be2350b4950a7349ec300d2ba9e48e063f7d0d536a9241a5d3d13d.NijVVTqJKEIjdUiZy6mafGNAforuQewXu9auLHuCRts
     chromium-preise-dark:
-        hash: v1.k04ffa068.09517f54e443bcc9c9f4493ffbba7ac029f9e5c444a28e853559e8b8b0f6ca0f.cbCsQlbVvXL_CnwB0EBRCNIO7ssQKPe2OdHCmfpxaIU
+        hash: v1.k04ffa068.7b8d66173defcb52fc948d3f22a5a2fde0628c7fd2ac9802363732dd399d9865.A2I-5aaMaGhrVd6MJJT5zboNRy0L2oD-EpsayklzM18
     chromium-preise-light:
-        hash: v1.k04ffa068.fe8d8f8c74181396cc15419bc4d5c3b9524d8b946bb44d4342497fc11938ec8a.qD0V3qzoVjv94zQkr7jOhZTN7NeES9tuPSulfS0Tuss
+        hash: v1.k04ffa068.cdb1be9b659962b97676136d2864b6a1945d016d2f0c0ef15555764e3bfe6030.p9oxalSlLJNlp4zowuzqqpVSsilg7VKFUi_w3mvqj7Y
     chromium-warteliste-browser-erweiterung-dark:
         hash: v1.k04ffa068.500e10c01224f32d3555c0d0ccb399cc0cb2136b6fc45028201cc7a3d44da1a5.P412H0BOA-lgbsHgHY_ojOKm2efCl8v3Q5DQ3f7zx30
     chromium-warteliste-browser-erweiterung-light:

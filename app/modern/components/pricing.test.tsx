@@ -300,3 +300,93 @@ describe('Pricing Component: plan status (Stripe metadata `status`)', () => {
     expect(onSelectPlan).toHaveBeenCalledWith('price_Basis_m');
   });
 });
+
+describe('Pricing Component: Vorschau-Phase copy', () => {
+  const freePlan = {
+    id: 'price_free',
+    priceId: 'price_free',
+    productName: 'Einsteiger',
+    price: 0,
+    currency: 'eur',
+    interval: 'month',
+    features: [],
+    position: 0,
+    feat_units: undefined,
+    metadata: { feat_units: 'Bis zu 25' },
+  };
+  const paidMonthly = {
+    id: 'price_basis_m',
+    priceId: 'price_basis_m',
+    productName: 'Basis',
+    price: 1000,
+    currency: 'eur',
+    interval: 'month',
+    features: [],
+    position: 1,
+    status: 'preview',
+    metadata: { feat_units: 'Bis zu 50' },
+  };
+  const paidYearly = { ...paidMonthly, id: 'price_basis_y', priceId: 'price_basis_y', price: 9600, interval: 'year' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (usePostHog as jest.Mock).mockReturnValue({ capture: jest.fn() });
+    (useFeatureFlagEnabled as jest.Mock).mockReturnValue(false);
+    global.fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve([freePlan, paidMonthly, paidYearly]) })
+    ) as jest.Mock;
+  });
+
+  it('shows the preview-phase notice above the plans', async () => {
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(
+      'Vorschau-Phase: Aktuell ist ausschließlich der kostenlose Tarif (bis zu 25 Wohnungen) nutzbar. Kostenpflichtige Tarife sind nicht buchbar.'
+    );
+  });
+
+  it('shows no second container when the gift banner flag is on', async () => {
+    // only the gift banner flag is on (the waitlist flag stays off)
+    (useFeatureFlagEnabled as jest.Mock).mockImplementation(
+      (flag: string) => flag === 'pricing-page-preview-limit-notice'
+    );
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    await screen.findByText('PreviewLimitNoticeBanner');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('replaces the 14-day trial hint with the preview-phase hint', async () => {
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    expect(
+      await screen.findByText('Aktuell kostenlose Vorschau-Phase – keine Zahlungsmethode erforderlich.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/14-tägige/)).not.toBeInTheDocument();
+  });
+
+  it('labels the free plan "Kostenlos nutzen" and keeps it when switching to yearly', async () => {
+    const { container } = render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    const monthly = await screen.findAllByRole('button', { name: 'Kostenlos nutzen' });
+    expect(monthly).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Jährlich/ }));
+
+    // free plan has no yearly price, but stays visible with button and 0,00 €
+    const yearly = await screen.findAllByRole('button', { name: 'Kostenlos nutzen' });
+    expect(yearly).toHaveLength(1);
+    expect(yearly[0]).toBeEnabled();
+    // AnimatedPrice splits the price into one span per character, so check the text content
+    expect(container.textContent).toContain('0,00');
+    expect(screen.queryByRole('button', { name: 'Kostenlos testen' })).not.toBeInTheDocument();
+  });
+
+  it('uses "Kostenlos nutzen" for the free plan of a signed-in user without subscription history', async () => {
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={{ stripe_price_id: 'price_old' } as never} />);
+
+    expect(await screen.findAllByRole('button', { name: 'Kostenlos nutzen' })).toHaveLength(1);
+  });
+});
+
