@@ -21,6 +21,26 @@ async function disableAnimations(page: Page) {
 }
 
 /**
+ * Freezes long-running timers so looping demos render the same state in every run.
+ * The landing hero runs an endless product-demo simulation (`setTimeout` delays of 4-6 s) that switches
+ * tabs and fades elements in and out. Without this, the screenshot catches a random phase of the loop
+ * and PostHog reports a visual change on every run. Timers of 4 s or longer never fire, so the demo
+ * stays in its first stage. Shorter timers (debounces, transitions, polling) are unaffected.
+ * Must run before `page.goto`.
+ */
+async function freezeLongTimers(page: Page) {
+  await page.addInitScript(() => {
+    const nativeSetTimeout = window.setTimeout.bind(window);
+    window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      if (typeof timeout === 'number' && timeout >= 4000) {
+        return 0;
+      }
+      return nativeSetTimeout(handler, timeout, ...args);
+    }) as typeof window.setTimeout;
+  });
+}
+
+/**
  * Scrolls the page from top to bottom incrementally to trigger lazy-loaded images
  * and scroll-based animations (like Intersection Observers).
  */
@@ -133,6 +153,7 @@ for (const theme of themes) {
       const filename = `${baseFilename}-${theme}.png`;
 
       test(`Public Page: ${pathStr}`, async ({ page }, testInfo) => {
+        await freezeLongTimers(page);
         await page.goto(pathStr);
         await page.waitForLoadState('networkidle');
         await acceptCookieConsent(page);
