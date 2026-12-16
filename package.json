@@ -1,6 +1,6 @@
 {
   "name": "mietevo",
-  "version": "3.0.150",
+  "version": "3.0.151",
   "private": true,
   "engines": {
     "node": "^26.0.0"
