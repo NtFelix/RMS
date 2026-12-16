@@ -48,7 +48,14 @@ const modalRow = {
 const nebenkosten = { haeuser_id: 'h1', startdatum: '2024-01-01', enddatum: '2024-12-31' };
 const fallbackTenant = {
   id: 't1',
-  name: NAME,
+  person: {
+    id: 'p1',
+    anrede: 'keine_angabe',
+    vorname: 'Test',
+    nachname: 'Mieter',
+    email: null,
+    telefon: null,
+  },
   einzug: '2023-01-01',
   auszug: null,
   wohnung_id: 'w1',
