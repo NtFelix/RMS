@@ -4,6 +4,7 @@ import { RailSection, SecondaryRail } from "@/components/dashboard/shell/seconda
 import {
   AGENT_CARD_PLACEHOLDER_CLASS,
   AGENT_GRID_CLASS,
+  AGENT_RAIL_LIST_CLASS,
   AGENT_RESULTS_GRID_CLASS,
 } from "@/components/agent-builder/agent-layout-classes"
 
@@ -11,16 +12,13 @@ import {
 // feature-flag check first, so without these files they inherit the dashboard home skeleton. They are built like
 // ShellPageSkeleton (own rail, same bar geometry), but the body is the card grid / the run list instead of table rows.
 
-function RailItems({ label, items }: { label: string; items: number }) {
-  return (
-    <RailSection label={label}>
-      {Array.from({ length: items }).map((_, i) => (
-        <div key={i} className="flex h-8 items-center px-2">
-          <Skeleton className="h-3.5 w-3/4" />
-        </div>
-      ))}
-    </RailSection>
-  )
+function RailItems({ label, items, scrollList = false }: { label: string; items: number; scrollList?: boolean }) {
+  const rows = Array.from({ length: items }).map((_, i) => (
+    <div key={i} className="flex h-8 items-center px-2">
+      <Skeleton className="h-3.5 w-3/4" />
+    </div>
+  ))
+  return <RailSection label={label}>{scrollList ? <div className={AGENT_RAIL_LIST_CLASS}>{rows}</div> : rows}</RailSection>
 }
 
 function SkeletonBar({ withSearch }: { withSearch: boolean }) {
@@ -67,7 +65,8 @@ export function AgentErgebnisseSkeleton() {
     <>
       <SecondaryRail title="KI-Agenten">
         <RailItems label="Ansichten" items={2} />
-        <RailItems label="Agent" items={3} />
+        {/* Same list box as the real rail: floor of four rows (all agents + three), so "Status" stays put */}
+        <RailItems label="Agent" items={4} scrollList />
         <RailItems label="Status" items={6} />
       </SecondaryRail>
 

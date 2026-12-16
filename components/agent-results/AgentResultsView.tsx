@@ -5,7 +5,7 @@ import { Bot, ListChecks } from 'lucide-react';
 import { AgentRunList, RunSummary } from './AgentRunList';
 import { AgentRunDetail, RunDetails } from './AgentRunDetail';
 import type { AgentItem } from '@/components/agent-builder/AgentCard';
-import { AGENT_RESULTS_GRID_CLASS } from '@/components/agent-builder/agent-layout-classes';
+import { AGENT_RAIL_LIST_CLASS, AGENT_RESULTS_GRID_CLASS } from '@/components/agent-builder/agent-layout-classes';
 import {
   SecondaryRail,
   RailSection,
@@ -131,19 +131,22 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
         </RailSection>
 
         <RailSection label="Agent">
-          <RailNavItem
-            label="Alle Agenten"
-            active={selectedAgentId === null}
-            onClick={() => setSelectedAgentId(null)}
-          />
-          {agents.map((agent) => (
+          {/* Fixed floor and ceiling, so the "Status" section does not move when the agent list arrives */}
+          <div className={AGENT_RAIL_LIST_CLASS}>
             <RailNavItem
-              key={agent.id}
-              label={agentLabel(agent)}
-              active={selectedAgentId === agent.id}
-              onClick={() => setSelectedAgentId(agent.id)}
+              label="Alle Agenten"
+              active={selectedAgentId === null}
+              onClick={() => setSelectedAgentId(null)}
             />
-          ))}
+            {agents.map((agent) => (
+              <RailNavItem
+                key={agent.id}
+                label={agentLabel(agent)}
+                active={selectedAgentId === agent.id}
+                onClick={() => setSelectedAgentId(agent.id)}
+              />
+            ))}
+          </div>
         </RailSection>
 
         <RailSection label="Status">

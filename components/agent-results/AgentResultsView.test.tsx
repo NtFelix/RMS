@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
 import { AgentResultsView } from './AgentResultsView';
+import { AgentErgebnisseSkeleton } from '@/app/(dashboard)/agenten/skeleton';
+import { AGENT_RAIL_LIST_CLASS } from '@/components/agent-builder/agent-layout-classes';
 
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -132,5 +134,61 @@ describe('AgentResultsView (neues Layout)', () => {
     // Auch kein Zwischen-Render, den man im DOM nicht sieht: Leer-Zustand (nicht ladend, kein Lauf) kommt nie vor
     expect(detailRenders).not.toContainEqual({ isLoading: false, hasDetails: false });
     expect(detailRenders[0]).toEqual({ isLoading: true, hasDetails: false });
+  });
+
+  // Die Zahl der Agenten ist vorab unbekannt und "Status" liegt darunter: Der Abschnitt "Agent" steckt in einer
+  // Listenbox mit Mindesthöhe (vier Zeilen) und Höchsthöhe (Scroll), genau wie im Skeleton, damit "Status" beim
+  // Eintreffen der Agentenliste nicht springt.
+  describe('Rail-Abschnitt "Agent" (Höhe stabil)', () => {
+    const agentSection = (root: HTMLElement) =>
+      Array.from(root.querySelectorAll('section')).find((s) => s.querySelector('h3')?.textContent === 'Agent')!;
+
+    it('hat vor und nach dem Laden der Agentenliste dieselbe Listenbox wie das Skeleton', async () => {
+      mockFetch();
+      const skeleton = document.createElement('div');
+      skeleton.innerHTML = renderToString(<AgentErgebnisseSkeleton />);
+      const skeletonList = agentSection(skeleton).querySelector(':scope > div:last-child')!;
+
+      // Server-HTML: nur "Alle Agenten", aber schon in der Box mit dem Boden von vier Zeilen
+      const before = document.createElement('div');
+      before.innerHTML = renderToString(<AgentResultsView />);
+      const beforeList = agentSection(before).querySelector(':scope > div:last-child')!;
+      expect(beforeList.className).toBe(AGENT_RAIL_LIST_CLASS);
+      expect(beforeList.children).toHaveLength(1);
+
+      const { container } = render(<AgentResultsView />);
+      await screen.findByRole('button', { name: '🤖 Berichts-Agent' });
+      const loadedList = agentSection(container).querySelector(':scope > div:last-child')!;
+
+      expect(loadedList.className).toBe(AGENT_RAIL_LIST_CLASS);
+      expect(skeletonList.className).toBe(AGENT_RAIL_LIST_CLASS);
+      expect(skeletonList.children).toHaveLength(4);
+      expect(loadedList.children).toHaveLength(3); // Alle + 2 Agenten, unter dem Boden von 4 Zeilen
+      // Zeilen gleich hoch wie die Platzhalter
+      expect(loadedList.querySelector('button')?.className).toContain('h-8');
+      expect(skeletonList.firstElementChild?.className).toContain('h-8');
+    });
+
+    it('schneidet bei vielen Agenten nichts ab: alle Zeilen bleiben in der scrollbaren Box', async () => {
+      const many = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, name: `Agent ${i}`, status: 'aktiv' }));
+      global.fetch = jest.fn(async (url: string) => {
+        if (url === '/api/agents') return { ok: true, json: async () => many };
+        if (url.startsWith('/api/agents/runs?')) return { ok: true, json: async () => [] };
+        return { ok: true, json: async () => null };
+      }) as unknown as typeof fetch;
+
+      const { container } = render(<AgentResultsView />);
+      await screen.findByRole('button', { name: '🤖 Agent 11' });
+      const list = agentSection(container).querySelector(':scope > div:last-child')!;
+
+      expect(list.className).toContain('overflow-y-auto');
+      expect(list.className).toMatch(/max-h-\[/);
+      expect(list.querySelectorAll('button')).toHaveLength(13);
+      // "Status" liegt außerhalb der Box und wächst nicht mit
+      const status = Array.from(container.querySelectorAll('section')).find(
+        (s) => s.querySelector('h3')?.textContent === 'Status',
+      )!;
+      expect(list.contains(status)).toBe(false);
+    });
   });
 });
