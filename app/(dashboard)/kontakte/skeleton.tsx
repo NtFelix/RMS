@@ -1,20 +1,25 @@
 import { ShellPageSkeleton } from "@/components/dashboard/shell/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { KONTAKT_TABLE_MIN_WIDTH, kontaktTableGridTemplate } from "@/components/kontakte/kontakte-table-columns";
+import {
+  KONTAKT_ANREDE_SKELETON_CLASS,
+  KONTAKT_TABLE_GRID_CLASS,
+  KONTAKT_TABLE_MIN_WIDTH,
+  kontaktTableGridStyle,
+} from "@/components/kontakte/kontakte-table-columns";
 
 const SKELETON_ROWS = 8;
 
-// Platzhalter der Kontakte-Tabelle: dasselbe Spaltenraster (kontaktTableGridTemplate) und dieselbe Mindestbreite wie die
+// Platzhalter der Kontakte-Tabelle: dasselbe Spaltenraster (kontaktTableGridStyle) und dieselbe Mindestbreite wie die
 // echte Tabelle (table-fixed), im selben Scroll-Wrapper. Kopfzeile und Zeilen sind so bei jeder Breite deckungsgleich
 // mit der fertigen Seite, auch dort, wo die Tabelle horizontal scrollt.
 function KontakteTableSkeleton({ mitAktionen }: { mitAktionen: boolean }) {
-  const grid = { gridTemplateColumns: kontaktTableGridTemplate(mitAktionen) };
+  const grid = kontaktTableGridStyle(mitAktionen);
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0">
       <div className="flex flex-col" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
-        <div className="grid h-10 items-center border-b border-foreground/15 md:h-12" style={grid}>
+        <div className={`grid h-10 items-center border-b border-foreground/15 md:h-12 ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
           <div className="px-3"><Skeleton className="h-3.5 w-14" /></div>
-          <div className="px-3"><Skeleton className="h-3.5 w-14" /></div>
+          <div className={`px-3 ${KONTAKT_ANREDE_SKELETON_CLASS}`}><Skeleton className="h-3.5 w-14" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-16" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-14" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-8" /></div>
@@ -22,9 +27,9 @@ function KontakteTableSkeleton({ mitAktionen }: { mitAktionen: boolean }) {
           {mitAktionen && <div className="flex justify-end px-3"><Skeleton className="h-3.5 w-14" /></div>}
         </div>
         {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-          <div key={i} className="grid h-[65px] items-center border-b" style={grid}>
+          <div key={i} className={`grid h-[65px] items-center border-b ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
             <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
-            <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
+            <div className={`px-3 ${KONTAKT_ANREDE_SKELETON_CLASS}`}><Skeleton className="h-4 w-4/5" /></div>
             <div className="px-3"><Skeleton className="h-4 w-3/4" /></div>
             <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
             <div className="px-3"><Skeleton className="h-4 w-3/4" /></div>

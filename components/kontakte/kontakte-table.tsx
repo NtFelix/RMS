@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import type { KontaktZeile } from "@/app/kontakte-actions";
 import { useKontaktHoverCard } from "@/components/kontakte/kontakt-hover-card";
 import {
+  KONTAKT_ANREDE_CELL_CLASS,
+  KONTAKT_ANREDE_COL_CLASS,
   KONTAKT_TABLE_COLUMNS,
   KONTAKT_TABLE_MIN_WIDTH,
   KONTAKT_TABLE_NAME_SHARE,
@@ -176,7 +178,9 @@ export function KontakteTable({
   onDelete,
 }: KontakteTableProps) {
   const zeigeAktionen = canEdit || canDelete;
-  const spalten = zeigeAktionen ? 7 : 6;
+  // Der Leerzustand überspannt die Spalten, die immer sichtbar sind (ohne die Anrede-Spalte, die unter 2xl ausgeblendet
+  // ist): colSpan über die Spaltenzahl hinaus erzeugt bei table-fixed eine Phantomspalte und verschiebt das Raster.
+  const spaltenOhneAnrede = zeigeAktionen ? 6 : 5;
 
   const { tbodyProps, card } = useKontaktHoverCard({ kontakte });
 
@@ -192,7 +196,7 @@ export function KontakteTable({
         <Table className="table-fixed" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
           <colgroup>
             <col style={{ width: `${KONTAKT_TABLE_NAME_SHARE}%` }} />
-            <col style={{ width: KONTAKT_TABLE_COLUMNS.anrede }} />
+            <col className={KONTAKT_ANREDE_COL_CLASS} style={{ width: KONTAKT_TABLE_COLUMNS.anrede }} />
             <col />
             <col style={{ width: KONTAKT_TABLE_COLUMNS.telefon }} />
             <col style={{ width: `${KONTAKT_TABLE_ORT_SHARE}%` }} />
@@ -205,7 +209,7 @@ export function KontakteTable({
               <HeaderCell sortKey="name" currentSortKey={sortKey} direction={sortDirection} icon={User} onSort={handleSort}>
                 Name
               </HeaderCell>
-              <HeaderCell currentSortKey={sortKey} direction={sortDirection} icon={UserRound} onSort={handleSort}>
+              <HeaderCell currentSortKey={sortKey} direction={sortDirection} icon={UserRound} onSort={handleSort} className={KONTAKT_ANREDE_CELL_CLASS}>
                 Anrede
               </HeaderCell>
               <HeaderCell sortKey="email" currentSortKey={sortKey} direction={sortDirection} icon={Mail} onSort={handleSort}>
@@ -230,7 +234,7 @@ export function KontakteTable({
           <TableBody {...tbodyProps}>
             {kontakte.length === 0 && (
               <TableRow>
-                <TableCell colSpan={spalten} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={spaltenOhneAnrede} className="h-24 text-center text-muted-foreground">
                   {hatPersonen ? "Keine Personen gefunden." : "Noch keine Personen angelegt."}
                 </TableCell>
               </TableRow>
@@ -254,7 +258,7 @@ export function KontakteTable({
                 <TableCell className="font-medium px-3 md:px-3">
                   <TextZelle wert={kontakt.anzeigename} anker="name" />
                 </TableCell>
-                <TableCell className="px-3 md:px-3">
+                <TableCell className={cn("px-3 md:px-3", KONTAKT_ANREDE_CELL_CLASS)}>
                   <span className="block truncate" data-hover-anchor="anrede">
                     {ANREDE_LABEL.get(kontakt.anrede) ?? "-"}
                   </span>

@@ -70,7 +70,7 @@ describe('KontakteClientView (neues Layout)', () => {
   it('zeigt das Skeleton ohne Aktionen-Spalte, wenn die Rechte keine Aktionen erlauben', () => {
     mockFlag.mockReturnValue(undefined);
     const { container } = renderView({ canEdit: false, canDelete: false });
-    const zeilen = Array.from(container.querySelectorAll<HTMLElement>('div.grid')).filter((el) => el.style.gridTemplateColumns);
+    const zeilen = Array.from(container.querySelectorAll<HTMLElement>('div.grid')).filter((el) => el.style.getPropertyValue('--kontakt-grid'));
     expect(zeilen.length).toBeGreaterThan(0);
     zeilen.forEach((zeile) => expect(zeile.children).toHaveLength(6));
   });

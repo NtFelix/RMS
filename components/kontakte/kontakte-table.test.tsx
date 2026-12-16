@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { KontakteTable } from './kontakte-table';
 import {
+  KONTAKT_ANREDE_CELL_CLASS,
+  KONTAKT_ANREDE_COL_CLASS,
   KONTAKT_TABLE_COLUMNS,
   KONTAKT_TABLE_MIN_WIDTH,
   KONTAKT_TABLE_NAME_SHARE,
@@ -80,6 +82,35 @@ describe('KontakteTable: festes Spaltenraster', () => {
     const ohne = renderTable({ canEdit: false, canDelete: false });
     expect(ohne.container.querySelectorAll('colgroup > col')).toHaveLength(6);
     expect(ohne.container.querySelectorAll('thead th')).toHaveLength(6);
+  });
+
+  it('hides the anrede column below 2xl: col, header cell and data cells together', () => {
+    const { container } = renderTable({ kontakte: [zeile({ id: '1' }), zeile({ id: '2' })] });
+
+    const cols = Array.from(container.querySelectorAll('colgroup > col'));
+    expect(cols[1]).toHaveClass(...KONTAKT_ANREDE_COL_CLASS.split(' '));
+    expect(cols.filter((col) => col.classList.contains('hidden'))).toHaveLength(1);
+
+    const heads = screen.getAllByRole('columnheader');
+    expect(heads[1]).toHaveTextContent('Anrede');
+    expect(heads[1]).toHaveClass(...KONTAKT_ANREDE_CELL_CLASS.split(' '));
+    expect(heads.filter((th) => th.classList.contains('hidden'))).toHaveLength(1);
+
+    screen.getAllByRole('row').slice(1).forEach((row) => {
+      const cells = Array.from((row as HTMLTableRowElement).cells);
+      expect(cells[1].querySelector('[data-hover-anchor="anrede"]')).toBeInTheDocument();
+      expect(cells[1]).toHaveClass(...KONTAKT_ANREDE_CELL_CLASS.split(' '));
+      expect(cells.filter((td) => td.classList.contains('hidden'))).toHaveLength(1);
+    });
+  });
+
+  it('spans the empty state only over the always visible columns (a colSpan beyond the columns shifts the fixed grid)', () => {
+    const mit = renderTable({ kontakte: [] });
+    expect(screen.getByText('Keine Personen gefunden.')).toHaveAttribute('colspan', '6');
+    mit.unmount();
+
+    renderTable({ kontakte: [], canEdit: false, canDelete: false, hatPersonen: false });
+    expect(screen.getByText('Noch keine Personen angelegt.')).toHaveAttribute('colspan', '5');
   });
 
   it('keeps the same column grid for every data situation (empty cells, both roles, long values)', () => {
