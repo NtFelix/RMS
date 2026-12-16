@@ -148,7 +148,7 @@
     "axios": "1.15.2",
     "postcss": "8.5.34",
     "brace-expansion": "5.0.6",
-    "protobufjs": "7.6.1",
+    "protobufjs": "7.6.6",
     "@opentelemetry/resources": "$@opentelemetry/resources",
     "@opentelemetry/sdk-metrics": "$@opentelemetry/sdk-metrics",
     "@opentelemetry/sdk-trace": "$@opentelemetry/sdk-trace"
