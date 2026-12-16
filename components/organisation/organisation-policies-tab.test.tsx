@@ -115,6 +115,26 @@ describe('OrganisationPoliciesTab Component', () => {
     slot.remove();
   });
 
+  // Gleicher Listen-Container wie der Platzhalter beim Laden des Chunks (Mindesthöhe für drei Zeilen)
+  it('setzt die Richtlinienliste in den Listen-Container mit Mindesthöhe der Rail', () => {
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+
+    render(
+      <OrganisationPoliciesTab
+        hasVerwaltenPermission={true}
+        initialPolicies={mockPolicies}
+        initialHaeuser={mockHaeuser}
+        railSlot={slot}
+      />
+    );
+
+    const list = slot.querySelector('section')?.children[1] as HTMLElement;
+    expect(list).toHaveClass('flex', 'min-h-26', 'flex-col', 'gap-1');
+    expect(list.children).toHaveLength(mockPolicies.length);
+    slot.remove();
+  });
+
   it('wartet mit der Liste, bis der Rail-Container gemountet ist (null)', () => {
     render(
       <OrganisationPoliciesTab

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useReducer, useTransition, useMemo, useRef, type Dispatch, type SetStateAction, type FormEvent } from "react";
+import { createContext, useContext, useState, useReducer, useTransition, useMemo, useRef, type Dispatch, type SetStateAction, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -62,6 +62,7 @@ import {
 import type { OrganisationPendingConfirm } from "@/components/organisation/organisation-confirm-dialog";
 import { MemberPermissionsSkeleton } from "@/components/organisation/organisation-loading-skeletons";
 import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
+import { OrganisationRailList, OrganisationRailListSkeleton } from "@/components/organisation/organisation-rail-list";
 import { OrganisationAuditLogSkeleton, OrganisationDetailPaneSkeleton } from "./skeleton";
 import type { OrganisationMember, OrganisationInvitation, OrganisationPolicy, HausWithWohnungen } from "@/lib/organisation-types";
 import type { User } from "@supabase/supabase-js";
@@ -76,13 +77,28 @@ export type Invitation = OrganisationInvitation;
 const loadMitgliedPermissionDetail = () => import("@/components/organisation/mitglied-permission-detail");
 const loadConfirmDialog = () => import("@/components/organisation/organisation-confirm-dialog");
 
+// The policy tab portals its list into the rail slot, so the list only exists once its chunk has loaded. The fallback
+// therefore reserves it with the same section and one row per policy (at least the reserve of the list), so the
+// Kennzahlen below do not jump when the chunk arrives. The fallback gets no props: slot and count come via context.
+const OrganisationRailSlotContext = createContext<{ slot: HTMLElement | null; policyCount: number }>({ slot: null, policyCount: 0 });
+
+function OrganisationPoliciesTabFallback() {
+  const { slot, policyCount } = useContext(OrganisationRailSlotContext);
+  return (
+    <>
+      {slot && createPortal(<OrganisationRailListSkeleton label="Richtlinien" rows={policyCount} />, slot)}
+      <OrganisationDetailPaneSkeleton label="Richtlinien werden geladen" />
+    </>
+  );
+}
+
 const MitgliedPermissionDetail = dynamic(
   () => loadMitgliedPermissionDetail().then((mod) => mod.MitgliedPermissionDetail),
   { loading: () => <MemberPermissionsSkeleton /> },
 );
 const OrganisationPoliciesTab = dynamic(
   () => import("@/components/organisation/organisation-policies-tab").then((mod) => mod.OrganisationPoliciesTab),
-  { loading: () => <OrganisationDetailPaneSkeleton label="Richtlinien werden geladen" /> },
+  { loading: () => <OrganisationPoliciesTabFallback /> },
 );
 const OrganisationAuditLogTab = dynamic(
   () => import("@/components/organisation/organisation-audit-log-tab").then((mod) => mod.OrganisationAuditLogTab),
@@ -373,24 +389,26 @@ function OrganisationMembersTab({
 
   const memberList = (
     <RailSection label="Mitarbeiter">
-      {filteredUnifiedMembers.length === 0 ? (
-        <p className="px-2 py-1.5 text-xs text-muted-foreground">Keine Mitglieder gefunden.</p>
-      ) : (
-        filteredUnifiedMembers.map((item) => {
-          const statusLabel = item.isExpiredInvitation ? "Einladung abgelaufen" : MEMBER_STATUS_LABEL[item.status];
-          return (
-            <RailNavItem
-              key={item.id}
-              icon={MEMBER_STATUS_ICON[item.status]}
-              label={item.name}
-              count={MEMBER_ROLE_RAIL_LABEL[item.role]}
-              title={`${item.name} (${item.email}) · ${statusLabel}`}
-              active={selectedMemberId === item.id}
-              onClick={() => onSelectMember(selectedMemberId === item.id ? null : item.id)}
-            />
-          );
-        })
-      )}
+      <OrganisationRailList>
+        {filteredUnifiedMembers.length === 0 ? (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">Keine Mitglieder gefunden.</p>
+        ) : (
+          filteredUnifiedMembers.map((item) => {
+            const statusLabel = item.isExpiredInvitation ? "Einladung abgelaufen" : MEMBER_STATUS_LABEL[item.status];
+            return (
+              <RailNavItem
+                key={item.id}
+                icon={MEMBER_STATUS_ICON[item.status]}
+                label={item.name}
+                count={MEMBER_ROLE_RAIL_LABEL[item.role]}
+                title={`${item.name} (${item.email}) · ${statusLabel}`}
+                active={selectedMemberId === item.id}
+                onClick={() => onSelectMember(selectedMemberId === item.id ? null : item.id)}
+              />
+            );
+          })
+        )}
+      </OrganisationRailList>
     </RailSection>
   );
 
@@ -794,6 +812,8 @@ export default function OrganisationClientView({
     return { active, admins, pendingInvites, ownerName };
   }, [members, invitations]);
 
+  const railSlotValue = useMemo(() => ({ slot: railSlot, policyCount: initialPolicies.length }), [railSlot, initialPolicies.length]);
+
   return (
     <div className="flex min-h-full flex-col">
       <SecondaryRail title="Organisation">
@@ -866,12 +886,14 @@ export default function OrganisationClientView({
       )}
 
       {activeTab === "policies" && (
-        <OrganisationPoliciesTab
-          railSlot={railSlot}
-          hasVerwaltenPermission={hasVerwaltenPermission}
-          initialPolicies={initialPolicies}
-          initialHaeuser={initialHaeuser}
-        />
+        <OrganisationRailSlotContext.Provider value={railSlotValue}>
+          <OrganisationPoliciesTab
+            railSlot={railSlot}
+            hasVerwaltenPermission={hasVerwaltenPermission}
+            initialPolicies={initialPolicies}
+            initialHaeuser={initialHaeuser}
+          />
+        </OrganisationRailSlotContext.Provider>
       )}
 
       {activeTab === "audit_log" && <OrganisationAuditLogTab />}

@@ -2,6 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
 import { ShellTopBarSkeleton } from "@/components/dashboard/shell/page-skeleton"
 import { RailSection, SecondaryRail } from "@/components/dashboard/shell"
+import { OrganisationRailListSkeleton } from "@/components/organisation/organisation-rail-list"
 import { AUDIT_LOG_TABLE_GRID_TEMPLATE, AUDIT_LOG_TABLE_MIN_WIDTH } from "@/components/organisation/audit-log-table-columns"
 
 const AUDIT_SKELETON_ROWS = 12
@@ -91,13 +92,7 @@ export function OrganisationSkeleton() {
             </div>
           ))}
         </RailSection>
-        <RailSection label="Mitarbeiter">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="flex h-8 items-center px-2">
-              <Skeleton className="h-3.5 w-3/4" />
-            </div>
-          ))}
-        </RailSection>
+        <OrganisationRailListSkeleton label="Mitarbeiter" />
         <RailSection label="Kennzahlen">
           <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-container" aria-hidden="true">
             {Array.from({ length: 4 }).map((_, i) => (

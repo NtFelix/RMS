@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within, waitFor } from "@testing-library/rea
 import type { User } from "@supabase/supabase-js";
 import OrganisationClientView from "./client-wrapper";
 import { RAIL_ROUTES } from "@/components/dashboard/shell/rail-routes";
-import type { OrganisationInvitation, OrganisationMember } from "@/lib/organisation-types";
+import type { OrganisationInvitation, OrganisationMember, OrganisationPolicy } from "@/lib/organisation-types";
 
 let mockSearchParams = new URLSearchParams();
 
@@ -58,6 +58,14 @@ const invitations: OrganisationInvitation[] = [
   { id: "i-1", organisation_id: "org-1", token: "t", email: "neu@example.test", expires_at: "2999-01-01T00:00:00Z", status: "offen", rolle: "mitarbeiter", erstellt_am: "2026-02-01T00:00:00Z" },
 ];
 
+const policies = Array.from({ length: 5 }, (_, i) => ({
+  id: `p-${i}`,
+  organisation_id: "org-1",
+  name: `Richtlinie ${i}`,
+  berechtigungen: { module: {}, objekte: { haeuser: [] } },
+  erstellt_am: "2026-01-01T00:00:00Z",
+})) as unknown as OrganisationPolicy[];
+
 function renderView(overrides: Partial<React.ComponentProps<typeof OrganisationClientView>> = {}, userId = "u-1") {
   return render(
     <OrganisationClientView
@@ -87,14 +95,21 @@ describe("OrganisationClientView: lazy Tabs und Dialoge", () => {
   });
 
   it("lädt die Tabs Richtlinien und Audit-Log erst beim Öffnen und zeigt solange einen Platzhalter", async () => {
-    renderView();
+    renderView({ initialPolicies: policies });
     expect(screen.queryByTestId("policies-tab")).not.toBeInTheDocument();
     expect(screen.queryByTestId("audit-tab")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Richtlinien" }));
     expect(screen.getByRole("status", { name: "Richtlinien werden geladen" })).toHaveAttribute("aria-busy", "true");
+    // Die Richtlinienliste der Rail liegt im Chunk des Tabs: der Platzhalter reserviert sie mit einer Zeile je
+    // Richtlinie (hier 5, mindestens 3), damit Kennzahlen darunter beim Laden nicht springt
+    const policyList = screen.getByRole("heading", { name: "Richtlinien", level: 3 }).closest("section")?.children[1] as HTMLElement;
+    expect(policyList).toHaveClass("min-h-26");
+    expect(policyList.children).toHaveLength(5);
     expect(await screen.findByTestId("policies-tab")).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Richtlinien werden geladen" })).not.toBeInTheDocument();
+    // Der echte Tab bringt seine Liste selbst mit (hier gemockt ohne): der Platzhalter ist weg, nicht doppelt
+    expect(screen.queryByRole("heading", { name: "Richtlinien", level: 3 })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Audit-Log" }));
     expect(screen.getByRole("status", { name: "Audit-Log wird geladen" })).toHaveAttribute("aria-busy", "true");

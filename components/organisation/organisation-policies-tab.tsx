@@ -36,6 +36,7 @@ import { Shield, AlertTriangle, Plus, Minus, Pencil, PanelLeft } from "lucide-re
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { PolicyDetailsSkeleton } from "./organisation-loading-skeletons";
+import { OrganisationRailList } from "./organisation-rail-list";
 import { getModuleIcon, getPermissionIcon, getModuleLabel, getActionLabel, ChangeSummary } from "@/lib/organisation/permission-utils";
 
 interface OrganisationPoliciesTabProps {
@@ -455,32 +456,34 @@ export function OrganisationPoliciesTab({
 
   const policyList = (
     <RailSection label="Richtlinien">
-      {filteredPolicies.length === 0 ? (
-        <p className="px-2 py-1.5 text-xs text-muted-foreground">Keine Richtlinien gefunden.</p>
-      ) : (
-        filteredPolicies.map((policy) => {
-          const isSelected = editingPolicy?.id === policy.id && originalPolicy !== null;
-          const housesCount = policy.berechtigungen.objekte?.haeuser?.length || 0;
-          const housesText = housesCount === 0
-            ? "Alle Häuser"
-            : `${housesCount} ${housesCount === 1 ? 'Haus' : 'Häuser'}`;
-          const activeModulesCount = Object.values(policy.berechtigungen.module || {}).filter(
-            actions => actions && actions.length > 0
-          ).length;
-          const modulesText = `${activeModulesCount} ${activeModulesCount === 1 ? 'Modul' : 'Module'}`;
+      <OrganisationRailList>
+        {filteredPolicies.length === 0 ? (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">Keine Richtlinien gefunden.</p>
+        ) : (
+          filteredPolicies.map((policy) => {
+            const isSelected = editingPolicy?.id === policy.id && originalPolicy !== null;
+            const housesCount = policy.berechtigungen.objekte?.haeuser?.length || 0;
+            const housesText = housesCount === 0
+              ? "Alle Häuser"
+              : `${housesCount} ${housesCount === 1 ? 'Haus' : 'Häuser'}`;
+            const activeModulesCount = Object.values(policy.berechtigungen.module || {}).filter(
+              actions => actions && actions.length > 0
+            ).length;
+            const modulesText = `${activeModulesCount} ${activeModulesCount === 1 ? 'Modul' : 'Module'}`;
 
-          return (
-            <RailNavItem
-              key={policy.id}
-              icon={Shield}
-              label={policy.name}
-              title={`${policy.name}: ${modulesText} · ${housesText}`}
-              active={isSelected}
-              onClick={() => handleListItemClick(policy, isSelected)}
-            />
-          );
-        })
-      )}
+            return (
+              <RailNavItem
+                key={policy.id}
+                icon={Shield}
+                label={policy.name}
+                title={`${policy.name}: ${modulesText} · ${housesText}`}
+                active={isSelected}
+                onClick={() => handleListItemClick(policy, isSelected)}
+              />
+            );
+          })
+        )}
+      </OrganisationRailList>
     </RailSection>
   );
 

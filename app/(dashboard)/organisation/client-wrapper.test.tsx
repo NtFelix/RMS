@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import type { User } from "@supabase/supabase-js";
 import OrganisationClientView from "./client-wrapper";
+import { OrganisationSkeleton } from "./skeleton";
 import type { OrganisationInvitation, OrganisationMember } from "@/lib/organisation-types";
 
 let mockSearchParams = new URLSearchParams();
@@ -142,5 +143,47 @@ describe("OrganisationClientView (Double-Rail-Layout)", () => {
     const alert = screen.getByRole("alert");
     expect(within(alert).getByText("Mitgliederdaten konnten nicht geladen werden")).toBeInTheDocument();
     expect(within(alert).getByText("Timeout")).toBeInTheDocument();
+  });
+});
+
+// Der Kennzahlen-Abschnitt steht unter der Mitarbeiterliste. Platzhalter (loading.tsx) und echte Liste haben denselben
+// Abschnitt und Listen-Container mit Mindesthöhe für drei Zeilen: bei 0 bis 3 Einträgen bleibt Kennzahlen an derselben Stelle.
+describe("OrganisationClientView: Mitarbeiterliste in der Rail vs. Platzhalter", () => {
+  beforeEach(() => {
+    mockSearchParams = new URLSearchParams();
+  });
+
+  const railList = (root: ParentNode) => {
+    const heading = within(root as HTMLElement).getByRole("heading", { name: "Mitarbeiter", level: 3 });
+    const section = heading.closest("section") as HTMLElement;
+    return { section, list: section.children[1] as HTMLElement };
+  };
+
+  const memberRows = (count: number): OrganisationMember[] =>
+    Array.from({ length: count }, (_, i) => ({
+      mitglied_id: `m-${i}`,
+      user_id: `u-${i}`,
+      email: `kollege${i}@example.test`,
+      first_name: null,
+      last_name: null,
+      rolle: i === 0 ? "owner" : "mitarbeiter",
+      status: "aktiv",
+      erstellt_am: "2026-01-01T00:00:00Z",
+    }));
+
+  it.each([0, 1, 2, 3, 5])("hat bei %i Mitgliedern denselben Abschnitt und Listen-Container wie der Platzhalter", (count) => {
+    const skeleton = render(<OrganisationSkeleton />);
+    const expected = railList(skeleton.container);
+    skeleton.unmount();
+
+    const { container } = renderView({ initialMembers: memberRows(count), initialInvitations: [] });
+    const actual = railList(container);
+
+    expect(actual.section.className).toBe(expected.section.className);
+    expect(actual.list.className).toBe(expected.list.className);
+    expect(actual.list).toHaveClass("min-h-26");
+    // Echte Einträge: ein Knopf je Mitglied; ohne Mitglieder der Leerhinweis. Der Platzhalter reserviert drei Zeilen.
+    expect(actual.list.children).toHaveLength(Math.max(count, 1));
+    expect(expected.list.children).toHaveLength(3);
   });
 });
