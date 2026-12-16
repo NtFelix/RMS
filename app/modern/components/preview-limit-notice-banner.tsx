@@ -6,6 +6,7 @@ import { useFeatureFlagEnabled } from 'posthog-js/react';
 import { Gift, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { POSTHOG_FEATURE_FLAGS, ROUTES } from '@/lib/constants';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 
 interface PreviewLimitNoticeBannerProps {
     /**
@@ -22,7 +23,9 @@ interface PreviewLimitNoticeBannerProps {
 /**
  * Banner component that displays a preview phase notice.
  * Shows when the 'pricing-page-preview-limit-notice' feature flag is enabled.
- * Informs users that the free plan includes up to 25 apartments during the preview phase.
+ * Informs users that the free plan includes up to 25 apartments during the preview phase and
+ * that paid plans can't be booked yet. While this banner is shown, `PreviewPhaseNotice`
+ * hides itself, so the page never shows two containers.
  * 
  * When clicked:
  * - If user is signed in: calls onGetStarted to trigger free plan checkout
@@ -68,10 +71,13 @@ export function PreviewLimitNoticeBanner({ onGetStarted, isSignedIn = false }: P
                         </div>
                         <div className="flex-1">
                             <h3 className="font-semibold text-lg mb-1">
-                                Vorschau-Bonus: 25 Wohnungen kostenlos
+                                {PREVIEW_PHASE_COPY.bonusBanner.title}
                             </h3>
                             <p className="text-muted-foreground">
-                                Während der Vorschau-Phase enthält der kostenlose Plan <span className="font-semibold text-foreground">bis zu 25 Wohnungen.</span> Nutzen Sie diese Gelegenheit!
+                                {PREVIEW_PHASE_COPY.bonusBanner.intro}
+                            </p>
+                            <p className="text-muted-foreground text-sm mt-2">
+                                {PREVIEW_PHASE_COPY.bonusBanner.details}
                             </p>
                         </div>
                     </div>

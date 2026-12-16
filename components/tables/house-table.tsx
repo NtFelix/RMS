@@ -24,6 +24,8 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { formatPlzOrt, padPlz } from "@/lib/address"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
+import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
 
 export interface House {
   id: string
@@ -187,15 +189,6 @@ function BulkActionBar({
       </div>
     </div>
   );
-}
-
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const stringValue = String(value)
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
 }
 
 /** Ort einzeilig (nur Stadt); die vollständige Adresse steht in einer Hover-Card, auf Touch-Geräten per Tipp. */
@@ -783,31 +776,11 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
 
   const handleBulkExport = () => {
     const selectedHousesData = houses.filter(h => selectedHouses.has(h.id))
-
-    const headers = ['Haus', 'Ort', 'Größe (m²)', 'Miete (€)', '€/m²', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedHousesData.map(h => {
-      const row = [
-        h.name,
-        h.ort || '',
-        h.size || '',
-        h.rent || '',
-        h.pricePerSqm || '',
-        `${(h.totalApartments ?? 0) - (h.freeApartments ?? 0)}/${h.totalApartments ?? 0} belegt`
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const csvContent = buildCsvContent(
+      HOUSE_CSV_HEADERS,
+      selectedHousesData.map(mapHouseToCsvRow)
+    )
+    downloadCsv(csvContent, `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",

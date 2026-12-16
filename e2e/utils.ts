@@ -1,4 +1,4 @@
-import { Page, Response, expect } from '@playwright/test';
+import { Page, Request, Response, expect } from '@playwright/test';
 
 export const TEST_EMAIL = process.env.TEST_EMAIL;
 export const TEST_PASSWORD = process.env.TEST_PASSWORD;
@@ -70,6 +70,7 @@ export const login = async (
   const tokenResponse = page
     .waitForResponse(r => /\/auth\/v1\/token/.test(r.url()) && r.request().method() === 'POST', { timeout: 30000 })
     .catch(() => null);
+  const tokenRequest = watchTokenRequest(page);
   await loginBtn.click();
 
   // Wait for navigation to dashboard or check for errors
@@ -103,15 +104,24 @@ export const login = async (
       } catch {
         // Alert check failed, continue to other checks
       }
+      // Wartet auf tokenResponse (max. 30 s ab Submit), danach ist der Stand des Token-Requests aussagekräftig
+      const loginState = await describeLoginState(page, tokenResponse, loginStartedAt);
+
+      // Liegt die Ursache beim Auth-Endpunkt (kein Request, keine Antwort, 5xx), das zuerst und eindeutig melden
+      const authProblem = tokenRequest.problem();
+      if (authProblem) {
+        throw new Error(`Login failed: ${authProblem}${alertText ? ` | UI error: ${alertText}` : ''} | URL: ${page.url()} | ${loginState}`);
+      }
+
       // Außerhalb des try werfen, sonst verschluckt das catch den Alert-Text
       if (alertText) {
-        throw new Error(`Login failed with error: ${alertText} | ${await describeLoginState(page, tokenResponse, loginStartedAt)}`);
+        throw new Error(`Login failed with error: ${alertText} | ${loginState}`);
       }
 
       // Final check of the URL
       const currentUrl = page.url();
       if (currentUrl.includes('/auth/login')) {
-        throw new Error(`Login failed: Still on login page after timeout. URL: ${currentUrl} | ${await describeLoginState(page, tokenResponse, loginStartedAt)}`);
+        throw new Error(`Login failed: Still on login page after timeout. URL: ${currentUrl} | ${loginState}`);
       }
 
       // If we are on some other page (like /subscription-locked), report it
@@ -121,8 +131,60 @@ export const login = async (
     }
 
     throw e;
+  } finally {
+    tokenRequest.stop();
   }
 };
+
+/**
+ * Beobachtet den Passwort-Login gegen Supabase Auth (POST /auth/v1/token) ab dem Submit: ob und wann der Request
+ * rausging und ob bzw. mit welchem Status eine Antwort kam. So lassen sich "Auth antwortet nicht/5xx" und
+ * "Formular hat gar nicht abgeschickt" auseinanderhalten. Erfasst nur Zeitpunkte und Status, keine Bodies,
+ * Tokens oder Passwörter.
+ */
+function watchTokenRequest(page: Page) {
+  const submittedAt = Date.now();
+  let sentAt: number | undefined;
+  let status: number | undefined;
+  let failure: string | undefined;
+  const isTokenRequest = (r: Request) => r.method() === 'POST' && /\/auth\/v1\/token/.test(r.url());
+  const onRequest = (r: Request) => {
+    if (sentAt === undefined && isTokenRequest(r)) sentAt = Date.now();
+  };
+  const onResponse = (r: Response) => {
+    if (status === undefined && isTokenRequest(r.request())) status = r.status();
+  };
+  const onRequestFailed = (r: Request) => {
+    if (failure === undefined && isTokenRequest(r)) failure = r.failure()?.errorText ?? 'unknown';
+  };
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+  page.on('requestfailed', onRequestFailed);
+
+  const secondsSince = (from: number) => `${((Date.now() - from) / 1000).toFixed(1)}s`;
+  const sentAtLabel = (t: number) => `+${((t - submittedAt) / 1000).toFixed(1)}s`;
+
+  return {
+    stop() {
+      page.off('request', onRequest);
+      page.off('response', onResponse);
+      page.off('requestfailed', onRequestFailed);
+    },
+    /** Eindeutige Ursache, wenn der Login am Auth-Endpunkt scheitert; sonst null */
+    problem(): string | null {
+      if (sentAt === undefined) {
+        return `Supabase Auth: POST /auth/v1/token was never sent (${secondsSince(submittedAt)} after submit) - form did not submit, check UI/hydration`;
+      }
+      if (status !== undefined) {
+        return status >= 500 ? `Supabase Auth HTTP ${status} (POST /auth/v1/token sent at ${sentAtLabel(sentAt)} after submit)` : null;
+      }
+      if (failure !== undefined) {
+        return `Supabase Auth request failed: ${failure} (POST /auth/v1/token sent at ${sentAtLabel(sentAt)} after submit)`;
+      }
+      return `Supabase Auth Timeout: POST /auth/v1/token sent at ${sentAtLabel(sentAt)} after submit, no response within ${secondsSince(sentAt)}`;
+    },
+  };
+}
 
 /**
  * Setzt die Cookie-Einwilligung (nur notwendige) vor dem ersten Seitenaufruf, damit der Banner gar nicht erscheint.

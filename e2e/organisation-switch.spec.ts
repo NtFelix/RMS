@@ -1,11 +1,15 @@
 import { test, expect } from './diagnostics';
-import { login, acceptCookieConsent } from './utils';
+import { sharedAuthState } from './auth-state';
+import { hasTestCredentials } from './utils';
 
 test.describe('Organisation Switcher E2E', () => {
+  // Geteilter Login aus dem Setup-Projekt (e2e/auth-state.ts). Der Wechsel setzt nur das Cookie current_organisation_id
+  // in diesem Test-Context (set_current_organisation hat keinen DB-Zustand); andere Tests laden weiter die Datei.
+  test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
+
   test('Should list organisations and switch context successfully', async ({ page, context }) => {
-    console.log("Logging in...");
-    await login(page);
-    await acceptCookieConsent(page);
+    test.skip(!hasTestCredentials(), 'Skipping organisation switch test: No test credentials provided in environment');
+    await page.goto('/dashboard');
 
     console.log("Locating organisation menu trigger...");
     const userMenuTrigger = page.locator('[aria-label="Organisation menu"], [data-org-switcher-trigger], [aria-label="User menu"]').first();
@@ -51,7 +55,7 @@ test.describe('Organisation Switcher E2E', () => {
     await page.waitForTimeout(1000);
 
     const cookies = await context.cookies();
-    console.log("Browser cookies after switch:", cookies.map(c => `${c.name}=${c.value}`));
+    console.log("Browser cookie names after switch:", cookies.map(c => c.name));
 
     await userMenuTrigger.click();
 
