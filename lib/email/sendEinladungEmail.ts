@@ -52,7 +52,7 @@ function buildHtml(options: {
   const year = new Date().getFullYear();
 
   return `<!doctype html>
-<html lang="de">
+<html lang="de" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -184,11 +184,11 @@ function buildHtml(options: {
   </head>
 
   <body>
-    <div class="email-container">
+    <div class="email-container" lang="de" dir="ltr">
       <div class="header">
         <img
           src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/favicon/favicon.png"
-          alt="Mietevo Mascot"
+          alt="Mietevo-Logo"
           class="logo"
         />
         <h1>Du wurdest zu ${escapeHtml(organisationsName)} eingeladen!</h1>

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { updateSession } from "@/utils/supabase/middleware"
 import posthogProxyConfig from "@/lib/posthog-proxy"
+import { SECURITY_HEADERS } from "@/lib/security-headers"
 import { createServerClient } from "@supabase/ssr"
 import { evaluatePermission, type Modul } from "@/lib/permissions-core"
 import { getSupabasePublicEnv, sanitizeOrgId, getOrgCookieHeader } from "@/lib/supabase-env"
@@ -15,6 +16,7 @@ const MANAGED_ROUTE_PREFIXES = [
   "/haeuser",
   "/wohnungen",
   "/mieter",
+  "/kontakte",
   "/todos",
   "/mails",
   "/suche",
@@ -22,12 +24,14 @@ const MANAGED_ROUTE_PREFIXES = [
   "/oauth",
   "/checkout/success",
   "/organisation",
+  "/agenten",
 ]
 
 const ROUTE_PERMISSIONS: Record<string, string> = {
   "/haeuser": "haeuser",
   "/wohnungen": "wohnungen",
   "/mieter": "mieter",
+  "/kontakte": "kontakte",
   "/finanzen": "finanzen",
   "/betriebskosten": "betriebskosten",
   "/todos": "aufgaben",
@@ -53,6 +57,13 @@ export async function proxy(request: NextRequest) {
   
   if (pathname === '/unauthorized') {
     return NextResponse.next()
+  }
+
+  // Strip internal auth headers on API routes without refreshing sessions or mutating CSP
+  if (matchesRoutePrefix(pathname, '/api')) {
+    request.headers.delete('x-user-data')
+    request.headers.delete('x-user-signature')
+    return NextResponse.next({ request })
   }
 
   const needsManagedHeaders = MANAGED_ROUTE_PREFIXES.some((prefix) =>
@@ -162,7 +173,7 @@ export async function proxy(request: NextRequest) {
             return redirectResponse
           }
         } catch (e) {
-          console.error(`[Proxy] Exception checking permission for ${modul} (org: ${currentOrgId ?? 'private'}):`, e)
+          console.error('[Proxy] Exception checking permission for %s (org: %s):', modul, currentOrgId ?? 'private', e)
           const redirectUrl = request.nextUrl.clone()
           redirectUrl.pathname = '/unauthorized'
           const redirectResponse = NextResponse.redirect(redirectUrl)
@@ -177,10 +188,10 @@ export async function proxy(request: NextRequest) {
     if (user && needsManagedHeaders) {
       // Serialize and forward verified local user metadata to save downstream roundtrips.
       // We sign this data with a secret to prevent spoofing if middleware is bypassed.
-      const userData = JSON.stringify(user)
       const secret = process.env.USER_HEADER_SECRET
 
       if (secret) {
+        const userData = JSON.stringify(user)
         // Use standard Web Crypto API (available in Cloudflare Edge) for HMAC
         const encoder = new TextEncoder()
         const keyData = encoder.encode(secret)
@@ -201,9 +212,6 @@ export async function proxy(request: NextRequest) {
 
         request.headers.set('x-user-data', btoa(encodeURIComponent(userData)))
         request.headers.set('x-user-signature', signature)
-      } else {
-        // Fallback to unsigned if secret is missing (only for development/testing safety)
-        request.headers.set('x-user-data', btoa(encodeURIComponent(userData)))
       }
     }
   }
@@ -230,11 +238,11 @@ export async function proxy(request: NextRequest) {
   }
 
   // Add security headers to the response sent to the browser
-  finalResponse.headers.set('X-Frame-Options', 'DENY')
-  finalResponse.headers.set('X-Content-Type-Options', 'nosniff')
-  finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  finalResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()')
-  finalResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  // Gleiche Werte wie next.config.mjs headers() (lib/security-headers.js); hier gesetzt, damit sie auch bei
+  // Aenderungen am Proxy-Pfad garantiert auf App-Routen liegen. Next ueberschreibt gleichnamige Config-Header.
+  for (const { key, value } of SECURITY_HEADERS) {
+    finalResponse.headers.set(key, value)
+  }
   // Set CSP on response headers so the browser enforces it
   finalResponse.headers.set('Content-Security-Policy', csp);
 
@@ -256,6 +264,8 @@ export const config = {
     "/wohnungen/:path*",
     "/mieter",
     "/mieter/:path*",
+    "/kontakte",
+    "/kontakte/:path*",
     "/todos",
     "/todos/:path*",
     "/mails",
@@ -268,5 +278,8 @@ export const config = {
     "/oauth/:path*",
     "/organisation",
     "/organisation/:path*",
+    "/agenten",
+    "/agenten/:path*",
+    "/api/:path*",
   ],
 }

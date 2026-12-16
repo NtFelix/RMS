@@ -16,7 +16,7 @@ import { instant } from '@next/playwright';
  */
 test.skip(process.env.EXPOSE_TESTING_API !== '1', 'needs a build with EXPOSE_TESTING_API=1');
 
-test.describe('Instant navigation: public routes', () => {
+test.describe('Instant navigation: public routes', { tag: '@instant' }, () => {
   test('static legal page content is part of the shell on a page load', async ({ page, baseURL }) => {
     await instant(
       page,
@@ -37,7 +37,9 @@ test.describe('Instant navigation: public routes', () => {
         await page.waitForURL((url) => url.pathname === '/preise');
         // The skeleton marker, not the "Am beliebtesten" badge: that also shows in the loaded plans
         // and is absent in the waitlist and error states, which depend on PostHog and Stripe.
-        await expect(page.getByTestId('pricing-skeleton')).toBeVisible();
+        // Filter to visible elements because Next.js Cache Components (<Activity mode="hidden">) keeps
+        // the previous landing route (which also renders <Pricing />) mounted with display: none.
+        await expect(page.getByTestId('pricing-skeleton').filter({ visible: true })).toBeVisible();
       },
       { baseURL },
     );

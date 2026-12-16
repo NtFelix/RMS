@@ -10,6 +10,7 @@ import { ApiKeyCard } from "./api-keys/api-key-card";
 import { ApiKeyRequestDialog } from "./api-keys/api-key-request-dialog";
 import { ApiKeyApproveDialog } from "./api-keys/api-key-approve-dialog";
 import { ApiKeySecretDialog } from "./api-keys/api-key-secret-dialog";
+import ApiKeyUsageSection from "./api-keys/api-key-usage-section";
 
 export default function ApiKeysSection() {
   const { toast } = useToast();
@@ -147,6 +148,8 @@ export default function ApiKeysSection() {
           )}
         </SettingsCard>
       </SettingsSection>
+
+      <ApiKeyUsageSection />
 
       <ApiKeyRequestDialog
         open={requestModalOpen}
