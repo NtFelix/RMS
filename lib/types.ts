@@ -62,6 +62,12 @@ export type Mieter = {
      * with single contracts). Set only by the Abrechnung loader; see `computeWgFactorsByTenant` for the effect.
      */
     vertragsflaeche?: number | null;
+    /**
+     * Stays of the persons of a merged tenancy (one entry per merged tenant row, GH-17 phase 6). Set only by
+     * `fasseGemeinsameMietverhaeltnisseZusammen`; "pro Mieter" then counts the person-days of every row, so a couple with
+     * one contract still counts as two persons. Missing for tenants that were not merged.
+     */
+    personen_zeitraeume?: { einzug: string | null; auszug: string | null }[];
     Wohnungen?: {
         name: string;
         groesse: number;

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { WohnungenSkeleton } from './skeleton';
 import { RAIL_ROUTES } from '@/components/dashboard/shell/rail-routes';
-import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/shell/secondary-rail';
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes';
 import { APARTMENT_TABLE_GRID_TEMPLATE, APARTMENT_TABLE_MIN_WIDTH } from '@/components/tables/apartment-table-columns';
 
 describe('WohnungenSkeleton', () => {

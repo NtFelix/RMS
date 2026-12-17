@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { PageTopBar, RailMeter, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
 import { ShellPageSkeleton } from './page-skeleton'
-import { RAIL_STAT_STACKED_CLASS } from './secondary-rail'
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes'
 
 // Minimal stand-in for the shell: host element, drawer state
 function Shell({ children }: { children: React.ReactNode }) {

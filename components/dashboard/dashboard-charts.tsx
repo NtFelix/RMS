@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import { GLOBAL_CHART_COLORS } from "@/lib/chart-colors";
 import { cn } from "@/lib/utils";
 import { useAnimateOnce } from "@/components/charts/use-animate-once";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import {
   Droplet,
@@ -298,15 +299,11 @@ export function BaseDonutChart({
   showTooltip = true,
   onHoverSegment,
 }: BaseDonutChartProps) {
-  const [mounted, setMounted] = useState(false);
+  const hydrated = useHydrated();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const pieAnimation = useAnimateOnce();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
+  if (!hydrated) {
     return (
       <div className="flex items-center justify-center h-full py-8">
         <div className="animate-spin rounded-full size-8 border-t-2 border-b-2 border-primary" />
@@ -354,10 +351,13 @@ export function BaseDonutChart({
                 key={`cell-${idx}`} 
                 fill={cellColor} 
                 style={{
+                  // Hover ohne Transform: Strich verbreitert den Sektor, die anderen werden abgeblendet.
+                  // Im Ruhezustand bleiben die von recharts gesetzten Attribute (weiße Kontur) unverändert.
                   filter: isHovered ? `drop-shadow(0px 0px 8px ${cellColor}80)` : 'none',
-                  transform: isHovered ? 'scale(1.04)' : 'scale(1)',
-                  transformOrigin: 'center',
-                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                  stroke: isHovered ? cellColor : undefined,
+                  strokeWidth: isHovered ? 3 : undefined,
+                  opacity: hoveredIdx !== null && !isHovered ? 0.7 : 1,
+                  transition: 'opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), stroke-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                   cursor: 'pointer'
                 }}
               />

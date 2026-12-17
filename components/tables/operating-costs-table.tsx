@@ -47,6 +47,7 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { useRouter } from "next/navigation"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
 import { formatPlzOrt } from "@/lib/address"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
 
 // Define sortable fields for operating costs table
 type OperatingCostsSortKey = "zeitraum" | "haus" | "zaehlerkosten" | ""
@@ -299,25 +300,11 @@ export function OperatingCostsTable({
     }
   }
 
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = (value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }
-
   const handleBulkExport = () => {
     const selectedItemsData = nebenkosten.filter(item => selectedItems.has(item.id))
 
-    // Create CSV header
     const headers = ['Zeitraum', 'Haus', 'Kostenarten', 'Beträge', 'Berechnungsarten', 'Zählerkosten', 'Rechenbasis']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedItemsData.map(item => {
+    const rows = selectedItemsData.map(item => {
       const zeitraum = item.startdatum && item.enddatum
         ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
         : ''
@@ -325,7 +312,7 @@ export function OperatingCostsTable({
       const betraege = item.betrag?.map(b => typeof b === 'number' ? formatCurrency(b) : '').join('; ') || ''
       const berechnungsarten = item.berechnungsart?.join('; ') || ''
 
-      const row = [
+      return [
         zeitraum,
         item.haus_name || '',
         kostenarten,
@@ -335,16 +322,10 @@ export function OperatingCostsTable({
         formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null),
         isRechenbasis360(item) ? '360 Tage' : 'Kalendertage'
       ]
-      return row.map(value => escapeCsvValue(value)).join(',')
     })
 
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `betriebskosten_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const csvContent = buildCsvContent(headers, rows)
+    downloadCsv(csvContent, `betriebskosten_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",

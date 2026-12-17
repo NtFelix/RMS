@@ -22,7 +22,9 @@
  *    tenancy counts as one continuous stay (a change of person inside one contract has no gap).
  *  - `nebenkosten` (Soll prepayments): the step functions of the rows are added up, each row only while it
  *    lives in the tenancy (so a person who left no longer counts). A change inside a month is not prorated.
- *  - "pro Mieter" distributions count the tenancy once (one merged tenant, not its persons).
+ *  - "pro Mieter" distributions count persons, not tenancies: the merged tenant keeps the stay of every row in
+ *    `personen_zeitraeume`, and the distribution adds up the person-days of these rows. A couple with one contract
+ *    therefore pays the same "pro Mieter" share as before the merge (two persons), and the other tenants too.
  *
  * Rows without apartment, rows of different apartments and rows without a tenancy stay untouched. Security
  * relevant (money): not production ready until the maintainer has reviewed it.
@@ -113,6 +115,7 @@ function fasseZusammen(rows: Mieter[]): Mieter {
     einzug,
     auszug,
     nebenkosten: summiereVorauszahlungen(sortiert, erste.id),
+    personen_zeitraeume: sortiert.map(row => ({ einzug: row.einzug, auszug: row.auszug })),
   };
 }
 
