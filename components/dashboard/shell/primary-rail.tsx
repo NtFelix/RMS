@@ -16,6 +16,7 @@ import {
   DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
+  DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
 import {
@@ -70,7 +71,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
           className="mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {/* Eine durchgehende Liste ohne Gruppen; ohne sichtbare Beschriftung (Standard) nennt der title den Eintrag */}
-          <div className="flex flex-col items-center gap-0.5">
+          <div className={cn("flex flex-col items-center", DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].list)}>
             {navGroups
               .flatMap((group) => group.items)
               .map((item) => (
@@ -105,6 +106,7 @@ function RailLink({
   showLabel: boolean
   openCommandMenu: (open: boolean) => void
 }) {
+  const sizes = DASHBOARD_RAIL_NAV_SIZES[showLabel ? "withLabels" : "iconsOnly"]
   return (
     <Link
       href={item.href}
@@ -121,13 +123,14 @@ function RailLink({
         data-slot="rail-tile"
         className={cn(
           DASHBOARD_RAIL_NAV_TILE_CLASS,
+          sizes.tile,
           // Colour changes are animated for the hover only: a transition on the active state made the previous entry
           // fade out (and the new one fade in) after a navigation, which looked like both being active for a moment.
           !isActive && "transition-colors duration-200",
           isActive ? ACTIVE_ITEM_CLASS : INACTIVE_TILE_CLASS,
         )}
       >
-        <item.icon className="size-5 shrink-0" aria-hidden="true" />
+        <item.icon className={cn("shrink-0", sizes.icon)} aria-hidden="true" />
       </span>
       <span
         className={cn(

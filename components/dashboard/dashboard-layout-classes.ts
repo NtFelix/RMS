@@ -21,9 +21,16 @@ export const DASHBOARD_RAIL_NAV_ITEM_CLASS = "group flex shrink-0 flex-col items
 
 export const DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS = "sm:w-16 sm:gap-1 sm:py-1"
 
-// Square tile with a small fixed radius (the theme's rounded-lg is 16px and would turn it into a pill)
+// Square tile with a small fixed radius (the theme's rounded-lg is 16px and would turn it into a pill). Without labels
+// (default) the tile and icon are a bit larger and the entries a bit further apart, so the icons alone are easy to hit
+// and read; with labels the label adds the height, so tile and icon stay smaller.
 export const DASHBOARD_RAIL_NAV_TILE_CLASS =
-  "flex size-10 items-center justify-center rounded-[10px] group-focus-visible:ring-2 group-focus-visible:ring-ring"
+  "flex items-center justify-center rounded-[10px] group-focus-visible:ring-2 group-focus-visible:ring-ring"
+
+export const DASHBOARD_RAIL_NAV_SIZES = {
+  iconsOnly: { list: "gap-1", tile: "size-11", icon: "size-[22px]" },
+  withLabels: { list: "gap-0.5", tile: "size-10", icon: "size-5" },
+} as const
 
 export const DASHBOARD_RAIL_NAV_LABEL_CLASS = "w-full truncate text-center text-[10px] leading-tight max-sm:sr-only"
 

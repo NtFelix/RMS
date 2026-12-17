@@ -15,6 +15,7 @@ import {
   DASHBOARD_RAIL_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
+  DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
   DASHBOARD_ROOT_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
@@ -47,11 +48,12 @@ export function DashboardLayoutSkeleton() {
         </div>
 
         <div className="mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
-          <div className="flex flex-col items-center gap-0.5">
+          {/* Default of the rail: icons only (the static skeleton cannot know the label preference) */}
+          <div className={`flex flex-col items-center ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.list}`}>
             {NAV_ITEMS.map((item) => (
               <div key={item.href} className={`${DASHBOARD_RAIL_NAV_ITEM_CLASS} text-muted-foreground`}>
-                <span className={DASHBOARD_RAIL_NAV_TILE_CLASS}>
-                  <item.icon className="size-5 shrink-0" aria-hidden="true" />
+                <span className={`${DASHBOARD_RAIL_NAV_TILE_CLASS} ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile}`}>
+                  <item.icon className={`shrink-0 ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.icon}`} aria-hidden="true" />
                 </span>
                 <span className={`${DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS} font-medium`}>{item.railLabel ?? item.title}</span>
               </div>

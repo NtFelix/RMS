@@ -82,6 +82,20 @@ describe('PrimaryRail', () => {
     expect(label).toHaveClass('sr-only')
   })
 
+  it('makes the tiles and icons larger without labels, and keeps them smaller with labels', () => {
+    const tileOf = () => screen.getByRole('link', { name: 'Abrechnung' }).querySelector('[data-slot="rail-tile"]')
+    const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
+    expect(tileOf()).toHaveClass('size-11')
+    expect(tileOf()?.querySelector('svg')).toHaveClass('size-[22px]')
+    unmount()
+
+    useRailLabelsStore.setState({ showLabels: true })
+    render(<PrimaryRail sidebarData={sidebarData} />)
+    expect(tileOf()).toHaveClass('size-10')
+    expect(tileOf()).not.toHaveClass('size-11')
+    expect(tileOf()?.querySelector('svg')).toHaveClass('size-5')
+  })
+
   it('shows the label under each icon when the user turns it on', () => {
     useRailLabelsStore.setState({ showLabels: true })
     render(<PrimaryRail sidebarData={sidebarData} />)

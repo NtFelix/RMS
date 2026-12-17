@@ -7,6 +7,7 @@ import {
   DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
   DASHBOARD_RAIL_CLASS,
+  DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_ROOT_CLASS,
 } from './dashboard-layout-classes';
 
@@ -39,6 +40,14 @@ describe('DashboardLayoutSkeleton', () => {
     expect(container.querySelector('nav')).not.toBeInTheDocument();
     expect(container.querySelector('.desktop-sidebar-responsive, .mobile-nav-responsive')).not.toBeInTheDocument();
     expect(container.querySelector('aside')).not.toHaveClass('hidden');
+  });
+
+  it('sizes the navigation tiles like the loaded rail in its default (icons only), so nothing jumps on load', () => {
+    const { container } = render(<DashboardLayoutSkeleton />);
+    const tiles = container.querySelectorAll('aside .rounded-\\[10px\\]');
+
+    expect(tiles.length).toBeGreaterThan(0);
+    tiles.forEach((tile) => expect(tile).toHaveClass(DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile));
   });
 
   it('shows only the entries every user sees, so no entry of the loaded rail moves', () => {
