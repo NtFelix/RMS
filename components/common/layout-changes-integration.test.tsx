@@ -159,15 +159,12 @@ describe('Layout Changes Integration Tests', () => {
       const TodosClientWrapper = (await import('@/app/(dashboard)/todos/client-wrapper')).default;
       
       const props = { tasks: [] };
-      const { container } = render(<TodosClientWrapper {...props} />);
+      render(<TodosClientWrapper {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
       expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.sm\\:flex-row');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Aufgaben Board')).not.toBeInTheDocument();
     });
   });
 
@@ -243,7 +240,7 @@ describe('Layout Changes Integration Tests', () => {
         if (mainContainer) {
           const classes = Array.from((mainContainer as HTMLElement).classList);
           // Most pages use flex-col layout with gap-6 and p-4/sm:p-8
-          // Todos uses absolute inset-0 layout
+          // Todos fills the main area (h-full) instead of using the page padding
           expect(classes).toEqual(
             expect.arrayContaining(['flex', 'flex-col'])
           );
@@ -357,8 +354,9 @@ describe('Layout Changes Integration Tests', () => {
       const props = { tasks: [] };
       render(<TodosClientWrapper {...props} />);
 
-      // Should render the tasks heading
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
+      // Should render the tasks list in the rail and the calendar
+      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
     });
   });
 });
