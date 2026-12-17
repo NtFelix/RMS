@@ -29,6 +29,16 @@ const apartments = [
   { id: '2', groesse: 80, miete: 1200, status: 'vermietet' },
 ]
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe('ApartmentsRentPerSqmBarChart', () => {
   beforeEach(() => mockBarProps.mockClear())
 
