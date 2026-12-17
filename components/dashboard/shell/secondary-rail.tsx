@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
+import { RAIL_STAT_STACKED_CLASS } from "@/components/dashboard/dashboard-layout-classes"
 import { useSecondaryRailActions, useSecondaryRailHost } from "./secondary-rail-context"
 
 /**
@@ -122,8 +123,6 @@ export function RailNavItem({ icon: Icon, label, active, count, onClick, href, c
     </button>
   )
 }
-
-export const RAIL_STAT_STACKED_CLASS = "flex flex-col gap-1 px-3 py-2.5"
 
 /**
  * One KPI row. `inline` (default): label and value on one line, optional hint below.
