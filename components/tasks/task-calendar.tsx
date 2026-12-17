@@ -3,7 +3,7 @@
 import { useMemo, useCallback, useState } from "react";
 import { useDroppable, useDraggable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "framer-motion";
+import { LazyMotion, m } from "framer-motion";
 import {
     format,
     startOfMonth,
@@ -32,6 +32,9 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { TaskBoardTask as Task } from "@/types/Task";
+
+// Eigener Chunk: framer-motion wird erst nach dem ersten Paint nachgeladen, bis dahin steht die Pille statisch
+const loadMotionFeatures = () => import("./motion-features").then((mod) => mod.default);
 
 interface TaskCalendarProps {
     tasks: Task[];
@@ -178,6 +181,7 @@ export function TaskCalendar({
                     </Popover>
                 </div>
 
+                <LazyMotion features={loadMotionFeatures}>
                 <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative select-none z-0">
                     {(["week", "month", "year"] as const).map((v) => (
                         <button
@@ -189,7 +193,7 @@ export function TaskCalendar({
                             )}
                         >
                             {view === v && (
-                                <motion.div
+                                <m.div
                                     layoutId="activeViewPill"
                                     className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
                                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
@@ -199,6 +203,7 @@ export function TaskCalendar({
                         </button>
                     ))}
                 </div>
+                </LazyMotion>
             </div>
 
             {/* View Content */}
@@ -282,7 +287,7 @@ function YearView({ currentYear, tasksByDate, onMonthClick }: {
                         key={monthStr}
                         onClick={() => onMonthClick(month)}
                         className={cn(
-                            "flex flex-col p-4 rounded-xl border cursor-pointer transition-all hover:bg-accent/50 hover:border-primary/50",
+                            "flex flex-col p-4 rounded-xl border cursor-pointer transition-colors hover:bg-accent/50 hover:border-primary/50",
                             isCurrentMonth && "bg-primary/5 border-primary"
                         )}
                     >
@@ -322,7 +327,7 @@ export function CalendarTaskPill({
     return (
         <div
             className={cn(
-                "group relative flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all border cursor-grab active:cursor-grabbing w-full shadow-xs",
+                "group relative flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-[border-color,box-shadow,opacity] border cursor-grab active:cursor-grabbing w-full shadow-xs",
                 task.ist_erledigt
                     ? "bg-gray-100 text-gray-500 border-transparent line-through dark:bg-gray-800 dark:text-gray-400"
                     : "bg-white text-gray-700 border-gray-200 hover:border-primary hover:shadow-md dark:bg-[#1e1e1e] dark:text-gray-300 dark:border-gray-700 dark:hover:border-primary",
@@ -386,15 +391,15 @@ function CalendarDay({ day, currentMonth, selectedDate, onDayClick, tasks, onTas
             ref={setNodeRef}
             onClick={() => onDayClick(day)}
             className={cn(
-                "relative w-full h-full p-1 rounded-lg border transition-all duration-200 group/day",
+                "relative w-full h-full p-1 rounded-lg border transition-[background-color,border-color,box-shadow,opacity,filter] duration-200 group/day",
                 "flex flex-col items-start justify-start overflow-hidden",
-                "hover:bg-primary/5 hover:border-primary/20 hover:shadow-xs hover:scale-[1.01] hover:z-10",
+                "hover:bg-primary/5 hover:border-primary/20 hover:shadow-xs hover:z-10",
                 "dark:hover:bg-primary/10 dark:hover:border-primary/30",
                 !isCurrentMonth && !isWeekView && "opacity-50 grayscale-[0.5] bg-muted/20 hover:opacity-100 hover:grayscale-0",
                 (isCurrentMonth || isWeekView) && "bg-card",
                 isSelected && "ring-2 ring-primary bg-primary/5",
                 isDayToday && !isSelected && "border-primary shadow-xs",
-                isOver && "ring-2 ring-primary/50 bg-primary/5 dark:bg-primary/10 z-10 scale-[1.02] shadow-md"
+                isOver && "ring-2 ring-primary/50 bg-primary/5 dark:bg-primary/10 z-10 shadow-md"
             )}
         >
             {/* Day Number */}

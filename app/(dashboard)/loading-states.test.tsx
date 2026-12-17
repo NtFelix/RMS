@@ -7,12 +7,20 @@ import EinstellungenLoading from './einstellungen/loading';
 import SucheLoading from './suche/loading';
 import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
+import KontakteLoading from './kontakte/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import DateienLoading from './dateien/loading';
+import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
+import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { DateienSkeleton } from './dateien/skeleton';
+import { TodosSkeleton } from './todos/skeleton';
+import DashboardLoading from './dashboard/loading';
+import { DashboardSkeleton } from './dashboard/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
@@ -39,8 +47,12 @@ describe('route loading states', () => {
   it.each([
     ['mieter', MieterLoading, MieterSkeleton],
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
+    ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['dateien', DateienLoading, DateienSkeleton],
+    ['todos', TodosLoading, TodosSkeleton],
+    ['dashboard', DashboardLoading, DashboardSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
@@ -73,6 +85,34 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  // Dokumente (neues Layout): Karten-Raster statt Tabelle, Speicher-Kennzahlen und Kategorien stehen in der Rail
+  it('Dokumente (neues Layout) announces itself and shows the rail instead of the old summary cards', () => {
+    render(<DateienSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Dokumente werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Dokumente' })).toBeInTheDocument();
+    expect(screen.getByText('Kategorien')).toBeInTheDocument();
+    expect(screen.queryByText('Dateien hochladen')).not.toBeInTheDocument();
+  });
+
+  // Aufgaben (neues Layout): Hauptbereich ist ein Kalender, die Kennzahlen stehen in der Secondary Rail
+  it('Aufgaben (neues Layout) announces itself as a busy status', () => {
+    render(<TodosSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Aufgaben werden geladen' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  // Maße im Produktions-Build bei 1280 px gemessen (Skeleton gegen geladene Seite): sonst springt der Kalender um 2 px
+  // und die Rail-Abschnitte darunter um 15 px
+  it('Aufgaben-Skeleton hat die Maße der geladenen Seite (Kalender-Kopf 42 px, Kennzahl-Zeilen 41/41/41/52 px)', () => {
+    const { container } = render(<TodosSkeleton />);
+
+    const pill = container.querySelector('.h-\\[42px\\]');
+    expect(pill).toHaveClass('w-[216px]');
+    expect(container.querySelectorAll('.h-\\[41px\\]')).toHaveLength(3);
+    expect(container.querySelectorAll('.h-\\[52px\\]')).toHaveLength(1);
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
