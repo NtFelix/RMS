@@ -173,4 +173,28 @@ describe('PrimaryRail', () => {
     host.remove()
     errors.mockRestore()
   })
+  it('shows the labels only after hydration, so the server HTML matches for users who turned them on', async () => {
+    // The preference lives in localStorage: the server never knows it, so server and hydration render icons only
+    // (zustand uses the initial state as server snapshot; a store without that would break this)
+    useRailLabelsStore.setState({ showLabels: true })
+    const html = renderToString(<PrimaryRail sidebarData={sidebarData} />)
+    expect(html).not.toContain('sm:w-[68px]')
+
+    const host = document.createElement('div')
+    host.innerHTML = html
+    document.body.appendChild(host)
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const recoverable = jest.fn()
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    await act(async () => {
+      root = hydrateRoot(host, <PrimaryRail sidebarData={sidebarData} />, { onRecoverableError: recoverable })
+    })
+    expect(recoverable).not.toHaveBeenCalled()
+    expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0)
+    // After hydration the preference applies: wider rail, visible labels
+    expect(host.querySelector('aside')).toHaveClass('sm:w-[68px]')
+    act(() => root?.unmount())
+    host.remove()
+    errors.mockRestore()
+  })
 })
