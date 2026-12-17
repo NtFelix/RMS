@@ -8,12 +8,14 @@ import HaeuserLoading from './haeuser/loading';
 import KontakteLoading from './kontakte/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import DateienLoading from './dateien/loading';
 import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
 import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { DateienSkeleton } from './dateien/skeleton';
 import { TodosSkeleton } from './todos/skeleton';
 import DashboardLoading from './dashboard/loading';
 import { DashboardSkeleton } from './dashboard/skeleton';
@@ -47,6 +49,7 @@ describe('route loading states', () => {
     ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['dateien', DateienLoading, DateienSkeleton],
     ['todos', TodosLoading, TodosSkeleton],
     ['dashboard', DashboardLoading, DashboardSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
@@ -81,6 +84,16 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+  });
+
+  // Dokumente (neues Layout): Karten-Raster statt Tabelle, Speicher-Kennzahlen und Kategorien stehen in der Rail
+  it('Dokumente (neues Layout) announces itself and shows the rail instead of the old summary cards', () => {
+    render(<DateienSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Dokumente werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Dokumente' })).toBeInTheDocument();
+    expect(screen.getByText('Kategorien')).toBeInTheDocument();
+    expect(screen.queryByText('Dateien hochladen')).not.toBeInTheDocument();
   });
 
   // Aufgaben (neues Layout): Hauptbereich ist ein Kalender, die Kennzahlen stehen in der Secondary Rail
