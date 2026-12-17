@@ -42,6 +42,7 @@ import { StorageObject, VirtualFolder } from "@/hooks/use-cloud-storage-store"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { useCloudStorageStore } from "@/hooks/use-cloud-storage-store"
 import { DeleteConfirmationDialog } from "@/components/modals/delete-confirmation-dialog"
+import { LazyOnFirstOpen } from "@/components/common/lazy-on-first-open"
 
 // Global dropdown manager to ensure only one dropdown is open at a time
 // Using a more React-friendly approach that works with SSR and strict mode
@@ -103,8 +104,11 @@ export function CloudStorageItemCard({
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const { toast } = useToast()
-  const { openMarkdownEditorModal, openFileRenameModal } = useModalStore()
-  const { currentPath, renameFile } = useCloudStorageStore()
+  // One card per entry: single selectors, so a store change does not re-render every card
+  const openMarkdownEditorModal = useModalStore((state) => state.openMarkdownEditorModal)
+  const openFileRenameModal = useModalStore((state) => state.openFileRenameModal)
+  const currentPath = useCloudStorageStore((state) => state.currentPath)
+  const renameFile = useCloudStorageStore((state) => state.renameFile)
 
   // The URL is opened right away: it does not need to live long
   const URL_EXPIRY_SECONDS = 300
@@ -387,15 +391,18 @@ export function CloudStorageItemCard({
     </>
   )
 
+  // One card per entry: the dialog is only mounted once it has been opened (see LazyOnFirstOpen)
   const deleteConfirmationDialog = onDelete ? (
-    <DeleteConfirmationDialog
-      isOpen={isDeleteDialogOpen}
-      onOpenChange={setIsDeleteDialogOpen}
-      onConfirm={onDelete}
-      title={type === 'folder' ? 'Ordner löschen' : 'Datei löschen'}
-      description={`Sie sind dabei, "${getDisplayName()}" zu löschen. Diese Aktion kann nicht rückgängig gemacht werden.`}
-      itemCount={1}
-    />
+    <LazyOnFirstOpen open={isDeleteDialogOpen}>
+      <DeleteConfirmationDialog
+        isOpen={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+        onConfirm={onDelete}
+        title={type === 'folder' ? 'Ordner löschen' : 'Datei löschen'}
+        description={`Sie sind dabei, "${getDisplayName()}" zu löschen. Diese Aktion kann nicht rückgängig gemacht werden.`}
+        itemCount={1}
+      />
+    </LazyOnFirstOpen>
   ) : null
 
   if (viewMode === 'grid') {
@@ -405,7 +412,7 @@ export function CloudStorageItemCard({
           <ContextMenuTrigger>
             <Card
               className={cn(
-                "relative cursor-pointer transition-all duration-200 hover:shadow-md group",
+                "relative cursor-pointer transition-shadow duration-200 hover:shadow-md group",
                 isSelected && "ring-2 ring-primary",
                 className
               )}
@@ -597,8 +604,7 @@ export function CloudStorageItemCard({
                   {/* Icon */}
                   <div className={cn(
                     "p-3 rounded-xl transition-colors",
-                    bgColor,
-                    "group-hover:scale-105 transition-transform"
+                    bgColor
                   )}>
                     {isLoading ? (
                       <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
