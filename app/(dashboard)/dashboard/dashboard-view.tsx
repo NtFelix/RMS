@@ -48,13 +48,15 @@ export function DashboardView({
               label="Mieteinnahmen"
               value={currencyFormatter.format(summary.monatlicheEinnahmen)}
               icon={<Wallet />}
-              hint="Monatliche Mieteinnahmen"
+              unit="/ Monat"
+              layout="stacked"
             />
             <RailStat
               label="Betriebskosten"
               value={currencyFormatter.format(summary.jaehrlicheAusgaben)}
               icon={<FileSpreadsheet />}
-              hint="Jährliche Ausgaben"
+              unit="/ Jahr"
+              layout="stacked"
             />
           </RailStats>
         </RailSection>

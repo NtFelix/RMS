@@ -91,10 +91,11 @@ describe('Skeleton und Ansicht haben dieselbe Geometrie (kein Layout-Sprung beim
     expect(viewCells[0]).toBe(classes(Object.assign(document.createElement('div'), { className: WIDGET_CLASS })))
   })
 
-  it('Kennzahlen: Zeilen des Skeletons haben dieselben Abstände und Zeilenhöhen wie RailStat mit Hint', () => {
+  it('Kennzahlen: Zeilen des Skeletons haben dieselben Abstände und Zeilenhöhen wie RailStat stacked', () => {
     const view = render(<DashboardView summary={summary} nebenkostenData={[]} nebenkostenYear={2025} />)
     const realRow = screen.getByText('Mieteinnahmen').closest('div.flex-col')!
-    const realHint = screen.getByText('Monatliche Mieteinnahmen')
+    const realTitleRow = realRow.children[0]
+    const realValueRow = realRow.children[1]
     const realValue = realRow.querySelector('span.font-semibold')!
     view.unmount()
 
@@ -102,13 +103,22 @@ describe('Skeleton und Ansicht haben dieselbe Geometrie (kein Layout-Sprung beim
     const rows = container.querySelectorAll('.divide-y > div')
     expect(rows).toHaveLength(2)
     rows.forEach((row) => {
-      // Äußere Zeile: gleiche Klassen (Abstand 2 px, Padding), Wertzeile 20 px (text-sm), Hint-Zeile 16 px (text-xs)
+      // Äußere Zeile: gleiche Klassen (Abstand 4 px, Padding), Titelzeile 16 px, Wertzeile 24 px (text-base)
       expect(classes(row)).toBe(classes(realRow))
-      expect(row.children[0]).toHaveClass('h-5')
-      expect(row.children[1]).toHaveClass('h-4')
+      expect(row.children[0]).toHaveClass('h-4')
+      expect(row.children[1]).toHaveClass('h-6')
     })
-    expect(realValue).toHaveClass('text-sm')
-    expect(realHint).toHaveClass('text-xs')
+    expect(realTitleRow).toHaveClass('h-4')
+    expect(realValueRow).toHaveClass('h-6')
+    expect(realValue).toHaveClass('text-base')
+  })
+
+  it('Kennzahlen: Einheit steht neben dem Wert, ohne Hint-Zeile', () => {
+    render(<DashboardView summary={summary} nebenkostenData={[]} nebenkostenYear={2025} />)
+    expect(screen.getByText('/ Monat')).toBeInTheDocument()
+    expect(screen.getByText('/ Jahr')).toBeInTheDocument()
+    expect(screen.queryByText('Monatliche Mieteinnahmen')).not.toBeInTheDocument()
+    expect(screen.queryByText('Jährliche Ausgaben')).not.toBeInTheDocument()
   })
 
   it('Schnellzugriff: so viele 32-px-Zeilen wie die Rail-Einträge', () => {

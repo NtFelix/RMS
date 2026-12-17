@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
-import { RailSection, SecondaryRail } from "@/components/dashboard/shell/secondary-rail"
+import { RAIL_STAT_STACKED_CLASS, RailSection, SecondaryRail } from "@/components/dashboard/shell/secondary-rail"
 import { WIDGET_CLASS, WIDGET_GRID_CLASS, WIDGET_IDS, WIDGET_TALL_CLASS } from "./widget-grid"
 
 const STAT_IDS = ["mieteinnahmen", "betriebskosten"] as const
@@ -15,14 +15,13 @@ export function DashboardSkeleton() {
         <RailSection label="Kennzahlen">
           <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-outer/40">
             {STAT_IDS.map((id) => (
-              // Wie RailStat mit Hint (gap-0.5): Zeile mit Label und Wert (20 px), darunter die Hint-Zeile in text-xs-Höhe (16 px)
-              <div key={id} className="flex flex-col gap-0.5 px-3 py-2.5">
-                <div className="flex h-5 items-center gap-2">
-                  <Skeleton className="h-3 flex-1" />
-                  <Skeleton className="h-4 w-14" />
-                </div>
+              // Wie RailStat layout="stacked": Titelzeile (16 px), darunter Wert mit Einheit (24 px)
+              <div key={id} className={RAIL_STAT_STACKED_CLASS}>
                 <div className="flex h-4 items-center">
                   <Skeleton className="h-3 w-2/3" />
+                </div>
+                <div className="flex h-6 items-center">
+                  <Skeleton className="h-4 w-24" />
                 </div>
               </div>
             ))}
