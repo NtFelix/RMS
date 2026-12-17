@@ -1,9 +1,12 @@
+import { Suspense } from "react"
 import Image from "next/image"
 import { LOGO_URL } from "@/lib/constants"
 import {
   FEATURE_FLAGGED_NAV_HREFS,
+  SIDEBAR_MODULE_MAP,
   sidebarNavGroups,
 } from "@/components/dashboard/sidebar-nav-config"
+import { RailRouteColumnSkeleton, RailRouteTopBarSkeleton } from "@/components/dashboard/shell/rail-route-skeleton"
 import {
   DASHBOARD_CONTAINER_CLASS,
   DASHBOARD_FRAME_CLASS,
@@ -18,17 +21,19 @@ import {
 
 // Static skeleton of the dashboard shell: icon rail (organisation, navigation groups, user), the rounded
 // container and a placeholder page. It needs no request data and no client state, so it can be prerendered as the
-// Suspense fallback of the dashboard layout and is also used by DashboardLayout while it hydrates. The geometry
+// Suspense fallback of the dashboard layout (DashboardLayout itself no longer renders it while hydrating). The geometry
 // is the same on every viewport (the rail stays visible on phones), so it needs no responsive switching.
-// The secondary rail is left out: whether a page has one is only known once the page has rendered.
+// The secondary rail column (and the top bar) are only rendered on routes known to have a rail (rail-routes.ts).
 
-// The navigation of an owner without feature-flagged entries (Dashboard, Suche, Organisationen, Häuser,
-// Wohnungen, Mieter, Finanzen, Betriebskosten, Aufgaben); which entries a user sees is not known up front.
-// The entries are the real ones (icon and label), so the swap to the loaded rail changes nothing the user can
-// see except the highlighted entry and the user area.
-const NAV_ITEMS = sidebarNavGroups
-  .flatMap((group) => group.items)
-  .filter((item) => !FEATURE_FLAGGED_NAV_HREFS.has(item.href))
+// Only the leading entries every user sees (no module permission, no feature flag, not the organisation page):
+// Dashboard and Suche. Which entries follow depends on the user (permissions, flags); showing a fixed set made the
+// entries of the loaded rail move up or down (e.g. 67 px without "Organisation"). The remaining entries now only
+// appear below the skeleton ones, none of them moves.
+const isUnconditional = (href: string) =>
+  !FEATURE_FLAGGED_NAV_HREFS.has(href) && !(href in SIDEBAR_MODULE_MAP)
+const ALL_ITEMS = sidebarNavGroups.flatMap((group) => group.items)
+const firstConditional = ALL_ITEMS.findIndex((item) => !isUnconditional(item.href))
+const NAV_ITEMS = firstConditional === -1 ? ALL_ITEMS : ALL_ITEMS.slice(0, firstConditional)
 
 export function DashboardLayoutSkeleton() {
   return (
@@ -62,9 +67,16 @@ export function DashboardLayoutSkeleton() {
 
       <div className={DASHBOARD_FRAME_CLASS}>
         <div className={DASHBOARD_CONTAINER_CLASS}>
-          {/* Leer: welche Seite kommt, ist hier noch unbekannt. Eine generische Form würde direkt danach vom
-              Skeleton der Seite (mit Top-Bar und Rail) ersetzt und als dritter Ladezustand aufblitzen. */}
-          <main className={DASHBOARD_MAIN_CLASS} />
+          {/* Auf Routen mit Rail: Spalte und Top-Bar in der Geometrie der geladenen Seite. Sonst bleibt main leer:
+              welche Seite kommt, ist unbekannt, eine generische Form würde als dritter Ladezustand aufblitzen. */}
+          <Suspense fallback={null}>
+            <RailRouteColumnSkeleton />
+          </Suspense>
+          <main className={DASHBOARD_MAIN_CLASS}>
+            <Suspense fallback={null}>
+              <RailRouteTopBarSkeleton />
+            </Suspense>
+          </main>
         </div>
       </div>
     </div>

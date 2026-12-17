@@ -1,17 +1,29 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import AgentenLoading from './agenten/loading';
+import AgentErgebnisseLoading from './agenten/results/loading';
+import { AgentenSkeleton, AgentErgebnisseSkeleton } from './agenten/skeleton';
 import EinstellungenLoading from './einstellungen/loading';
 import SucheLoading from './suche/loading';
 import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
+import KontakteLoading from './kontakte/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import BetriebskostenLoading from './betriebskosten/loading';
+import DateienLoading from './dateien/loading';
+import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
+import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { BetriebskostenSkeleton } from './betriebskosten/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
+import { DateienSkeleton } from './dateien/skeleton';
+import { TodosSkeleton } from './todos/skeleton';
+import DashboardLoading from './dashboard/loading';
+import { DashboardSkeleton } from './dashboard/skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
 
@@ -20,7 +32,6 @@ import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary
 describe('route loading states', () => {
   it.each([
     ['suche', SucheLoading],
-    ['agenten', AgentenLoading],
   ])('%s announces itself as a busy status', (_name, Loading) => {
     render(<Loading />);
 
@@ -38,40 +49,73 @@ describe('route loading states', () => {
   it.each([
     ['mieter', MieterLoading, MieterSkeleton],
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
+    ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['betriebskosten', BetriebskostenLoading, BetriebskostenSkeleton],
+    ['dateien', DateienLoading, DateienSkeleton],
+    ['todos', TodosLoading, TodosSkeleton],
+    ['dashboard', DashboardLoading, DashboardSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
 });
 
-// Mieter, Häuser and Wohnungen replace these skeletons with a client view whose stat cards are the real StatCard in
-// STAT_CARD_ROW_CLASS. The skeleton uses the same component and row class, so the card height cannot drift.
 describe('list route skeletons', () => {
+  // Neues Layout: Kennzahlen stehen in der Secondary Rail, das Skeleton zeigt Top-Bar und Tabellenzeilen ohne KPI-Reihe
   it.each([
-    ['Mieter', MieterSkeleton, 'Mieter werden geladen', ['Mieter gesamt', 'Aktiv / Ehemalig', 'Ø Nebenkosten']],
-    [
-      'Wohnungen',
-      WohnungenSkeleton,
-      'Wohnungen werden geladen',
-      ['Wohnungen gesamt', 'Frei / Vermietet', 'Ø Miete', 'Ø Preis pro m²'],
-    ],
-  ])('%s announces itself and shows its stat cards in the real row layout', (_name, Skeleton, label, titles) => {
+    ['Häuser', HaeuserSkeleton, 'Häuser werden geladen', 'Häuser gesamt'],
+    ['Mieter', MieterSkeleton, 'Mieter werden geladen', 'Mieter gesamt'],
+  ])('%s (neues Layout) announces itself without the old KPI row', (_name, Skeleton, label, kpi) => {
     render(<Skeleton />);
 
     expect(screen.getByRole('status', { name: label })).toHaveAttribute('aria-busy', 'true');
-    titles.forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
-    const row = screen.getByText(titles[0]).closest('.flex-1')?.parentElement;
-    expect(row).toHaveClass(...STAT_CARD_ROW_CLASS.split(' '));
-    expect(row?.children).toHaveLength(titles.length);
+    expect(screen.queryByText(kpi)).not.toBeInTheDocument();
   });
 
-  // Neues Layout: Kennzahlen stehen in der Secondary Rail, das Skeleton zeigt Top-Bar und Tabellenzeilen ohne KPI-Reihe
-  it('Häuser (neues Layout) announces itself without the old KPI row', () => {
-    render(<HaeuserSkeleton />);
+  // Dokumente (neues Layout): Karten-Raster statt Tabelle, Speicher-Kennzahlen und Kategorien stehen in der Rail
+  it('Dokumente (neues Layout) announces itself and shows the rail instead of the old summary cards', () => {
+    render(<DateienSkeleton />);
 
-    expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
-    expect(screen.queryByText('Häuser gesamt')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Dokumente werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Dokumente' })).toBeInTheDocument();
+    expect(screen.getByText('Kategorien')).toBeInTheDocument();
+    expect(screen.queryByText('Dateien hochladen')).not.toBeInTheDocument();
+  });
+
+  // Aufgaben (neues Layout): Hauptbereich ist ein Kalender, die Kennzahlen stehen in der Secondary Rail
+  it('Aufgaben (neues Layout) announces itself as a busy status', () => {
+    render(<TodosSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Aufgaben werden geladen' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  // Maße im Produktions-Build bei 1280 px gemessen (Skeleton gegen geladene Seite): sonst springt der Kalender um 2 px
+  // und die Rail-Abschnitte darunter um 15 px
+  it('Aufgaben-Skeleton hat die Maße der geladenen Seite (Kalender-Kopf 42 px, Kennzahl-Zeilen 41/41/41/52 px)', () => {
+    const { container } = render(<TodosSkeleton />);
+
+    const pill = container.querySelector('.h-\\[42px\\]');
+    expect(pill).toHaveClass('w-[216px]');
+    expect(container.querySelectorAll('.h-\\[41px\\]')).toHaveLength(3);
+    expect(container.querySelectorAll('.h-\\[52px\\]')).toHaveLength(1);
+  });
+
+  it('Wohnungen (neues Layout) announces itself without the old KPI row', () => {
+    render(<WohnungenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
+  });
+
+  it('Betriebskosten (neues Layout) announces itself with its own rail, without the old tab and button skeleton', () => {
+    render(<BetriebskostenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Betriebskosten werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
@@ -81,23 +125,19 @@ describe('list route skeletons', () => {
   });
 });
 
-// Finanzen opens on the "Finanzen" tab, whose summary cards are SummaryCards: the skeleton shows their static
-// title and description right away and only holds the number back.
+// Finanzen (neues Layout) opens on the "Transaktionen" view: the skeleton shows the rail sections and the table
+// rows, the figures themselves are not held back as cards any more.
 describe('finanzen skeleton', () => {
-  it('announces itself and shows all summary cards with their static texts', () => {
+  it('announces itself and shows the rail sections without the old summary cards', () => {
     render(<FinanzenSkeleton />);
 
     expect(screen.getByRole('status', { name: 'Finanzen werden geladen' })).toHaveAttribute('aria-busy', 'true');
-    [
-      'Ø Monatliche Einnahmen',
-      'Ø Monatliche Ausgaben',
-      'Ø Monatlicher Cashflow',
-      'Jahresprognose',
-      'Gefilterte Einnahmen',
-      'Gefilterte Ausgaben',
-      'Aktueller Saldo',
-    ].forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
-    expect(screen.getByText('Geschätzter Jahresgewinn')).toBeInTheDocument();
+    ['Ansichten', 'Ø pro Monat', 'Prognose', 'Gefiltert', 'Typ'].forEach((label) =>
+      expect(screen.getByText(label)).toBeInTheDocument()
+    );
+    ['Ø Monatliche Einnahmen', 'Jahresprognose', 'Gefilterte Einnahmen', 'Aktueller Saldo'].forEach((title) =>
+      expect(screen.queryByText(title)).not.toBeInTheDocument()
+    );
   });
 
   it('SummaryCardPlaceholder has the same card classes as SummaryCard and holds only the value back', () => {
@@ -107,5 +147,23 @@ describe('finanzen skeleton', () => {
     expect(placeholder.firstElementChild?.className).toBe(real.firstElementChild?.className);
     expect(placeholder.querySelector('.text-2xl .animate-pulse')).toBeInTheDocument();
     expect(placeholder.textContent).toBe('SaldoText');
+  });
+});
+
+// KI-Agenten (neues Layout): loading.tsx der Routen ist das Skeleton mit eigener Rail, ohne die alte Überschrift
+describe('agenten skeletons', () => {
+  it('loading.tsx of both routes is the skeleton of the page', () => {
+    expect(AgentenLoading).toBe(AgentenSkeleton);
+    expect(AgentErgebnisseLoading).toBe(AgentErgebnisseSkeleton);
+  });
+
+  it.each([
+    ['Agenten', AgentenSkeleton, 'Agenten werden geladen'],
+    ['Ergebnisse', AgentErgebnisseSkeleton, 'Ergebnisse werden geladen'],
+  ])('%s announces itself as a busy status', (_name, Skeleton, label) => {
+    render(<Skeleton />);
+
+    expect(screen.getByRole('status', { name: label })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('KI-Agenten Overview')).not.toBeInTheDocument();
   });
 });

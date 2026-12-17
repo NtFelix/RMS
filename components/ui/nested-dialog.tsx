@@ -21,12 +21,19 @@ const NestedDialogContext = React.createContext<NestedDialogContextValue>({
 // Provider for managing nested modal levels
 export function NestedDialogProvider({ children }: { children: React.ReactNode }) {
   const [modalLevels, setModalLevels] = React.useState<Set<number>>(new Set());
+  // Latest levels for registerModal, so the callback (and the context value) stays stable while modals register;
+  // otherwise every registration created a new callback and re-rendered every consumer.
+  const levelsRef = React.useRef(modalLevels);
+  React.useLayoutEffect(() => {
+    levelsRef.current = modalLevels;
+  });
 
   const registerModal = React.useCallback(() => {
-    const newLevel = Math.max(0, ...Array.from(modalLevels)) + 1;
+    const newLevel = Math.max(0, ...Array.from(levelsRef.current)) + 1;
+    levelsRef.current = new Set([...levelsRef.current, newLevel]);
     setModalLevels(prev => new Set([...prev, newLevel]));
     return newLevel;
-  }, [modalLevels]);
+  }, []);
 
   const unregisterModal = React.useCallback((level: number) => {
     setModalLevels(prev => {
@@ -38,17 +45,12 @@ export function NestedDialogProvider({ children }: { children: React.ReactNode }
 
   const currentLevel = Math.max(0, ...Array.from(modalLevels));
 
-  return (
-    <NestedDialogContext.Provider
-      value={{
-        level: currentLevel,
-        registerModal,
-        unregisterModal,
-      }}
-    >
-      {children}
-    </NestedDialogContext.Provider>
+  const value = React.useMemo(
+    () => ({ level: currentLevel, registerModal, unregisterModal }),
+    [currentLevel, registerModal, unregisterModal],
   );
+
+  return <NestedDialogContext.Provider value={value}>{children}</NestedDialogContext.Provider>;
 }
 
 // Hook to use nested dialog context

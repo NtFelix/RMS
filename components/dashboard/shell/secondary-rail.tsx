@@ -4,7 +4,8 @@ import Link from "next/link"
 import { useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
-import { useOptionalSecondaryRail } from "./secondary-rail-context"
+import { RAIL_STAT_STACKED_CLASS } from "@/components/dashboard/dashboard-layout-classes"
+import { useSecondaryRailActions, useSecondaryRailHost } from "./secondary-rail-context"
 
 /**
  * Content of the contextual secondary rail of a page. Portals into the host of the shell and registers itself
@@ -22,8 +23,9 @@ export function SecondaryRail({
   children: React.ReactNode
   className?: string
 }) {
-  const shell = useOptionalSecondaryRail()
-  const registerRail = shell?.registerRail
+  // Narrow contexts: the rail content does not re-render when the drawer opens or closes
+  const shell = useSecondaryRailHost()
+  const registerRail = useSecondaryRailActions()?.registerRail
 
   // Layout effect: the column appears in the same frame as the page, not one frame later.
   useLayoutEffect(() => registerRail?.(), [registerRail])
@@ -33,7 +35,7 @@ export function SecondaryRail({
     <>
       {title && <h2 className="sr-only">{title}</h2>}
       {(shell?.orgSwitch || action) && (
-        <div className="flex h-shell-bar shrink-0 items-center justify-between gap-2 pl-4 pr-shell-bar-inset">
+        <div className="flex h-shell-bar shrink-0 items-center justify-between gap-2 pl-shell-bar-inset pr-shell-bar-inset">
           {shell?.orgSwitch}
           {action}
         </div>
@@ -88,14 +90,14 @@ type RailNavItemProps = {
 } & Omit<React.HTMLAttributes<HTMLElement>, "onClick" | "className" | "children">
 
 export function RailNavItem({ icon: Icon, label, active, count, onClick, href, className, ...rest }: RailNavItemProps) {
-  const shell = useOptionalSecondaryRail()
+  const shell = useSecondaryRailActions()
   // In the drawer (< lg) a choice closes it again, so the result is visible right away.
   const handleClick = () => {
     onClick?.()
     shell?.setDrawerOpen(false)
   }
   const classes = cn(
-    "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors",
+    "flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm transition-colors",
     active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
     className,
   )
@@ -122,17 +124,41 @@ export function RailNavItem({ icon: Icon, label, active, count, onClick, href, c
   )
 }
 
+/**
+ * One KPI row. `inline` (default): label and value on one line, optional hint below.
+ * `stacked`: icon and title on the first line (full width, no competition with the value), value with its
+ * unit (e.g. "/ Jahr") on the second. Heights are fixed (16 + 4 + 24 px plus padding) so a skeleton can match them.
+ */
 export function RailStat({
   label,
   value,
   icon,
   hint,
+  unit,
+  layout = "inline",
 }: {
   label: string
   value: React.ReactNode
   icon?: React.ReactNode
   hint?: React.ReactNode
+  /** Only for layout="stacked": period or unit after the value, e.g. "/ Jahr". */
+  unit?: React.ReactNode
+  layout?: "inline" | "stacked"
 }) {
+  if (layout === "stacked") {
+    return (
+      <div className={RAIL_STAT_STACKED_CLASS}>
+        <div className="flex h-4 items-center gap-2">
+          {icon && <span className="flex shrink-0 text-muted-foreground [&_svg]:size-3.5">{icon}</span>}
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{label}</span>
+        </div>
+        <div className="flex h-6 items-baseline gap-1">
+          <span className="text-base font-semibold tabular-nums">{value}</span>
+          {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-0.5 px-3 py-2.5">
       <div className="flex items-center gap-2">
@@ -147,12 +173,13 @@ export function RailStat({
 
 /**
  * One measure as a thin bar (e.g. occupancy): label and value on one line, the share below. Sits right under the
- * rail title, above the sections, in a bordered card like RailStats. Height is fixed (see RailMeterSkeleton in the page skeleton).
+ * rail title, above the sections, as its own card or as the last row of RailStats. Height is fixed (see RailMeterSkeleton in the page skeleton).
  */
 export function RailMeter({
   label,
   value,
   valueLabel,
+  embedded = false,
   className,
 }: {
   label: string
@@ -160,6 +187,8 @@ export function RailMeter({
   value: number
   /** Text on the right, defaults to the rounded percentage. */
   valueLabel?: string
+  /** As a row inside RailStats (no card of its own). */
+  embedded?: boolean
   className?: string
 }) {
   const share = Math.min(1, Math.max(0, value))
@@ -172,7 +201,11 @@ export function RailMeter({
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-valuetext={valueLabel ?? `${percent} %`}
-      className={cn("mx-1 flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface-container px-3 py-2", className)}
+      className={cn(
+        "flex flex-col gap-1.5 px-3 py-2",
+        !embedded && "mx-1 rounded-lg border border-border-subtle bg-surface-container",
+        className,
+      )}
     >
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="truncate text-muted-foreground">{label}</span>
@@ -202,7 +235,7 @@ export function RailStats({ children }: { children: React.ReactNode }) {
  * real page (with or without a rail) loads, so the column changes in one step together with the page.
  */
 export function SecondaryRailHold() {
-  const registerHold = useOptionalSecondaryRail()?.registerHold
+  const registerHold = useSecondaryRailActions()?.registerHold
   useLayoutEffect(() => registerHold?.(), [registerHold])
   return null
 }

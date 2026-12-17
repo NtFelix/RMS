@@ -137,7 +137,7 @@ export function FileGridSkeleton({
   }
 
   return (
-    <div className={cn("grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4", className)}>
+    <div className={cn("grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8 gap-4", className)}>
       {[...Array(count)].map((_, i) => (
         <div
           key={i}
@@ -155,10 +155,14 @@ export function FileGridSkeleton({
             </div>
 
             {/* Content Skeleton */}
-            <div className="w-full space-y-2.5">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-3 w-3/4 mx-auto" />
-              <div className="pt-1 flex justify-center">
+            {/* Same rows as CloudStorageItemCard (name 17.5 px, subtitle 16 px, badge row 24 px, space-y-1): the card
+                is 168 px high like the real one, so the rows below do not move when the entries arrive */}
+            <div className="w-full space-y-1">
+              <div className="flex h-[17.5px] items-center">
+                <Skeleton className="h-4 w-full" />
+              </div>
+              <Skeleton className="h-4 w-3/4 mx-auto" />
+              <div className="flex h-6 items-center justify-center">
                 <Skeleton className="h-5 w-16 rounded-full" />
               </div>
             </div>

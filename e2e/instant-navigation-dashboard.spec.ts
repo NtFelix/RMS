@@ -1,6 +1,7 @@
 import { test, expect } from './diagnostics';
 import { instant } from '@next/playwright';
-import { login, hasTestCredentials, acceptCookieConsent } from './utils';
+import { hasTestCredentials } from './utils';
+import { sharedAuthState } from './auth-state';
 
 /**
  * Instant-navigation regression tests for the authenticated dashboard list routes (Cache Components).
@@ -17,22 +18,19 @@ import { login, hasTestCredentials, acceptCookieConsent } from './utils';
 test.skip(process.env.EXPOSE_TESTING_API !== '1', 'needs a build with EXPOSE_TESTING_API=1');
 
 const ROUTES = [
-  { path: '/mieter', skeleton: 'Mieter werden geladen', heading: 'Mieterverwaltung' },
+  { path: '/mieter', skeleton: 'Mieter werden geladen', heading: 'Mieter gesamt' },
   // Neues Layout: kein Card-Titel mehr, die Kennzahl in der Secondary Rail erscheint erst mit den Daten
   { path: '/haeuser', skeleton: 'Häuser werden geladen', heading: 'Häuser gesamt' },
-  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungsverwaltung' },
+  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungen gesamt' },
 ];
 
-test.describe('Instant navigation: dashboard list routes', () => {
-  test.beforeEach(async ({ page, browserName }) => {
+test.describe('Instant navigation: dashboard list routes', { tag: '@instant' }, () => {
+  // Geteilter Login aus dem Setup-Projekt statt eigenem login() (e2e/auth-state.ts)
+  test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
+
+  test.beforeEach(({ browserName }) => {
     test.skip(browserName !== 'chromium', 'instant() needs the Cookie Store API (Chromium only)');
     test.skip(!hasTestCredentials(), 'No test credentials provided in environment');
-    try {
-      await login(page);
-      await acceptCookieConsent(page);
-    } catch (error) {
-      test.skip(true, `Login unavailable (${error instanceof Error ? error.message : error})`);
-    }
   });
 
   for (const { path, skeleton, heading } of ROUTES) {

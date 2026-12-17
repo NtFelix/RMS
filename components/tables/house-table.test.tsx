@@ -548,6 +548,24 @@ describe('HouseTable', () => {
       expect(firstRow).not.toHaveClass('cursor-pointer');
       expect(firstRow).not.toHaveClass('hover:scale-[1.005]');
     });
+
+    it('rows have no transform/scale hover effect and only transition colors (no layer per row)', () => {
+      render(
+        <HouseTable
+          filter="all"
+          searchQuery=""
+          onEdit={mockOnEdit}
+          initialHouses={mockHouses}
+          canEdit={true}
+        />
+      );
+
+      const firstRow = screen.getByText('Haus Alpha').closest('tr')!;
+      expect(firstRow).toHaveClass('cursor-pointer', 'transition-colors');
+      for (const cls of ['transform', 'transition-all', 'hover:scale-[1.005]', 'active:scale-[0.998]', 'hover-desktop', 'touch-feedback']) {
+        expect(firstRow).not.toHaveClass(cls);
+      }
+    });
   });
 
   describe('Data fetching', () => {
@@ -894,6 +912,42 @@ describe('HouseTable', () => {
       await loescheAlleSichtbaren({ successCount: 2, errorCount: 0, reasons: [] });
 
       expect(toast).toHaveBeenCalledWith({ title: 'Erfolg', description: '2 Häuser erfolgreich gelöscht.', variant: 'success' });
+    });
+  });
+  describe('Hardening: German numbers and hidden selection', () => {
+    // Werte wie aus formatNumber (de-DE): parseFloat("2.500,00") wäre 2.5
+    const germanHouses: House[] = [
+      { id: 'a', name: 'Haus Klein', ort: 'Köln', size: '80,00', rent: '999,00', pricePerSqm: '12,49', totalApartments: 1, freeApartments: 0 },
+      { id: 'b', name: 'Haus Groß', ort: 'Bonn', size: '1.200,00', rent: '12.000,50', pricePerSqm: '10,00', totalApartments: 9, freeApartments: 2 },
+      { id: 'c', name: 'Haus Mittel', ort: 'Köln', size: '300,00', rent: '2.500,00', pricePerSqm: '8,33', totalApartments: 3, freeApartments: 1 },
+    ];
+    const rowNames = () =>
+      screen.getAllByRole('row').slice(1).map((row) => within(row).getByText(/^Haus /).textContent);
+
+    it('sorts rent by the German number value, not by parseFloat of the formatted string', async () => {
+      const user = userEvent.setup();
+      render(<HouseTable filter="all" searchQuery="" onEdit={mockOnEdit} initialHouses={germanHouses} />);
+
+      await user.click(screen.getByText('Miete').closest('div')!);
+
+      expect(rowNames()).toEqual(['Haus Klein', 'Haus Mittel', 'Haus Groß']);
+    });
+
+    it('drops houses from the selection once a filter hides them, so bulk delete and export only hit visible rows', () => {
+      const onSelectionChange = jest.fn();
+      const props = {
+        searchQuery: '',
+        onEdit: mockOnEdit,
+        initialHouses: germanHouses,
+        selectedHouses: new Set(['a', 'b', 'c']),
+        onSelectionChange,
+      };
+      const { rerender } = render(<HouseTable filter="all" {...props} />);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+
+      rerender(<HouseTable filter="all" cityFilter={['Köln']} {...props} />);
+
+      expect(onSelectionChange).toHaveBeenLastCalledWith(new Set(['a', 'c']));
     });
   });
 });

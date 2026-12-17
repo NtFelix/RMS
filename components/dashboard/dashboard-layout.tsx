@@ -1,10 +1,9 @@
 "use client"
 
 import type React from "react"
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
 import dynamic from "next/dynamic"
-import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton"
 import {
   DASHBOARD_CONTAINER_CLASS,
   DASHBOARD_FRAME_CLASS,
@@ -17,13 +16,12 @@ import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
 // Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
 import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
+import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useMediaQuery } from "@/hooks/use-media-query"
-
-const emptySubscribe = () => () => {}
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -37,21 +35,16 @@ export function DashboardLayout({
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
+  const mounted = useHydrated()
   const isMobile = useMediaQuery("(max-width: 767px)")
   const { isOpen, displayMode } = useAIChatStore()
   const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
   // Loaded once here, not per page: the switch in the head of the rail remounts with every page
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
 
-  // Render the CSS-only skeleton during hydration to prevent mismatches (same markup as the Suspense fallback)
-  if (!mounted) {
-    return <DashboardLayoutSkeleton />
-  }
-
   return (
-    <TaskDndProvider>
-      <SecondaryRailProvider
+    <SecondaryRailProvider
         orgSwitch={
           <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
         }
@@ -70,7 +63,6 @@ export function DashboardLayout({
           <SupportLauncher />
         </div>
       </SecondaryRailProvider>
-    </TaskDndProvider>
   )
 }
 
@@ -79,10 +71,14 @@ export function DashboardLayout({
 function ShellContainer({ children }: { children: React.ReactNode }) {
   const { setHostNode, hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
   const pathname = usePathname()
+  // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
+  const showColumn = hasRail || routeHasRail(pathname)
 
+  // Below `lg` the rail is a drawer; at `lg` and up a column, so an open drawer state must not survive the switch
+  const isDrawerViewport = useMediaQuery("(max-width: 1023.98px)")
   useEffect(() => {
     setDrawerOpen(false)
-  }, [pathname, setDrawerOpen])
+  }, [pathname, isDrawerViewport, setDrawerOpen])
 
   // Fokus-Führung des Drawers (< lg): beim Öffnen in die Rail, beim Schließen zurück zum Toggle in der Top-Bar
   const asideRef = useRef<HTMLElement | null>(null)
@@ -115,7 +111,8 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!drawerOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false)
+      // An open menu inside the drawer (Radix calls preventDefault when it closes) takes Escape first
+      if (e.key === "Escape" && !e.defaultPrevented) setDrawerOpen(false)
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
@@ -129,7 +126,7 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         aria-label="Kontextnavigation"
         className={cn(
           "flex-col border-r border-border-subtle bg-surface-rail",
-          hasRail ? "flex" : "hidden",
+          showColumn ? "flex" : "hidden",
           // >= lg: fixed column next to main
           "lg:w-[248px] lg:shrink-0",
           // < lg: drawer over the main area; invisible while closed so it cannot take focus
@@ -149,7 +146,10 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      <main className={DASHBOARD_MAIN_CLASS}>{children}</main>
+      {/* Behind the open drawer the page is covered: inert keeps Tab and screen readers inside the drawer */}
+      <main className={DASHBOARD_MAIN_CLASS} inert={drawerOpen && isDrawerViewport}>
+        {children}
+      </main>
     </div>
   )
 }

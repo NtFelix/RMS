@@ -58,6 +58,10 @@ const openSearch = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
 
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
+
 describe('HaeuserClientView', () => {
   const mockOpenHouseModal = jest.fn();
 
@@ -86,9 +90,9 @@ describe('HaeuserClientView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openHouseModal: mockOpenHouseModal,
-    } as any);
+    } as any));
   });
 
   describe('Rendering', () => {

@@ -29,10 +29,12 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
-import { HousesDonutChart } from "@/components/dashboard/dashboard-charts";
+import { HousesDonutChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { cn } from "@/lib/utils";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers";
 
 const safeParseFloat = (val: unknown): number => {
   if (typeof val === "number") return val;
@@ -599,7 +601,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     isBulkDeleting: false,
   });
   const tableReloadRef = useRef<() => void>(null);
-  const { openHouseModal } = useModalStore();
+  const openHouseModal = useModalStore((s) => s.openHouseModal);
 
   const refreshTable = useCallback(() => {
     if (tableReloadRef.current) {
@@ -740,49 +742,20 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     };
   }, [enrichedHaeuser]);
 
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
-
   const handleBulkExport = useCallback(() => {
     const selectedHousesData = enrichedHaeuser.filter(h => selectedHouses.has(h.id))
-
-    const headers = ['Haus', 'Ort', 'Größe (m²)', 'Miete (€)', '€/m²', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedHousesData.map(h => {
-      const row = [
-        h.name,
-        formatPlzOrt(h.plz, h.ort),
-        h.size || '',
-        h.rent || '',
-        h.pricePerSqm || '',
-        `${(h.totalApartments ?? 0) - (h.freeApartments ?? 0)}/${h.totalApartments ?? 0} belegt`
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const csvContent = buildCsvContent(
+      HOUSE_CSV_HEADERS,
+      selectedHousesData.map(mapHouseToCsvRow)
+    )
+    downloadCsv(csvContent, `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
       description: `${selectedHouses.size} Häuser exportiert.`,
       variant: "success",
     })
-  }, [selectedHouses, enrichedHaeuser, escapeCsvValue])
+  }, [selectedHouses, enrichedHaeuser])
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedHouses.size === 0) {
@@ -852,29 +825,8 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
 
   return (
     <div className="flex flex-col min-h-full">
-      <SecondaryRail title="Häuser" className="pt-0">
-        {summary.totalApartments > 0 && (
-          <RailMeter
-            label="Belegung"
-            value={(summary.totalApartments - summary.freeApartments) / summary.totalApartments}
-          />
-        )}
-        <RailSection label="Ansichten">
-          <RailNavItem
-            icon={Building2}
-            label="Häuser"
-            active={currentTab === "houses"}
-            onClick={() => setCurrentTab("houses")}
-          />
-          <RailNavItem
-            icon={BarChart3}
-            label="Übersicht"
-            active={currentTab === "overview"}
-            onClick={() => setCurrentTab("overview")}
-          />
-        </RailSection>
-
-        <RailSection label="Kennzahlen">
+      <SecondaryRail title="Häuser">
+        <RailSection label="Übersicht">
           <RailStats>
             <RailStat
               label="Häuser gesamt"
@@ -891,7 +843,29 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
               value={summary.freeApartments}
               icon={<Key className="size-4 text-muted-foreground" />}
             />
+            {summary.totalApartments > 0 && (
+              <RailMeter
+                embedded
+                label="Belegung"
+                value={(summary.totalApartments - summary.freeApartments) / summary.totalApartments}
+              />
+            )}
           </RailStats>
+        </RailSection>
+
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Building2}
+            label="Häuser"
+            active={currentTab === "houses"}
+            onClick={() => setCurrentTab("houses")}
+          />
+          <RailNavItem
+            icon={BarChart3}
+            label="Übersicht"
+            active={currentTab === "overview"}
+            onClick={() => setCurrentTab("overview")}
+          />
         </RailSection>
 
         {currentTab === "houses" && (

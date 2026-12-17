@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSidebarActiveState } from "@/hooks/use-active-state-manager"
 import { useCommandMenu } from "@/hooks/use-command-menu"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { useRailLabelsStore } from "@/hooks/use-rail-labels-store"
 import type { SidebarUserData } from "@/lib/server/user-data"
 
@@ -46,10 +47,13 @@ const INACTIVE_TILE_CLASS = "text-muted-foreground group-hover:bg-foreground/[0.
 export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const { isRouteActive } = useSidebarActiveState()
   const { setOpen: setCommandMenuOpen } = useCommandMenu()
+  const hydrated = useHydrated()
   const featureFlags = useSidebarFeatureFlags()
   const navGroups = useVisibleNavGroups(featureFlags, sidebarData)
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
-  const notificationCenterEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.NOTIFICATION_CENTER)
+  // Hidden until hydration ends, as on the server (flags are only known in the browser)
+  const notificationCenterEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.NOTIFICATION_CENTER) && hydrated
+  // Persisted preference: zustand renders the initial state (icons only) on the server and while hydrating
   const showLabels = useRailLabelsStore((state) => state.showLabels)
 
   return (

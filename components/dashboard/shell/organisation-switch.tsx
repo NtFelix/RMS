@@ -34,7 +34,7 @@ export function OrganisationSwitch({
           title={`${name} (${subtitle}), Organisationen wechseln`}
           data-org-switcher-trigger
           className={cn(
-            "-ml-2 flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-[15px] font-semibold tracking-tight outline-none transition-colors",
+            "flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold tracking-tight outline-none transition-colors",
             "hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted/60",
           )}
         >

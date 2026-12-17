@@ -23,9 +23,9 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
 }))
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: jest.fn(() => ({
+  useModalStore: jest.fn((selector?: (s: unknown) => unknown) => { const state = ({
     openTemplatesModal: jest.fn(),
-  })),
+  }); return selector ? selector(state) : state }),
 }))
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({

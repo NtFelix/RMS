@@ -24,6 +24,18 @@ export const SECONDARY_RAIL_ID = "secondary-rail"
 
 export const SecondaryRailContext = createContext<SecondaryRailContextValue | null>(null)
 
+// Narrow parts of the same state, for consumers that need only them. The actions never change, so e.g. every
+// RailNavItem (it only closes the drawer) no longer re-renders when the drawer opens or the column appears.
+export type SecondaryRailActions = Pick<
+  SecondaryRailContextValue,
+  "setHostNode" | "registerRail" | "registerHold" | "setDrawerOpen"
+>
+export const SecondaryRailActionsContext = createContext<SecondaryRailActions | null>(null)
+
+/** What the portal of SecondaryRail needs: the host element and the head of the rail. */
+export type SecondaryRailHost = Pick<SecondaryRailContextValue, "hostNode" | "orgSwitch">
+export const SecondaryRailHostContext = createContext<SecondaryRailHost | null>(null)
+
 // Fallback outside the shell (e.g. unit tests of pages): no rail, nothing to open.
 export const NO_SHELL: SecondaryRailContextValue = {
   hostNode: null,
