@@ -132,6 +132,16 @@ describe('TenantTable Filtering', () => {
     expect(screen.getByText('Past Move-out Tenant')).toBeInTheDocument();
     expect(screen.getByText('Today Move-out Tenant')).toBeInTheDocument();
   });
+  it('drops tenants from the selection once the filter hides them, so bulk delete and export only hit visible rows', () => {
+    const onSelectionChange = jest.fn();
+    const props = { tenants: mockTenants, wohnungen: mockWohnungen, searchQuery: '', selectedTenants: new Set(['1', '3']), onSelectionChange };
+    const { rerender } = render(<TenantTable filter="all" {...props} />);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    rerender(<TenantTable filter="current" {...props} />); // '3' ist ausgezogen
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith(new Set(['1']));
+  });
 });
 
 // Kautionsmanagement (GH-6): Der Button "Kaution" hängt am Modulrecht `kautionen: ansehen` (nicht mehr am

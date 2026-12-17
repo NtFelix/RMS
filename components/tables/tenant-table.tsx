@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useCallback, useReducer } from "react"
+import React, { useState, useMemo, useCallback, useReducer, useEffect } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TenantContextMenu } from "@/components/tenants/tenant-context-menu"
@@ -652,6 +652,14 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
   }, [oeffneKaution])
 
   const visibleTenantIds = useMemo(() => sortedAndFilteredData.map((tenant) => tenant.id), [sortedAndFilteredData])
+
+  // Ausgeblendete Mieter (Rail-Filter, Suche) verlassen die Auswahl, sonst wirken Löschen und Export auf Zeilen,
+  // die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const visible = new Set(visibleTenantIds)
+    const kept = Array.from(selectedTenants).filter((id) => visible.has(id))
+    if (kept.length !== selectedTenants.size) setSelectedTenants(new Set(kept))
+  }, [visibleTenantIds, selectedTenants, setSelectedTenants])
 
   const allSelected = visibleTenantIds.length > 0 && visibleTenantIds.every((id) => selectedTenants.has(id))
   const partiallySelected = visibleTenantIds.some((id) => selectedTenants.has(id)) && !allSelected
