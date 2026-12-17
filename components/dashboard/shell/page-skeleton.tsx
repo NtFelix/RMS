@@ -9,7 +9,8 @@ import { RAIL_STAT_STACKED_CLASS, RailSection, SecondaryRail } from "./secondary
 // the rail unregisters and registers in the same commit and the main area does not jump by the rail width. Geometry
 // (bar height, paddings, row heights) follows the real PageTopBar and tables.
 
-type RailSectionSkeleton = { label: string; items?: number; stats?: number; /** Rows like RailStat layout="stacked" (title line, value line). */ stacked?: boolean }
+// stacked: the stats of the section use RailStat layout="stacked" (title line above the value line)
+type RailSectionSkeleton = { label: string; items?: number; stats?: number; stacked?: boolean }
 
 /** Placeholder of PageTopBar (title, tool buttons, primary action); also shown by the shell skeleton on rail routes. */
 export function ShellTopBarSkeleton() {
@@ -30,27 +31,26 @@ export function ShellTopBarSkeleton() {
 
 // One RailStat row: the same padding and line height as the real row (py-2.5 around a 20 px line). A fixed h-10
 // would include the divider line of divide-y and make each row 1 px shorter than the real one.
-function RailStatSkeleton() {
+function RailStatSkeleton({ stacked = false }: { stacked?: boolean }) {
+  // RailStat layout="stacked": title line (16 px), value line (24 px)
+  if (stacked) {
+    return (
+      <div className={RAIL_STAT_STACKED_CLASS}>
+        <div className="flex h-4 items-center">
+          <Skeleton className="h-3 w-2/3" />
+        </div>
+        <div className="flex h-6 items-center">
+          <Skeleton className="h-4 w-24" />
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex items-center gap-2 px-3 py-2.5">
       <div className="flex h-5 min-w-0 flex-1 items-center">
         <Skeleton className="h-3 w-full" />
       </div>
       <Skeleton className="h-4 w-8" />
-    </div>
-  )
-}
-
-// One RailStat row with layout="stacked": title line (16 px) and value line (24 px), same class as the real row.
-function RailStatStackedSkeleton() {
-  return (
-    <div className={RAIL_STAT_STACKED_CLASS}>
-      <div className="flex h-4 items-center">
-        <Skeleton className="h-3 w-2/3" />
-      </div>
-      <div className="flex h-6 items-center">
-        <Skeleton className="h-4 w-24" />
-      </div>
     </div>
   )
 }
@@ -104,9 +104,9 @@ export function ShellPageSkeleton({
           <RailSection key={section.label} label={section.label}>
             {section.stats ? (
               <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
-                {Array.from({ length: section.stats }).map((_, i) =>
-                  section.stacked ? <RailStatStackedSkeleton key={i} /> : <RailStatSkeleton key={i} />,
-                )}
+                {Array.from({ length: section.stats }).map((_, i) => (
+                  <RailStatSkeleton key={i} stacked={section.stacked} />
+                ))}
               </div>
             ) : (
               Array.from({ length: section.items ?? 0 }).map((_, i) => (
