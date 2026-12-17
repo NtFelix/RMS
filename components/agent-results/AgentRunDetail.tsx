@@ -33,6 +33,21 @@ interface AgentRunDetailProps {
   isLoading?: boolean;
 }
 
+const dateTimeFormatter = new Intl.DateTimeFormat('de-DE', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+const formatDate = (dateStr?: string) => {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime()) ? '-' : dateTimeFormatter.format(date);
+};
+
 export function AgentRunDetail({ runDetails, isLoading }: AgentRunDetailProps) {
   if (isLoading) {
     return (
@@ -53,11 +68,6 @@ export function AgentRunDetail({ runDetails, isLoading }: AgentRunDetailProps) {
       </div>
     );
   }
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-';
-    return new Date(dateStr).toLocaleString('de-DE');
-  };
 
   return (
     <div className="space-y-6">

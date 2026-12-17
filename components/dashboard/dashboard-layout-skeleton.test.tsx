@@ -10,7 +10,7 @@ import {
   DASHBOARD_ROOT_CLASS,
 } from './dashboard-layout-classes';
 
-jest.mock('next/navigation', () => ({ usePathname: jest.fn(() => '/wohnungen') }));
+jest.mock('next/navigation', () => ({ usePathname: jest.fn(() => '/suche') }));
 const mockUsePathname = usePathname as jest.MockedFunction<typeof usePathname>;
 
 // The skeleton is the Suspense fallback of the dashboard layout and the hydration fallback of DashboardLayout:
@@ -51,7 +51,7 @@ describe('DashboardLayoutSkeleton', () => {
     );
   });
 
-  it.each(['/haeuser', '/mails'])('reserves the rail column and shows the top bar on %s (route with a secondary rail)', (path) => {
+  it.each(['/haeuser', '/mails', '/dateien', '/organisation', '/dashboard'])('reserves the rail column and shows the top bar on %s (secondary rail)', (path) => {
     mockUsePathname.mockReturnValue(path);
     const { container } = render(<DashboardLayoutSkeleton />);
     const shellContainer = container.querySelector('main')!.parentElement!;
@@ -62,7 +62,8 @@ describe('DashboardLayoutSkeleton', () => {
   });
 
   it('leaves column and top bar out on routes without a rail', () => {
-    mockUsePathname.mockReturnValue('/wohnungen');
+    // Eine Route, die keine Seite des neuen Layouts ist (bleibt es auch, wenn weitere Seiten migriert werden)
+    mockUsePathname.mockReturnValue('/suche');
     const { container } = render(<DashboardLayoutSkeleton />);
 
     expect(container.querySelector('main')!.parentElement!.firstElementChild!.tagName).toBe('MAIN');
