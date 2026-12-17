@@ -13,6 +13,24 @@ To populate the feature comparison table on the pricing page dynamically, you ne
 
 Repeat this for all your products.
 
+## Plan Status (`status`)
+
+Der Metadata-Key `status` wird am **Product** gesetzt (nicht am Price) und steuert, ob ein Plan gebucht werden kann. Änderungen in Stripe wirken ohne Redeploy (die Preisseite lädt die Pläne bei jedem Aufruf).
+
+| Wert | Bedeutung | Pricing-Seite |
+| :--- | :--- | :--- |
+| `active` | Plan ist buchbar. **Standard**, wenn der Key fehlt oder leer ist. | Normaler Kaufen-Button |
+| `preview` | Vorschau-Plan, noch nicht buchbar. | Karte ausgegraut, Preis als `~ 10,00 €` mit "Möglicher Preis (Vorschau)", Button "Bald verfügbar" (deaktiviert) |
+| `paused` | **Neuanmeldungen pausiert.** Bestehende Abonnements laufen unverändert weiter. | Karte sichtbar, Button "Neuanmeldungen pausiert" (deaktiviert) mit Tooltip |
+| `inactive` | Plan ist aktuell nicht verfügbar. | Plan wird **nicht angezeigt** (weder Karte noch Vergleichstabelle) |
+
+- Groß-/Kleinschreibung und Leerzeichen werden ignoriert (`Preview ` = `preview`).
+- **Unbekannte Werte (z. B. `actve`) gelten als `paused`.** Ein Tippfehler macht einen Plan also nie versehentlich buchbar.
+- Der Checkout (`POST /api/stripe/checkout-session`) prüft den Status serverseitig und antwortet bei `preview`, `paused` und `inactive` mit `403` und `code: "plan_not_available"`.
+- Bestehende Abonnenten sehen für ihren aktuellen Plan weiterhin "Abonnement verwalten", auch wenn der Plan später auf `paused` gesetzt wird. Die Plans-API liefert `inactive`-Pläne weiterhin aus (Wohnungslimits bestehender Abonnenten), nur die Preisseite blendet sie aus.
+- **Kundenportal:** Der Status gilt nur für den Checkout dieser App. Ist im Stripe-Kundenportal "Abonnement ändern" aktiviert, dürfen dort keine `preview`/`paused`/`inactive`-Produkte hinterlegt sein, sonst könnten Abonnenten darüber wechseln.
+- Empfohlene Belegung in der Vorschau-Phase: kostenloser Plan `active`, alle bezahlten Pläne `preview`. Zum Release alle bezahlten Pläne auf `active` setzen (oder den Key entfernen).
+
 ## Metadata Keys
 
 ### General Features (Allgemeine Funktionen)
