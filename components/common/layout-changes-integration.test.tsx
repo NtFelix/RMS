@@ -25,6 +25,7 @@ jest.mock('@/hooks/use-modal-store', () => ({
 
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({ toast: jest.fn() }),
+  toast: jest.fn(),
 }));
 
 jest.mock('next/navigation', () => ({
@@ -121,15 +122,12 @@ describe('Layout Changes Integration Tests', () => {
         serverAction: jest.fn(),
       };
 
-      const { container } = render(<MieterClientView {...props} />);
+      render(<MieterClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Mieterverwaltung')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Mieter');
       expect(screen.getByRole('button', { name: /Mieter hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Mieterverwaltung')).not.toBeInTheDocument();
     });
 
     it('Betriebskosten page has correct inline header-button layout', async () => {
@@ -156,15 +154,12 @@ describe('Layout Changes Integration Tests', () => {
       const TodosClientWrapper = (await import('@/app/(dashboard)/todos/client-wrapper')).default;
       
       const props = { tasks: [] };
-      const { container } = render(<TodosClientWrapper {...props} />);
+      render(<TodosClientWrapper {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
       expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.sm\\:flex-row');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Aufgaben Board')).not.toBeInTheDocument();
     });
   });
 
@@ -240,7 +235,7 @@ describe('Layout Changes Integration Tests', () => {
         if (mainContainer) {
           const classes = Array.from((mainContainer as HTMLElement).classList);
           // Most pages use flex-col layout with gap-6 and p-4/sm:p-8
-          // Todos uses absolute inset-0 layout
+          // Todos fills the main area (h-full) instead of using the page padding
           expect(classes).toEqual(
             expect.arrayContaining(['flex', 'flex-col'])
           );
@@ -332,15 +327,16 @@ describe('Layout Changes Integration Tests', () => {
 
   describe('Card Structure', () => {
     it('all pages use consistent card structure', async () => {
-      const MieterClientView = (await import('@/app/(dashboard)/mieter/client-wrapper')).default;
+      // Häuser und Mieter haben im Rail-Layout keine Card mehr um die Tabelle
+      const BetriebskostenClientView = (await import('@/app/(dashboard)/betriebskosten/client-wrapper')).default;
       
       const props = {
-        initialTenants: [],
-        initialWohnungen: [],
-        serverAction: jest.fn(),
+        initialNebenkosten: [],
+        initialHaeuser: [],
+        ownerName: 'Test Owner',
       };
 
-      const { container } = render(<MieterClientView {...props} />);
+      const { container } = render(<BetriebskostenClientView {...props} />);
 
       // Should have card with proper classes
       const card = container.querySelector('[class*="rounded-xl"][class*="shadow-md"]');
@@ -355,8 +351,9 @@ describe('Layout Changes Integration Tests', () => {
       const props = { tasks: [] };
       render(<TodosClientWrapper {...props} />);
 
-      // Should render the tasks heading
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
+      // Should render the tasks list in the rail and the calendar
+      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
     });
   });
 });

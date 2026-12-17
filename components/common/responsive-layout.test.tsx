@@ -150,11 +150,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<MieterClientView {...props} />);
 
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Mieter hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Finanzen page adapts to mobile layout', () => {
@@ -193,7 +195,12 @@ describe('Responsive Layout Tests', () => {
       const { container } = render(<TodosClientWrapper {...props} />);
 
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('absolute', 'inset-0', 'flex', 'flex-col', 'p-4', 'sm:p-6', 'min-h-0', 'overflow-hidden');
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'h-full');
+
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
+      const addButton = screen.getByRole('button', { name: /Aufgabe hinzufügen/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
   });
 
@@ -306,17 +313,17 @@ describe('Responsive Layout Tests', () => {
     });
 
     it('all pages maintain consistent desktop layout', () => {
+      // Rail-Layout: jede Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const components = [
         { component: MieterClientView, props: { initialTenants: [], initialWohnungen: [], serverAction: jest.fn() } },
-        { component: BetriebskostenClientView, props: { initialNebenkosten: [], initialHaeuser: [], ownerName: 'Test' } },
+        { component: WohnungenClientView, props: { initialWohnungenData: [], housesData: [], serverApartmentCount: 0, serverApartmentLimit: 10, serverUserIsEligibleToAdd: true, serverLimitReason: 'none' as const } },
       ];
 
       components.forEach(({ component: Component, props }) => {
-        const { container } = render(<Component {...(props as any)} />);
-        
-        // All should have consistent main container layout
-        const mainContainer = container.firstChild;
-        expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-6', 'sm:gap-8', 'p-4', 'sm:p-8');
+        const { container, unmount } = render(<Component {...(props as any)} />);
+
+        expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+        unmount();
       });
     });
   });
@@ -488,7 +495,7 @@ describe('Responsive Layout Tests', () => {
 
       // Should maintain proper layout
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('absolute', 'inset-0', 'flex', 'flex-col');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'h-full');
     });
   });
 });
