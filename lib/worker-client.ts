@@ -31,10 +31,6 @@ async function safeFetch(body: { type: WorkerRequestType; template?: WorkerTempl
     }
 }
 
-export async function generateCSV(data: unknown[], filename?: string): Promise<Response> {
-    return safeFetch({ data, filename, type: 'csv' });
-}
-
 export async function generateZIP(data: Record<string, unknown[]> | unknown[], filename?: string): Promise<Response> {
     return safeFetch({ data, filename, type: 'zip' });
 }

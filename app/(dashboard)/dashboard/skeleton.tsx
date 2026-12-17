@@ -1,6 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
-import { RAIL_STAT_STACKED_CLASS, RailSection, SecondaryRail } from "@/components/dashboard/shell/secondary-rail"
+import { RailSection, SecondaryRail } from "@/components/dashboard/shell/secondary-rail"
+import { RAIL_STAT_STACKED_CLASS } from "@/components/dashboard/dashboard-layout-classes"
 import { WIDGET_CLASS, WIDGET_GRID_CLASS, WIDGET_IDS, WIDGET_TALL_CLASS } from "./widget-grid"
 
 const STAT_IDS = ["mieteinnahmen", "betriebskosten"] as const

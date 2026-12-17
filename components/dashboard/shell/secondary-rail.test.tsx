@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { PageTopBar, RailMeter, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
 import { ShellPageSkeleton } from './page-skeleton'
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes'
 
 // Minimal stand-in for the shell: host element, drawer state
 function Shell({ children }: { children: React.ReactNode }) {
@@ -131,6 +132,37 @@ describe('ShellPageSkeleton', () => {
     expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toBeInTheDocument()
     expect(screen.getByTestId('host')).toHaveAttribute('data-has-rail', 'true')
     expect(screen.getByTestId('host')).toHaveTextContent('Häuser')
+  })
+})
+
+describe('ShellPageSkeleton stats', () => {
+  const renderStats = (stacked?: boolean) =>
+    render(
+      <SecondaryRailProvider>
+        <Shell>
+          <ShellPageSkeleton label="Seite wird geladen" title="Seite" rail={[{ label: 'Kennzahlen', stats: 2, stacked }]} />
+        </Shell>
+      </SecondaryRailProvider>,
+    )
+
+  it('uses the inline row geometry by default', () => {
+    renderStats()
+
+    const rows = (document.querySelector('.divide-y') as HTMLElement).children
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveClass('items-center', 'gap-2', 'px-3', 'py-2.5')
+  })
+
+  it('uses the stacked row geometry of RailStat layout="stacked" for stacked sections', () => {
+    renderStats(true)
+
+    const rows = (document.querySelector('.divide-y') as HTMLElement).children
+    expect(rows).toHaveLength(2)
+    Array.from(rows).forEach((row) => {
+      expect(row.className).toBe(RAIL_STAT_STACKED_CLASS)
+      expect(row.children[0]).toHaveClass('h-4')
+      expect(row.children[1]).toHaveClass('h-6')
+    })
   })
 })
 

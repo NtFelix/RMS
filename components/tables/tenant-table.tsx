@@ -21,6 +21,8 @@ import { toast } from "@/hooks/use-toast"
 import { Tenant, NebenkostenEntry } from "@/types/Tenant";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
 import { formatFailureReasons, summarizeBulkDeleteResults } from "@/lib/bulk-delete-summary";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { TENANT_CSV_HEADERS, mapTenantToCsvRow } from "@/lib/csv-export-mappers";
 
 type TenantSortKey = "name" | "email" | "telefonnummer" | "wohnung" | "nebenkosten" | ""
 type SortDirection = "asc" | "desc"
@@ -266,15 +268,6 @@ function BulkDeleteConfirmDialog({
       </AlertDialogContent>
     </AlertDialog>
   );
-}
-
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const stringValue = String(value)
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
 }
 
 function getInitials(name: string) {
@@ -677,29 +670,11 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
 
   const handleBulkExport = () => {
     const selectedTenantsData = tenants.filter(t => selectedTenants.has(t.id))
-
-    const headers = ['Name', 'Email', 'Telefon', 'Wohnung', 'Einzug', 'Auszug']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedTenantsData.map(t => {
-      const row = [
-        t.name,
-        t.email || '',
-        t.telefonnummer || '',
-        t.wohnung_id ? wohnungsMap[t.wohnung_id] || '' : '',
-        t.einzug || '',
-        t.auszug || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `mieter_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const csvContent = buildCsvContent(
+      TENANT_CSV_HEADERS,
+      selectedTenantsData.map(t => mapTenantToCsvRow(t, wohnungsMap))
+    )
+    downloadCsv(csvContent, `mieter_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",

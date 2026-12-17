@@ -1,12 +1,26 @@
 /** @jest-environment node */
 
+import { headers } from "next/headers"
+import { NextResponse } from "next/server"
 import { redirect } from "next/navigation"
 import { ROUTES } from "@/lib/constants"
-import { redirectAuthenticatedAuthRoute } from "./route-access"
+import {
+  redirectAuthenticatedAuthRoute,
+  requireAuthenticatedUser,
+  requireAuthenticatedUserForApi,
+} from "./route-access"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
 
 jest.mock("next/headers", () => ({ headers: jest.fn() }))
-jest.mock("next/server", () => ({ NextResponse: { json: jest.fn() } }))
+jest.mock("next/server", () => ({
+  NextResponse: {
+    json: jest.fn((body: unknown, init?: { status?: number; headers?: Record<string, string> }) => ({
+      body,
+      status: init?.status ?? 200,
+      headers: init?.headers,
+    })),
+  },
+}))
 jest.mock("next/navigation", () => ({
   redirect: jest.fn(),
   unstable_rethrow: jest.fn(),
@@ -14,9 +28,29 @@ jest.mock("next/navigation", () => ({
 jest.mock("@/lib/supabase-server", () => ({ createSupabaseServerClient: jest.fn() }))
 
 function requestHeaders(pathname: string | null, search = "") {
-  const headers = new Headers({ "x-current-search": search })
-  if (pathname) headers.set("x-current-pathname", pathname)
-  return headers
+  const hdrs = new Headers({ "x-current-search": search })
+  if (pathname) hdrs.set("x-current-pathname", pathname)
+  return hdrs
+}
+
+function encodeUserHeader(user: Record<string, unknown>) {
+  return btoa(encodeURIComponent(JSON.stringify(user)))
+}
+
+async function signUserHeader(user: Record<string, unknown>, secret: string) {
+  const userData = JSON.stringify(user)
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  )
+  const sigBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(userData))
+  return Array.from(new Uint8Array(sigBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("")
 }
 
 describe("redirectAuthenticatedAuthRoute", () => {
@@ -24,6 +58,7 @@ describe("redirectAuthenticatedAuthRoute", () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    ;(headers as jest.Mock).mockResolvedValue(new Headers())
     getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null })
     ;(createSupabaseServerClient as jest.Mock).mockResolvedValue({ auth: { getUser } })
   })
@@ -78,5 +113,162 @@ describe("redirectAuthenticatedAuthRoute", () => {
     await redirectAuthenticatedAuthRoute(requestHeaders("/auth/register"))
 
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe("requireAuthenticatedUser header verification", () => {
+  const getUser = jest.fn()
+  const originalSecret = process.env.USER_HEADER_SECRET
+  const spoofedUser = { id: "00000000-0000-0000-0000-000000000001", email: "spoofed@example.com" }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    delete process.env.USER_HEADER_SECRET
+    getUser.mockResolvedValue({ data: { user: null }, error: null })
+    ;(createSupabaseServerClient as jest.Mock).mockResolvedValue({ auth: { getUser } })
+  })
+
+  afterAll(() => {
+    if (originalSecret === undefined) {
+      delete process.env.USER_HEADER_SECRET
+    } else {
+      process.env.USER_HEADER_SECRET = originalSecret
+    }
+  })
+
+  it("ignores unsigned x-user-data when USER_HEADER_SECRET is unset and falls back to supabase.auth.getUser()", async () => {
+    const hdrs = new Headers({
+      "x-user-data": encodeUserHeader(spoofedUser),
+      "x-current-pathname": "/agenten",
+    })
+    ;(headers as jest.Mock).mockResolvedValue(hdrs)
+
+    await requireAuthenticatedUser()
+
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(redirect).toHaveBeenCalledWith(`${ROUTES.LOGIN}?redirect=%2Fagenten`)
+  })
+
+  it("ignores unsigned x-user-data when USER_HEADER_SECRET is empty string", async () => {
+    process.env.USER_HEADER_SECRET = ""
+    const hdrs = new Headers({
+      "x-user-data": encodeUserHeader(spoofedUser),
+      "x-current-pathname": "/dashboard",
+    })
+    ;(headers as jest.Mock).mockResolvedValue(hdrs)
+
+    await requireAuthenticatedUser()
+
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(redirect).toHaveBeenCalledWith(`${ROUTES.LOGIN}?redirect=%2Fdashboard`)
+  })
+
+  it("falls back to supabase.auth.getUser() and authenticates valid session when USER_HEADER_SECRET is unset", async () => {
+    const sessionUser = { id: "real-user-1", email: "real@example.com" }
+    getUser.mockResolvedValue({ data: { user: sessionUser }, error: null })
+    ;(headers as jest.Mock).mockResolvedValue(new Headers())
+
+    const result = await requireAuthenticatedUser()
+
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(result.user).toEqual(sessionUser)
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it("trusts x-user-data without calling supabase.auth.getUser() when USER_HEADER_SECRET and HMAC signature are valid", async () => {
+    const secret = "test-user-header-secret"
+    process.env.USER_HEADER_SECRET = secret
+    const validUser = { id: "verified-user-1", email: "verified@example.com" }
+    const signature = await signUserHeader(validUser, secret)
+
+    const hdrs = new Headers({
+      "x-user-data": encodeUserHeader(validUser),
+      "x-user-signature": signature,
+    })
+    ;(headers as jest.Mock).mockResolvedValue(hdrs)
+
+    const result = await requireAuthenticatedUser()
+
+    expect(getUser).not.toHaveBeenCalled()
+    expect(result.user).toEqual(validUser)
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["odd-length hex", "abc"],
+    ["non-hex characters", "z".repeat(64)],
+    ["short hex", "abcd1234"],
+    ["oversized hex", "a".repeat(66)],
+    ["wrong valid-format HMAC", "0".repeat(64)],
+  ])("rejects %s signature and falls back to supabase.auth.getUser()", async (_label, badSignature) => {
+    process.env.USER_HEADER_SECRET = "test-user-header-secret"
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {})
+    const hdrs = new Headers({
+      "x-user-data": encodeUserHeader(spoofedUser),
+      "x-user-signature": badSignature,
+      "x-current-pathname": "/dashboard",
+    })
+    ;(headers as jest.Mock).mockResolvedValue(hdrs)
+
+    await requireAuthenticatedUser()
+
+    expect(warnSpy).toHaveBeenCalled()
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(redirect).toHaveBeenCalledWith(`${ROUTES.LOGIN}?redirect=%2Fdashboard`)
+    warnSpy.mockRestore()
+  })
+})
+
+describe("requireAuthenticatedUserForApi", () => {
+  const getUser = jest.fn()
+  const originalSecret = process.env.USER_HEADER_SECRET
+  const spoofedUser = { id: "00000000-0000-0000-0000-000000000001" }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    delete process.env.USER_HEADER_SECRET
+    getUser.mockResolvedValue({ data: { user: null }, error: null })
+    ;(createSupabaseServerClient as jest.Mock).mockResolvedValue({ auth: { getUser } })
+  })
+
+  afterAll(() => {
+    if (originalSecret === undefined) {
+      delete process.env.USER_HEADER_SECRET
+    } else {
+      process.env.USER_HEADER_SECRET = originalSecret
+    }
+  })
+
+  it("returns 401 when unauthenticated even if unsigned x-user-data is sent and USER_HEADER_SECRET is unset", async () => {
+    ;(headers as jest.Mock).mockResolvedValue(
+      new Headers({ "x-user-data": encodeUserHeader(spoofedUser) }),
+    )
+
+    const result = await requireAuthenticatedUserForApi()
+
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(NextResponse.json).toHaveBeenCalledWith(
+      { error: "Not authenticated" },
+      expect.objectContaining({ status: 401 }),
+    )
+    expect(result).toEqual(expect.objectContaining({ status: 401 }))
+  })
+
+  it("calls supabase.auth.getUser() directly even if signed x-user-data headers are present", async () => {
+    const secret = "test-user-header-secret"
+    process.env.USER_HEADER_SECRET = secret
+    const signature = await signUserHeader(spoofedUser, secret)
+    ;(headers as jest.Mock).mockResolvedValue(
+      new Headers({
+        "x-user-data": encodeUserHeader(spoofedUser),
+        "x-user-signature": signature,
+      }),
+    )
+
+    const result = await requireAuthenticatedUserForApi()
+
+    expect(getUser).toHaveBeenCalledTimes(1)
+    expect(headers).not.toHaveBeenCalled()
+    expect(result).toEqual(expect.objectContaining({ status: 401 }))
   })
 })
