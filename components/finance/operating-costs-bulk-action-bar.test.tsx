@@ -124,7 +124,18 @@ describe('OperatingCostsBulkActionBar', () => {
       const csv = blobParts.join('');
       expect(csv).toContain('Haus A');
       expect(csv).not.toContain('Haus B');
-      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
+      // downloadCsv gibt die URL kurz nach dem Klick frei (der Download muss erst starten)
+      await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url'), { timeout: 2000 });
+    });
+
+    it('neutralizes formula injection in text cells (a house name starting with "=" stays text in Excel)', async () => {
+      const user = userEvent.setup();
+      renderBar({ nebenkosten: [{ ...baseItem, haus_name: '=HYPERLINK("http://example.test","x")' }] });
+
+      await user.click(screen.getByRole('button', { name: 'Exportieren' }));
+
+      const row = blobParts.join('').split('\n')[1];
+      expect(row).toContain(`"'=HYPERLINK(""http://example.test"",""x"")"`);
     });
   });
 
