@@ -33,6 +33,8 @@ import { HousesDonutChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { cn } from "@/lib/utils";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers";
 
 const safeParseFloat = (val: unknown): number => {
   if (typeof val === "number") return val;
@@ -740,49 +742,20 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     };
   }, [enrichedHaeuser]);
 
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
-
   const handleBulkExport = useCallback(() => {
     const selectedHousesData = enrichedHaeuser.filter(h => selectedHouses.has(h.id))
-
-    const headers = ['Haus', 'Ort', 'Größe (m²)', 'Miete (€)', '€/m²', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedHousesData.map(h => {
-      const row = [
-        h.name,
-        formatPlzOrt(h.plz, h.ort),
-        h.size || '',
-        h.rent || '',
-        h.pricePerSqm || '',
-        `${(h.totalApartments ?? 0) - (h.freeApartments ?? 0)}/${h.totalApartments ?? 0} belegt`
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const csvContent = buildCsvContent(
+      HOUSE_CSV_HEADERS,
+      selectedHousesData.map(mapHouseToCsvRow)
+    )
+    downloadCsv(csvContent, `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
       description: `${selectedHouses.size} Häuser exportiert.`,
       variant: "success",
     })
-  }, [selectedHouses, enrichedHaeuser, escapeCsvValue])
+  }, [selectedHouses, enrichedHaeuser])
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedHouses.size === 0) {

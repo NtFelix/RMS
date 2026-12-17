@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { z } from 'zod';
 
 const setAccessSchema = z.object({
-  mitgliedId: z.string().uuid(),
+  mitgliedId: z.uuid(),
   zugriffsLevel: z.enum(['view', 'manage', 'results_only']),
 });
 
@@ -50,7 +50,7 @@ export async function POST(
     const parsed = setAccessSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Validation error', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json({ error: 'Validation error', details: z.treeifyError(parsed.error) }, { status: 400 });
     }
 
     const { mitgliedId, zugriffsLevel } = parsed.data;

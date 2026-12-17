@@ -1,0 +1,8 @@
+{
+  "name": "lhci-tools",
+  "private": true,
+  "dependencies": {
+    "@lhci/cli": "0.17.0",
+    "wait-on": "^9.0.1"
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 /**
  * Recharts startet die Einblend-Animation bei jeder Größenänderung neu
@@ -18,7 +19,7 @@ import { useCallback, useRef, useState } from "react";
  * aktuellen Microtask-Zyklus kein neuer Start folgt.
  *
  * Gibt `isAnimationActive`, `onAnimationStart` und `onAnimationEnd` zurück,
- * die an Line/Bar/Pie gespreadet werden.
+ * die an Line/Bar/Pie gespreadet werden. Bei `prefers-reduced-motion: reduce` ist die Animation aus.
  *
  * @param ready false, solange nur Platzhalterdaten angezeigt werden (z. B. bis
  *   die Daten geladen sind), damit der erste echte Aufbau noch animiert.
@@ -40,5 +41,8 @@ export function useAnimateOnce(ready = true) {
     });
   }, [ready]);
 
-  return { isAnimationActive: !done, onAnimationStart, onAnimationEnd };
+  // Recharts animates in JS, so the reduced-motion rule in globals.css (CSS animations only) does not reach it
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  return { isAnimationActive: !done && !reducedMotion, onAnimationStart, onAnimationEnd };
 }

@@ -57,19 +57,30 @@ jest.mock("@/lib/supabase-env", () => ({
   getOrgCookieHeader: () => ({}),
 }))
 
-import { proxy } from "@/proxy"
+import { config as proxyConfig, proxy } from "@/proxy"
 import type { NextRequest } from "next/server"
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const makeRequest = (url: string) => (require("next/server").__makeRequest(url) as unknown) as NextRequest
 
 describe("proxy.ts Sicherheits-Header", () => {
+  const originalSecret = process.env.USER_HEADER_SECRET
+
   beforeEach(() => {
     mockUpdateSession.mockReset()
     mockUpdateSession.mockResolvedValue(null)
+    delete process.env.USER_HEADER_SECRET
   })
 
-  it.each(["/auth/login", "/dashboard", "/finanzen/belege"])(
+  afterAll(() => {
+    if (originalSecret === undefined) {
+      delete process.env.USER_HEADER_SECRET
+    } else {
+      process.env.USER_HEADER_SECRET = originalSecret
+    }
+  })
+
+  it.each(["/auth/login", "/dashboard", "/finanzen/belege", "/agenten"])(
     "setzt auf %s exakt die Werte aus SECURITY_HEADERS plus CSP",
     async (pathname) => {
       const response = await proxy(makeRequest(`https://app.example.test${pathname}`))
@@ -86,5 +97,48 @@ describe("proxy.ts Sicherheits-Header", () => {
     const csp = response.headers.get("Content-Security-Policy") ?? ""
     expect(csp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'")
     expect(csp).toContain("frame-ancestors 'self'")
+  })
+
+  it("does not inject x-user-data when USER_HEADER_SECRET is unset and strips incoming spoofed headers", async () => {
+    mockUpdateSession.mockResolvedValue({ id: "user-123", email: "user@example.test" })
+    const request = makeRequest("https://app.example.test/dashboard")
+    request.headers.set("x-user-data", "spoofed-data")
+    request.headers.set("x-user-signature", "spoofed-sig")
+
+    await proxy(request)
+
+    expect(request.headers.get("x-user-data")).toBeNull()
+    expect(request.headers.get("x-user-signature")).toBeNull()
+  })
+
+  it("injects signed x-user-data and x-user-signature on managed routes including /agenten when USER_HEADER_SECRET is set", async () => {
+    process.env.USER_HEADER_SECRET = "test-secret"
+    mockUpdateSession.mockResolvedValue({ id: "user-123", email: "user@example.test" })
+    const request = makeRequest("https://app.example.test/agenten")
+
+    await proxy(request)
+
+    expect(request.headers.get("x-user-data")).toBeTruthy()
+    expect(request.headers.get("x-user-signature")).toMatch(/^[0-9a-f]{64}$/)
+    expect(request.headers.get("x-current-pathname")).toBe("/agenten")
+  })
+
+  it("strips spoofed x-user-data and x-user-signature on /api/* routes without calling updateSession or mutating CSP", async () => {
+    const request = makeRequest("https://app.example.test/api/support/identity")
+    request.headers.set("x-user-data", "spoofed-data")
+    request.headers.set("x-user-signature", "spoofed-sig")
+
+    const response = await proxy(request)
+
+    expect(request.headers.get("x-user-data")).toBeNull()
+    expect(request.headers.get("x-user-signature")).toBeNull()
+    expect(mockUpdateSession).not.toHaveBeenCalled()
+    expect(response.headers.get("Content-Security-Policy")).toBeNull()
+  })
+
+  it("includes /agenten, /agenten/:path*, and /api/:path* in matcher", () => {
+    expect(proxyConfig.matcher).toContain("/agenten")
+    expect(proxyConfig.matcher).toContain("/agenten/:path*")
+    expect(proxyConfig.matcher).toContain("/api/:path*")
   })
 })
