@@ -106,6 +106,12 @@ describe('FinanzenClientWrapper (Rail-Layout)', () => {
 
     mockFetch.mockImplementation((url: string | Request | URL) => {
       const urlString = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString();
+      if (urlString.includes('/api/finanzen/years')) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve([2023, 2024]),
+        } as Response);
+      }
       if (urlString.includes('/api/finanzen/analytics')) {
         if (urlString.includes('action=summary')) {
           return Promise.resolve({ ok: true, json: () => Promise.resolve(mockSummaryData) } as Response);

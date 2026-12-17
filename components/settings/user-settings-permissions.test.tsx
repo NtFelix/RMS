@@ -109,6 +109,26 @@ describe('UserSettings Organisation Permissions (isOrgAdminOrOwner)', () => {
     })
   })
 
+  it('reaches the user menu by keyboard: focusable trigger, opens with Enter', async () => {
+    render(
+      <UserSettings 
+        initialData={mockSidebarData}
+        organisations={sampleOrgs}
+        currentOrgId={null}
+      />
+    )
+
+    const trigger = screen.getByRole('button', { name: 'User menu' })
+    expect(trigger).toHaveAttribute('tabindex', '0')
+    trigger.focus()
+    expect(trigger).toHaveFocus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(screen.getByText('Papierkorb')).toBeInTheDocument()
+    })
+  })
+
   it('allows admin actions in personal context (currentOrgId === null)', async () => {
     render(
       <UserSettings 

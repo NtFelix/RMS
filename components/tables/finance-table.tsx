@@ -20,6 +20,8 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FINANCE_TABLE_COLUMNS, FINANCE_TABLE_MIN_WIDTH, FINANCE_TABLE_WOHNUNG_SHARE } from "@/components/tables/finance-table-columns"
 import { useFinanceHoverCard } from "@/components/tables/finance-hover-card"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
+import { FINANCE_CSV_HEADERS, mapFinanceToCsvRow } from "@/lib/csv-export-mappers"
 
 interface Finanz {
   id: string;
@@ -348,46 +350,13 @@ export function FinanceTable({
     }
   }
 
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = (value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }
-
   const handleBulkExport = () => {
     const selectedFinancesData = finances.filter(f => selectedFinances.has(f.id))
-
-    // Create CSV header
-    const headers = ['Bezeichnung', 'Wohnung', 'Datum', 'Betrag', 'Typ', 'Notiz']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedFinancesData.map(f => {
-      const row = [
-        f.name,
-        f.Wohnungen?.name || '',
-        f.datum || '',
-        f.betrag.toString(),
-        f.ist_einnahmen ? 'Einnahme' : 'Ausgabe',
-        f.notiz || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const downloadUrl = URL.createObjectURL(blob)
-    link.href = downloadUrl
-    link.download = `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    URL.revokeObjectURL(downloadUrl)
+    const csvContent = buildCsvContent(
+      FINANCE_CSV_HEADERS,
+      selectedFinancesData.map(mapFinanceToCsvRow)
+    )
+    downloadCsv(csvContent, `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",

@@ -1,8 +1,81 @@
 import type { JSONContent } from '@tiptap/react';
-import { validateMentionVariables, validateBedingungen, isEmptyTipTapContent } from './template-validation';
+import {
+  validateTemplate,
+  validateMentionVariables,
+  validateBedingungen,
+  isEmptyTipTapContent,
+} from './template-validation';
 import { MENTION_VARIABLES } from './template-constants';
 
 const absatz = (...inhalt: JSONContent[]): JSONContent => ({ type: 'paragraph', content: inhalt });
+
+describe('validateTemplate', () => {
+  const validDoc: JSONContent = {
+    type: 'doc',
+    content: [absatz({ type: 'text', text: 'Gültiger Inhalt' })],
+  };
+
+  it('akzeptiert eine gültige Vorlage mit führenden und nachfolgenden Leerzeichen im Titel', () => {
+    const result = validateTemplate({
+      titel: '  Mietvertrag  ',
+      inhalt: validDoc,
+      kategorie: 'Dokumente',
+      kontext_anforderungen: ['mieter'],
+    });
+
+    expect(result.isValid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('trimmt den Titel vor der Längenprüfung', () => {
+    const tooShort = validateTemplate({
+      titel: '  ab  ',
+      inhalt: validDoc,
+      kategorie: 'Mail',
+    });
+    expect(tooShort.isValid).toBe(false);
+    expect(tooShort.errors).toEqual([
+      { field: 'titel', message: 'Titel muss mindestens 3 Zeichen lang sein' },
+    ]);
+
+    const exactMaxWithPadding = validateTemplate({
+      titel: `  ${'a'.repeat(100)}  `,
+      inhalt: validDoc,
+      kategorie: 'Mail',
+    });
+    expect(exactMaxWithPadding.isValid).toBe(true);
+  });
+
+  it('lehnt nicht-String-Werte für titel und kategorie ohne Exception ab', () => {
+    const result = validateTemplate({
+      titel: 123 as unknown as string,
+      inhalt: validDoc,
+      kategorie: 0 as unknown as 'Mail',
+    });
+
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toEqual([
+      { field: 'titel', message: 'Titel muss ein Text sein' },
+      { field: 'kategorie', message: 'Kategorie muss ein Text sein' },
+    ]);
+  });
+
+  it('lehnt ungültige Kategorien und fehlerhafte TipTap-Inhalte ab', () => {
+    const result = validateTemplate({
+      titel: 'Vorlage',
+      inhalt: { type: 'doc', content: 'kein-array' } as unknown as JSONContent,
+      kategorie: 'Ungueltig' as unknown as 'Mail',
+      kontext_anforderungen: false as unknown as string[],
+    });
+
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toEqual([
+      { field: 'inhalt', message: 'Inhalt darf nicht leer sein' },
+      { field: 'kategorie', message: 'Ungültige Kategorie' },
+      { field: 'kontext_anforderungen', message: 'Kontext-Anforderungen müssen ein Array sein' },
+    ]);
+  });
+});
 
 describe('validateMentionVariables', () => {
   it('akzeptiert alle Variablen der Registry', () => {
