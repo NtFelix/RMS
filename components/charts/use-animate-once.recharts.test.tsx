@@ -35,6 +35,16 @@ function PieProbe({ data, probe }: { data: typeof dataA; probe: Probe }) {
 const flush = () => act(async () => { await Promise.resolve(); });
 const advance = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); await Promise.resolve(); });
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe("useAnimateOnce mit echtem recharts", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

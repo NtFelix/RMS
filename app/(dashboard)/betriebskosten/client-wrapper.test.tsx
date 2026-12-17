@@ -1,4 +1,4 @@
-import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/shell/secondary-rail';
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { getMieterByHausIdAction } from '@/app/mieter-actions';
 import BetriebskostenClientWrapper from './client-wrapper';

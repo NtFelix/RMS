@@ -28,6 +28,7 @@ import { CTAButton } from '@/components/ui/cta-button';
 import { LazyMotion, m, domMax, useScroll, useTransform } from 'framer-motion';
 import { EXAMPLE_BILL_PDF_URL } from '@/lib/constants';
 import BottomCTA from '@/components/ui/bottom-cta';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { cn } from '@/lib/utils';
 
 interface ExcelRow {
@@ -122,12 +123,12 @@ function SpreadsheetHeroTable({
         <table className="w-full text-xs font-mono border-collapse">
           <thead>
             <tr className="bg-muted/10 border-b border-border/20 text-muted-foreground">
-              <th className="w-10 h-8 border-r border-border/20 text-center font-medium bg-muted/30">#</th>
+              <th className="sticky left-0 z-20 w-12 min-w-12 h-8 px-3 border-r border-border/20 text-center font-medium bg-muted/40 backdrop-blur-xs">#</th>
               {COLUMNS.map((col, j) => (
                 <th
                   key={col}
                   className={cn(
-                    "px-4 h-8 border-r border-border/10 font-medium whitespace-nowrap transition-colors",
+                    "px-3 h-8 border-r border-border/10 font-medium whitespace-nowrap transition-colors",
                     j >= 3 && "text-right",
                     selectedCell?.col === j && "bg-primary/[0.06] text-primary"
                   )}
@@ -158,8 +159,8 @@ function SpreadsheetHeroTable({
                   {/* Row number */}
                   <td
                     className={cn(
-                      "sticky left-0 z-10 w-10 h-9 border-r border-b border-border/10 text-xs font-semibold text-muted-foreground/30 text-center bg-muted/[0.02] cursor-[cell] select-none transition-colors",
-                      selectedCell?.row === i && "bg-primary/[0.06] text-primary"
+                      "sticky left-0 z-10 w-12 min-w-12 h-9 px-3 border-r border-b border-border/10 text-xs font-semibold text-muted-foreground/50 text-center bg-card cursor-[cell] select-none transition-colors",
+                      selectedCell?.row === i && "bg-primary/10 text-primary"
                     )}
                   >
                     {i + 1}
@@ -208,7 +209,7 @@ function SpreadsheetHeroTable({
                         ) : (
                           <span
                             className={cn(
-                              "block px-4 leading-9 text-sm truncate",
+                              "block px-3 leading-9 text-sm truncate",
                               isNumeric && "text-right font-mono tabular-nums text-foreground/80",
                               !isNumeric && "text-left text-foreground/70",
                               j >= 7 && "font-semibold text-foreground/90",
@@ -297,7 +298,7 @@ function SpreadsheetHero() {
         >
           <div className="max-w-4xl mx-auto text-center">
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight">
-              Sag <span className="text-primary italic">Chaos Ade.</span>
+              Sag <span className="text-primary font-bold">Chaos Ade.</span>
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground mt-4 mb-10 max-w-2xl mx-auto">
               Spare Zeit und exportiere deine Abrechnungen einfach mit klarer Übersicht.
@@ -305,7 +306,7 @@ function SpreadsheetHero() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <CTAButton
                 variant="primary"
-                text="14 Tage kostenlos testen"
+                text={PREVIEW_PHASE_COPY.ctaLabel}
                 href="/?getStarted=true"
                 icon={ArrowRight}
                 iconPosition="right"
@@ -350,7 +351,7 @@ function TransitionQuoteSection() {
         >
           <span className="text-xs font-semibold text-primary">Der Wechsel</span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight mt-3 mb-6">
-            Tabellen weg. <span className="text-primary italic">Überblick her.</span>
+            Tabellen weg. <span className="text-primary font-bold">Überblick her.</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Statt Excel-Zeilen und manuellen Formeln unterstützt Mietevo Sie 
@@ -378,7 +379,7 @@ function DonutBreakdownSection() {
           <div>
             <span className="text-xs font-semibold text-primary">Transparenz</span>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mt-3 mb-4">
-              Jede Kostenart <span className="text-primary italic">im Blick.</span>
+              Jede Kostenart <span className="text-primary font-bold">im Blick.</span>
             </h2>
             <p className="text-muted-foreground leading-relaxed">
               Von Heizung bis Versicherung: Mietevo zeigt Ihnen die genaue Verteilung 
@@ -470,7 +471,7 @@ function DonutBreakdownSection() {
       >
         <span className="text-xs font-semibold text-primary">Immobilien-Dashboard</span>
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight mt-3 mb-6">
-          Mehrere Häuser. Mehrere Jahre. <span className="text-primary italic">Ein Dashboard.</span>
+          Mehrere Häuser. Mehrere Jahre. <span className="text-primary font-bold">Ein Dashboard.</span>
         </h2>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
           Behalten Sie die Betriebskosten aller Liegenschaften im Blick – im Jahresvergleich, 
@@ -639,7 +640,7 @@ function TimelineGuideSection() {
       <div className="container mx-auto px-4 sm:px-8 lg:px-16 xl:px-20 max-w-7xl relative z-10">
         <div className="py-20 first:pt-0 relative">
           <div className="text-center w-full max-w-3xl mx-auto mb-24">
-            <h2 className="text-3xl md:text-5xl font-bold mb-6 tracking-tight">In 4 Schritten <span className="text-primary italic">zur Abrechnung.</span></h2>
+            <h2 className="text-3xl md:text-5xl font-bold mb-6 tracking-tight">In 4 Schritten <span className="text-primary font-bold">zur Abrechnung.</span></h2>
             <p className="text-lg text-muted-foreground leading-relaxed">
               Der einfache Leitfaden zur Erstellung Ihrer Betriebskostenabrechnung – Schritt für Schritt.
             </p>
@@ -761,7 +762,7 @@ function BentoGridSection() {
           viewport={{ once: true }}
           className="opacity-0 translate-y-5 text-center max-w-3xl mx-auto mb-20"
         >
-          <h2 className="text-3xl md:text-5xl font-bold mb-6 tracking-tight">Alle Funktionen <span className="text-primary italic">im Gesamtüberblick.</span></h2>
+          <h2 className="text-3xl md:text-5xl font-bold mb-6 tracking-tight">Alle Funktionen <span className="text-primary font-bold">im Gesamtüberblick.</span></h2>
           <p className="text-lg text-muted-foreground">Ein nahtloser Workflow, der Zeit spart und Fehler eliminiert.</p>
         </m.div>
 

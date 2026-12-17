@@ -1,8 +1,8 @@
 import type * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
-import { RAIL_STAT_STACKED_CLASS, RailSection, SecondaryRail } from "./secondary-rail"
+import { RAIL_STAT_STACKED_CLASS, SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
+import { RailSection, SecondaryRail } from "./secondary-rail"
 
 // Loading state of a page in the new layout (loading.tsx and the page's Suspense fallback). It renders its own
 // SecondaryRail, so the rail column is already there while the data loads: when the real page replaces the skeleton,
