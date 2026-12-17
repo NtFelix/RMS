@@ -561,6 +561,15 @@ export default function FinanzenClientWrapper({
   const [error, setError] = useState<string | null>(null);
   const [availableYears, setAvailableYears] = useState<number[]>(initialAvailableYears);
   const [selectedFinances, setSelectedFinances] = useState<Set<string>>(new Set());
+  // Filter und Suche laden finData neu: nicht mehr enthaltene Buchungen verlassen die Auswahl, sonst würden
+  // Löschen, Typ ändern und Wohnung zuweisen Buchungen treffen, die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const loaded = new Set(finData.map((f) => f.id));
+    setSelectedFinances((prev) => {
+      const kept = Array.from(prev).filter((id) => loaded.has(id));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
+  }, [finData]);
   const [filters, setFilters] = useState({
     searchQuery: '',
     selectedApartment: 'Alle Wohnungen',

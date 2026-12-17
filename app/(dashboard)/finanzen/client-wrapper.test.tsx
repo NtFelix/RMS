@@ -318,6 +318,36 @@ describe('FinanzenClientWrapper (Rail-Layout)', () => {
     });
   });
 
+  describe('Auswahl und Filter', () => {
+    it('nimmt Buchungen aus der Auswahl, die nach einer Suche nicht mehr geladen sind (Massenaktionen nur auf Sichtbares)', async () => {
+      const user = userEvent.setup();
+      render(<FinanzenClientWrapper {...defaultProps} />);
+
+      await user.click(await screen.findByRole('button', { name: 'Select first' })); // "Rent Income"
+      expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toHaveTextContent('1 Transaktion ausgewählt');
+
+      // Der Server liefert zur Suche nur noch die zweite Buchung
+      const defaultFetch = mockFetch.getMockImplementation()!;
+      mockFetch.mockImplementation((url: string | Request | URL) => {
+        const urlString = String(url);
+        if (urlString.startsWith('/api/finanzen?') && urlString.includes('searchQuery=')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([mockFinances[1]]),
+            headers: { get: (header: string) => (header === 'X-Total-Count' ? '1' : null) },
+          } as unknown as Response);
+        }
+        return defaultFetch(url);
+      });
+      await user.click(screen.getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByTestId('search-input'), 'Wasser');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
+      });
+    });
+  });
+
   describe('Ansichten', () => {
     it('Diagramme ersetzt die Tabelle durch die Auswertung ohne Tabellen-Werkzeuge', async () => {
       const user = userEvent.setup();
