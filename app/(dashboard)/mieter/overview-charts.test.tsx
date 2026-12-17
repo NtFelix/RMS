@@ -21,6 +21,16 @@ const trend = [
   { name: 'Feb', amount: 120 },
 ];
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe('NebenkostenTrendCard', () => {
   beforeEach(() => {
     mockAreaProps.length = 0;
