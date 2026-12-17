@@ -51,7 +51,7 @@ describe('DashboardLayoutSkeleton', () => {
     );
   });
 
-  it.each(['/haeuser', '/organisation'])('reserves the rail column and shows the top bar on %s (route with a secondary rail)', (path) => {
+  it.each(['/haeuser', '/organisation', '/dashboard'])('reserves the rail column and shows the top bar on %s (secondary rail)', (path) => {
     mockUsePathname.mockReturnValue(path);
     const { container } = render(<DashboardLayoutSkeleton />);
     const shellContainer = container.querySelector('main')!.parentElement!;
@@ -62,7 +62,7 @@ describe('DashboardLayoutSkeleton', () => {
   });
 
   it('leaves column and top bar out on routes without a rail', () => {
-    mockUsePathname.mockReturnValue('/wohnungen');
+    mockUsePathname.mockReturnValue('/suche');
     const { container } = render(<DashboardLayoutSkeleton />);
 
     expect(container.querySelector('main')!.parentElement!.firstElementChild!.tagName).toBe('MAIN');
