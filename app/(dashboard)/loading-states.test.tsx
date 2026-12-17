@@ -21,7 +21,6 @@ import { DateienSkeleton } from './dateien/skeleton';
 import { TodosSkeleton } from './todos/skeleton';
 import DashboardLoading from './dashboard/loading';
 import { DashboardSkeleton } from './dashboard/skeleton';
-import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
 
@@ -58,26 +57,7 @@ describe('route loading states', () => {
   });
 });
 
-// Mieter, Häuser and Wohnungen replace these skeletons with a client view whose stat cards are the real StatCard in
-// STAT_CARD_ROW_CLASS. The skeleton uses the same component and row class, so the card height cannot drift.
 describe('list route skeletons', () => {
-  it.each([
-    [
-      'Wohnungen',
-      WohnungenSkeleton,
-      'Wohnungen werden geladen',
-      ['Wohnungen gesamt', 'Frei / Vermietet', 'Ø Miete', 'Ø Preis pro m²'],
-    ],
-  ])('%s announces itself and shows its stat cards in the real row layout', (_name, Skeleton, label, titles) => {
-    render(<Skeleton />);
-
-    expect(screen.getByRole('status', { name: label })).toHaveAttribute('aria-busy', 'true');
-    titles.forEach((title) => expect(screen.getByText(title)).toBeInTheDocument());
-    const row = screen.getByText(titles[0]).closest('.flex-1')?.parentElement;
-    expect(row).toHaveClass(...STAT_CARD_ROW_CLASS.split(' '));
-    expect(row?.children).toHaveLength(titles.length);
-  });
-
   // Neues Layout: Kennzahlen stehen in der Secondary Rail, das Skeleton zeigt Top-Bar und Tabellenzeilen ohne KPI-Reihe
   it.each([
     ['Häuser', HaeuserSkeleton, 'Häuser werden geladen', 'Häuser gesamt'],
@@ -115,6 +95,15 @@ describe('list route skeletons', () => {
     expect(pill).toHaveClass('w-[216px]');
     expect(container.querySelectorAll('.h-\\[41px\\]')).toHaveLength(3);
     expect(container.querySelectorAll('.h-\\[52px\\]')).toHaveLength(1);
+  });
+
+  it('Wohnungen (neues Layout) announces itself without the old KPI row', () => {
+    render(<WohnungenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
   });
 
   it('StatCard shows a placeholder instead of the value while loading', () => {
