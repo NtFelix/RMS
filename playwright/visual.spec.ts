@@ -225,10 +225,11 @@ for (const theme of themes) {
         }, theme);
 
         if (tabInfo) {
-          // Only the tab switcher's buttons carry aria-pressed; scoping to them avoids collisions with action
-          // buttons of the same name (e.g. a second "Häuser" button on /haeuser).
+          // Only the view switcher's buttons carry aria-pressed; scoping to them avoids collisions with action
+          // buttons of the same name (e.g. a second "Häuser" button on /haeuser). In the new layout the views sit in
+          // the secondary rail (aside#secondary-rail, outside <main>), on pages without a rail still in <main>.
           await page
-            .locator('main button[aria-pressed]:visible')
+            .locator('#secondary-rail button[aria-pressed]:visible, main button[aria-pressed]:visible')
             .filter({ hasText: new RegExp(`^\\s*${tabInfo.tabText}\\s*$`) })
             .first()
             .click();
