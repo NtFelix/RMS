@@ -51,7 +51,7 @@ describe('DashboardLayoutSkeleton', () => {
     );
   });
 
-  it.each(['/haeuser', '/dateien'])('reserves the rail column and shows the top bar on %s (route with a secondary rail)', (path) => {
+  it.each(['/haeuser', '/dateien', '/organisation', '/dashboard'])('reserves the rail column and shows the top bar on %s (secondary rail)', (path) => {
     mockUsePathname.mockReturnValue(path);
     const { container } = render(<DashboardLayoutSkeleton />);
     const shellContainer = container.querySelector('main')!.parentElement!;
