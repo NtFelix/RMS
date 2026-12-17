@@ -72,7 +72,8 @@ describe('DashboardLayout', () => {
   })
 
   it('renders pages without the new primitives in the main area, with no secondary rail column', () => {
-    mockUsePathname.mockReturnValue('/wohnungen')
+    // Eine Route ohne Rail (bleibt es auch, wenn weitere Seiten in das neue Layout wechseln)
+    mockUsePathname.mockReturnValue('/suche')
     render(
       <DashboardLayout sidebarData={sidebarData}>
         <p>Alte Seite</p>
@@ -100,7 +101,7 @@ describe('DashboardLayout', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByText('Tabelle'))
   })
 
-  it.each(['/haeuser', '/finanzen'])('reserves the rail column on %s before the page has registered its rail', (path) => {
+  it.each(['/haeuser', '/finanzen', '/wohnungen', '/mieter', '/mails', '/dateien', '/kontakte', '/dashboard'])('reserves the rail column on %s before the page has registered its rail', (path) => {
     // e.g. the first render after hydration or a loading state without SecondaryRail: the column is already there
     mockUsePathname.mockReturnValue(path)
     render(
@@ -146,7 +147,7 @@ describe('DashboardLayout', () => {
     expect(rail).toHaveClass('max-lg:invisible')
 
     open()
-    mockUsePathname.mockReturnValue('/wohnungen')
+    mockUsePathname.mockReturnValue('/suche')
     act(() => {
       rerender(
         <DashboardLayout sidebarData={sidebarData}>

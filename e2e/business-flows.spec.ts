@@ -216,8 +216,8 @@ test.describe('Business Logic Flows', () => {
   test('Create an Apartment linked to the House', async ({ page }) => {
     await safeNavigate(page, '/wohnungen');
 
-    // Wait for the page content to fully load (card with title)
-    await expect(page.getByText('Wohnungsverwaltung').first()).toBeAttached({ timeout: 15000 });
+    // Wait for the page content to fully load: the KPI in the secondary rail only appears with the data
+    await expect(page.getByText('Wohnungen gesamt').first()).toBeAttached({ timeout: 15000 });
     await page.waitForTimeout(500); // Short wait for React hydration
 
     // Open modal - button shows "Hinzufügen" on mobile, "Wohnung hinzufügen" on desktop
@@ -300,7 +300,8 @@ test.describe('Business Logic Flows', () => {
     await safeNavigate(page, '/mieter');
 
     // Wait for the page content to fully load (look for a key element)
-    await expect(page.getByText('Mieterverwaltung').first()).toBeAttached({ timeout: 15000 });
+    // Neues Layout: die Kennzahl in der Secondary Rail erscheint erst mit den Daten
+    await expect(page.getByText('Mieter gesamt').first()).toBeAttached({ timeout: 15000 });
 
 
     // Open modal - button shows "Hinzufügen" on mobile, "Mieter hinzufügen" on desktop
