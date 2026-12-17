@@ -1,3 +1,4 @@
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/shell/secondary-rail';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { getMieterByHausIdAction } from '@/app/mieter-actions';
 import BetriebskostenClientWrapper from './client-wrapper';
@@ -128,6 +129,22 @@ describe('BetriebskostenClientWrapper', () => {
     ['Gesamtkosten', 'Abrechnungen', 'Ø Index pro m²', 'Ø je Abrechnung'].forEach((label) =>
       expect(screen.getByText(label)).toBeInTheDocument()
     );
+  });
+
+  it('shows the key figures stacked: title on its own line, value on the line below', () => {
+    render(<BetriebskostenClientWrapper {...defaultProps} />);
+
+    ['Gesamtkosten', 'Abrechnungen', 'Ø Index pro m²', 'Ø je Abrechnung'].forEach((label) => {
+      const titleLine = screen.getByText(label).parentElement as HTMLElement;
+      const row = titleLine.parentElement as HTMLElement;
+      // Gleiche Klassen wie RailStat layout="stacked" und wie der Skeleton (RAIL_STAT_STACKED_CLASS): 16 + 4 + 24 px plus Padding
+      expect(row.className).toBe(RAIL_STAT_STACKED_CLASS);
+      expect(row.children).toHaveLength(2);
+      expect(titleLine).toHaveClass('h-4');
+      expect(row.children[1]).toHaveClass('h-6');
+      // Der Titel konkurriert nicht mit dem Wert um die Breite: der Wert steht nicht in der Titelzeile
+      expect(titleLine).not.toHaveTextContent(/\d/);
+    });
   });
 
   it('renders the quick filters with counts in the rail', () => {

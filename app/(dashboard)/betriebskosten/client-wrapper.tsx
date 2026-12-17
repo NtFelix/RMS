@@ -407,21 +407,25 @@ export default function BetriebskostenClientView({
         <RailSection label="Kennzahlen">
           <RailStats>
             <RailStat
+              layout="stacked"
               label="Gesamtkosten"
               value={CURRENCY_FORMATTER_CENTS.format(nebenkostenStats.totalCosts)}
               icon={<Euro className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Abrechnungen"
               value={nebenkostenStats.billsCount}
               icon={<FileSpreadsheet className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Ø Index pro m²"
               value={`${DECIMAL_FORMATTER.format(nebenkostenStats.avgCostPerSqm)} €`}
               icon={<Ruler className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Ø je Abrechnung"
               value={CURRENCY_FORMATTER_CENTS.format(nebenkostenStats.avgCostPerBill)}
               icon={<Activity className="size-4 text-muted-foreground" />}
