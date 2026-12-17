@@ -22,6 +22,16 @@ const data = [
   { name: 'Feb 25', fullName: 'Februar 2025', Einnahmen: 1100, Ausgaben: 300 },
 ];
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe('FinanceTrendChart', () => {
   it('animiert beide Flächen beim ersten Erscheinen und danach nicht mehr (z. B. bei Größenänderung)', async () => {
     const { rerender } = render(<FinanceTrendChart data={data} />);

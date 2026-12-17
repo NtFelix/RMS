@@ -33,6 +33,16 @@ const charts = {
 
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe('FinanceVisualization: Animation nur beim ersten Erscheinen', () => {
   beforeEach(() => {
     global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ charts }) })) as unknown as typeof fetch;
