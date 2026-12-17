@@ -5,10 +5,12 @@ import EinstellungenLoading from './einstellungen/loading';
 import SucheLoading from './suche/loading';
 import MieterLoading from './mieter/loading';
 import HaeuserLoading from './haeuser/loading';
+import KontakteLoading from './kontakte/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
 import { MieterSkeleton } from './mieter/skeleton';
 import { HaeuserSkeleton } from './haeuser/skeleton';
+import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
 import DashboardLoading from './dashboard/loading';
@@ -40,6 +42,7 @@ describe('route loading states', () => {
   it.each([
     ['mieter', MieterLoading, MieterSkeleton],
     ['haeuser', HaeuserLoading, HaeuserSkeleton],
+    ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
     ['dashboard', DashboardLoading, DashboardSkeleton],
