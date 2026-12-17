@@ -157,4 +157,64 @@ describe('DashboardLayout', () => {
     expect(rail).toHaveClass('max-lg:invisible')
     expect(screen.queryByRole('button', { name: 'Navigation schließen' })).not.toBeInTheDocument()
   })
+  describe('drawer below lg', () => {
+    // Viewport under lg (drawer); setNarrow(false) crosses lg like a rotation or a window resize
+    const setupMatchMedia = window.matchMedia
+    let narrow = true
+    const listeners = new Set<() => void>()
+    const setNarrow = (value: boolean) => {
+      narrow = value
+      act(() => listeners.forEach((listener) => listener()))
+    }
+
+    beforeEach(() => {
+      narrow = true
+      listeners.clear()
+      window.matchMedia = ((query: string) => ({
+        ...setupMatchMedia(query),
+        matches: query === '(max-width: 1023.98px)' ? narrow : setupMatchMedia(query).matches,
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      })) as unknown as typeof window.matchMedia
+    })
+    afterEach(() => {
+      window.matchMedia = setupMatchMedia
+    })
+
+    const renderOpenDrawer = () => {
+      render(
+        <DashboardLayout sidebarData={sidebarData}>
+          <PageWithRail />
+        </DashboardLayout>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Navigation öffnen' }))
+      return screen.getByLabelText('Kontextnavigation', { selector: 'aside' })
+    }
+
+    it('makes the covered page inert while the drawer is open, so Tab cannot leave the drawer', () => {
+      renderOpenDrawer()
+      const main = screen.getByRole('main')
+      expect(main).toHaveAttribute('inert')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Navigation schließen' }))
+      expect(main).not.toHaveAttribute('inert')
+    })
+
+    it('leaves the drawer open when Escape only closed a menu inside it (Radix calls preventDefault)', () => {
+      const rail = renderOpenDrawer()
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      escape.preventDefault()
+      act(() => {
+        document.dispatchEvent(escape)
+      })
+      expect(rail).toHaveClass('max-lg:translate-x-0')
+    })
+
+    it('closes the drawer when the viewport grows to lg, so it does not reappear open later', () => {
+      const rail = renderOpenDrawer()
+      setNarrow(false)
+      expect(rail).toHaveClass('max-lg:invisible')
+      expect(screen.getByRole('main')).not.toHaveAttribute('inert')
+    })
+  })
 })

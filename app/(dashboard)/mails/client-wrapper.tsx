@@ -31,6 +31,7 @@ import {
 import { useRouter } from "next/navigation";
 import { type LegacyMail, type Mail as DbMail, convertToLegacyMail } from "@/types/Mail";
 import { useToast } from "@/hooks/use-toast";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
 
 // Detailansicht (DOMPurify, Anhänge, Größenänderung) erst laden, wenn eine Mail geöffnet wird; im Leerlauf nach dem
 // ersten Rendern vorladen, damit der erste Klick nicht aufs Netz wartet
@@ -191,35 +192,17 @@ export default function MailsClientView({
     const selectedMailsData = mailData.filter(m => selectedMails.has(m.id));
 
     const headers = ['Datum', 'Betreff', 'Empfänger', 'Status', 'Typ', 'Quelle'];
-    const csvHeader = headers.join(',');
+    const rows = selectedMailsData.map(m => [
+      m.date,
+      m.subject,
+      m.sender,
+      m.status,
+      m.type,
+      m.source,
+    ]);
 
-    const escapeCsvValue = (value: string) => {
-      if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-        return `"${value.replace(/"/g, '""')}"`;
-      }
-      return value;
-    };
-
-    const csvRows = selectedMailsData.map(m => {
-      const row = [
-        m.date,
-        m.subject,
-        m.sender,
-        m.status,
-        m.type,
-        m.source,
-      ];
-      return row.map(v => escapeCsvValue(String(v))).join(',');
-    });
-
-    const csv = [csvHeader, ...csvRows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.href = url;
-    link.download = `emails_export_${new Date().toISOString().split('T')[0]}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    const csv = buildCsvContent(headers, rows);
+    downloadCsv(csv, `emails_export_${new Date().toISOString().split('T')[0]}.csv`);
 
     toast({ title: `${selectedMails.size} E-Mails exportiert` });
   }, [selectedMails, mailData, toast]);
@@ -334,6 +317,7 @@ export default function MailsClientView({
       mail.sender.toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [mailData, activeTab, searchQuery]);
+
 
   // Load more mails function - matches finance page pattern
   const loadMoreMails = useCallback(async (resetData = false) => {

@@ -24,6 +24,8 @@ import { ActionMenu } from "@/components/ui/action-menu"
 import { formatPlzOrt, padPlz } from "@/lib/address"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
+import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
 
 export interface House {
   id: string
@@ -187,15 +189,6 @@ function BulkActionBar({
       </div>
     </div>
   );
-}
-
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const stringValue = String(value)
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
 }
 
 /** Ort einzeilig (nur Stadt); die vollständige Adresse steht in einer Hover-Card, auf Touch-Geräten per Tipp. */
@@ -576,6 +569,18 @@ function HouseTableContent({
   );
 }
 
+// Zahlen in der Tabelle sind de-DE formatiert ("2.500,00"); parseFloat läse daraus 2.5. Nur reine Zahlen werden
+// numerisch verglichen, alles andere (Namen, Orte) per localeCompare.
+const GERMAN_NUMBER = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/
+export function parseSortNumber(value: unknown): number {
+  if (typeof value === "number") return value
+  const str = String(value).trim()
+  // "16.67" ist ein Dezimalpunkt, "2.500" ein Tausenderpunkt (de-DE)
+  if (PLAIN_NUMBER.test(str) && !/^-?\d{1,3}(\.\d{3})+$/.test(str)) return Number(str)
+  return GERMAN_NUMBER.test(str) ? Number(str.replace(/\./g, "").replace(",", ".")) : NaN
+}
+
 function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSortKey, sortDirection: controlledSortDirection, onSortChange, reloadRef, initialHouses, selectedHouses: externalSelectedHouses, onSelectionChange }: {
   filter?: string;
   searchQuery?: string;
@@ -674,8 +679,8 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
         if (valA === undefined || valA === null) valA = ''
         if (valB === undefined || valB === null) valB = ''
 
-        const numA = parseFloat(String(valA));
-        const numB = parseFloat(String(valB));
+        const numA = parseSortNumber(valA);
+        const numB = parseSortNumber(valB);
 
         if (!isNaN(numA) && !isNaN(numB)) {
           if (numA < numB) return sortDirection === "asc" ? -1 : 1;
@@ -693,6 +698,14 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
   }, [houses, filter, searchQuery, cityFilter, sortKey, sortDirection])
 
   const visibleHouseIds = useMemo(() => sortedAndFilteredData.map((house) => house.id), [sortedAndFilteredData])
+
+  // Ausgeblendete Häuser (Filter, Suche, Ortsfilter, nach dem Neuladen entfernte) verlassen die Auswahl,
+  // sonst wirken Löschen und Export auf Zeilen, die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const visible = new Set(visibleHouseIds)
+    const kept = Array.from(selectedHouses).filter((id) => visible.has(id))
+    if (kept.length !== selectedHouses.size) setSelectedHouses(new Set(kept))
+  }, [visibleHouseIds, selectedHouses, setSelectedHouses])
 
   const allSelected = visibleHouseIds.length > 0 && visibleHouseIds.every((id) => selectedHouses.has(id))
   const partiallySelected = visibleHouseIds.some((id) => selectedHouses.has(id)) && !allSelected
@@ -783,31 +796,11 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
 
   const handleBulkExport = () => {
     const selectedHousesData = houses.filter(h => selectedHouses.has(h.id))
-
-    const headers = ['Haus', 'Ort', 'Größe (m²)', 'Miete (€)', '€/m²', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    const csvRows = selectedHousesData.map(h => {
-      const row = [
-        h.name,
-        h.ort || '',
-        h.size || '',
-        h.rent || '',
-        h.pricePerSqm || '',
-        `${(h.totalApartments ?? 0) - (h.freeApartments ?? 0)}/${h.totalApartments ?? 0} belegt`
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    const csvContent = buildCsvContent(
+      HOUSE_CSV_HEADERS,
+      selectedHousesData.map(mapHouseToCsvRow)
+    )
+    downloadCsv(csvContent, `haeuser_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",

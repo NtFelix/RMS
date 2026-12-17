@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
+import { RAIL_STAT_STACKED_CLASS } from "@/components/dashboard/dashboard-layout-classes"
 import { useSecondaryRailActions, useSecondaryRailHost } from "./secondary-rail-context"
 
 /**
@@ -123,17 +124,41 @@ export function RailNavItem({ icon: Icon, label, active, count, onClick, href, c
   )
 }
 
+/**
+ * One KPI row. `inline` (default): label and value on one line, optional hint below.
+ * `stacked`: icon and title on the first line (full width, no competition with the value), value with its
+ * unit (e.g. "/ Jahr") on the second. Heights are fixed (16 + 4 + 24 px plus padding) so a skeleton can match them.
+ */
 export function RailStat({
   label,
   value,
   icon,
   hint,
+  unit,
+  layout = "inline",
 }: {
   label: string
   value: React.ReactNode
   icon?: React.ReactNode
   hint?: React.ReactNode
+  /** Only for layout="stacked": period or unit after the value, e.g. "/ Jahr". */
+  unit?: React.ReactNode
+  layout?: "inline" | "stacked"
 }) {
+  if (layout === "stacked") {
+    return (
+      <div className={RAIL_STAT_STACKED_CLASS}>
+        <div className="flex h-4 items-center gap-2">
+          {icon && <span className="flex shrink-0 text-muted-foreground [&_svg]:size-3.5">{icon}</span>}
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{label}</span>
+        </div>
+        <div className="flex h-6 items-baseline gap-1">
+          <span className="text-base font-semibold tabular-nums">{value}</span>
+          {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-0.5 px-3 py-2.5">
       <div className="flex items-center gap-2">

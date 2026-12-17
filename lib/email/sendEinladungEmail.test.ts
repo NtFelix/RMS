@@ -113,4 +113,26 @@ describe("sendEinladungEmail", () => {
       "https://app.mietevo.de/einladung/annehmen?token=abc-123-xyz"
     );
   });
+
+  it("should include accessibility attributes (lang, dir, title, logo alt)", async () => {
+    process.env.RESEND_API_KEY = "re_test_key";
+    process.env.RESEND_FROM_EMAIL = "Test <test@example.com>";
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.mietevo.de";
+
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ id: "mock-id" }), { status: 200 })
+    );
+
+    await sendEinladungEmail(defaultOptions);
+
+    const callBody = JSON.parse(
+      (fetchSpy.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(callBody.html).toContain('<html lang="de" dir="ltr">');
+    expect(callBody.html).toContain('<div class="email-container" lang="de" dir="ltr">');
+    expect(callBody.html).toContain('alt="Mietevo-Logo"');
+    expect(callBody.html).toContain(
+      "<title>Du wurdest zu Test GmbH eingeladen</title>"
+    );
+  });
 });

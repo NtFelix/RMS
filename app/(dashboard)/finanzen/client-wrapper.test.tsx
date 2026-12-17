@@ -102,18 +102,6 @@ describe('FinanzenClientWrapper - Layout Changes', () => {
           json: () => Promise.resolve([2023, 2024]),
         } as Response);
       }
-      if (urlString.includes('/api/finanzen/balance')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({ totalBalance: 9600 }),
-        } as Response);
-      }
-      if (urlString.includes('/api/finanzen/summary')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve(mockSummaryData),
-        } as Response);
-      }
       if (urlString.includes('/api/finanzen/analytics')) {
         if (urlString.includes('action=summary')) {
           return Promise.resolve({
@@ -408,7 +396,7 @@ describe('FinanzenClientWrapper - Layout Changes', () => {
     it('handles summary data fetch errors', async () => {
       mockFetch.mockImplementation((url: string | Request | URL) => {
         const urlString = typeof url === 'string' ? url : 'url' in url ? url.url : url.toString();
-        if (urlString.includes('/api/finanzen/summary')) {
+        if (urlString.includes('/api/finanzen/analytics') && urlString.includes('action=summary')) {
           return Promise.reject(new Error('Summary API Error'));
         }
         return Promise.resolve({
