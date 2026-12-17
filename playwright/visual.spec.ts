@@ -112,7 +112,7 @@ const pagesWithTabs: Record<string, Array<{ tabKey: string; tabText: string }>> 
     { tabKey: 'uebersicht', tabText: 'Übersicht' },
   ],
   '/finanzen': [
-    { tabKey: 'finanzen', tabText: 'Finanzen' },
+    { tabKey: 'finanzen', tabText: 'Transaktionen' },
     { tabKey: 'uebersicht', tabText: 'Übersicht' },
   ],
   '/betriebskosten': [

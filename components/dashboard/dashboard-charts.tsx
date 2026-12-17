@@ -949,10 +949,9 @@ const CustomBarTooltip = ({ active, payload }: CustomBarTooltipProps) => {
 };
 
 export function ApartmentsRentPerSqmBarChart({ apartments = [] }: ApartmentsRentPerSqmBarChartProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // Kein mounted-Gate: das Diagramm wird nur über dashboard-charts-lazy (ssr: false) geladen, es gibt keinen Server-Render
+  // zum Abgleichen. Die Balken wachsen nur beim ersten Erscheinen, nicht bei jeder Größenänderung des Containers.
+  const barAnimation = useAnimateOnce();
 
   const chartData = useMemo(() => {
     const brackets = [
@@ -990,14 +989,6 @@ export function ApartmentsRentPerSqmBarChart({ apartments = [] }: ApartmentsRent
       .filter(b => b.value > 0);
   }, [apartments]);
 
-  if (!mounted) {
-    return (
-      <div className="flex items-center justify-center h-full py-8">
-        <div className="animate-spin rounded-full size-8 border-t-2 border-b-2 border-primary" />
-      </div>
-    );
-  }
-
   if (apartments.length === 0 || chartData.length === 0) {
     return (
       <div className="flex items-center justify-center h-full py-8 text-center">
@@ -1027,7 +1018,7 @@ export function ApartmentsRentPerSqmBarChart({ apartments = [] }: ApartmentsRent
             width={35}
           />
           <Tooltip content={<CustomBarTooltip />} />
-          <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="value" radius={[4, 4, 0, 0]} {...barAnimation}>
             {chartData.map((_, idx) => (
               <Cell key={`cell-${idx}`} fill={GLOBAL_CHART_COLORS[idx % GLOBAL_CHART_COLORS.length]} />
             ))}
