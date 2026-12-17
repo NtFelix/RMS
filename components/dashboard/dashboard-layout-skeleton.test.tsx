@@ -51,7 +51,7 @@ describe('DashboardLayoutSkeleton', () => {
     );
   });
 
-  it.each(['/haeuser', '/wohnungen', '/mieter', '/mails', '/dateien', '/organisation', '/dashboard'])('reserves the rail column and shows the top bar on %s (secondary rail)', (path) => {
+  it.each(['/haeuser', '/betriebskosten', '/wohnungen', '/mieter', '/mails', '/dateien', '/organisation', '/dashboard'])('reserves the rail column and shows the top bar on %s (secondary rail)', (path) => {
     mockUsePathname.mockReturnValue(path);
     const { container } = render(<DashboardLayoutSkeleton />);
     const shellContainer = container.querySelector('main')!.parentElement!;

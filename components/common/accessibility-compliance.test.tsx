@@ -141,10 +141,6 @@ jest.mock('@/components/houses/house-filters', () => ({
   HouseFilters: () => <div>House Filters</div>
 }));
 
-jest.mock('@/components/finance/operating-costs-filters', () => ({
-  OperatingCostsFilters: () => <div>Operating Costs Filters</div>
-}));
-
 global.fetch = jest.fn(() =>
   Promise.resolve({
     ok: true,
@@ -212,7 +208,7 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       addButton.focus();
       expect(addButton).toHaveFocus();
     });
@@ -330,7 +326,7 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
 
       // Should be focusable
       addButton.focus();
@@ -485,13 +481,9 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      // CardTitle should be a heading element
-      const title = screen.getByText('Betriebskostenübersicht');
-      expect(title).toBeInTheDocument();
-
-      // CardTitle renders as DIV with heading-like styling in shadcn/ui
-      expect(title.tagName).toBe('DIV');
-      expect(title).toHaveClass('text-2xl', 'font-semibold');
+      // Rail-Layout: Seitentitel als Überschrift in der Secondary Rail, kein Card-Titel mehr
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+      expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
     });
   });
 

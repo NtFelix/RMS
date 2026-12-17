@@ -10,6 +10,7 @@ import HaeuserLoading from './haeuser/loading';
 import KontakteLoading from './kontakte/loading';
 import WohnungenLoading from './wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
+import BetriebskostenLoading from './betriebskosten/loading';
 import DateienLoading from './dateien/loading';
 import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
@@ -17,6 +18,8 @@ import { HaeuserSkeleton } from './haeuser/skeleton';
 import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import { BetriebskostenSkeleton } from './betriebskosten/skeleton';
+import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { DateienSkeleton } from './dateien/skeleton';
 import { TodosSkeleton } from './todos/skeleton';
 import DashboardLoading from './dashboard/loading';
@@ -49,6 +52,7 @@ describe('route loading states', () => {
     ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['betriebskosten', BetriebskostenLoading, BetriebskostenSkeleton],
     ['dateien', DateienLoading, DateienSkeleton],
     ['todos', TodosLoading, TodosSkeleton],
     ['dashboard', DashboardLoading, DashboardSkeleton],
@@ -103,6 +107,14 @@ describe('list route skeletons', () => {
     expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
+  });
+
+  it('Betriebskosten (neues Layout) announces itself with its own rail, without the old tab and button skeleton', () => {
+    render(<BetriebskostenSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Betriebskosten werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
   });
 
