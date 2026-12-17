@@ -1,4 +1,5 @@
 import { Stripe } from 'stripe';
+import type { PlanStatus } from '@/lib/stripe-plan-status';
 
 export interface StripePlan {
   id: string;
@@ -15,5 +16,7 @@ export interface StripePlan {
   mostPopular?: boolean;
   description: string;
   position?: number;
+  /** Aus Product-Metadata `status`; fehlt der Schlüssel, gilt `active`. */
+  status: PlanStatus;
   metadata?: Record<string, string>;
 }

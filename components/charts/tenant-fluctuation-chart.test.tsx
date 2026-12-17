@@ -34,6 +34,16 @@ jest.mock("@/components/ui/chart", () => ({
 
 const data = [{ month: "Jan", einzüge: 1, auszüge: 0 }];
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe("TenantFluctuationChart", () => {
   let resizeCallback: ((entries: Array<{ contentRect: { height: number } }>) => void) | undefined;
 

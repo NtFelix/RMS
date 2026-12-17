@@ -24,6 +24,7 @@ const MANAGED_ROUTE_PREFIXES = [
   "/oauth",
   "/checkout/success",
   "/organisation",
+  "/agenten",
 ]
 
 const ROUTE_PERMISSIONS: Record<string, string> = {
@@ -56,6 +57,13 @@ export async function proxy(request: NextRequest) {
   
   if (pathname === '/unauthorized') {
     return NextResponse.next()
+  }
+
+  // Strip internal auth headers on API routes without refreshing sessions or mutating CSP
+  if (matchesRoutePrefix(pathname, '/api')) {
+    request.headers.delete('x-user-data')
+    request.headers.delete('x-user-signature')
+    return NextResponse.next({ request })
   }
 
   const needsManagedHeaders = MANAGED_ROUTE_PREFIXES.some((prefix) =>
@@ -180,10 +188,10 @@ export async function proxy(request: NextRequest) {
     if (user && needsManagedHeaders) {
       // Serialize and forward verified local user metadata to save downstream roundtrips.
       // We sign this data with a secret to prevent spoofing if middleware is bypassed.
-      const userData = JSON.stringify(user)
       const secret = process.env.USER_HEADER_SECRET
 
       if (secret) {
+        const userData = JSON.stringify(user)
         // Use standard Web Crypto API (available in Cloudflare Edge) for HMAC
         const encoder = new TextEncoder()
         const keyData = encoder.encode(secret)
@@ -204,9 +212,6 @@ export async function proxy(request: NextRequest) {
 
         request.headers.set('x-user-data', btoa(encodeURIComponent(userData)))
         request.headers.set('x-user-signature', signature)
-      } else {
-        // Fallback to unsigned if secret is missing (only for development/testing safety)
-        request.headers.set('x-user-data', btoa(encodeURIComponent(userData)))
       }
     }
   }
@@ -273,5 +278,8 @@ export const config = {
     "/oauth/:path*",
     "/organisation",
     "/organisation/:path*",
+    "/agenten",
+    "/agenten/:path*",
+    "/api/:path*",
   ],
 }

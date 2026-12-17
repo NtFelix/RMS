@@ -8,6 +8,16 @@ const end = (result: { current: ReturnType<typeof useAnimateOnce> }) =>
     await Promise.resolve();
   });
 
+
+// Diese Tests prüfen die Animation selbst, also für Nutzer ohne reduzierte Bewegung (jest.setup.js meldet "reduce")
+const setupMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({ ...setupMatchMedia(query), matches: false })) as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = setupMatchMedia;
+});
+
 describe("useAnimateOnce", () => {
   it("animiert zunächst", () => {
     const { result } = renderHook(() => useAnimateOnce());
@@ -62,5 +72,11 @@ describe("useAnimateOnce", () => {
     rerender();
     expect(result.current.onAnimationEnd).toBe(first.onAnimationEnd);
     expect(result.current.onAnimationStart).toBe(first.onAnimationStart);
+  });
+
+  it("animiert bei prefers-reduced-motion gar nicht", () => {
+    window.matchMedia = setupMatchMedia; // jest.setup.js: "(prefers-reduced-motion: reduce)" trifft zu
+    const { result } = renderHook(() => useAnimateOnce());
+    expect(result.current.isAnimationActive).toBe(false);
   });
 });
