@@ -13,6 +13,8 @@ import { HaeuserSkeleton } from './haeuser/skeleton';
 import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
+import DashboardLoading from './dashboard/loading';
+import { DashboardSkeleton } from './dashboard/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
 import { StatCard } from '@/components/common/stat-card';
 import { SummaryCard, SummaryCardPlaceholder } from '@/components/common/summary-card';
@@ -43,6 +45,7 @@ describe('route loading states', () => {
     ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],
+    ['dashboard', DashboardLoading, DashboardSkeleton],
   ])('%s loading.tsx renders the same skeleton as the page fallback', (_name, Loading, Skeleton) => {
     expect(Loading).toBe(Skeleton);
   });
