@@ -10,9 +10,12 @@ import { cn } from "@/lib/utils"
 import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-config"
 import {
   DASHBOARD_RAIL_CLASS,
+  DASHBOARD_RAIL_LABELS_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
+  DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
+  DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
 import {
@@ -32,6 +35,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useSidebarActiveState } from "@/hooks/use-active-state-manager"
 import { useCommandMenu } from "@/hooks/use-command-menu"
 import { useHydrated } from "@/hooks/use-hydrated"
+import { useRailLabelsStore } from "@/hooks/use-rail-labels-store"
 import type { SidebarUserData } from "@/lib/server/user-data"
 
 const ACTIVE_ITEM_CLASS = "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary-foreground"
@@ -49,10 +53,12 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
   // Hidden until hydration ends, as on the server (flags are only known in the browser)
   const notificationCenterEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.NOTIFICATION_CENTER) && hydrated
+  // Persisted preference: zustand renders the initial state (icons only) on the server and while hydrating
+  const showLabels = useRailLabelsStore((state) => state.showLabels)
 
   return (
     <TooltipProvider delayDuration={100} skipDelayDuration={300}>
-      <aside className={DASHBOARD_RAIL_CLASS}>
+      <aside className={cn(DASHBOARD_RAIL_CLASS, showLabels && DASHBOARD_RAIL_LABELS_CLASS)}>
         <OrganisationSwitcher
           organisations={organisations}
           currentOrgId={currentOrgId}
@@ -63,7 +69,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
           aria-label="Hauptnavigation"
           className="mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {/* Eine durchgehende Liste ohne Gruppen; die Beschriftung unter dem Icon ersetzt Tooltips und Gruppentitel */}
+          {/* Eine durchgehende Liste ohne Gruppen; ohne sichtbare Beschriftung (Standard) nennt der title den Eintrag */}
           <div className="flex flex-col items-center gap-0.5">
             {navGroups
               .flatMap((group) => group.items)
@@ -72,6 +78,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
                   key={item.href}
                   item={item}
                   isActive={isRouteActive(item.href)}
+                  showLabel={showLabels}
                   openCommandMenu={setCommandMenuOpen}
                 />
               ))}
@@ -90,10 +97,12 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
 function RailLink({
   item,
   isActive,
+  showLabel,
   openCommandMenu,
 }: {
   item: SidebarNavItemType
   isActive: boolean
+  showLabel: boolean
   openCommandMenu: (open: boolean) => void
 }) {
   return (
@@ -106,7 +115,7 @@ function RailLink({
       aria-current={isActive ? "page" : undefined}
       data-active={isActive}
       onClick={(e) => handleNavItemClick(e, item.href, openCommandMenu)}
-      className={cn(DASHBOARD_RAIL_NAV_ITEM_CLASS, "cursor-pointer active:scale-95")}
+      className={cn(DASHBOARD_RAIL_NAV_ITEM_CLASS, showLabel && DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS, "cursor-pointer active:scale-95")}
     >
       <span
         data-slot="rail-tile"
@@ -122,7 +131,7 @@ function RailLink({
       </span>
       <span
         className={cn(
-          DASHBOARD_RAIL_NAV_LABEL_CLASS,
+          showLabel ? DASHBOARD_RAIL_NAV_LABEL_CLASS : DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
           isActive
             ? "font-semibold text-foreground"
             : "font-medium text-muted-foreground transition-colors duration-200 group-hover:text-foreground",

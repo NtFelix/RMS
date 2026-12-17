@@ -4,6 +4,7 @@ import { hydrateRoot } from 'react-dom/client'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
 import { SidebarUserData } from '@/lib/server/user-data'
+import { useRailLabelsStore } from '@/hooks/use-rail-labels-store'
 
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
@@ -49,13 +50,14 @@ describe('PrimaryRail', () => {
   beforeEach(() => {
     mockUsePathname.mockReturnValue('/dashboard')
     sessionStorage.clear()
+    useRailLabelsStore.setState({ showLabels: false })
   })
 
   afterEach(() => {
     jest.clearAllMocks()
   })
 
-  it('renders all navigation entries as one list with visible labels, without groups', () => {
+  it('renders all navigation entries as one list, without groups', () => {
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
@@ -67,11 +69,26 @@ describe('PrimaryRail', () => {
     ])
     expect(screen.queryAllByRole('group')).toHaveLength(0)
     expect(screen.queryAllByRole('separator')).toHaveLength(0)
-    // Die Beschriftung steht sichtbar unter dem Icon und ist der zugängliche Name
-    // Kurze Rail-Beschriftung sichtbar und als Name, der volle Titel im Tooltip
+    // Kurze Rail-Beschriftung als zugänglicher Name (auch ohne sichtbare Beschriftung), der volle Titel im Tooltip
     const betriebskosten = screen.getByRole('link', { name: 'Abrechnung' })
     expect(betriebskosten).toHaveAttribute('href', '/betriebskosten')
     expect(betriebskosten).toHaveAttribute('title', 'Betriebskosten')
+  })
+
+  it('shows only the icons by default, the label stays for screen readers', () => {
+    render(<PrimaryRail sidebarData={sidebarData} />)
+
+    const label = screen.getByRole('link', { name: 'Abrechnung' }).querySelector('span:not([data-slot])')
+    expect(label).toHaveClass('sr-only')
+  })
+
+  it('shows the label under each icon when the user turns it on', () => {
+    useRailLabelsStore.setState({ showLabels: true })
+    render(<PrimaryRail sidebarData={sidebarData} />)
+
+    const label = screen.getByRole('link', { name: 'Abrechnung' }).querySelector('span:not([data-slot])')
+    expect(label).not.toHaveClass('sr-only')
+    expect(label).toHaveClass('text-[10px]')
   })
 
   it('keeps the ids the onboarding tour looks for', () => {
@@ -152,6 +169,30 @@ describe('PrimaryRail', () => {
     // After hydration the flags apply
     expect(host.querySelector('a[href="/dateien"]')).not.toBeNull()
     expect(host.querySelector('[aria-label="Benachrichtigungen öffnen"]')).not.toBeNull()
+    act(() => root?.unmount())
+    host.remove()
+    errors.mockRestore()
+  })
+  it('shows the labels only after hydration, so the server HTML matches for users who turned them on', async () => {
+    // The preference lives in localStorage: the server never knows it, so server and hydration render icons only
+    // (zustand uses the initial state as server snapshot; a store without that would break this)
+    useRailLabelsStore.setState({ showLabels: true })
+    const html = renderToString(<PrimaryRail sidebarData={sidebarData} />)
+    expect(html).not.toContain('sm:w-[68px]')
+
+    const host = document.createElement('div')
+    host.innerHTML = html
+    document.body.appendChild(host)
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const recoverable = jest.fn()
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    await act(async () => {
+      root = hydrateRoot(host, <PrimaryRail sidebarData={sidebarData} />, { onRecoverableError: recoverable })
+    })
+    expect(recoverable).not.toHaveBeenCalled()
+    expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0)
+    // After hydration the preference applies: wider rail, visible labels
+    expect(host.querySelector('aside')).toHaveClass('sm:w-[68px]')
     act(() => root?.unmount())
     host.remove()
     errors.mockRestore()
