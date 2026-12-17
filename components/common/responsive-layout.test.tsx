@@ -168,10 +168,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      // Summary cards should stack on mobile
-      const summaryGrid = container.querySelector('.flex.flex-col.gap-3.sm\\:grid.sm\\:grid-cols-2.md\\:grid-cols-4.sm\\:gap-4');
-      expect(summaryGrid).toBeInTheDocument();
-      expect(summaryGrid).toHaveClass('sm:grid-cols-2', 'md:grid-cols-4');
+      // Rail-Layout: Seite füllt den Hauptbereich, die Kennzahlen stehen in der Rail (Drawer auf dem Handy)
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(container.querySelector('.sm\\:grid-cols-4')).not.toBeInTheDocument();
+
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
+      const addButton = screen.getByRole('button', { name: /Transaktion hinzufügen/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Betriebskosten page adapts to mobile layout', () => {
@@ -227,7 +230,7 @@ describe('Responsive Layout Tests', () => {
       expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toHaveClass('px-3.5', 'max-sm:w-8');
     });
 
-    it('Finanzen summary cards use tablet grid layout', () => {
+    it('Finanzen keeps the rail layout on tablet', () => {
       const props = {
         finances: [],
         wohnungen: [],
@@ -247,10 +250,10 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      const summaryGrid = container.querySelector('.flex.flex-col.gap-3.sm\\:grid.sm\\:grid-cols-2.md\\:grid-cols-4.sm\\:gap-4');
-      expect(summaryGrid).toBeInTheDocument();
-      // On tablet, should use 4 columns
-      expect(summaryGrid).toHaveClass('md:grid-cols-4');
+      // Kennzahlen stehen in der Rail statt in einem Kartenraster über der Tabelle
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(container.querySelector('.md\\:grid-cols-4')).not.toBeInTheDocument();
     });
 
     it('buttons maintain proper spacing on tablet', () => {
@@ -286,7 +289,7 @@ describe('Responsive Layout Tests', () => {
       expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
     });
 
-    it('Finanzen summary cards use full desktop grid layout', () => {
+    it('Finanzen keeps the rail layout on desktop', () => {
       const props = {
         finances: [],
         wohnungen: [],
@@ -306,10 +309,9 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      const summaryGrid = container.querySelector('.flex.flex-col.gap-3.sm\\:grid.sm\\:grid-cols-2.md\\:grid-cols-4.sm\\:gap-4');
-      expect(summaryGrid).toBeInTheDocument();
-      // On desktop, should use 4 columns
-      expect(summaryGrid).toHaveClass('md:grid-cols-4');
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(container.querySelector('.md\\:grid-cols-4')).not.toBeInTheDocument();
     });
 
     it('all pages maintain consistent desktop layout', () => {
