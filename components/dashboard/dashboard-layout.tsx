@@ -74,9 +74,11 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
   // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
   const showColumn = hasRail || routeHasRail(pathname)
 
+  // Below `lg` the rail is a drawer; at `lg` and up a column, so an open drawer state must not survive the switch
+  const isDrawerViewport = useMediaQuery("(max-width: 1023.98px)")
   useEffect(() => {
     setDrawerOpen(false)
-  }, [pathname, setDrawerOpen])
+  }, [pathname, isDrawerViewport, setDrawerOpen])
 
   // Fokus-Führung des Drawers (< lg): beim Öffnen in die Rail, beim Schließen zurück zum Toggle in der Top-Bar
   const asideRef = useRef<HTMLElement | null>(null)
@@ -109,7 +111,8 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!drawerOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false)
+      // An open menu inside the drawer (Radix calls preventDefault when it closes) takes Escape first
+      if (e.key === "Escape" && !e.defaultPrevented) setDrawerOpen(false)
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
@@ -143,7 +146,10 @@ function ShellContainer({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      <main className={DASHBOARD_MAIN_CLASS}>{children}</main>
+      {/* Behind the open drawer the page is covered: inert keeps Tab and screen readers inside the drawer */}
+      <main className={DASHBOARD_MAIN_CLASS} inert={drawerOpen && isDrawerViewport}>
+        {children}
+      </main>
     </div>
   )
 }
