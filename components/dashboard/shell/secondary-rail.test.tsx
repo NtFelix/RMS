@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { PageTopBar, RailMeter, RailNavItem, RailSection, RailStat, RailStats, SecondaryRail, SecondaryRailHold, SecondaryRailProvider, useSecondaryRail } from '.'
 import { ShellPageSkeleton } from './page-skeleton'
+import { RAIL_STAT_STACKED_CLASS } from './secondary-rail'
 
 // Minimal stand-in for the shell: host element, drawer state
 function Shell({ children }: { children: React.ReactNode }) {
@@ -134,6 +135,37 @@ describe('ShellPageSkeleton', () => {
   })
 })
 
+describe('ShellPageSkeleton stats', () => {
+  const renderStats = (stacked?: boolean) =>
+    render(
+      <SecondaryRailProvider>
+        <Shell>
+          <ShellPageSkeleton label="Seite wird geladen" title="Seite" rail={[{ label: 'Kennzahlen', stats: 2, stacked }]} />
+        </Shell>
+      </SecondaryRailProvider>,
+    )
+
+  it('uses the inline row geometry by default', () => {
+    renderStats()
+
+    const rows = (document.querySelector('.divide-y') as HTMLElement).children
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveClass('items-center', 'gap-2', 'px-3', 'py-2.5')
+  })
+
+  it('uses the stacked row geometry of RailStat layout="stacked" for stacked sections', () => {
+    renderStats(true)
+
+    const rows = (document.querySelector('.divide-y') as HTMLElement).children
+    expect(rows).toHaveLength(2)
+    Array.from(rows).forEach((row) => {
+      expect(row.className).toBe(RAIL_STAT_STACKED_CLASS)
+      expect(row.children[0]).toHaveClass('h-4')
+      expect(row.children[1]).toHaveClass('h-6')
+    })
+  })
+})
+
 describe('RailNavItem', () => {
   it('renders a button with aria-pressed, count and forwarded data attributes', () => {
     const onClick = jest.fn()
@@ -190,6 +222,22 @@ describe('RailSection and RailStats', () => {
     expect(screen.getByText('Häuser')).toBeInTheDocument()
     expect(screen.getByText('12')).toHaveClass('tabular-nums')
     expect(screen.getByText('3 neu')).toBeInTheDocument()
+  })
+
+  it('stacked: Titel in der ersten, Wert mit Einheit in der zweiten Zeile, kein Hint', () => {
+    render(
+      <RailStats>
+        <RailStat layout="stacked" label="Betriebskosten" value="4.660,00 €" unit="/ Jahr" hint="wird ignoriert" />
+      </RailStats>,
+    )
+
+    const row = screen.getByText('Betriebskosten').closest('div.flex-col')!
+    expect(row.children).toHaveLength(2)
+    expect(row.children[0]).toHaveTextContent('Betriebskosten')
+    expect(row.children[1]).toHaveTextContent('4.660,00 €/ Jahr')
+    expect(screen.getByText('4.660,00 €')).toHaveClass('tabular-nums', 'text-base')
+    expect(screen.getByText('/ Jahr')).toHaveClass('text-muted-foreground')
+    expect(screen.queryByText('wird ignoriert')).not.toBeInTheDocument()
   })
 })
 
