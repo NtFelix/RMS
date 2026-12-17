@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useMemo, MutableRefObject } from "react"
+import React, { useEffect, useMemo, MutableRefObject } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
@@ -466,6 +466,14 @@ export function ApartmentTable({
   }, [initialApartments, filter, houseFilter, searchQuery, sortKey, sortDirection])
 
   const visibleApartmentIds = useMemo(() => sortedAndFilteredData.map((apt) => apt.id), [sortedAndFilteredData])
+
+  // Ausgeblendete Wohnungen (Filter, Suche, Haus-Filter) verlassen die Auswahl, sonst wirken Löschen,
+  // Haus zuweisen und Export auf Zeilen, die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const visible = new Set(visibleApartmentIds)
+    const kept = Array.from(selectedApartments).filter((id) => visible.has(id))
+    if (kept.length !== selectedApartments.size) setSelectedApartments(new Set(kept))
+  }, [visibleApartmentIds, selectedApartments, setSelectedApartments])
   const allSelected = visibleApartmentIds.length > 0 && visibleApartmentIds.every((id) => selectedApartments.has(id))
   const partiallySelected = visibleApartmentIds.some((id) => selectedApartments.has(id)) && !allSelected
 

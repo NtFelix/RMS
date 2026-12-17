@@ -416,3 +416,21 @@ describe('ApartmentTable bulk delete', () => {
     expect(toast).toHaveBeenCalledWith({ title: 'Erfolg', description: '2 Wohnungen erfolgreich gelöscht.', variant: 'success' })
   })
 })
+
+describe('ApartmentTable selection and filters', () => {
+  it('drops apartments from the selection once a filter hides them, so bulk delete, assign and export only hit visible rows', () => {
+    const onSelectionChange = jest.fn()
+    const props = {
+      searchQuery: '',
+      initialApartments: mockApartments,
+      selectedApartments: new Set(['1', '2', '3']),
+      onSelectionChange,
+    }
+    const { rerender } = render(<ApartmentTable filter="all" {...props} />)
+    expect(onSelectionChange).not.toHaveBeenCalled()
+
+    rerender(<ApartmentTable filter="free" {...props} />) // '2' ist vermietet
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith(new Set(['1', '3']))
+  })
+})
