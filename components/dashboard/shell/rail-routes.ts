@@ -2,7 +2,7 @@
 // its loading states can reserve the rail column before the page registers its rail (a portal, client only):
 // otherwise the main area shrinks by the column width when the rail appears (layout shift on load).
 // No "use client": also read by the static shell skeleton.
-export const RAIL_ROUTES = ["/haeuser"] as const
+export const RAIL_ROUTES = ["/haeuser", "/dashboard"] as const
 
 export function routeHasRail(pathname: string | null | undefined): boolean {
   if (!pathname) return false
