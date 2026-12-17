@@ -35,3 +35,7 @@ export const SHELL_BAR_CLASS =
   "box-content flex h-shell-bar shrink-0 items-center gap-2 border-b border-border-subtle pl-4 pr-shell-bar-inset"
 
 export const DASHBOARD_MAIN_CLASS = "mobile-smooth-scroll relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
+
+// RailStat layout="stacked" and its skeleton row. Lives here, not in secondary-rail.tsx: that file is "use client", and
+// a value imported from it into a server file (loading.tsx, skeleton.tsx) is a client reference, not the string.
+export const RAIL_STAT_STACKED_CLASS = "flex flex-col gap-1 px-3 py-2.5"

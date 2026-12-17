@@ -40,6 +40,8 @@ import { TenantFluctuationChart } from "@/components/dashboard/dashboard-charts-
 import type { Tenant } from "@/types/Tenant";
 import type { Wohnung } from "@/types/Wohnung";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { TENANT_CSV_HEADERS, mapTenantToCsvRow } from "@/lib/csv-export-mappers";
 
 const currencyFormatter = new Intl.NumberFormat("de-DE", {
   style: "currency",
@@ -720,54 +722,20 @@ export default function MieterClientView({
 
 
 
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
-
   const handleBulkExport = useCallback(() => {
     const selectedTenantsData = [...initialTenants, ...bewerber].filter(t => selectedTenants.has(t.id))
-
-    // Create CSV header
-    const headers = ['Name', 'Email', 'Telefon', 'Wohnung', 'Einzug', 'Auszug', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedTenantsData.map(t => {
-      const row = [
-        t.name,
-        t.email || '',
-        t.telefonnummer || '',
-        t.wohnung_id ? wohnungsMap[t.wohnung_id] || '' : '',
-        t.einzug || '',
-        t.auszug || '',
-        t.status || 'mieter'
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    const downloadUrl = URL.createObjectURL(blob)
-    link.href = downloadUrl
-    link.download = `mieter_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-    URL.revokeObjectURL(downloadUrl)
+    const csvContent = buildCsvContent(
+      TENANT_CSV_HEADERS,
+      selectedTenantsData.map(t => mapTenantToCsvRow(t, wohnungsMap))
+    )
+    downloadCsv(csvContent, `mieter_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
       description: `${selectedTenants.size} Einträge exportiert.`,
       variant: "success",
     })
-  }, [selectedTenants, initialTenants, bewerber, wohnungsMap, escapeCsvValue])
+  }, [selectedTenants, initialTenants, bewerber, wohnungsMap])
 
   const handleTabChange = (tab: Tab) => {
     setCurrentTab(tab);
