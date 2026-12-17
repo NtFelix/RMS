@@ -11,6 +11,9 @@ describe('routeHasRail', () => {
     ['/dateien/Rechnungen/2024', true],
     ['/dateienliste', false],
     ['/haeuserliste', false],
+    ['/mieter', true],
+    ['/mieter/123', true],
+    ['/mieterliste', false],
     ['/mails', true],
     ['/mails/123', true],
     ['/mailsliste', false],
@@ -36,7 +39,7 @@ describe('routeHasRail', () => {
 
 describe('RAIL_ROUTES', () => {
   // Jede Seite mit SecondaryRail steht hier, sonst schrumpft main beim Laden um die Spaltenbreite (Layout-Shift)
-  it.each(['/haeuser', '/mails', '/todos', '/kontakte', '/organisation', '/dashboard'])('enthält %s', (route) => {
+  it.each(['/haeuser', '/mieter', '/mails', '/todos', '/kontakte', '/organisation', '/dashboard'])('enthält %s', (route) => {
     expect(RAIL_ROUTES).toContain(route)
   })
 })

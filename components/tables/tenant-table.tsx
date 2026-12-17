@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useCallback, useReducer } from "react"
+import React, { useState, useMemo, useCallback, useReducer, useEffect } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TenantContextMenu } from "@/components/tenants/tenant-context-menu"
@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation"
 import { ChevronsUpDown, ArrowUp, ArrowDown, User, Mail, Phone, Home, FileText, Pencil, Trash2, Euro, MoreVertical, X, Download, Sparkles, ExternalLink } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ActionMenu } from "@/components/ui/action-menu"
+import { useTenantHoverCard } from "@/components/tables/tenant-hover-card"
+import { TENANT_TABLE_COLUMNS, TENANT_TABLE_MIN_WIDTH, TENANT_TABLE_NAME_SHARE } from "@/components/tables/tenant-table-columns"
 
 import { useModalStore } from "@/hooks/use-modal-store"
 import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
@@ -24,8 +26,8 @@ import { formatFailureReasons, summarizeBulkDeleteResults } from "@/lib/bulk-del
 import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
 import { TENANT_CSV_HEADERS, mapTenantToCsvRow } from "@/lib/csv-export-mappers";
 
-type TenantSortKey = "name" | "email" | "telefonnummer" | "wohnung" | "nebenkosten" | ""
-type SortDirection = "asc" | "desc"
+export type TenantSortKey = "name" | "email" | "telefonnummer" | "wohnung" | "nebenkosten" | ""
+export type SortDirection = "asc" | "desc"
 
 interface TenantTableProps {
   tenants: Tenant[];
@@ -37,6 +39,10 @@ interface TenantTableProps {
   selectedTenants?: Set<string>;
   onSelectionChange?: (selected: Set<string>) => void;
   mode?: "tenants" | "applicants";
+  /** Sortierung von außen (Toolbar): gesteuert nur, wenn alle drei Props gesetzt sind, sonst hält die Tabelle sie selbst. */
+  sortKey?: TenantSortKey;
+  sortDirection?: SortDirection;
+  onSortChange?: (key: TenantSortKey, direction: SortDirection) => void;
   canEdit?: boolean;
   canDelete?: boolean;
   /** Modulrecht `kautionen: ansehen` (GH-6): ohne dieses Recht gibt es weder Tabellen-Button noch Kontextmenü-Eintrag "Kaution". */
@@ -171,13 +177,14 @@ function BulkActionBar({
 }
 
 function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: TenantSortKey; sortKey: TenantSortKey; sortDirection: SortDirection }) {
+  // Inaktive Spalten zeigen den Sortier-Hinweis nur beim Hover, die aktive Sortierung bleibt sichtbar
   if (currentSortKey !== sortKey) {
-    return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
+    return <ChevronsUpDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100" />
   }
   return sortDirection === "asc" ? (
-    <ArrowUp className="h-4 w-4 dark:text-[#f3f4f6]" />
+    <ArrowUp className="size-3.5 text-foreground" />
   ) : (
-    <ArrowDown className="h-4 w-4 dark:text-[#f3f4f6]" />
+    <ArrowDown className="size-3.5 text-foreground" />
   )
 }
 
@@ -192,15 +199,18 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
   onSort: (key: TenantSortKey) => void;
 }) {
   return (
-    <TableHead className={`${className} dark:text-[#f3f4f6] group/header`}>
+    <TableHead
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+    >
       <div
         onClick={() => sortable && onSort(sortKey)}
-        onKeyUp={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) onSort(sortKey) }}
+        onKeyDown={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSort(sortKey) } }}
         role={sortable ? 'button' : undefined}
         tabIndex={sortable ? 0 : undefined}
-        className={`flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6] ${sortable ? 'cursor-pointer' : ''}`}
+        className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring ${sortable ? 'cursor-pointer transition-colors hover:bg-muted' : ''}`}
       >
-        <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
+        <Icon className="size-3.5 text-muted-foreground" />
         {children}
         {sortable && <SortIcon currentSortKey={currentSortKey} sortKey={sortKey} sortDirection={sortDirection} />}
       </div>
@@ -321,13 +331,26 @@ function TenantTableContent({
   handleOpenKaution: (tenant: Tenant) => void;
 }) {
   const { openApplicantScoreModal, openMailPreviewModal } = useModalStore()
+  const { tbodyProps, card } = useTenantHoverCard({ tenants: sortedAndFilteredData, wohnungsMap, mode })
   return (
-    <div className="overflow-x-auto -mx-4 sm:mx-0 min-h-[600px]">
-      <div className="inline-block min-w-full align-middle">
-        <Table className="min-w-full">
+    <div className="overflow-x-auto -mx-4 sm:mx-0">
+      <div className="min-w-full align-middle">
+        {/* table-fixed mit festem Spaltenraster (<colgroup>): in jeder Ansicht und bei jeder Breite gleich, nur Name
+            (Anteil), E-Mail und Wohnung (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+        <Table className="table-fixed" style={{ minWidth: TENANT_TABLE_MIN_WIDTH }}>
+          <colgroup>
+            <col style={{ width: TENANT_TABLE_COLUMNS.select }} />
+            <col style={{ width: `${TENANT_TABLE_NAME_SHARE}%` }} />
+            <col />
+            <col style={{ width: TENANT_TABLE_COLUMNS.telefon }} />
+            <col />
+            <col style={{ width: TENANT_TABLE_COLUMNS.nebenkosten }} />
+            <col style={{ width: TENANT_TABLE_COLUMNS.aktionen }} />
+          </colgroup>
           <TableHeader>
-            <TableRow className="bg-gray-50 dark:bg-[#22272e] dark:text-[#f3f4f6] hover:bg-gray-50 dark:hover:bg-[#22272e] first:[&:hover_th]:rounded-tl-lg last:[&:hover_th]:rounded-tr-lg">
-              <TableHead className="w-12 pl-0 pr-0 -ml-2">
+            {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+            <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+              <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                 <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
                   <Checkbox
                     aria-label="Alle Mieter auswählen"
@@ -337,18 +360,18 @@ function TenantTableContent({
                   />
                 </div>
               </TableHead>
-              <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[250px] dark:text-[#f3f4f6]" icon={User} onSort={handleSort}>Name</TableHeaderCell>
-              <TableHeaderCell sortKey="email" currentSortKey={sortKey} sortDirection={sortDirection} className="dark:text-[#f3f4f6]" icon={Mail} onSort={handleSort}>E-Mail</TableHeaderCell>
-              <TableHeaderCell sortKey="telefonnummer" currentSortKey={sortKey} sortDirection={sortDirection} className="dark:text-[#f3f4f6]" icon={Phone} onSort={handleSort}>Telefon</TableHeaderCell>
-              <TableHeaderCell sortKey="wohnung" currentSortKey={sortKey} sortDirection={sortDirection} className="dark:text-[#f3f4f6]" icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
-              <TableHeaderCell sortKey="nebenkosten" currentSortKey={sortKey} sortDirection={sortDirection} className="dark:text-[#f3f4f6]" icon={FileText} onSort={handleSort}>{mode === 'applicants' ? 'Score' : 'Nebenkosten'}</TableHeaderCell>
-              <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="w-[80px] dark:text-[#f3f4f6] pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
+              <TableHeaderCell sortKey="name" currentSortKey={sortKey} sortDirection={sortDirection} icon={User} onSort={handleSort}>Name</TableHeaderCell>
+              <TableHeaderCell sortKey="email" currentSortKey={sortKey} sortDirection={sortDirection} icon={Mail} onSort={handleSort}>E-Mail</TableHeaderCell>
+              <TableHeaderCell sortKey="telefonnummer" currentSortKey={sortKey} sortDirection={sortDirection} icon={Phone} onSort={handleSort}>Telefon</TableHeaderCell>
+              <TableHeaderCell sortKey="wohnung" currentSortKey={sortKey} sortDirection={sortDirection} icon={Home} onSort={handleSort}>Wohnung</TableHeaderCell>
+              <TableHeaderCell sortKey="nebenkosten" currentSortKey={sortKey} sortDirection={sortDirection} icon={FileText} onSort={handleSort}>{mode === 'applicants' ? 'Score' : 'Nebenkosten'}</TableHeaderCell>
+              <TableHeaderCell sortKey="" currentSortKey={sortKey} sortDirection={sortDirection} className="pr-2" icon={Pencil} sortable={false} onSort={handleSort}>Aktionen</TableHeaderCell>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody {...tbodyProps}>
             {sortedAndFilteredData.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-[400px] text-center">
+                <TableCell colSpan={7} className="h-24 text-center">
                   Keine Mieter gefunden.
                 </TableCell>
               </TableRow>
@@ -369,6 +392,7 @@ function TenantTableContent({
                     wohnungen={wohnungen}
                   >
                     <TableRow
+                      data-tenant-id={tenant.id}
                       ref={(el) => {
                         if (el) {
                           contextMenuRefs.current.set(tenant.id, el)
@@ -386,28 +410,44 @@ function TenantTableContent({
                         className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <Checkbox
-                          aria-label={`Mieter ${tenant.name} auswählen`}
-                          checked={selectedTenants.has(tenant.id)}
-                          onCheckedChange={(checked) => handleSelectTenant(tenant.id, checked)}
-                        />
+                        {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+                        <div className="flex items-center">
+                          <Checkbox
+                            aria-label={`Mieter ${tenant.name} auswählen`}
+                            checked={selectedTenants.has(tenant.id)}
+                            onCheckedChange={(checked) => handleSelectTenant(tenant.id, checked)}
+                          />
+                        </div>
                       </TableCell>
-                      <TableCell className={`font-medium py-4 dark:text-[#f3f4f6] flex items-center gap-3`}>
-                        <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
-                          <AvatarImage src="" alt={tenant.name} />
-                          <AvatarFallback className="bg-primary text-primary-foreground">
-                            {getInitials(tenant.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span>{tenant.name}</span>
+                      {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
+                          bestimmen allein die <col>-Breiten das Raster. data-hover-anchor markiert, wo die Hover-Karte andocken darf. */}
+                      <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
+                            <AvatarImage src="" alt={tenant.name} />
+                            <AvatarFallback className="bg-primary text-primary-foreground">
+                              {getInitials(tenant.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="min-w-0 truncate" data-hover-anchor="name">{tenant.name}</span>
+                        </div>
                       </TableCell>
-                      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{tenant.email}</TableCell>
-                      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{tenant.telefonnummer}</TableCell>
-                      <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{tenant.wohnung_id ? wohnungsMap[tenant.wohnung_id] || '-' : '-'}</TableCell>
-                      <TableCell className={`py-4`}>
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="email">{tenant.email}</span>
+                      </TableCell>
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="telefon">{tenant.telefonnummer}</span>
+                      </TableCell>
+                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate" data-hover-anchor="wohnung">
+                          {tenant.wohnung_id ? wohnungsMap[tenant.wohnung_id] || '-' : '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell className={`py-4 px-3 md:px-3`}>
                         {mode === 'applicants' ? (
                           <div className="flex items-center gap-2">
-                            <div className="w-24 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                            <div className="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                               <div
                                 className="h-full bg-blue-500"
                                 style={{ width: `${Math.min(tenant.bewerbung_score || 0, 100)}%` }}
@@ -420,16 +460,19 @@ function TenantTableContent({
                             </span>
                           </div>
                         ) : (
-                          tenant.nebenkosten && tenant.nebenkosten.length > 0
-                            ? tenant.nebenkosten
-                              .slice(0, 3)
-                              .map((n: NebenkostenEntry) => `${n.amount} €`)
-                              .join(', ') + (tenant.nebenkosten.length > 3 ? '...' : '')
-                            : '-'
+                          // Mehr als drei Einträge sind mit "..." gekürzt: die Karte zeigt sie alle
+                          <span className="block truncate" data-hover-anchor="nebenkosten" data-hover-force={(tenant.nebenkosten?.length ?? 0) > 3 ? 'true' : undefined}>
+                            {tenant.nebenkosten && tenant.nebenkosten.length > 0
+                              ? tenant.nebenkosten
+                                .slice(0, 3)
+                                .map((n: NebenkostenEntry) => `${n.amount} €`)
+                                .join(', ') + (tenant.nebenkosten.length > 3 ? '...' : '')
+                              : '-'}
+                          </span>
                         )}
                       </TableCell>
                       <TableCell
-                        className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
+                        className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                         onClick={(event) => event.stopPropagation()}
                       >
                         <ActionMenu
@@ -498,7 +541,9 @@ function TenantTableContent({
                           ]}
                           shape="pill"
                           visibility="always"
-                          className="inline-flex"
+                          // Rechtsbündig, feste Spaltenbreite: mehr Buttons (Bewerber mit Datenblatt und E-Mail) wachsen nach links
+                          // in die freie Fläche der Score-Spalte, statt die Spalte zu verbreitern
+                          className="ml-auto flex w-fit"
                         />
                       </TableCell>
                     </TableRow>
@@ -509,19 +554,21 @@ function TenantTableContent({
           </TableBody>
         </Table>
       </div>
+      {card}
     </div>
   );
 }
 
-export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, onDelete, selectedTenants: externalSelectedTenants, onSelectionChange, mode = "tenants", canEdit = true, canDelete = true, canViewKautionen = false }: TenantTableProps) {
+export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, onDelete, selectedTenants: externalSelectedTenants, onSelectionChange, mode = "tenants", sortKey: controlledSortKey, sortDirection: controlledSortDirection, onSortChange, canEdit = true, canDelete = true, canViewKautionen = false }: TenantTableProps) {
   const router = useRouter()
-  const [{ sortKey, sortDirection }, dispatchSort] = useReducer(sortReducer, { sortKey: "name" as TenantSortKey, sortDirection: "asc" as SortDirection })
+  const [internalSort, dispatchSort] = useReducer(sortReducer, { sortKey: "name" as TenantSortKey, sortDirection: "asc" as SortDirection })
+  const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
+  const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey
+  const sortDirection = isSortControlled ? controlledSortDirection : internalSort.sortDirection
   const [internalSelectedTenants, setInternalSelectedTenants] = useState<Set<string>>(new Set())
   const [dialogState, dispatchDialog] = useReducer(dialogReducer, initialDialogState)
-  const contextMenuRefs = React.useRef<Map<string, HTMLElement>>(null as never)
-  if (!contextMenuRefs.current) {
-    contextMenuRefs.current = new Map()
-  }
+  // Lazy-initialised, stable ref-like container (keeps `.current` for callers without touching a ref during render)
+  const [contextMenuRefs] = useState<React.MutableRefObject<Map<string, HTMLElement>>>(() => ({ current: new Map<string, HTMLElement>() }))
 
   const selectedTenants = externalSelectedTenants ?? internalSelectedTenants
   const setSelectedTenants = onSelectionChange ?? setInternalSelectedTenants
@@ -606,6 +653,14 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
 
   const visibleTenantIds = useMemo(() => sortedAndFilteredData.map((tenant) => tenant.id), [sortedAndFilteredData])
 
+  // Ausgeblendete Mieter (Rail-Filter, Suche) verlassen die Auswahl, sonst wirken Löschen und Export auf Zeilen,
+  // die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const visible = new Set(visibleTenantIds)
+    const kept = Array.from(selectedTenants).filter((id) => visible.has(id))
+    if (kept.length !== selectedTenants.size) setSelectedTenants(new Set(kept))
+  }, [visibleTenantIds, selectedTenants, setSelectedTenants])
+
   const allSelected = visibleTenantIds.length > 0 && visibleTenantIds.every((id) => selectedTenants.has(id))
   const partiallySelected = visibleTenantIds.some((id) => selectedTenants.has(id)) && !allSelected
 
@@ -632,6 +687,11 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
   }
 
   const handleSort = (key: TenantSortKey) => {
+    if (isSortControlled) {
+      // Gleiche Umschalt-Logik wie sortReducer
+      onSortChange(key, key === sortKey ? (sortDirection === "asc" ? "desc" : "asc") : "asc")
+      return
+    }
     dispatchSort({ type: "TOGGLE", payload: key })
   }
 
