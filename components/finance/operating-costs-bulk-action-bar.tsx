@@ -19,6 +19,7 @@ import { toast } from "@/hooks/use-toast"
 import { isoToGermanDate } from "@/utils/date-calculations"
 import { isRechenbasis360 } from "@/utils/rechentage"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
 import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten"
 
 const CURRENCY_FORMATTER = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" })
@@ -26,16 +27,6 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat("de-DE", { style: "currency", c
 function formatCurrency(value: number | null | undefined) {
   if (value == null) return "-"
   return CURRENCY_FORMATTER.format(value)
-}
-
-// Helper function to properly escape CSV values
-function escapeCsvValue(value: string | null | undefined): string {
-  if (!value) return ""
-  const stringValue = String(value)
-  if (stringValue.includes(",") || stringValue.includes('"') || stringValue.includes("\n") || stringValue.includes("\r")) {
-    return `"${stringValue.replace(/"/g, '""')}"`
-  }
-  return stringValue
 }
 
 interface OperatingCostsBulkActionBarProps {
@@ -106,12 +97,9 @@ export function OperatingCostsBulkActionBar({
   const handleBulkExport = () => {
     const selectedItemsData = nebenkosten.filter((item) => selectedItems.has(item.id))
 
-    // Create CSV header
     const headers = ["Zeitraum", "Haus", "Kostenarten", "Beträge", "Berechnungsarten", "Zählerkosten", "Rechenbasis"]
-    const csvHeader = headers.map((h) => escapeCsvValue(h)).join(",")
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedItemsData.map((item) => {
+    // buildCsvContent escapes per RFC 4180 and neutralizes formula injection (= + - @) in text cells
+    const rows = selectedItemsData.map((item) => {
       const zeitraum =
         item.startdatum && item.enddatum
           ? `${isoToGermanDate(item.startdatum)} bis ${isoToGermanDate(item.enddatum)}`
@@ -120,7 +108,7 @@ export function OperatingCostsBulkActionBar({
       const betraege = item.betrag?.map((b) => (typeof b === "number" ? formatCurrency(b) : "")).join("; ") || ""
       const berechnungsarten = item.berechnungsart?.join("; ") || ""
 
-      const row = [
+      return [
         zeitraum,
         item.haus_name || "",
         kostenarten,
@@ -130,18 +118,9 @@ export function OperatingCostsBulkActionBar({
         formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null),
         isRechenbasis360(item) ? "360 Tage" : "Kalendertage",
       ]
-      return row.map((value) => escapeCsvValue(value)).join(",")
     })
 
-    const csvContent = [csvHeader, ...csvRows].join("\n")
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
-    const link = document.createElement("a")
-    const downloadUrl = URL.createObjectURL(blob)
-    link.href = downloadUrl
-    link.download = `betriebskosten_export_${new Date().toISOString().split("T")[0]}.csv`
-    link.click()
-    URL.revokeObjectURL(downloadUrl)
+    downloadCsv(buildCsvContent(headers, rows), `betriebskosten_export_${new Date().toISOString().split("T")[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
