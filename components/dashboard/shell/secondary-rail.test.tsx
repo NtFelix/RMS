@@ -191,6 +191,22 @@ describe('RailSection and RailStats', () => {
     expect(screen.getByText('12')).toHaveClass('tabular-nums')
     expect(screen.getByText('3 neu')).toBeInTheDocument()
   })
+
+  it('stacked: Titel in der ersten, Wert mit Einheit in der zweiten Zeile, kein Hint', () => {
+    render(
+      <RailStats>
+        <RailStat layout="stacked" label="Betriebskosten" value="4.660,00 €" unit="/ Jahr" hint="wird ignoriert" />
+      </RailStats>,
+    )
+
+    const row = screen.getByText('Betriebskosten').closest('div.flex-col')!
+    expect(row.children).toHaveLength(2)
+    expect(row.children[0]).toHaveTextContent('Betriebskosten')
+    expect(row.children[1]).toHaveTextContent('4.660,00 €/ Jahr')
+    expect(screen.getByText('4.660,00 €')).toHaveClass('tabular-nums', 'text-base')
+    expect(screen.getByText('/ Jahr')).toHaveClass('text-muted-foreground')
+    expect(screen.queryByText('wird ignoriert')).not.toBeInTheDocument()
+  })
 })
 
 describe('PageTopBar', () => {

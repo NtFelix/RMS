@@ -502,23 +502,29 @@ export default function WohnungenClientView({
         <RailSection label="Kennzahlen">
           <RailStats>
             <RailStat
+              layout="stacked"
               label="Wohnungen gesamt"
               value={numberFormatter.format(summary.total)}
               icon={<Home className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Frei / Vermietet"
               value={`${summary.freeCount} / ${summary.rentedCount}`}
               icon={<Key className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Ø Miete"
               value={currencyFormatter.format(summary.avgRent)}
+              unit="/ Monat"
               icon={<Euro className="size-4 text-muted-foreground" />}
             />
             <RailStat
+              layout="stacked"
               label="Ø Preis pro m²"
-              value={`${decimalFormatter.format(summary.avgPricePerSqm)} €/m²`}
+              value={`${decimalFormatter.format(summary.avgPricePerSqm)} €`}
+              unit="/ m²"
               icon={<Ruler className="size-4 text-muted-foreground" />}
             />
           </RailStats>

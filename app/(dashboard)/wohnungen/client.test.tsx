@@ -143,6 +143,24 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(screen.getByTestId('filter-rented')).toHaveTextContent('1');
     });
 
+    it('shows the key figures stacked with units: title line, then value with unit', () => {
+      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+
+      // Alle vier Zeilen im selben Layout (nie gemischt): Titelzeile h-4, Wertzeile h-6
+      ['Wohnungen gesamt', 'Frei / Vermietet', 'Ø Miete', 'Ø Preis pro m²'].forEach((label) => {
+        const row = screen.getByText(label).closest('div.flex-col') as HTMLElement;
+        expect(row.children[0]).toHaveClass('h-4');
+        expect(row.children[1]).toHaveClass('h-6');
+        expect(row.querySelector('span.font-semibold')).toHaveClass('text-base');
+      });
+      expect(screen.getByText('/ Monat')).toBeInTheDocument();
+      expect(screen.getByText('/ m²')).toBeInTheDocument();
+      // Die Einheit steht nicht mehr im Wert
+      const sqmRow = screen.getByText('Ø Preis pro m²').closest('div.flex-col') as HTMLElement;
+      expect(sqmRow).not.toHaveTextContent('€/m²');
+      expect(sqmRow).toHaveTextContent('/ m²');
+    });
+
     it('filters the table by the quick filters', async () => {
       const user = userEvent.setup();
       render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);

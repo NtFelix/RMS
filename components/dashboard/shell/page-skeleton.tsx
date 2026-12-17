@@ -2,14 +2,14 @@ import type * as React from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { SHELL_BAR_CLASS } from "@/components/dashboard/dashboard-layout-classes"
-import { RailSection, SecondaryRail } from "./secondary-rail"
+import { RAIL_STAT_STACKED_CLASS, RailSection, SecondaryRail } from "./secondary-rail"
 
 // Loading state of a page in the new layout (loading.tsx and the page's Suspense fallback). It renders its own
 // SecondaryRail, so the rail column is already there while the data loads: when the real page replaces the skeleton,
 // the rail unregisters and registers in the same commit and the main area does not jump by the rail width. Geometry
 // (bar height, paddings, row heights) follows the real PageTopBar and tables.
 
-type RailSectionSkeleton = { label: string; items?: number; stats?: number }
+type RailSectionSkeleton = { label: string; items?: number; stats?: number; /** Rows like RailStat layout="stacked" (title line, value line). */ stacked?: boolean }
 
 /** Placeholder of PageTopBar (title, tool buttons, primary action); also shown by the shell skeleton on rail routes. */
 export function ShellTopBarSkeleton() {
@@ -37,6 +37,20 @@ function RailStatSkeleton() {
         <Skeleton className="h-3 w-full" />
       </div>
       <Skeleton className="h-4 w-8" />
+    </div>
+  )
+}
+
+// One RailStat row with layout="stacked": title line (16 px) and value line (24 px), same class as the real row.
+function RailStatStackedSkeleton() {
+  return (
+    <div className={RAIL_STAT_STACKED_CLASS}>
+      <div className="flex h-4 items-center">
+        <Skeleton className="h-3 w-2/3" />
+      </div>
+      <div className="flex h-6 items-center">
+        <Skeleton className="h-4 w-24" />
+      </div>
     </div>
   )
 }
@@ -90,9 +104,9 @@ export function ShellPageSkeleton({
           <RailSection key={section.label} label={section.label}>
             {section.stats ? (
               <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
-                {Array.from({ length: section.stats }).map((_, i) => (
-                  <RailStatSkeleton key={i} />
-                ))}
+                {Array.from({ length: section.stats }).map((_, i) =>
+                  section.stacked ? <RailStatStackedSkeleton key={i} /> : <RailStatSkeleton key={i} />,
+                )}
               </div>
             ) : (
               Array.from({ length: section.items ?? 0 }).map((_, i) => (

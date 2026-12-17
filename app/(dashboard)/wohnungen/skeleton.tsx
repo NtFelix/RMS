@@ -50,7 +50,7 @@ export function WohnungenSkeleton() {
       title="Wohnungen"
       rail={[
         { label: "Ansichten", items: 2 },
-        { label: "Kennzahlen", stats: 4 },
+        { label: "Kennzahlen", stats: 4, stacked: true },
         { label: "Filter", items: 3 },
       ]}
       table={<WohnungenTableSkeleton />}
