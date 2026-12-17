@@ -131,6 +131,8 @@ describe('MailsClientView', () => {
   });
 
   it('shows the selection pill with the mail actions when mails are selected', async () => {
+    // Listenanfrage bleibt offen: die übergebenen Mails bleiben stehen, die Auswahl trifft eine sichtbare Mail
+    global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
     const user = userEvent.setup();
     render(<MailsClientView initialMails={MAILS} userId="u-1" />);
 
@@ -139,6 +141,20 @@ describe('MailsClientView', () => {
     expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archivieren' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Löschen' })).toBeInTheDocument();
+  });
+
+  it('drops mails from the selection when another folder hides them, so bulk delete only hits visible mails', async () => {
+    global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    const user = userEvent.setup();
+    render(<MailsClientView initialMails={MAILS} userId="u-1" />);
+
+    await user.click(screen.getByRole('button', { name: 'Erste auswählen' })); // "Betreff Eingang"
+    expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Entwürfe/ }));
+
+    expect(screen.queryByText('Betreff Eingang')).not.toBeInTheDocument();
+    expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
   });
 
   describe('with the first page and the key figures from the server', () => {

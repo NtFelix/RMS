@@ -318,6 +318,15 @@ export default function MailsClientView({
     );
   }, [mailData, activeTab, searchQuery]);
 
+  // Ordner- oder Suchwechsel blendet Mails aus: ausgeblendete verlassen die Auswahl, sonst würden Löschen,
+  // Archivieren, Verschieben und Export Mails treffen, die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const visible = new Set(filteredMails.map((mail) => mail.id));
+    setSelectedMails((prev) => {
+      const kept = Array.from(prev).filter((id) => visible.has(id));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
+  }, [filteredMails]);
 
   // Load more mails function - matches finance page pattern
   const loadMoreMails = useCallback(async (resetData = false) => {
