@@ -398,6 +398,16 @@ export function CloudStorage({
         [filteredFolders, sort]
     )
 
+    // Filter, Kategorie oder Suche blenden Elemente aus: ausgeblendete verlassen die Auswahl, damit Pille,
+    // Bestätigungsdialog und Aktionen dieselben (sichtbaren) Elemente meinen
+    useEffect(() => {
+        const visible = new Set([...sortedFiles.map((file) => file.id), ...sortedFolders.map((folder) => folder.path)])
+        setSelectedItems((prev) => {
+            const kept = Array.from(prev).filter((key) => visible.has(key))
+            return kept.length === prev.size ? prev : new Set(kept)
+        })
+    }, [sortedFiles, sortedFolders])
+
     // Zähler der Kategorien im aktuellen Ordner (unabhängig von Suche und gewähltem Filter)
     const categoryCounts = useMemo<Record<FilterType, number>>(() => {
         const cutoff = recentCutoff()

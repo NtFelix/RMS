@@ -262,6 +262,23 @@ describe('CloudStorage: Layout mit Top-Bar, Filter, Sortierung und Auswahl', () 
     expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument()
   })
 
+  it('drops hidden items from the selection when a category filter hides them (pill and delete count match what is shown)', async () => {
+    const user = userEvent.setup()
+    renderStorage({ initialFiles: FILES })
+
+    await user.click(screen.getByText('select-a-foto.png'))
+    await user.click(screen.getByText('select-b-bericht.pdf'))
+    expect(screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })).toHaveTextContent('2 Elemente ausgewählt')
+
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: /Bilder/ }))
+    await user.keyboard('{Escape}') // Filtermenü schließen (macht den Rest der Seite sonst aria-hidden)
+
+    const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' })
+    expect(pill).toHaveTextContent('1 Element ausgewählt')
+    expect(within(pill).getByRole('button', { name: 'Löschen (1)' })).toBeInTheDocument()
+  })
+
   it('takes dropped files in the whole work area and opens the upload dialog with them', () => {
     const { container } = renderStorage({ initialFiles: FILES })
     const dropped = new File(['x'], 'neu.pdf')
