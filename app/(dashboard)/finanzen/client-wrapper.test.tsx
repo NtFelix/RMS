@@ -313,7 +313,7 @@ describe('FinanzenClientWrapper (Rail-Layout)', () => {
       const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' });
       expect(pill).toHaveTextContent('1 Transaktion ausgewählt');
       ['Wohnung zuweisen', 'Typ ändern', 'Exportieren', 'Löschen'].forEach((name) =>
-        expect(within(pill).getByRole('button', { name: new RegExp(name) })).toBeInTheDocument()
+        expect(within(pill).getByRole('button', { name: (accessibleName) => accessibleName.includes(name) })).toBeInTheDocument()
       );
     });
   });
