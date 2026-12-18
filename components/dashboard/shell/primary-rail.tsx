@@ -12,6 +12,7 @@ import {
   DASHBOARD_RAIL_CLASS,
   DASHBOARD_RAIL_LABELS_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
+  DASHBOARD_RAIL_LOGO_CLASS,
   DASHBOARD_RAIL_LOGO_TILE_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
@@ -177,8 +178,8 @@ function OrganisationSwitcher({
             DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].tile,
           )}
         >
-          <span className="relative size-8 shrink-0 overflow-hidden rounded-lg shadow-2xs">
-            <Image src={LOGO_URL} alt="Mietevo Logo" fill className="rounded-lg object-cover" sizes="32px" unoptimized preload />
+          <span className={DASHBOARD_RAIL_LOGO_CLASS}>
+            <Image src={LOGO_URL} alt="Mietevo Logo" fill className="object-cover" sizes="32px" unoptimized preload />
           </span>
         </button>
       }

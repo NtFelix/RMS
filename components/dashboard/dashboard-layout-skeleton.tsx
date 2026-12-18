@@ -12,6 +12,7 @@ import {
   DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
   DASHBOARD_RAIL_CLASS,
+  DASHBOARD_RAIL_LOGO_CLASS,
   DASHBOARD_RAIL_LOGO_TILE_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
@@ -42,8 +43,8 @@ export function DashboardLayoutSkeleton() {
       <aside className={DASHBOARD_RAIL_CLASS}>
         {/* Organisation switcher: the real logo, in the tile of the loaded rail's default (icons only) */}
         <div className={`${DASHBOARD_RAIL_LOGO_TILE_CLASS} ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile}`}>
-          <div className="relative size-8 overflow-hidden rounded-lg shadow-2xs">
-            <Image src={LOGO_URL} alt="" fill className="rounded-lg object-cover" sizes="32px" unoptimized preload />
+          <div className={DASHBOARD_RAIL_LOGO_CLASS}>
+            <Image src={LOGO_URL} alt="" fill className="object-cover" sizes="32px" unoptimized preload />
           </div>
         </div>
 

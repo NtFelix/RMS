@@ -87,6 +87,9 @@ describe('PrimaryRail', () => {
     const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
     expect(logo()).toHaveClass('rounded-[10px]', 'size-11', 'hover:bg-foreground/[0.07]')
     expect(Array.from(logo().classList).filter((c) => c.startsWith('bg-'))).toEqual([])
+    // The logo itself is a rounded square like the tiles, not a circle (rounded-lg is 16px in this theme)
+    expect(logo().firstElementChild).toHaveClass('rounded-[6px]')
+    expect(logo().firstElementChild).not.toHaveClass('rounded-lg')
     unmount()
 
     useRailLabelsStore.setState({ showLabels: true })
