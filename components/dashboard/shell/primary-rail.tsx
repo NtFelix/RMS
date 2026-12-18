@@ -24,15 +24,12 @@ import {
 import {
   NOTIFICATIONS_POPOVER_CLASS,
   NotificationsPopoverBody,
-  OrganisationMenuItems,
-  useOrganisationSwitch,
   useSidebarFeatureFlags,
   useSidebarOrganisations,
   useVisibleNavGroups,
 } from "@/components/dashboard/sidebar-shared"
-import { getActiveOrganisationLabel, getNavItemId, handleNavItemClick } from "@/components/dashboard/sidebar-utils"
-import { UserSettings, type OrganisationItem } from "@/components/common/user-settings"
-import { CustomDropdown } from "@/components/ui/custom-dropdown"
+import { getNavItemId, handleNavItemClick } from "@/components/dashboard/sidebar-utils"
+import { UserSettings } from "@/components/common/user-settings"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSidebarActiveState } from "@/hooks/use-active-state-manager"
@@ -62,12 +59,17 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   return (
     <TooltipProvider delayDuration={100} skipDelayDuration={300}>
       <aside className={cn(DASHBOARD_RAIL_CLASS, showLabels && DASHBOARD_RAIL_LABELS_CLASS)}>
-        <OrganisationSwitcher
-          organisations={organisations}
-          currentOrgId={currentOrgId}
-          userId={sidebarData.user?.id}
-          showLabels={showLabels}
-        />
+        {/* Logo: leads to the dashboard. The organisation is switched at the top of the secondary rail. */}
+        <Link
+          href={ROUTES.HOME}
+          aria-label="Mietevo, zum Dashboard"
+          title="Zum Dashboard"
+          className={cn(DASHBOARD_RAIL_LOGO_TILE_CLASS, DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].tile)}
+        >
+          <span className={DASHBOARD_RAIL_LOGO_CLASS}>
+            <Image src={LOGO_URL} alt="" fill className="object-cover" sizes="32px" unoptimized preload />
+          </span>
+        </Link>
 
         <nav
           aria-label="Hauptnavigation"
@@ -146,51 +148,6 @@ function RailLink({
         {item.railLabel ?? item.title}
       </span>
     </Link>
-  )
-}
-
-function OrganisationSwitcher({
-  organisations,
-  currentOrgId,
-  userId,
-  showLabels,
-}: {
-  organisations: OrganisationItem[]
-  currentOrgId: string | null
-  userId?: string
-  showLabels: boolean
-}) {
-  const { switchOrganisation, isSwitching } = useOrganisationSwitch(currentOrgId, userId)
-  const { name, subtitle } = getActiveOrganisationLabel(organisations, currentOrgId)
-
-  return (
-    <CustomDropdown
-      align="start"
-      className="w-60"
-      trigger={
-        <button
-          type="button"
-          aria-label="Organisation menu"
-          title={`${name} (${subtitle}), Organisationen wechseln`}
-          data-org-switcher-trigger
-          className={cn(
-            DASHBOARD_RAIL_LOGO_TILE_CLASS,
-            DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].tile,
-          )}
-        >
-          <span className={DASHBOARD_RAIL_LOGO_CLASS}>
-            <Image src={LOGO_URL} alt="Mietevo Logo" fill className="object-cover" sizes="32px" unoptimized preload />
-          </span>
-        </button>
-      }
-    >
-      <OrganisationMenuItems
-        organisations={organisations}
-        currentOrgId={currentOrgId}
-        disabled={isSwitching}
-        onSwitch={switchOrganisation}
-      />
-    </CustomDropdown>
   )
 }
 

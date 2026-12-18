@@ -82,8 +82,8 @@ describe('PrimaryRail', () => {
     expect(label).toHaveClass('sr-only')
   })
 
-  it('shapes the logo button like the navigation tiles: transparent at rest, the tile hover tone on hover', () => {
-    const logo = () => screen.getByRole('button', { name: 'Organisation menu' })
+  it('shapes the logo like the navigation tiles: transparent at rest, the tile hover tone on hover', () => {
+    const logo = () => screen.getByRole('link', { name: 'Mietevo, zum Dashboard' })
     const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
     expect(logo()).toHaveClass('rounded-[10px]', 'size-11', 'hover:bg-foreground/[0.07]')
     expect(Array.from(logo().classList).filter((c) => c.startsWith('bg-'))).toEqual([])
@@ -171,10 +171,11 @@ describe('PrimaryRail', () => {
     expect(mockSetCommandMenuOpen).toHaveBeenCalledWith(true)
   })
 
-  it('offers the organisation switcher and the user menu', () => {
+  it('links the logo to the dashboard and offers the user menu; the organisation is switched in the secondary rail', () => {
     render(<PrimaryRail sidebarData={sidebarData} />)
 
-    expect(screen.getByRole('button', { name: 'Organisation menu' })).toHaveAttribute('data-org-switcher-trigger')
+    expect(screen.getByRole('link', { name: 'Mietevo, zum Dashboard' })).toHaveAttribute('href', '/dashboard')
+    expect(document.querySelector('[data-org-switcher-trigger]')).toBeNull()
     expect(screen.getByTestId('user-settings')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Benachrichtigungen öffnen' })).toBeInTheDocument()
   })
