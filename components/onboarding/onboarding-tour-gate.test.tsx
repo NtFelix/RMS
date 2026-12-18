@@ -26,7 +26,7 @@ describe("OnboardingTourGate", () => {
       url === "/api/user/setup" ? reply({ setupCompleted: true }) : reply({ completed: true }),
     )
     render(<OnboardingTourGate />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/user/onboarding"))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/user/onboarding", expect.objectContaining({ signal: expect.any(AbortSignal) })))
     expect(screen.queryByTestId("tour")).toBeNull()
   })
 
@@ -34,7 +34,7 @@ describe("OnboardingTourGate", () => {
     fetchMock.mockImplementation(() => reply({ setupCompleted: false }))
     render(<OnboardingTourGate />)
     expect(await screen.findByTestId("tour")).toHaveAttribute("data-wizard", "true")
-    expect(fetchMock).not.toHaveBeenCalledWith("/api/user/onboarding")
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/user/onboarding", expect.anything())
   })
 
   it("startet die Tour, wenn sie noch nicht abgeschlossen ist", async () => {
@@ -75,5 +75,19 @@ describe("OnboardingTourGate", () => {
     expect(screen.queryByTestId("tour")).toBeNull()
     expect(useOnboardingStore.getState().isActive).toBe(false)
     error.mockRestore()
+  })
+
+  it("bricht die Anfrage beim Aushängen ab und startet danach nichts mehr", async () => {
+    let signal: AbortSignal | undefined
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined
+      return reply({ setupCompleted: false })
+    })
+    const { unmount } = render(<OnboardingTourGate />)
+    expect(signal?.aborted).toBe(false)
+    unmount()
+    expect(signal?.aborted).toBe(true)
+    await act(async () => {})
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

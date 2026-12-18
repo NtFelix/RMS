@@ -1,5 +1,7 @@
 "use client"
 
+// Statischer Import gewollt: dieses Modul ist schon der nachgeladene Chunk (finance-charts-lazy lädt es über next/dynamic).
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts"
 import { useAnimateOnce } from "@/components/charts/use-animate-once"
 

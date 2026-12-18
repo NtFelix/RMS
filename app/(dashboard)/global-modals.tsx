@@ -58,6 +58,152 @@ function WhenOpened({ select, children }: { select: (state: ModalState) => boole
   return <LazyOnFirstOpen open={open}>{children}</LazyOnFirstOpen>
 }
 
+// Windows that mount only while the store marks them open and holds their data (they unmount on close). Each reads
+// just its own fields, so opening one does not re-render GlobalModals or the other windows.
+
+function FileRenameWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isFileRenameModalOpen, data: s.fileRenameData, close: s.closeFileRenameModal })),
+  )
+  if (!open || !data) return null
+  return <FileRenameModal isOpen={open} onClose={close} fileName={data.fileName} onRename={data.onRename} />
+}
+
+function CreateFolderWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isCreateFolderModalOpen, data: s.createFolderModalData, close: s.closeCreateFolderModal })),
+  )
+  if (!open || !data) return null
+  return (
+    <CreateFolderModal
+      isOpen={open}
+      onClose={close}
+      currentPath={data.currentPath}
+      onFolderCreated={data.onFolderCreated}
+    />
+  )
+}
+
+function CreateFileWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isCreateFileModalOpen, data: s.createFileModalData, close: s.closeCreateFileModal })),
+  )
+  if (!open || !data) return null
+  return <CreateFileModal isOpen={open} onClose={close} currentPath={data.currentPath} onFileCreated={data.onFileCreated} />
+}
+
+function FolderDeleteConfirmationWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({
+      open: s.isFolderDeleteConfirmationModalOpen,
+      data: s.folderDeleteConfirmationData,
+      close: s.closeFolderDeleteConfirmationModal,
+    })),
+  )
+  if (!open || !data) return null
+  return (
+    <FolderDeleteConfirmationModal
+      isOpen={open}
+      onClose={close}
+      folderName={data.folderName}
+      folderPath={data.folderPath}
+      fileCount={data.fileCount}
+      onConfirm={data.onConfirm}
+    />
+  )
+}
+
+function FileMoveWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isFileMoveModalOpen, data: s.fileMoveData, close: s.closeFileMoveModal })),
+  )
+  if (!open || !data) return null
+  return (
+    <FileMoveModal
+      isOpen={open}
+      onClose={close}
+      item={data.item}
+      itemType={data.itemType}
+      currentPath={data.currentPath}
+      userId={data.userId}
+      onMove={data.onMove}
+    />
+  )
+}
+
+function ShareDocumentWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isShareDocumentModalOpen, data: s.shareDocumentData, close: s.closeShareDocumentModal })),
+  )
+  if (!open || !data) return null
+  return <ShareDocumentModal isOpen={open} onClose={close} fileName={data.fileName} filePath={data.filePath} />
+}
+
+function MarkdownEditorWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({ open: s.isMarkdownEditorModalOpen, data: s.markdownEditorData, close: s.closeMarkdownEditorModal })),
+  )
+  if (!open || !data) return null
+  return (
+    <MarkdownEditorModal
+      isOpen={open}
+      onClose={close}
+      filePath={data.filePath}
+      fileName={data.fileName}
+      initialContent={data.initialContent}
+      isNewFile={data.isNewFile}
+      onSave={data.onSave}
+    />
+  )
+}
+
+function OperatingCostsOverviewWindow() {
+  const { open, data, close } = useModalStore(
+    useShallow((s) => ({
+      open: s.isOperatingCostsOverviewModalOpen,
+      data: s.operatingCostsOverviewData,
+      close: s.closeOperatingCostsOverviewModal,
+    })),
+  )
+  if (!open || !data) return null
+  return <OperatingCostsOverviewModal isOpen={open} onClose={close} nebenkosten={data} />
+}
+
+function ConfirmationWindow() {
+  const { open, config, close } = useModalStore(
+    useShallow((s) => ({ open: s.isConfirmationModalOpen, config: s.confirmationModalConfig, close: s.closeConfirmationModal })),
+  )
+  if (!open || !config) return null
+  return (
+    <ConfirmationDialog
+      isOpen={open}
+      onClose={close}
+      onConfirm={() => {
+        if (config.onConfirm) {
+          config.onConfirm();
+        }
+        // closeConfirmationModal(); // onConfirm in store should handle this
+      }}
+      title={config.title}
+      description={config.description}
+      confirmText={config.confirmText}
+      cancelText={config.cancelText}
+      variant={config.variant}
+    />
+  )
+}
+
+function KautionLoeschUebersichtWindow() {
+  const isLoeschUebersichtOpen = useModalStore((s) => s.isLoeschUebersichtOpen)
+  // Die Übersicht wird erst beim ersten Öffnen geladen, danach bleibt sie eingehängt, damit die Schließen-Animation der Seitenleiste läuft
+  // (sie öffnet und schließt sich selbst über den Store).
+  const [loeschUebersichtGeladen, setLoeschUebersichtGeladen] = useState(false)
+  useEffect(() => {
+    if (isLoeschUebersichtOpen) setLoeschUebersichtGeladen(true)
+  }, [isLoeschUebersichtOpen])
+  return loeschUebersichtGeladen ? <KautionLoeschUebersichtSheet /> : null
+}
+
 export function GlobalModals() {
   usePreloadWhenIdle(PRELOADED_WINDOWS)
 
@@ -68,38 +214,6 @@ export function GlobalModals() {
     wohnungApartmentLimit,
     wohnungIsActiveSubscription,
     wohnungApartmentCount,
-    // Confirmation Modal state
-    isConfirmationModalOpen,
-    confirmationModalConfig,
-    closeConfirmationModal,
-    // File Rename Modal state
-    isFileRenameModalOpen,
-    fileRenameData,
-    closeFileRenameModal,
-    // Create Folder Modal state
-    isCreateFolderModalOpen,
-    createFolderModalData,
-    closeCreateFolderModal,
-    // Create File Modal state
-    isCreateFileModalOpen,
-    createFileModalData,
-    closeCreateFileModal,
-    // Folder Delete Confirmation Modal state
-    isFolderDeleteConfirmationModalOpen,
-    folderDeleteConfirmationData,
-    closeFolderDeleteConfirmationModal,
-    // File Move Modal state
-    isFileMoveModalOpen,
-    fileMoveData,
-    closeFileMoveModal,
-    // Share Document Modal state
-    isShareDocumentModalOpen,
-    shareDocumentData,
-    closeShareDocumentModal,
-    // Markdown Editor Modal state
-    isMarkdownEditorModalOpen,
-    markdownEditorData,
-    closeMarkdownEditorModal,
     // Templates Modal state
     isTemplatesModalOpen,
     templatesModalInitialCategory,
@@ -108,65 +222,22 @@ export function GlobalModals() {
     isTenantMailTemplatesModalOpen,
     tenantMailTemplatesModalData,
     closeTenantMailTemplatesModal,
-    // Operating Costs Overview Modal state
-    isOperatingCostsOverviewModalOpen,
-    operatingCostsOverviewData,
-    closeOperatingCostsOverviewModal,
-
     // Trash Bin Modal State
     isTrashBinModalOpen,
-
-    // Löschen mit Kautionsübersicht
-    isLoeschUebersichtOpen,
   } = useModalStore(
     useShallow((s) => ({
       wohnungApartmentLimit: s.wohnungApartmentLimit,
       wohnungIsActiveSubscription: s.wohnungIsActiveSubscription,
       wohnungApartmentCount: s.wohnungApartmentCount,
-      isConfirmationModalOpen: s.isConfirmationModalOpen,
-      confirmationModalConfig: s.confirmationModalConfig,
-      closeConfirmationModal: s.closeConfirmationModal,
-      isFileRenameModalOpen: s.isFileRenameModalOpen,
-      fileRenameData: s.fileRenameData,
-      closeFileRenameModal: s.closeFileRenameModal,
-      isCreateFolderModalOpen: s.isCreateFolderModalOpen,
-      createFolderModalData: s.createFolderModalData,
-      closeCreateFolderModal: s.closeCreateFolderModal,
-      isCreateFileModalOpen: s.isCreateFileModalOpen,
-      createFileModalData: s.createFileModalData,
-      closeCreateFileModal: s.closeCreateFileModal,
-      isFolderDeleteConfirmationModalOpen: s.isFolderDeleteConfirmationModalOpen,
-      folderDeleteConfirmationData: s.folderDeleteConfirmationData,
-      closeFolderDeleteConfirmationModal: s.closeFolderDeleteConfirmationModal,
-      isFileMoveModalOpen: s.isFileMoveModalOpen,
-      fileMoveData: s.fileMoveData,
-      closeFileMoveModal: s.closeFileMoveModal,
-      isShareDocumentModalOpen: s.isShareDocumentModalOpen,
-      shareDocumentData: s.shareDocumentData,
-      closeShareDocumentModal: s.closeShareDocumentModal,
-      isMarkdownEditorModalOpen: s.isMarkdownEditorModalOpen,
-      markdownEditorData: s.markdownEditorData,
-      closeMarkdownEditorModal: s.closeMarkdownEditorModal,
       isTemplatesModalOpen: s.isTemplatesModalOpen,
       templatesModalInitialCategory: s.templatesModalInitialCategory,
       closeTemplatesModal: s.closeTemplatesModal,
       isTenantMailTemplatesModalOpen: s.isTenantMailTemplatesModalOpen,
       tenantMailTemplatesModalData: s.tenantMailTemplatesModalData,
       closeTenantMailTemplatesModal: s.closeTenantMailTemplatesModal,
-      isOperatingCostsOverviewModalOpen: s.isOperatingCostsOverviewModalOpen,
-      operatingCostsOverviewData: s.operatingCostsOverviewData,
-      closeOperatingCostsOverviewModal: s.closeOperatingCostsOverviewModal,
       isTrashBinModalOpen: s.isTrashBinModalOpen,
-      isLoeschUebersichtOpen: s.isLoeschUebersichtOpen,
     })),
   )
-
-  // Die Übersicht wird erst beim ersten Öffnen geladen, danach bleibt sie eingehängt, damit die Schließen-Animation der Seitenleiste läuft
-  // (sie öffnet und schließt sich selbst über den Store).
-  const [loeschUebersichtGeladen, setLoeschUebersichtGeladen] = useState(false)
-  useEffect(() => {
-    if (isLoeschUebersichtOpen) setLoeschUebersichtGeladen(true)
-  }, [isLoeschUebersichtOpen])
 
   return (
     <>
@@ -210,82 +281,25 @@ export function GlobalModals() {
         <KautionDialog />
       </KautionDialogGate>
       {/* Übersicht "Kautionen werden mitgelöscht": erscheint beim Löschen von Haus/Wohnung/Mieter mit gebuchter Kaution (lib/kautionen-loeschen.ts) */}
-      {loeschUebersichtGeladen && <KautionLoeschUebersichtSheet />}
+      <KautionLoeschUebersichtWindow />
       {/* FileUploadModal - Global file upload modal */}
       <WhenOpened select={(s) => s.isUploadModalOpen}>
         <FileUploadModal />
       </WhenOpened>
       {/* FileRenameModal - Global file rename modal */}
-      {isFileRenameModalOpen && fileRenameData && (
-        <FileRenameModal
-          isOpen={isFileRenameModalOpen}
-          onClose={closeFileRenameModal}
-          fileName={fileRenameData.fileName}
-          onRename={fileRenameData.onRename}
-        />
-      )}
+      <FileRenameWindow />
       {/* CreateFolderModal - Global create folder modal */}
-      {isCreateFolderModalOpen && createFolderModalData && (
-        <CreateFolderModal
-          isOpen={isCreateFolderModalOpen}
-          onClose={closeCreateFolderModal}
-          currentPath={createFolderModalData.currentPath}
-          onFolderCreated={createFolderModalData.onFolderCreated}
-        />
-      )}
+      <CreateFolderWindow />
       {/* CreateFileModal - Global create file modal */}
-      {isCreateFileModalOpen && createFileModalData && (
-        <CreateFileModal
-          isOpen={isCreateFileModalOpen}
-          onClose={closeCreateFileModal}
-          currentPath={createFileModalData.currentPath}
-          onFileCreated={createFileModalData.onFileCreated}
-        />
-      )}
+      <CreateFileWindow />
       {/* FolderDeleteConfirmationModal - Global folder delete confirmation modal */}
-      {isFolderDeleteConfirmationModalOpen && folderDeleteConfirmationData && (
-        <FolderDeleteConfirmationModal
-          isOpen={isFolderDeleteConfirmationModalOpen}
-          onClose={closeFolderDeleteConfirmationModal}
-          folderName={folderDeleteConfirmationData.folderName}
-          folderPath={folderDeleteConfirmationData.folderPath}
-          fileCount={folderDeleteConfirmationData.fileCount}
-          onConfirm={folderDeleteConfirmationData.onConfirm}
-        />
-      )}
+      <FolderDeleteConfirmationWindow />
       {/* FileMoveModal - Global file/folder move modal */}
-      {isFileMoveModalOpen && fileMoveData && (
-        <FileMoveModal
-          isOpen={isFileMoveModalOpen}
-          onClose={closeFileMoveModal}
-          item={fileMoveData.item}
-          itemType={fileMoveData.itemType}
-          currentPath={fileMoveData.currentPath}
-          userId={fileMoveData.userId}
-          onMove={fileMoveData.onMove}
-        />
-      )}
+      <FileMoveWindow />
       {/* ShareDocumentModal - Global document sharing modal */}
-      {isShareDocumentModalOpen && shareDocumentData && (
-        <ShareDocumentModal
-          isOpen={isShareDocumentModalOpen}
-          onClose={closeShareDocumentModal}
-          fileName={shareDocumentData.fileName}
-          filePath={shareDocumentData.filePath}
-        />
-      )}
+      <ShareDocumentWindow />
       {/* MarkdownEditorModal - Global markdown editor modal */}
-      {isMarkdownEditorModalOpen && markdownEditorData && (
-        <MarkdownEditorModal
-          isOpen={isMarkdownEditorModalOpen}
-          onClose={closeMarkdownEditorModal}
-          filePath={markdownEditorData.filePath}
-          fileName={markdownEditorData.fileName}
-          initialContent={markdownEditorData.initialContent}
-          isNewFile={markdownEditorData.isNewFile}
-          onSave={markdownEditorData.onSave}
-        />
-      )}
+      <MarkdownEditorWindow />
       {/* TemplatesModal - Global templates management modal */}
       {/* Pulls in the TipTap editor: loads only when the templates are opened */}
       <LazyOnFirstOpen open={isTemplatesModalOpen}>
@@ -312,33 +326,11 @@ export function GlobalModals() {
         <TenantPaymentOverviewModal />
       </WhenOpened>
       {/* Operating Costs Overview Modal */}
-      {isOperatingCostsOverviewModalOpen && operatingCostsOverviewData && (
-        <OperatingCostsOverviewModal
-          isOpen={isOperatingCostsOverviewModalOpen}
-          onClose={closeOperatingCostsOverviewModal}
-          nebenkosten={operatingCostsOverviewData}
-        />
-      )}
+      <OperatingCostsOverviewWindow />
       {/* Trash Bin Modal */}
       {isTrashBinModalOpen && <TrashBinModal />}
       {/* Global Confirmation Dialog */}
-      {isConfirmationModalOpen && confirmationModalConfig && (
-        <ConfirmationDialog
-          isOpen={isConfirmationModalOpen}
-          onClose={closeConfirmationModal}
-          onConfirm={() => {
-            if (confirmationModalConfig.onConfirm) {
-              confirmationModalConfig.onConfirm();
-            }
-            // closeConfirmationModal(); // onConfirm in store should handle this
-          }}
-          title={confirmationModalConfig.title}
-          description={confirmationModalConfig.description}
-          confirmText={confirmationModalConfig.confirmText}
-          cancelText={confirmationModalConfig.cancelText}
-          variant={confirmationModalConfig.variant}
-        />
-      )}
+      <ConfirmationWindow />
     </>
   )
 }

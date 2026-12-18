@@ -195,6 +195,9 @@ export function RailMeter({
   const percent = Math.round(share * 100)
   return (
     <div
+      // Die ganze Karte (Label, Wert, Balken) ist der Meter; ein natives <meter> hat keine Kinder und lässt sich nicht
+      // browserübergreifend gleich gestalten.
+      // react-doctor-disable-next-line react-doctor/prefer-tag-over-role
       role="meter"
       aria-label={label}
       aria-valuemin={0}

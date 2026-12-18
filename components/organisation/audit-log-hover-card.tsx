@@ -124,9 +124,7 @@ export function useAuditLogHoverCard({ logs, getTableLabel }: { logs: AuditLogHo
   useEffect(() => clearTimers, [clearTimers])
 
   // Verschwindet die Zeile (Filter, Aktualisieren), verschwindet auch die Karte
-  useEffect(() => {
-    setTarget((current) => (current && !logs.some((l) => l.id === current.logId) ? null : current))
-  }, [logs])
+  if (target && !logs.some((l) => l.id === target.logId)) setTarget(null)
 
   // Die Karte hängt an einer festen Position: beim Scrollen/Größenändern schließen statt falsch stehen zu bleiben
   useEffect(() => {

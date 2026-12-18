@@ -1,6 +1,8 @@
 "use client";
 
 import { LazyMotion, domMax, m } from "framer-motion";
+// Statischer Import gewollt: dieses Modul ist schon der nachgeladene Chunk (client-wrapper lädt es über next/dynamic).
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";

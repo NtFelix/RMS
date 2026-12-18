@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useEffectEvent, useMemo } from "react";
 import { Home, Key, Euro, Ruler, Download, Trash2, Building2, Loader2, BarChart3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApartmentTable, type ApartmentSortKey, type SortDirection } from "@/components/tables/apartment-table";
@@ -427,28 +427,31 @@ export default function WohnungenClientView({
     }
   }, [apartments, openWohnungModal, housesData, handleSuccess, serverApartmentCount, serverApartmentLimit, serverUserIsEligibleToAdd]);
 
-  useEffect(() => {
-    const handleEditApartmentListener = async (event: Event) => {
-      const customEvent = event as CustomEvent<{ id: string }>;
-      const apartmentId = customEvent.detail?.id;
-      if (!apartmentId) return;
-      try {
-        const existingApt = apartments.find(a => a.id === apartmentId);
-        if (existingApt) {
-          handleEditWohnung(existingApt);
-          return;
-        }
+  // Effect Event: liest immer die aktuellen apartments/handleEditWohnung, ohne den Listener bei jeder Änderung neu zu registrieren
+  const onEditApartmentEvent = useEffectEvent(async (event: Event) => {
+    const customEvent = event as CustomEvent<{ id: string }>;
+    const apartmentId = customEvent.detail?.id;
+    if (!apartmentId) return;
+    try {
+      const existingApt = apartments.find(a => a.id === apartmentId);
+      if (existingApt) {
+        handleEditWohnung(existingApt);
+        return;
+      }
 
-        const supabase = createBrowserClient();
-        const { data: aptToEdit, error } = await supabase.from('Wohnungen').select('*, Haeuser(name)').eq('id', apartmentId).single();
-        if (error || !aptToEdit) { console.error('Wohnung nicht gefunden oder Fehler:', error?.message); return; }
-        const transformedApt = { ...aptToEdit, Haeuser: Array.isArray(aptToEdit.Haeuser) ? aptToEdit.Haeuser[0] : aptToEdit.Haeuser } as Wohnung;
-        handleEditWohnung(transformedApt);
-      } catch (error) { console.error('Fehler beim Laden der Wohnung für Event-Edit:', error); }
-    };
+      const supabase = createBrowserClient();
+      const { data: aptToEdit, error } = await supabase.from('Wohnungen').select('*, Haeuser(name)').eq('id', apartmentId).single();
+      if (error || !aptToEdit) { console.error('Wohnung nicht gefunden oder Fehler:', error?.message); return; }
+      const transformedApt = { ...aptToEdit, Haeuser: Array.isArray(aptToEdit.Haeuser) ? aptToEdit.Haeuser[0] : aptToEdit.Haeuser } as Wohnung;
+      handleEditWohnung(transformedApt);
+    } catch (error) { console.error('Fehler beim Laden der Wohnung für Event-Edit:', error); }
+  });
+
+  useEffect(() => {
+    const handleEditApartmentListener = (event: Event) => { void onEditApartmentEvent(event); };
     window.addEventListener('edit-apartment', handleEditApartmentListener);
     return () => window.removeEventListener('edit-apartment', handleEditApartmentListener);
-  }, [apartments, handleEditWohnung]);
+  }, []);
 
   const addAction = (
     <AddApartmentButton onAdd={handleAddWohnung} disabled={isAddButtonDisabled} tooltip={buttonTooltipMessage} />

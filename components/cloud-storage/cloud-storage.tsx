@@ -679,6 +679,9 @@ export function CloudStorage({
             />
 
             {/* display: contents: die Top-Bar bleibt sticky, der Wrapper fängt nur die Klicks auf die Brotkrumen ab */}
+            {/* Kein bedienbares Element: fängt nur Klicks der Brotkrumen-Links ab. Per Tastatur bedient man die Links
+                selbst (Enter löst dort ebenfalls ein click aus, das hier ankommt). */}
+            {/* react-doctor-disable-next-line react-doctor/click-events-have-key-events */}
             <div className="contents" onClickCapture={handleCrumbClickCapture}>
                 <PageTopBar
                     breadcrumbs={topBarBreadcrumbs}

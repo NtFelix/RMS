@@ -26,6 +26,8 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
 import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
 import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
+import { useTableSelection } from "@/hooks/use-table-selection"
+import { parseSortNumber } from "@/components/tables/house-table-sort"
 
 export interface House {
   id: string
@@ -569,18 +571,6 @@ function HouseTableContent({
   );
 }
 
-// Zahlen in der Tabelle sind de-DE formatiert ("2.500,00"); parseFloat läse daraus 2.5. Nur reine Zahlen werden
-// numerisch verglichen, alles andere (Namen, Orte) per localeCompare.
-const GERMAN_NUMBER = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/
-const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/
-export function parseSortNumber(value: unknown): number {
-  if (typeof value === "number") return value
-  const str = String(value).trim()
-  // "16.67" ist ein Dezimalpunkt, "2.500" ein Tausenderpunkt (de-DE)
-  if (PLAIN_NUMBER.test(str) && !/^-?\d{1,3}(\.\d{3})+$/.test(str)) return Number(str)
-  return GERMAN_NUMBER.test(str) ? Number(str.replace(/\./g, "").replace(",", ".")) : NaN
-}
-
 function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSortKey, sortDirection: controlledSortDirection, onSortChange, reloadRef, initialHouses, selectedHouses: externalSelectedHouses, onSelectionChange }: {
   filter?: string;
   searchQuery?: string;
@@ -599,15 +589,11 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
   const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
   const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey
   const sortDirection = isSortControlled ? controlledSortDirection : internalSort.sortDirection
-  const [internalSelectedHouses, setInternalSelectedHouses] = useState<Set<string>>(new Set())
   const [dialogState, dispatchDialog] = useReducer(dialogReducer, initialDialogState)
   // Stable ref-shaped holder, lazily created once (no ref `.current` write during render)
   const [contextMenuRefs] = useState<React.MutableRefObject<Map<string, HTMLElement>>>(() => ({
     current: new Map<string, HTMLElement>(),
   }))
-
-  const selectedHouses = externalSelectedHouses ?? internalSelectedHouses
-  const setSelectedHouses = onSelectionChange ?? setInternalSelectedHouses
 
   const fetchHouses = useCallback(async () => {
     try {
@@ -699,38 +685,15 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
 
   const visibleHouseIds = useMemo(() => sortedAndFilteredData.map((house) => house.id), [sortedAndFilteredData])
 
-  // Ausgeblendete Häuser (Filter, Suche, Ortsfilter, nach dem Neuladen entfernte) verlassen die Auswahl,
-  // sonst wirken Löschen und Export auf Zeilen, die der Nutzer nicht mehr sieht
-  useEffect(() => {
-    const visible = new Set(visibleHouseIds)
-    const kept = Array.from(selectedHouses).filter((id) => visible.has(id))
-    if (kept.length !== selectedHouses.size) setSelectedHouses(new Set(kept))
-  }, [visibleHouseIds, selectedHouses, setSelectedHouses])
-
-  const allSelected = visibleHouseIds.length > 0 && visibleHouseIds.every((id) => selectedHouses.has(id))
-  const partiallySelected = visibleHouseIds.some((id) => selectedHouses.has(id)) && !allSelected
-
-  const handleSelectAll = (checked: CheckedState) => {
-    const isChecked = checked === true
-    const next = new Set(selectedHouses)
-    if (isChecked) {
-      visibleHouseIds.forEach((id) => next.add(id))
-    } else {
-      visibleHouseIds.forEach((id) => next.delete(id))
-    }
-    setSelectedHouses(next)
-  }
-
-  const handleSelectHouse = (houseId: string, checked: CheckedState) => {
-    const isChecked = checked === true
-    const next = new Set(selectedHouses)
-    if (isChecked) {
-      next.add(houseId)
-    } else {
-      next.delete(houseId)
-    }
-    setSelectedHouses(next)
-  }
+  // Ausgeblendete Häuser (Filter, Suche, Ortsfilter, nach dem Neuladen entfernte) verlassen die Auswahl
+  const {
+    selected: selectedHouses,
+    setSelected: setSelectedHouses,
+    allSelected,
+    partiallySelected,
+    handleSelectAll,
+    handleSelectOne: handleSelectHouse,
+  } = useTableSelection(visibleHouseIds, externalSelectedHouses, onSelectionChange)
 
   const handleSort = (key: SortKey) => {
     if (isSortControlled) {

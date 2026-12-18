@@ -8,6 +8,7 @@ import { ANREDE_OPTIONEN } from "@/lib/personen";
 import { cn } from "@/lib/utils";
 import type { KontaktZeile } from "@/app/kontakte-actions";
 import { useKontaktHoverCard } from "@/components/kontakte/kontakt-hover-card";
+import type { KontaktSortDirection, KontaktSortKey } from "@/components/kontakte/kontakte-table-sort";
 import {
   KONTAKT_ANREDE_CELL_CLASS,
   KONTAKT_ANREDE_COL_CLASS,
@@ -16,48 +17,6 @@ import {
   KONTAKT_TABLE_NAME_SHARE,
   KONTAKT_TABLE_ORT_SHARE,
 } from "@/components/kontakte/kontakte-table-columns";
-
-export type KontaktSortKey = "name" | "email" | "telefon" | "ort";
-export type KontaktSortDirection = "asc" | "desc";
-
-export const KONTAKT_SORT_OPTIONS: { value: KontaktSortKey; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "email", label: "E-Mail" },
-  { value: "telefon", label: "Telefon" },
-  { value: "ort", label: "Ort" },
-];
-
-const collator = new Intl.Collator("de");
-
-function sortWert(kontakt: KontaktZeile, key: KontaktSortKey): string {
-  switch (key) {
-    case "name":
-      return `${kontakt.nachname ?? ""}\u0000${kontakt.vorname ?? ""}`;
-    case "email":
-      return kontakt.email ?? "";
-    case "telefon":
-      return kontakt.telefon ?? "";
-    case "ort":
-      return kontakt.ort ?? "";
-  }
-}
-
-/** Sortiert eine Kopie der Liste. Leere Werte stehen in beiden Richtungen am Ende. */
-export function sortiereKontakte(
-  kontakte: KontaktZeile[],
-  key: KontaktSortKey,
-  direction: KontaktSortDirection
-): KontaktZeile[] {
-  const faktor = direction === "asc" ? 1 : -1;
-  return [...kontakte].sort((a, b) => {
-    const wertA = sortWert(a, key);
-    const wertB = sortWert(b, key);
-    const leerA = wertA.replace(/\u0000/g, "") === "";
-    const leerB = wertB.replace(/\u0000/g, "") === "";
-    if (leerA !== leerB) return leerA ? 1 : -1;
-    return faktor * collator.compare(wertA, wertB);
-  });
-}
 
 const ANREDE_LABEL = new Map(ANREDE_OPTIONEN.map((option) => [option.value, option.label]));
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 
 /**
  * Renders its children only once `open` has been true. After that they stay mounted, so closing animations
@@ -22,16 +22,19 @@ type Loader = () => Promise<unknown>
  * window does not wait for the network. Failures are ignored: the window loads again when it opens.
  */
 export function usePreloadWhenIdle(loaders: readonly Loader[]) {
+  // Callers may pass a new array on every render (e.g. an inline `[load]`). The effect event reads the latest
+  // loaders when the idle callback fires without making them a dependency, so the preload is scheduled once per mount.
+  const preload = useEffectEvent(() => {
+    for (const load of loaders) load().catch(() => {})
+  })
   useEffect(() => {
-    const run = () => {
-      for (const load of loaders) load().catch(() => {})
-    }
+    const run = () => preload()
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(run, { timeout: 5000 })
       return () => window.cancelIdleCallback(id)
     }
     const id = window.setTimeout(run, 2000)
     return () => window.clearTimeout(id)
-    // The loaders are module constants; running once per mount is intended
+    // Effect events are not dependencies; scheduling once per mount is intended
   }, [])
 }

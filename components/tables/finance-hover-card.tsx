@@ -29,7 +29,7 @@ export interface FinanceHoverData {
 }
 
 /** "2024-03-01" -> "01.03.2024"; alles andere unverändert. */
-export function formatFinanceDate(value?: string | null): string {
+function formatFinanceDate(value?: string | null): string {
   const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/)
   return match ? `${match[3]}.${match[2]}.${match[1]}` : value ?? ""
 }
@@ -128,9 +128,7 @@ export function useFinanceHoverCard({ finances }: { finances: FinanceHoverData[]
   useEffect(() => clearTimers, [clearTimers])
 
   // Verschwindet die Zeile (Filter, Löschen), verschwindet auch die Karte
-  useEffect(() => {
-    setTarget((current) => (current && !finances.some((f) => f.id === current.financeId) ? null : current))
-  }, [finances])
+  if (target && !finances.some((f) => f.id === target.financeId)) setTarget(null)
 
   // Die Karte hängt an einer festen Position: beim Scrollen/Größenändern schließen statt falsch stehen zu bleiben
   useEffect(() => {

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef, useEffectEvent } from "react";
 import dynamic from "next/dynamic";
 import { Plus, Mail as MailIcon, Send, Inbox, FileEdit, Star, Archive, RefreshCw } from "lucide-react";
 import {
@@ -93,18 +93,21 @@ export default function MailsClientView({
 
   usePreloadWhenIdle([loadMailDetailPanel]);
 
-  // Kennzahlen im Browser holen (effizienter RPC), nur wenn der Server sie nicht mitgeliefert hat
-  useEffect(() => {
+  // Kennzahlen im Browser holen (effizienter RPC), nur wenn der Server sie nicht mitgeliefert hat.
+  // Bewusst nur einmal beim Mounten: spätere Server-Props ändern den lokalen State nicht (Aktualisierung über handleRefresh),
+  // daher liest das Effect Event initialSummary, ohne den Effect davon abhängig zu machen.
+  const loadSummaryIfMissing = useEffectEvent(async () => {
     if (initialSummary) return;
-    const fetchSummary = async () => {
-      try {
-        const summaryData = await getEmailSummary();
-        setSummary(summaryData);
-      } catch (error) {
-        console.error('Error fetching email summary:', error);
-      }
-    };
-    fetchSummary();
+    try {
+      const summaryData = await getEmailSummary();
+      setSummary(summaryData);
+    } catch (error) {
+      console.error('Error fetching email summary:', error);
+    }
+  });
+
+  useEffect(() => {
+    loadSummaryIfMissing();
   }, []);
 
   const handleAddMail = useCallback(() => {

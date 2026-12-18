@@ -30,7 +30,7 @@ function InfoRow({ icon: Icon, label, children }: { icon: React.ElementType; lab
 }
 
 /** "12345 Beispielstadt" aus PLZ und Ort; fehlt eines von beiden, steht nur das andere da. */
-export function kontaktPlzOrt(kontakt: Pick<KontaktZeile, "plz" | "ort">): string {
+function kontaktPlzOrt(kontakt: Pick<KontaktZeile, "plz" | "ort">): string {
   return [kontakt.plz?.trim(), kontakt.ort?.trim()].filter(Boolean).join(" ")
 }
 
@@ -111,9 +111,7 @@ export function useKontaktHoverCard({ kontakte }: { kontakte: KontaktZeile[] }) 
   useEffect(() => clearTimers, [clearTimers])
 
   // Verschwindet die Zeile (Filter, Löschen, Suche), verschwindet auch die Karte
-  useEffect(() => {
-    setTarget((current) => (current && !kontakte.some((k) => k.id === current.kontaktId) ? null : current))
-  }, [kontakte])
+  if (target && !kontakte.some((k) => k.id === target.kontaktId)) setTarget(null)
 
   // Die Karte hängt an einer festen Position: beim Scrollen/Größenändern schließen statt falsch stehen zu bleiben
   useEffect(() => {

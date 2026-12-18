@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo, useCallback, useReducer, useEffect } from "react"
+import React, { useState, useMemo, useCallback, useReducer } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TenantContextMenu } from "@/components/tenants/tenant-context-menu"
@@ -19,6 +19,7 @@ import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
 import { deleteTenantAction } from "@/app/mieter-actions"
 import { bewerberLoeschenAction } from "@/app/bewerber-actions"
 import { toast } from "@/hooks/use-toast"
+import { useTableSelection } from "@/hooks/use-table-selection"
 
 import { Tenant, NebenkostenEntry } from "@/types/Tenant";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
@@ -565,13 +566,9 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
   const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
   const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey
   const sortDirection = isSortControlled ? controlledSortDirection : internalSort.sortDirection
-  const [internalSelectedTenants, setInternalSelectedTenants] = useState<Set<string>>(new Set())
   const [dialogState, dispatchDialog] = useReducer(dialogReducer, initialDialogState)
   // Lazy-initialised, stable ref-like container (keeps `.current` for callers without touching a ref during render)
   const [contextMenuRefs] = useState<React.MutableRefObject<Map<string, HTMLElement>>>(() => ({ current: new Map<string, HTMLElement>() }))
-
-  const selectedTenants = externalSelectedTenants ?? internalSelectedTenants
-  const setSelectedTenants = onSelectionChange ?? setInternalSelectedTenants
 
   const wohnungsMap = useMemo(() => {
     const map: Record<string, string> = {}
@@ -653,38 +650,15 @@ export function TenantTable({ tenants, wohnungen, filter, searchQuery, onEdit, o
 
   const visibleTenantIds = useMemo(() => sortedAndFilteredData.map((tenant) => tenant.id), [sortedAndFilteredData])
 
-  // Ausgeblendete Mieter (Rail-Filter, Suche) verlassen die Auswahl, sonst wirken Löschen und Export auf Zeilen,
-  // die der Nutzer nicht mehr sieht
-  useEffect(() => {
-    const visible = new Set(visibleTenantIds)
-    const kept = Array.from(selectedTenants).filter((id) => visible.has(id))
-    if (kept.length !== selectedTenants.size) setSelectedTenants(new Set(kept))
-  }, [visibleTenantIds, selectedTenants, setSelectedTenants])
-
-  const allSelected = visibleTenantIds.length > 0 && visibleTenantIds.every((id) => selectedTenants.has(id))
-  const partiallySelected = visibleTenantIds.some((id) => selectedTenants.has(id)) && !allSelected
-
-  const handleSelectAll = (checked: CheckedState) => {
-    const isChecked = checked === true
-    const next = new Set(selectedTenants)
-    if (isChecked) {
-      visibleTenantIds.forEach((id) => next.add(id))
-    } else {
-      visibleTenantIds.forEach((id) => next.delete(id))
-    }
-    setSelectedTenants(next)
-  }
-
-  const handleSelectTenant = (tenantId: string, checked: CheckedState) => {
-    const isChecked = checked === true
-    const next = new Set(selectedTenants)
-    if (isChecked) {
-      next.add(tenantId)
-    } else {
-      next.delete(tenantId)
-    }
-    setSelectedTenants(next)
-  }
+  // Ausgeblendete Mieter (Rail-Filter, Suche) verlassen die Auswahl
+  const {
+    selected: selectedTenants,
+    setSelected: setSelectedTenants,
+    allSelected,
+    partiallySelected,
+    handleSelectAll,
+    handleSelectOne: handleSelectTenant,
+  } = useTableSelection(visibleTenantIds, externalSelectedTenants, onSelectionChange)
 
   const handleSort = (key: TenantSortKey) => {
     if (isSortControlled) {

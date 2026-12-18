@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo, MutableRefObject } from "react"
+import React, { useMemo, MutableRefObject } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,7 @@ import { ChevronsUpDown, ArrowUp, ArrowDown, Home, Ruler, Euro, Building2, Check
 import { formatNumber } from "@/utils/format"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { useModalStore } from "@/hooks/use-modal-store"
+import { useTableSelection } from "@/hooks/use-table-selection"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { cn } from "@/lib/utils"
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary"
@@ -192,6 +193,82 @@ const ApartmentBulkActions = ({ selectedCount, onClearSelection, onExport, onDel
   </div>
 );
 
+function ApartmentStatusBadge({ status }: { status: Apartment['status'] }) {
+  return status === 'vermietet' ? (
+    <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 dark:bg-green-900/30 dark:text-green-400">
+      vermietet
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400">
+      frei
+    </Badge>
+  )
+}
+
+interface ApartmentRowActionsProps {
+  apt: Apartment;
+  index: number;
+  onEdit?: (apt: Apartment) => void;
+  contextMenuRefs: React.MutableRefObject<Map<string, HTMLElement>>;
+  canEdit: boolean;
+  canViewMeters: boolean;
+}
+
+function ApartmentRowActions({ apt, index, onEdit, contextMenuRefs, canEdit, canViewMeters }: ApartmentRowActionsProps) {
+  return (
+    <ActionMenu
+      actions={[
+        {
+          id: `edit-${apt.id}`,
+          icon: Pencil,
+          label: "Bearbeiten",
+          onClick: () => onEdit?.(apt),
+          variant: 'primary' as const,
+          disabled: !canEdit,
+          tooltip: !canEdit ? "Keine Berechtigung zum Bearbeiten" : undefined,
+        },
+        ...(canViewMeters ? [{
+          id: `meter-${apt.id}`,
+          icon: Gauge,
+          label: "Zähler verwalten",
+          onClick: () => {
+            useOnboardingStore.getState().completeStep('create-meter-select');
+            useModalStore.getState().openZaehlerModal(apt.id, apt.name);
+          },
+          variant: 'default' as const,
+        }] : []),
+        {
+          id: index === 0 ? "apartment-menu-trigger-0" : `more-${apt.id}`,
+          icon: MoreVertical,
+          label: "Mehr Optionen",
+          onClick: (e) => {
+            if (index === 0) {
+              useOnboardingStore.getState().completeStep('create-meter-open-menu');
+            }
+            if (!e) return;
+            const rowElement = contextMenuRefs.current.get(apt.id)
+            if (rowElement) {
+              const contextMenuEvent = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                clientX: e.clientX,
+                clientY: e.clientY,
+              })
+              rowElement.dispatchEvent(contextMenuEvent)
+            }
+          },
+          variant: 'default' as const,
+        }
+      ]}
+      shape="pill"
+      visibility="always"
+      // Rechtsbündig in der festen Aktionen-Spalte: die Buttons verbreitern die Spalte nicht
+      className="ml-auto flex w-fit"
+    />
+  )
+}
+
 interface ApartmentTableRowProps {
   apt: Apartment;
   index: number;
@@ -273,70 +350,20 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
         <span className="block truncate" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
       </TableCell>
       <TableCell className={`py-4 px-3 md:px-3`}>
-        {apt.status === 'vermietet' ? (
-          <Badge variant="outline" className="bg-green-50 text-green-700 hover:bg-green-50 dark:bg-green-900/30 dark:text-green-400">
-            vermietet
-          </Badge>
-        ) : (
-          <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400">
-            frei
-          </Badge>
-        )}
+        <ApartmentStatusBadge status={apt.status} />
       </TableCell>
       <TableCell
         // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Buttons ragten aus der Spalte)
         className={`py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <ActionMenu
-          actions={[
-            {
-              id: `edit-${apt.id}`,
-              icon: Pencil,
-              label: "Bearbeiten",
-              onClick: () => onEdit?.(apt),
-              variant: 'primary' as const,
-              disabled: !canEdit,
-              tooltip: !canEdit ? "Keine Berechtigung zum Bearbeiten" : undefined,
-            },
-            ...(canViewMeters ? [{
-              id: `meter-${apt.id}`,
-              icon: Gauge,
-              label: "Zähler verwalten",
-              onClick: () => {
-                useOnboardingStore.getState().completeStep('create-meter-select');
-                useModalStore.getState().openZaehlerModal(apt.id, apt.name);
-              },
-              variant: 'default' as const,
-            }] : []),
-            {
-              id: index === 0 ? "apartment-menu-trigger-0" : `more-${apt.id}`,
-              icon: MoreVertical,
-              label: "Mehr Optionen",
-              onClick: (e) => {
-                if (index === 0) {
-                  useOnboardingStore.getState().completeStep('create-meter-open-menu');
-                }
-                if (!e) return;
-                const rowElement = contextMenuRefs.current.get(apt.id)
-                if (rowElement) {
-                  const contextMenuEvent = new MouseEvent('contextmenu', {
-                    bubbles: true,
-                    cancelable: true,
-                    view: window,
-                    clientX: e.clientX,
-                    clientY: e.clientY,
-                  })
-                  rowElement.dispatchEvent(contextMenuEvent)
-                }
-              },
-              variant: 'default' as const,
-            }
-          ]}
-          shape="pill"
-          visibility="always"
-          // Rechtsbündig in der festen Aktionen-Spalte: die Buttons verbreitern die Spalte nicht
-          className="ml-auto flex w-fit"
+        <ApartmentRowActions
+          apt={apt}
+          index={index}
+          onEdit={onEdit}
+          contextMenuRefs={contextMenuRefs}
+          canEdit={canEdit}
+          canViewMeters={canViewMeters}
         />
       </TableCell>
     </TableRow>
@@ -350,21 +377,18 @@ ApartmentTableRowItem.displayName = "ApartmentTableRowItem";
 type ApartmentState = {
   sortKey: ApartmentSortKey;
   sortDirection: SortDirection;
-  internalSelectedApartments: Set<string>;
   showBulkDeleteConfirm: boolean;
   isBulkDeleting: boolean;
 };
 
 type ApartmentAction =
   | { type: 'SET_SORT'; payload: { key: ApartmentSortKey; direction: SortDirection } }
-  | { type: 'SET_SELECTED_APARTMENTS'; payload: Set<string> }
   | { type: 'SET_BULK_DELETE_CONFIRM'; payload: boolean }
   | { type: 'SET_IS_BULK_DELETING'; payload: boolean };
 
 function apartmentReducer(state: ApartmentState, action: ApartmentAction): ApartmentState {
   switch (action.type) {
     case 'SET_SORT': return { ...state, sortKey: action.payload.key, sortDirection: action.payload.direction };
-    case 'SET_SELECTED_APARTMENTS': return { ...state, internalSelectedApartments: action.payload };
     case 'SET_BULK_DELETE_CONFIRM': return { ...state, showBulkDeleteConfirm: action.payload };
     case 'SET_IS_BULK_DELETING': return { ...state, isBulkDeleting: action.payload };
     default: return state;
@@ -393,7 +417,6 @@ export function ApartmentTable({
   const [state, dispatch] = React.useReducer(apartmentReducer, {
     sortKey: "name",
     sortDirection: "asc",
-    internalSelectedApartments: new Set<string>(),
     showBulkDeleteConfirm: false,
     isBulkDeleting: false,
   });
@@ -403,12 +426,6 @@ export function ApartmentTable({
   const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
   const sortKey = isSortControlled ? controlledSortKey : state.sortKey
   const sortDirection = isSortControlled ? controlledSortDirection : state.sortDirection
-
-  const selectedApartments = externalSelectedApartments ?? state.internalSelectedApartments
-  const setSelectedApartments = React.useCallback((next: Set<string>) => {
-    if (onSelectionChange) onSelectionChange(next);
-    else dispatch({ type: 'SET_SELECTED_APARTMENTS', payload: next });
-  }, [onSelectionChange])
 
   const sortedAndFilteredData = useMemo(() => {
     let result = [...(initialApartments ?? [])]
@@ -469,27 +486,14 @@ export function ApartmentTable({
 
   // Ausgeblendete Wohnungen (Filter, Suche, Haus-Filter) verlassen die Auswahl, sonst wirken Löschen,
   // Haus zuweisen und Export auf Zeilen, die der Nutzer nicht mehr sieht
-  useEffect(() => {
-    const visible = new Set(visibleApartmentIds)
-    const kept = Array.from(selectedApartments).filter((id) => visible.has(id))
-    if (kept.length !== selectedApartments.size) setSelectedApartments(new Set(kept))
-  }, [visibleApartmentIds, selectedApartments, setSelectedApartments])
-  const allSelected = visibleApartmentIds.length > 0 && visibleApartmentIds.every((id) => selectedApartments.has(id))
-  const partiallySelected = visibleApartmentIds.some((id) => selectedApartments.has(id)) && !allSelected
-
-  const handleSelectAll = React.useCallback((checked: CheckedState) => {
-    const next = new Set(selectedApartments)
-    if (checked === true) visibleApartmentIds.forEach((id) => next.add(id))
-    else visibleApartmentIds.forEach((id) => next.delete(id))
-    setSelectedApartments(next)
-  }, [selectedApartments, visibleApartmentIds, setSelectedApartments])
-
-  const handleSelectApartment = React.useCallback((apartmentId: string, checked: CheckedState) => {
-    const next = new Set(selectedApartments)
-    if (checked === true) next.add(apartmentId)
-    else next.delete(apartmentId)
-    setSelectedApartments(next)
-  }, [selectedApartments, setSelectedApartments])
+  const {
+    selected: selectedApartments,
+    setSelected: setSelectedApartments,
+    allSelected,
+    partiallySelected,
+    handleSelectAll,
+    handleSelectOne: handleSelectApartment,
+  } = useTableSelection(visibleApartmentIds, externalSelectedApartments, onSelectionChange)
 
   const handleSort = React.useCallback((key: ApartmentSortKey) => {
     // Gleiche Umschalt-Logik für kontrollierte und interne Sortierung

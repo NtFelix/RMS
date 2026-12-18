@@ -7,7 +7,6 @@ import { AIChatLauncher } from "./ai-chat-launcher"
 jest.mock("posthog-js", () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock("@posthog/react", () => ({ useFeatureFlagEnabled: jest.fn() }))
 jest.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", resolvedTheme: "light" }) }))
-jest.mock("next/navigation", () => ({ usePathname: () => "/haeuser" }))
 
 // The sidebar and the floating button are loaded via next/dynamic: markers named after their module
 jest.mock("next/dynamic", () => (loader: () => unknown) => {
@@ -28,6 +27,8 @@ const flag = useFeatureFlagEnabled as jest.Mock
 beforeEach(() => {
   flag.mockReturnValue(true)
   useAIChatStore.setState({ isOpen: false })
+  // The launcher reads the path from the location when the button is clicked
+  window.history.pushState({}, "", "/haeuser")
   ;(posthog.capture as jest.Mock).mockClear()
 })
 

@@ -3,16 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Download, Loader2, Trash2 } from "lucide-react"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { BulkDeleteConfirmDialog } from "@/components/ui/bulk-delete-confirm-dialog"
 import { SelectionPill, SelectionPillAction } from "@/components/dashboard/shell"
 import { bulkDeleteNebenkosten } from "@/app/betriebskosten-actions"
 import { toast } from "@/hooks/use-toast"
@@ -133,22 +124,19 @@ export function OperatingCostsBulkActionBar({
 
   return (
     <>
-      <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mehrere Abrechnungen löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Möchten Sie wirklich {selectedItems.size} Betriebskostenabrechnungen löschen? Diese Aktion kann nicht rückgängig gemacht werden.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
-              {isDeleting ? "Lösche..." : `${selectedItems.size} Abrechnungen löschen`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <BulkDeleteConfirmDialog
+        open={showConfirm}
+        onOpenChange={setShowConfirm}
+        title="Mehrere Abrechnungen löschen?"
+        description={
+          <>
+            Möchten Sie wirklich {selectedItems.size} Betriebskostenabrechnungen löschen? Diese Aktion kann nicht rückgängig gemacht werden.
+          </>
+        }
+        confirmLabel={`${selectedItems.size} Abrechnungen löschen`}
+        isDeleting={isDeleting}
+        onConfirm={handleBulkDelete}
+      />
 
       <SelectionPill count={selectedItems.size} noun={["Abrechnung", "Abrechnungen"]} onClear={onClearSelection}>
         <SelectionPillAction icon={Download} onClick={handleBulkExport}>

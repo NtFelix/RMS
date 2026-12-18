@@ -3,7 +3,6 @@
 import { useState } from "react"
 import dynamic from "next/dynamic"
 import posthog from "posthog-js"
-import { usePathname } from "next/navigation"
 import { useFeatureFlagEnabled } from "@posthog/react"
 import { useTheme } from "next-themes"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
@@ -28,7 +27,6 @@ export function AIChatLauncher() {
   const hydrated = useHydrated()
   const isOpen = useAIChatStore((s) => s.isOpen)
   const toggleOpen = useAIChatStore((s) => s.toggleOpen)
-  const pathname = usePathname()
   const { theme, resolvedTheme } = useTheme()
   const [loaded, setLoaded] = useState(false)
 
@@ -46,7 +44,8 @@ export function AIChatLauncher() {
         isDark={isDark}
         onToggle={() => {
           // Same event as the sidebar sends when it opens
-          posthog.capture("ai_chat_opened", { current_page: pathname })
+          // The path is only needed for this event, so it is read on click instead of subscribing to route changes
+          posthog.capture("ai_chat_opened", { current_page: window.location.pathname })
           toggleOpen()
         }}
       />

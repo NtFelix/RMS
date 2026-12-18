@@ -22,41 +22,44 @@ export function OnboardingTourGate() {
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    let cancelled = false
+    // Aborted on unmount (and between the two StrictMode runs in development): the aborted run never touches state
+    // or the store, so only the last run of the effect can start the wizard or the tour.
+    const controller = new AbortController()
+    const { signal } = controller
     const checkOnboardingStatus = async () => {
       if (isMobileDevice()) return
 
       try {
         // First check if setup wizard needs to be shown
-        const setupResponse = await fetch("/api/user/setup")
+        const setupResponse = await fetch("/api/user/setup", { signal })
         if (!setupResponse.ok) {
           // Handle case where API call fails - prevent tour from starting
           console.error("Failed to fetch setup status:", setupResponse.statusText)
           return
         }
         const setupData = await setupResponse.json()
+        if (signal.aborted) return
         if (!setupData.setupCompleted) {
-          if (!cancelled) setNeedsWizard(true)
+          setNeedsWizard(true)
           return
         }
 
         // Then check onboarding (guided tour) status
-        const response = await fetch("/api/user/onboarding")
+        const response = await fetch("/api/user/onboarding", { signal })
         if (response.ok) {
           const data = await response.json()
-          if (!cancelled && !data.completed && !useOnboardingStore.getState().isActive) {
+          if (!signal.aborted && !data.completed && !useOnboardingStore.getState().isActive) {
             useOnboardingStore.getState().startTour()
           }
         }
       } catch (error) {
+        if (signal.aborted) return
         console.error("Failed to check onboarding status:", error)
       }
     }
 
     checkOnboardingStatus()
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
   }, [])
 
   const needed = hydrated && (needsWizard || isActive)

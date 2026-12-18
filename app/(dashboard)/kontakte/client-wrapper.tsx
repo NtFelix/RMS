@@ -15,13 +15,13 @@ import {
   ToolbarSearch,
   ToolbarPrimaryButton,
 } from "@/components/dashboard/shell";
+import { KontakteTable } from "@/components/kontakte/kontakte-table";
 import {
   KONTAKT_SORT_OPTIONS,
-  KontakteTable,
   sortiereKontakte,
   type KontaktSortDirection,
   type KontaktSortKey,
-} from "@/components/kontakte/kontakte-table";
+} from "@/components/kontakte/kontakte-table-sort";
 import type { KontaktDialogZustand } from "@/components/kontakte/kontakt-dialogs";
 import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on-first-open";
 import { KontakteSkeleton } from "./skeleton";

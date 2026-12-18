@@ -23,7 +23,7 @@ const BEWERBER_STATUS_LABEL: Record<BewerberStatus, string> = {
 }
 
 /** "2024-03-01" -> "01.03.2024"; alles andere unverändert. */
-export function formatTenantDate(value?: string | null): string {
+function formatTenantDate(value?: string | null): string {
   const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/)
   return match ? `${match[3]}.${match[2]}.${match[1]}` : value ?? ""
 }
@@ -40,45 +40,71 @@ function InfoRow({ icon: Icon, label, children }: { icon: React.ElementType; lab
   )
 }
 
+function TenantStatusBadge({ status }: { status: BewerberStatus }) {
+  return (
+    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      {BEWERBER_STATUS_LABEL[status] ?? status}
+    </span>
+  )
+}
+
+function TenantContactRows({ tenant, wohnungName }: { tenant: Tenant; wohnungName?: string }) {
+  return (
+    <>
+      {tenant.email && <InfoRow icon={Mail} label="E-Mail">{tenant.email}</InfoRow>}
+      {tenant.telefonnummer && <InfoRow icon={Phone} label="Telefon">{tenant.telefonnummer}</InfoRow>}
+      {wohnungName && <InfoRow icon={Home} label="Wohnung">{wohnungName}</InfoRow>}
+    </>
+  )
+}
+
+function TenantModeRows({ tenant, isApplicant }: { tenant: Tenant; isApplicant: boolean }) {
+  if (isApplicant) {
+    return tenant.bewerbung_score !== undefined ? (
+      <InfoRow icon={FileText} label="Score">{(tenant.bewerbung_score / 10).toFixed(1)} / 10</InfoRow>
+    ) : null
+  }
+  return (
+    <>
+      {tenant.einzug && <InfoRow icon={CalendarDays} label="Einzug">{formatTenantDate(tenant.einzug)}</InfoRow>}
+      {tenant.auszug && <InfoRow icon={CalendarDays} label="Auszug">{formatTenantDate(tenant.auszug)}</InfoRow>}
+    </>
+  )
+}
+
+function TenantNebenkosten({ nebenkosten }: { nebenkosten: NonNullable<Tenant["nebenkosten"]> }) {
+  if (nebenkosten.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1 border-t border-border-subtle pt-2">
+      <p className="text-xs font-medium text-muted-foreground">Nebenkosten</p>
+      <ul className="flex flex-col gap-0.5">
+        {nebenkosten.map((n) => (
+          <li key={n.id} className="flex items-baseline justify-between gap-3 tabular-nums">
+            <span>{n.amount} €</span>
+            {n.date && <span className="text-xs text-muted-foreground">ab {formatTenantDate(n.date)}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function TenantHoverCardBody({ tenant, wohnungName, mode }: { tenant: Tenant; wohnungName?: string; mode: "tenants" | "applicants" }) {
   const isApplicant = mode === "applicants"
-  const nebenkosten = tenant.nebenkosten ?? []
   return (
     <div className="flex flex-col gap-3 p-3 text-sm" data-testid="tenant-hover-card">
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words font-medium leading-snug">{tenant.name}</p>
-        {isApplicant && tenant.bewerber_status && (
-          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-            {BEWERBER_STATUS_LABEL[tenant.bewerber_status] ?? tenant.bewerber_status}
-          </span>
-        )}
+        {isApplicant && tenant.bewerber_status && <TenantStatusBadge status={tenant.bewerber_status} />}
       </div>
       <div className="flex flex-col gap-1.5">
-        {tenant.email && <InfoRow icon={Mail} label="E-Mail">{tenant.email}</InfoRow>}
-        {tenant.telefonnummer && <InfoRow icon={Phone} label="Telefon">{tenant.telefonnummer}</InfoRow>}
-        {wohnungName && <InfoRow icon={Home} label="Wohnung">{wohnungName}</InfoRow>}
-        {!isApplicant && tenant.einzug && <InfoRow icon={CalendarDays} label="Einzug">{formatTenantDate(tenant.einzug)}</InfoRow>}
-        {!isApplicant && tenant.auszug && <InfoRow icon={CalendarDays} label="Auszug">{formatTenantDate(tenant.auszug)}</InfoRow>}
-        {isApplicant && tenant.bewerbung_score !== undefined && (
-          <InfoRow icon={FileText} label="Score">{(tenant.bewerbung_score / 10).toFixed(1)} / 10</InfoRow>
-        )}
+        <TenantContactRows tenant={tenant} wohnungName={wohnungName} />
+        <TenantModeRows tenant={tenant} isApplicant={isApplicant} />
         {tenant.notiz && (
           <InfoRow icon={StickyNote} label="Notiz"><span className="line-clamp-3 whitespace-pre-line">{tenant.notiz}</span></InfoRow>
         )}
       </div>
-      {!isApplicant && nebenkosten.length > 0 && (
-        <div className="flex flex-col gap-1 border-t border-border-subtle pt-2">
-          <p className="text-xs font-medium text-muted-foreground">Nebenkosten</p>
-          <ul className="flex flex-col gap-0.5">
-            {nebenkosten.map((n) => (
-              <li key={n.id} className="flex items-baseline justify-between gap-3 tabular-nums">
-                <span>{n.amount} €</span>
-                {n.date && <span className="text-xs text-muted-foreground">ab {formatTenantDate(n.date)}</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!isApplicant && <TenantNebenkosten nebenkosten={tenant.nebenkosten ?? []} />}
     </div>
   )
 }
@@ -135,9 +161,7 @@ export function useTenantHoverCard({ tenants, wohnungsMap, mode }: { tenants: Te
   useEffect(() => clearTimers, [clearTimers])
 
   // Verschwindet die Zeile (Filter, Löschen), verschwindet auch die Karte
-  useEffect(() => {
-    setTarget((current) => (current && !tenants.some((t) => t.id === current.tenantId) ? null : current))
-  }, [tenants])
+  if (target && !tenants.some((t) => t.id === target.tenantId)) setTarget(null)
 
   // Die Karte hängt an einer festen Position: beim Scrollen/Größenändern schließen statt falsch stehen zu bleiben
   useEffect(() => {
