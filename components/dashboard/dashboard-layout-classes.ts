@@ -27,6 +27,11 @@ export const DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS = "sm:w-16 sm:gap-1 sm:py-1"
 export const DASHBOARD_RAIL_NAV_TILE_CLASS =
   "flex items-center justify-center rounded-[10px] group-focus-visible:ring-2 group-focus-visible:ring-ring"
 
+// Logo button (organisation switcher) on top of the rail: same tile shape and size as the navigation entries,
+// transparent at rest, the navigation's hover tone on hover and while its menu is open.
+export const DASHBOARD_RAIL_LOGO_TILE_CLASS =
+  "flex shrink-0 cursor-pointer items-center justify-center rounded-[10px] outline-none transition-colors duration-200 hover:bg-foreground/[0.07] data-[state=open]:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring"
+
 export const DASHBOARD_RAIL_NAV_SIZES = {
   iconsOnly: { list: "gap-1", tile: "size-11", icon: "size-[22px]" },
   withLabels: { list: "gap-0.5", tile: "size-10", icon: "size-5" },

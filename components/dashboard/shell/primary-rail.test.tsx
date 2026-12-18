@@ -82,6 +82,18 @@ describe('PrimaryRail', () => {
     expect(label).toHaveClass('sr-only')
   })
 
+  it('shapes the logo button like the navigation tiles: transparent at rest, the tile hover tone on hover', () => {
+    const logo = () => screen.getByRole('button', { name: 'Organisation menu' })
+    const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
+    expect(logo()).toHaveClass('rounded-[10px]', 'size-11', 'hover:bg-foreground/[0.07]')
+    expect(Array.from(logo().classList).filter((c) => c.startsWith('bg-'))).toEqual([])
+    unmount()
+
+    useRailLabelsStore.setState({ showLabels: true })
+    render(<PrimaryRail sidebarData={sidebarData} />)
+    expect(logo()).toHaveClass('size-10')
+  })
+
   it('makes the tiles and icons larger without labels, and keeps them smaller with labels', () => {
     const tileOf = () => screen.getByRole('link', { name: 'Abrechnung' }).querySelector('[data-slot="rail-tile"]')
     const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)

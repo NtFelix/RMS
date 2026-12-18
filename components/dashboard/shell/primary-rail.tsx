@@ -12,6 +12,7 @@ import {
   DASHBOARD_RAIL_CLASS,
   DASHBOARD_RAIL_LABELS_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
+  DASHBOARD_RAIL_LOGO_TILE_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
@@ -64,6 +65,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
           organisations={organisations}
           currentOrgId={currentOrgId}
           userId={sidebarData.user?.id}
+          showLabels={showLabels}
         />
 
         <nav
@@ -150,10 +152,12 @@ function OrganisationSwitcher({
   organisations,
   currentOrgId,
   userId,
+  showLabels,
 }: {
   organisations: OrganisationItem[]
   currentOrgId: string | null
   userId?: string
+  showLabels: boolean
 }) {
   const { switchOrganisation, isSwitching } = useOrganisationSwitch(currentOrgId, userId)
   const { name, subtitle } = getActiveOrganisationLabel(organisations, currentOrgId)
@@ -169,8 +173,8 @@ function OrganisationSwitcher({
           title={`${name} (${subtitle}), Organisationen wechseln`}
           data-org-switcher-trigger
           className={cn(
-            DASHBOARD_RAIL_ITEM_CLASS,
-            "cursor-pointer outline-none transition-colors hover:bg-hover-bg data-[state=open]:bg-hover-bg",
+            DASHBOARD_RAIL_LOGO_TILE_CLASS,
+            DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].tile,
           )}
         >
           <span className="relative size-8 shrink-0 overflow-hidden rounded-lg shadow-2xs">

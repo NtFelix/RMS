@@ -50,6 +50,15 @@ describe('DashboardLayoutSkeleton', () => {
     tiles.forEach((tile) => expect(tile).toHaveClass(DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile));
   });
 
+  it('puts the logo in the same tile as the loaded rail, so the navigation below does not move on load', () => {
+    const { container } = render(<DashboardLayoutSkeleton />);
+
+    expect(container.querySelector('aside')!.firstElementChild).toHaveClass(
+      'rounded-[10px]',
+      DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile,
+    );
+  });
+
   it('shows only the entries every user sees, so no entry of the loaded rail moves', () => {
     render(<DashboardLayoutSkeleton />);
 

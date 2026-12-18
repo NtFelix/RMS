@@ -12,7 +12,7 @@ import {
   DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
   DASHBOARD_RAIL_CLASS,
-  DASHBOARD_RAIL_ITEM_CLASS,
+  DASHBOARD_RAIL_LOGO_TILE_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
   DASHBOARD_RAIL_NAV_SIZES,
@@ -40,8 +40,8 @@ export function DashboardLayoutSkeleton() {
   return (
     <div className={DASHBOARD_ROOT_CLASS} role="status" aria-busy="true" aria-label="Wird geladen">
       <aside className={DASHBOARD_RAIL_CLASS}>
-        {/* Organisation switcher: the real logo */}
-        <div className={DASHBOARD_RAIL_ITEM_CLASS}>
+        {/* Organisation switcher: the real logo, in the tile of the loaded rail's default (icons only) */}
+        <div className={`${DASHBOARD_RAIL_LOGO_TILE_CLASS} ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile}`}>
           <div className="relative size-8 overflow-hidden rounded-lg shadow-2xs">
             <Image src={LOGO_URL} alt="" fill className="rounded-lg object-cover" sizes="32px" unoptimized preload />
           </div>
