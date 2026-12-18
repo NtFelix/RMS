@@ -112,6 +112,18 @@ describe('SEO & Metadata Configuration', () => {
             expect('item' in schema.itemListElement[1]).toBe(false)
         })
 
+        it('should omit item for malformed URLs and non-http(s) protocols', () => {
+            const schema = getBreadcrumbSchema([
+                { name: 'Malformed', url: 'http://[invalid' },
+                { name: 'Javascript', url: 'javascript:alert(1)' },
+                { name: 'Data', url: 'data:text/html,<h1>x</h1>' },
+            ])
+
+            for (const entry of schema.itemListElement) {
+                expect('item' in entry).toBe(false)
+            }
+        })
+
         it('should produce valid absolute URLs for all feature and solution sub-pages', () => {
             const subPages = [
                 pageMetadata.funktionenBetriebskosten,

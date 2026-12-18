@@ -158,7 +158,15 @@ export function getFAQSchema(faqs: Array<{ question: string; answer: string }>) 
 function resolveAbsoluteUrl(url: string): string {
     const trimmed = url.trim()
     if (!trimmed) return ''
-    return new URL(trimmed, BASE_URL).toString()
+    try {
+        const parsed = new URL(trimmed, BASE_URL)
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+            return ''
+        }
+        return parsed.toString()
+    } catch {
+        return ''
+    }
 }
 
 /**
