@@ -53,7 +53,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
 
 # Stage 3: Production image
 FROM node:26.14.0-alpine AS runner
-RUN apk upgrade --no-cache && \
+RUN apk upgrade --no-cache --available && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 
