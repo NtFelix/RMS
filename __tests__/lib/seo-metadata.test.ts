@@ -1,5 +1,11 @@
 import robots from '@/app/robots'
-import { defaultMetadata, pageMetadata, privateNoindexMetadata } from '@/lib/seo'
+import { BASE_URL } from '@/lib/constants'
+import {
+    defaultMetadata,
+    getBreadcrumbSchema,
+    pageMetadata,
+    privateNoindexMetadata,
+} from '@/lib/seo'
 
 describe('SEO & Metadata Configuration', () => {
     describe('defaultMetadata', () => {
@@ -55,6 +61,77 @@ describe('SEO & Metadata Configuration', () => {
                 } else {
                     process.env.ROBOTS_INDEXING = originalEnv
                 }
+            }
+        })
+    })
+
+    describe('getBreadcrumbSchema', () => {
+        it('should resolve relative URLs against BASE_URL', () => {
+            const schema = getBreadcrumbSchema([
+                { name: 'Startseite', url: '/' },
+                { name: 'Nebenkostenabrechnung', url: pageMetadata.funktionenBetriebskosten.alternates?.canonical?.toString() ?? '' },
+            ])
+
+            expect(schema.itemListElement).toEqual([
+                {
+                    '@type': 'ListItem',
+                    position: 1,
+                    name: 'Startseite',
+                    item: `${BASE_URL}/`,
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 2,
+                    name: 'Nebenkostenabrechnung',
+                    item: `${BASE_URL}/funktionen/betriebskosten`,
+                },
+            ])
+        })
+
+        it('should preserve already-absolute URLs', () => {
+            const schema = getBreadcrumbSchema([
+                { name: 'Startseite', url: `${BASE_URL}/` },
+                { name: 'Preise', url: `${BASE_URL}/preise` },
+            ])
+
+            expect(schema.itemListElement[0].item).toBe(`${BASE_URL}/`)
+            expect(schema.itemListElement[1].item).toBe(`${BASE_URL}/preise`)
+        })
+
+        it('should omit item when url is empty or whitespace', () => {
+            const schema = getBreadcrumbSchema([
+                { name: 'Startseite', url: '/' },
+                { name: 'Aktuelle Seite', url: '   ' },
+            ])
+
+            expect(schema.itemListElement[1]).toEqual({
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Aktuelle Seite',
+            })
+            expect('item' in schema.itemListElement[1]).toBe(false)
+        })
+
+        it('should produce valid absolute URLs for all feature and solution sub-pages', () => {
+            const subPages = [
+                pageMetadata.funktionenBetriebskosten,
+                pageMetadata.funktionenFinanzverwaltung,
+                pageMetadata.funktionenWohnungsverwaltung,
+                pageMetadata.loesungenGrosse,
+                pageMetadata.loesungenKleineMittlere,
+                pageMetadata.loesungenPrivatvermieter,
+            ]
+
+            for (const meta of subPages) {
+                const canonical = meta.alternates?.canonical?.toString() ?? ''
+                const schema = getBreadcrumbSchema([
+                    { name: 'Startseite', url: `${BASE_URL}/` },
+                    { name: 'Seite', url: canonical },
+                ])
+                const itemUrl = schema.itemListElement[1].item
+                expect(itemUrl).toBeDefined()
+                expect(() => new URL(itemUrl as string)).not.toThrow()
+                expect(itemUrl).toBe(`${BASE_URL}${canonical}`)
             }
         })
     })
