@@ -1474,9 +1474,10 @@ export default function BetriebskostenOverview({ nebenkosten, haeuser, tenants, 
                 {/* Detailed house list breakdown grid */}
                 {showDetailedPrognosis && (
                   <m.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    className="grid grid-cols-2 gap-2 mt-4 overflow-hidden"
+                    // Fade and slide in instead of animating the height (that recomputes the layout every frame)
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="grid grid-cols-2 gap-2 mt-4"
                   >
                     {Object.entries(adjustedHouseCosts.houseAdjustedCosts).map(([houseName, value]) => (
                       <div key={houseName} className="p-2.5 rounded-xl bg-white dark:bg-zinc-900/30 border border-zinc-200/50 dark:border-zinc-800/30">
