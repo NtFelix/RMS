@@ -9,8 +9,8 @@
  */
 import fs from "fs"
 import path from "path"
+import { listRepoFiles, REPO_ROOT as ROOT, repoPath } from "@/__tests__/utils/repo-files"
 
-const ROOT = path.resolve(__dirname, "../../..")
 const SCAN_DIRS = ["app/(dashboard)", "components/dashboard/shell"]
 const EXTENSIONS = [".tsx", ".ts", "/index.tsx", "/index.ts"]
 
@@ -20,18 +20,12 @@ const REEXPORT_RE = /export\s+(type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g
 // Components are PascalCase (RailSection, CSPNonceSync); constants (RAIL_STAT_STACKED_CLASS) and helpers (cn) are not
 const isComponentName = (name: string) => /^[A-Z]/.test(name) && /[a-z]/.test(name)
 
-function listFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) return listFiles(full)
-    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : []
-  })
-}
+const isSourceFile = (name: string) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)
 
 function resolveModule(fromFile: string, specifier: string): string | null {
   let base: string
-  if (specifier.startsWith("@/")) base = path.join(ROOT, specifier.slice(2))
-  else if (specifier.startsWith(".")) base = path.resolve(path.dirname(fromFile), specifier)
+  if (specifier.startsWith("@/")) base = repoPath(specifier.slice(2))
+  else if (specifier.startsWith(".")) base = repoPath(path.relative(ROOT, path.dirname(fromFile)), specifier)
   else return null // packages: not ours to check
   for (const ext of ["", ...EXTENSIONS]) {
     const candidate = base + ext
@@ -69,7 +63,7 @@ describe("server/client boundary", () => {
   it("server files import only components from \"use client\" modules, no other values", () => {
     const violations: string[] = []
     for (const dir of SCAN_DIRS) {
-      for (const file of listFiles(path.join(ROOT, dir))) {
+      for (const file of listRepoFiles(dir, isSourceFile)) {
         const source = fs.readFileSync(file, "utf8")
         if (isClientModule(source)) continue
         for (const match of source.matchAll(IMPORT_RE)) {
