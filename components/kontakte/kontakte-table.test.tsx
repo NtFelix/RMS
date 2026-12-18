@@ -243,7 +243,7 @@ describe('KontakteTable: Hover-Karte', () => {
     const content = await screen.findByTestId('kontakt-hover-card');
     expect(content).toHaveTextContent('Nur Name');
     ['Anrede', 'E-Mail', 'Telefon', 'Anschrift', 'Rollen'].forEach((label) =>
-      expect(within(content).queryByText(new RegExp(`^${label}:`))).not.toBeInTheDocument()
+      expect(within(content).queryByText((text) => text.startsWith(`${label}:`))).not.toBeInTheDocument()
     );
   });
 
