@@ -392,6 +392,65 @@ describe('Backend Worker Tests', () => {
             expect(await response.text()).toBe('Unauthorized');
         });
 
+        it('should return 401 when WORKER_AUTH_KEY is undefined (fail closed)', async () => {
+            const fetchSpy = vi.spyOn(globalThis, 'fetch');
+            try {
+                const envWithoutKey = { ...mockEnv, WORKER_AUTH_KEY: undefined } as unknown as Env;
+                const request = new Request('https://worker.com/process-queue', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: 'test-user' })
+                });
+
+                const response = await processQueue(request, envWithoutKey, mockCtx as unknown as ExecutionContext);
+                expect(response.status).toBe(401);
+                expect(await response.text()).toBe('Unauthorized');
+                expect(fetchSpy).not.toHaveBeenCalled();
+            } finally {
+                fetchSpy.mockRestore();
+            }
+        });
+
+        it('should return 401 when WORKER_AUTH_KEY is empty string (fail closed)', async () => {
+            const fetchSpy = vi.spyOn(globalThis, 'fetch');
+            try {
+                const envWithEmptyKey = { ...mockEnv, WORKER_AUTH_KEY: '' } as unknown as Env;
+                const request = new Request('https://worker.com/process-queue', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-worker-auth': ''
+                    },
+                    body: JSON.stringify({ user_id: 'test-user' })
+                });
+
+                const response = await processQueue(request, envWithEmptyKey, mockCtx as unknown as ExecutionContext);
+                expect(response.status).toBe(401);
+                expect(await response.text()).toBe('Unauthorized');
+                expect(fetchSpy).not.toHaveBeenCalled();
+            } finally {
+                fetchSpy.mockRestore();
+            }
+        });
+
+        it('should return 401 when x-worker-auth header is omitted', async () => {
+            const fetchSpy = vi.spyOn(globalThis, 'fetch');
+            try {
+                const request = new Request('https://worker.com/process-queue', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: 'test-user' })
+                });
+
+                const response = await processQueue(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+                expect(response.status).toBe(401);
+                expect(await response.text()).toBe('Unauthorized');
+                expect(fetchSpy).not.toHaveBeenCalled();
+            } finally {
+                fetchSpy.mockRestore();
+            }
+        });
+
         it('should proceed if auth key is correct', async () => {
             // We expect it to fail later because we haven't mocked Supabase RPCs,
             // but we can check if it gets past the auth check.
