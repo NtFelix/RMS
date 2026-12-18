@@ -53,7 +53,9 @@ RUN --mount=type=cache,target=/app/.next/cache \
 
 # Stage 3: Production image
 FROM node:26.14.0-alpine AS runner
-RUN apk upgrade --no-cache --available && \
+# Changes daily in CI, so the build cache cannot keep an outdated "apk upgrade" layer (security fixes from Alpine)
+ARG APK_UPGRADE_DATE=unset
+RUN echo "apk upgrade: ${APK_UPGRADE_DATE}" && apk upgrade --no-cache && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 
