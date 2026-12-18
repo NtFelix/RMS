@@ -993,9 +993,11 @@ jobs:
 
       - name: Restore build cache
         id: build-cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          path: |
+            .next
+            !.next/standalone
           key: ${{ steps.build-key.outputs.key }}
           restore-keys: |
             ${{ runner.os }}-nextjs-build-
@@ -1025,16 +1027,10 @@ jobs:
         if: steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          path: |
+            .next
+            !.next/standalone
           key: ${{ steps.build-key.outputs.key }}
-
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: nextjs-build
-          path: .next
-          retention-days: 1
-          include-hidden-files: true
 
   e2e-smoke:
     name: E2E Smoke Check
@@ -1064,11 +1060,12 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
           path: .next
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
@@ -1146,12 +1143,13 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
+      - name: Restore Build Output
         if: ${{ !matrix.instant }}
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
           path: .next
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         if: ${{ !matrix.instant }}
@@ -1568,11 +1566,12 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
           path: .next
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
@@ -2078,11 +2077,12 @@ jobs:
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
           path: .next
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
