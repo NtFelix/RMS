@@ -50,7 +50,7 @@ export function WohnungKarte({
         <WohnungStatusBadge status={wohnung.status} />
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 text-xs">
+      <dl className="grid grid-cols-3 gap-2 rounded-lg bg-surface-outer px-3 py-2.5 text-xs">
         <div>
           <dt className="text-muted-foreground">Größe</dt>
           <dd className="font-semibold tabular-nums">{qm(wohnung.groesse)}</dd>

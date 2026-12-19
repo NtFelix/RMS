@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Home, Pencil, Plus, Ruler, Euro } from "lucide-react";
+import { ArrowRight, DoorOpen, Euro, Home, KeyRound, MapPin, Pencil, Plus, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import type { HausDetail } from "@/lib/server/haus-detail";
 import { adresse, euro, qm, zahl } from "./format";
-import { BelegungsPille, DetailKarte, KennzahlKachel, Stammdatum } from "./haus-detail-ui";
+import { BelegungsPille, DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
 import { WohnungKarte } from "./wohnung-karte";
 import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
 
@@ -48,35 +48,61 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 <BelegungsPille belegt={kennzahlen.belegt} gesamt={kennzahlen.wohnungen} />
-                <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-3xl font-semibold tabular-nums tracking-tight">{euro(kennzahlen.sollMiete)}</span>
-                  <span className="text-sm text-muted-foreground">/ Monat Soll-Miete</span>
+                <h1 className="truncate text-2xl font-semibold tracking-tight">{haus.name}</h1>
+                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                  <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{anschrift || "Keine Adresse hinterlegt"}</span>
                 </p>
-                <p className="truncate text-sm text-muted-foreground">{anschrift || "Keine Adresse hinterlegt"}</p>
               </div>
-              <div className="flex gap-2">
-                <KennzahlKachel wert={zahl(kennzahlen.wohnungen)} einheit="Whg." icon={<Home aria-hidden="true" />} />
-                <KennzahlKachel wert={zahl(kennzahlen.flaeche)} einheit="m²" icon={<Ruler aria-hidden="true" />} />
-                <KennzahlKachel
-                  wert={kennzahlen.mieteProQm.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  einheit="€/m²"
-                  icon={<Euro aria-hidden="true" />}
-                />
-              </div>
+              <p className="flex flex-col items-end">
+                <span className="text-3xl font-semibold tabular-nums tracking-tight">{euro(kennzahlen.sollMiete)}</span>
+                <span className="text-xs text-muted-foreground">Soll-Miete pro Monat</span>
+              </p>
             </div>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border-subtle pt-4 sm:grid-cols-3">
-              <Stammdatum label="Straße">{haus.strasse || "–"}</Stammdatum>
-              <Stammdatum label="PLZ / Ort">{[haus.plz === null ? "" : String(haus.plz).padStart(5, "0"), haus.ort ?? ""].filter(Boolean).join(" ") || "–"}</Stammdatum>
-              <Stammdatum label="Hausgröße">
-                {qm(kennzahlen.flaeche)}
-                {haus.groesse === null && <span className="ml-1 font-normal text-muted-foreground">(aus Wohnungen)</span>}
-              </Stammdatum>
-              <Stammdatum label="Wohnfläche gesamt">{qm(kennzahlen.wohnflaeche)}</Stammdatum>
-              <Stammdatum label="Ist-Miete">{euro(kennzahlen.istMiete)}</Stammdatum>
-              <Stammdatum label="Leerstand">{euro(kennzahlen.leerstandMiete)}</Stammdatum>
-            </dl>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <KennzahlKachel wert={zahl(kennzahlen.wohnungen)} einheit="Wohnungen" icon={<Home aria-hidden="true" />} />
+              <KennzahlKachel wert={qm(kennzahlen.flaeche)} einheit="Fläche" icon={<Ruler aria-hidden="true" />} />
+              <KennzahlKachel
+                wert={`${kennzahlen.mieteProQm.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
+                einheit="Miete pro m²"
+                icon={<Euro aria-hidden="true" />}
+              />
+              <KennzahlKachel
+                wert={`${Math.round(belegungsAnteil * 100)} %`}
+                einheit="Belegung"
+                icon={<KeyRound aria-hidden="true" />}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+              <DatenGruppe titel="Lage" icon={<MapPin aria-hidden="true" />}>
+                <DatenZeile label="Straße">{haus.strasse || "–"}</DatenZeile>
+                <DatenZeile label="PLZ">{haus.plz === null ? "–" : String(haus.plz).padStart(5, "0")}</DatenZeile>
+                <DatenZeile label="Ort">{haus.ort || "–"}</DatenZeile>
+              </DatenGruppe>
+              <DatenGruppe titel="Flächen" icon={<Ruler aria-hidden="true" />}>
+                <DatenZeile label="Hausgröße">
+                  {qm(kennzahlen.flaeche)}
+                  {haus.groesse === null && <span className="ml-1 font-normal text-muted-foreground">(Whg.)</span>}
+                </DatenZeile>
+                <DatenZeile label="Wohnfläche">{qm(kennzahlen.wohnflaeche)}</DatenZeile>
+                <DatenZeile label="Ø Wohnung">
+                  {kennzahlen.wohnungen > 0 ? qm(kennzahlen.wohnflaeche / kennzahlen.wohnungen) : "–"}
+                </DatenZeile>
+              </DatenGruppe>
+              <DatenGruppe titel="Miete" icon={<Euro aria-hidden="true" />}>
+                <DatenZeile label="Soll">{euro(kennzahlen.sollMiete)}</DatenZeile>
+                <DatenZeile label="Ist">{euro(kennzahlen.istMiete)}</DatenZeile>
+                <DatenZeile label="Leerstand">
+                  <span className={kennzahlen.leerstandMiete > 0 ? "text-amber-700 dark:text-amber-400" : undefined}>
+                    {euro(kennzahlen.leerstandMiete)}
+                  </span>
+                </DatenZeile>
+              </DatenGruppe>
+            </div>
           </DetailKarte>
 
           <DetailKarte titel="Belegung">
@@ -87,7 +113,7 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
               </div>
               {/* Wie RailMeter: ein natives <meter> lässt sich nicht browserübergreifend gleich gestalten */}
               <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
+                className="h-2 overflow-hidden rounded-full bg-surface-outer"
                 // react-doctor-disable-next-line react-doctor/prefer-tag-over-role
                 role="meter"
                 aria-label="Belegung"
@@ -98,21 +124,19 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                 <div className="h-full rounded-full bg-primary" style={{ width: `${belegungsAnteil * 100}%` }} />
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-4">
-              <Stammdatum label="Belegt">{kennzahlen.belegt}</Stammdatum>
-              <Stammdatum label="Frei">{kennzahlen.frei}</Stammdatum>
-            </dl>
+            <div className="grid grid-cols-2 gap-2">
+              <KennzahlKachel wert={zahl(kennzahlen.belegt)} einheit="Belegt" />
+              <KennzahlKachel wert={zahl(kennzahlen.frei)} einheit="Frei" />
+            </div>
             {kennzahlen.frei > 0 && (
-              <div className="flex flex-col gap-1 border-t border-border-subtle pt-3">
-                <h3 className="text-xs font-medium text-muted-foreground">Freie Wohnungen</h3>
-                <ul className="flex flex-col">
-                  {wohnungen
-                    .filter((w) => w.status === "frei")
-                    .map((w) => (
-                      <li key={w.id}>
+              <DatenGruppe titel="Freie Wohnungen" icon={<DoorOpen aria-hidden="true" />} als="ul">
+                {wohnungen
+                  .filter((w) => w.status === "frei")
+                  .map((w) => (
+                    <li key={w.id} className="py-0.5">
                         <Link
                           href={wohnungPfad(haus.id, w.id)}
-                          className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60"
+                          className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-container"
                         >
                           <span className="truncate font-medium">{w.name}</span>
                           <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
@@ -120,10 +144,9 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                             <ArrowRight className="size-3.5" aria-hidden="true" />
                           </span>
                         </Link>
-                      </li>
-                    ))}
-                </ul>
-              </div>
+                    </li>
+                  ))}
+              </DatenGruppe>
             )}
           </DetailKarte>
         </div>
@@ -151,7 +174,7 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                   onClick={wohnungHinzufuegen}
                   disabled={!!wohnungsLimit.sperrgrund}
                   title={wohnungsLimit.sperrgrund || undefined}
-                  className="flex h-full min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex h-full min-h-40 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-surface-outer/50 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Plus className="size-5" aria-hidden="true" />
                   Wohnung hinzufügen
