@@ -32,6 +32,7 @@ jobs:
       run:
         shell: bash
     outputs:
+      should-run-frontend: ${{ steps.frontend.outputs.should-run-frontend }}
       should-run-visual: ${{ steps.visual.outputs.should-run-visual }}
       should-run-lighthouse: ${{ steps.lighthouse.outputs.should-run-lighthouse }}
       lighthouse-device-matrix: ${{ steps.lighthouse.outputs.device-matrix }}
@@ -50,6 +51,52 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           fetch-depth: 0
+
+      - name: Check frontend scope
+        id: frontend
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "should-run-frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+            HEAD_SHA="$PR_HEAD_SHA"
+          else
+            BASE_SHA="$EVENT_BEFORE"
+            HEAD_SHA="$GITHUB_SHA"
+            if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              BASE_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+            fi
+          fi
+
+          if [ -z "$BASE_SHA" ]; then
+            echo "should-run-frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Fail closed: if the diff cannot be computed, run frontend checks instead of silently skipping them
+          if ! DIFF_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null); then
+            echo "should-run-frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          FRONTEND_CHANGED=$(printf '%s\n' "$DIFF_FILES" \
+            | grep -vE '^$|^workers/|^docs/|\.md$|^\.github/zizmor\.yml$|^\.github/workflows/(backend-ci\.yml|preview-cleanup\.yml|release\.yml|lighthouse-report\.yaml|run-tests\.yml)$' \
+            || true)
+
+          if [ -n "$FRONTEND_CHANGED" ]; then
+            echo "should-run-frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should-run-frontend=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Get changed files
         id: changed-files
@@ -91,14 +138,20 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SHOULD_RUN_FRONTEND: ${{ steps.frontend.outputs.should-run-frontend }}
         run: |
+          if [[ "$SHOULD_RUN_FRONTEND" != "true" ]]; then
+            echo "should-run-visual=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "should-run-visual=true" >> $GITHUB_OUTPUT
+            echo "should-run-visual=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           if [[ "$EVENT_NAME" != "pull_request" ]]; then
-            echo "should-run-visual=false" >> $GITHUB_OUTPUT
+            echo "should-run-visual=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -110,9 +163,9 @@ jobs:
             || true)
 
           if [ -n "$CHANGED" ]; then
-            echo "should-run-visual=true" >> $GITHUB_OUTPUT
+            echo "should-run-visual=true" >> "$GITHUB_OUTPUT"
           else
-            echo "should-run-visual=false" >> $GITHUB_OUTPUT
+            echo "should-run-visual=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check Lighthouse audit scope
@@ -121,38 +174,106 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
           EVENT_ACTION: ${{ github.event.action }}
+          SHOULD_RUN_FRONTEND: ${{ steps.frontend.outputs.should-run-frontend }}
         run: |
           FULL_MATRIX='["mobile", "desktop", "tablet"]'
           DESKTOP_ONLY='["desktop"]'
 
+          if [[ "$SHOULD_RUN_FRONTEND" != "true" ]]; then
+            echo "should-run-lighthouse=false" >> "$GITHUB_OUTPUT"
+            echo "device-matrix=$DESKTOP_ONLY" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "should-run-lighthouse=true" >> $GITHUB_OUTPUT
-            echo "device-matrix=$FULL_MATRIX" >> $GITHUB_OUTPUT
+            echo "should-run-lighthouse=true" >> "$GITHUB_OUTPUT"
+            echo "device-matrix=$FULL_MATRIX" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            echo "should-run-lighthouse=true" >> $GITHUB_OUTPUT
-            echo "device-matrix=$FULL_MATRIX" >> $GITHUB_OUTPUT
+            echo "should-run-lighthouse=true" >> "$GITHUB_OUTPUT"
+            echo "device-matrix=$FULL_MATRIX" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "pull_request" && ("$EVENT_ACTION" == "opened" || "$EVENT_ACTION" == "reopened") ]]; then
-            echo "should-run-lighthouse=true" >> $GITHUB_OUTPUT
-            echo "device-matrix=$FULL_MATRIX" >> $GITHUB_OUTPUT
+            echo "should-run-lighthouse=true" >> "$GITHUB_OUTPUT"
+            echo "device-matrix=$FULL_MATRIX" >> "$GITHUB_OUTPUT"
           else
-            echo "should-run-lighthouse=false" >> $GITHUB_OUTPUT
-            echo "device-matrix=$DESKTOP_ONLY" >> $GITHUB_OUTPUT
+            echo "should-run-lighthouse=false" >> "$GITHUB_OUTPUT"
+            echo "device-matrix=$DESKTOP_ONLY" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Check E2E scope
         id: e2e
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_SHA: ${{ github.sha }}
+          SHOULD_RUN_FRONTEND: ${{ steps.frontend.outputs.should-run-frontend }}
         run: |
-          if [[ "$EVENT_NAME" == "pull_request" || "$EVENT_NAME" == "push" || "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "should-run-e2e=true" >> $GITHUB_OUTPUT
+          if [[ "$SHOULD_RUN_FRONTEND" != "true" ]]; then
+            echo "should-run-e2e=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "should-run-e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            echo "should-run-e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+            HEAD_SHA="$PR_HEAD_SHA"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            BASE_SHA="$EVENT_BEFORE"
+            HEAD_SHA="$GITHUB_SHA"
+            if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              BASE_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+            fi
           else
-            echo "should-run-e2e=false" >> $GITHUB_OUTPUT
+            echo "should-run-e2e=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$BASE_SHA" ]; then
+            echo "should-run-e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! DIFF_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null); then
+            echo "should-run-e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          E2E_CHANGED=$(printf '%s\n' "$DIFF_FILES" \
+            | grep -vE '(^|/)__tests__/|\.test\.(ts|tsx|js|jsx)$' \
+            | grep -E '^(app|components|constants|e2e|hooks|lib|playwright|public|styles|supabase|types|utils)/|^package.*\.json$|^next\.config\.|^playwright\.config\.ts$|^tailwind\.config\.|^postcss\.config\.|^proxy\.ts$|^instrumentation\.js$|^Dockerfile$|^\.github/workflows/ci\.yml$' \
+            || true)
+
+          if [ -n "$E2E_CHANGED" ]; then
+            echo "should-run-e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should-run-e2e=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Discover & Filter Test Files
         id: tests
+        env:
+          SHOULD_RUN_FRONTEND: ${{ steps.frontend.outputs.should-run-frontend }}
         run: |
+          if [[ "$SHOULD_RUN_FRONTEND" != "true" ]]; then
+            echo "total-files=0" >> "$GITHUB_OUTPUT"
+            echo "is-full-run=false" >> "$GITHUB_OUTPUT"
+            echo "should-run-tests=false" >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+            echo "files-to-test=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           ALL_TEST_FILES=$(find . -type f \( -name "*.test.ts" -o -name "*.test.tsx" \) \
             -not -path "./node_modules/*" \
             -not -path "./.next/*" \
@@ -213,15 +334,23 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SHOULD_RUN_FRONTEND: ${{ steps.frontend.outputs.should-run-frontend }}
         run: |
+          if [[ "$SHOULD_RUN_FRONTEND" != "true" ]]; then
+            echo "should-run-deploy-preview=false" >> "$GITHUB_OUTPUT"
+            echo "should-run-deploy-production=false" >> "$GITHUB_OUTPUT"
+            echo "should-run-docker=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           IS_MAIN_BRANCH=$([[ "$GITHUB_REF" == "refs/heads/main" ]] && echo "true" || echo "false")
           IS_PR=$([[ "$EVENT_NAME" == "pull_request" ]] && echo "true" || echo "false")
           
           if [[ "$IS_PR" == "true" ]]; then
             PR_CHANGED_FILES=$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" 2>/dev/null || true)
             APP_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
-              | grep -vE '^(docs|e2e|playwright|workers|__tests__|tests)/|^playwright\.config\.ts$' \
-              | grep -E '^(app|components|constants|lib|hooks|public|scripts|styles|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|\.github/workflows' || true)
+              | grep -vE '^(docs|e2e|playwright|workers|scripts|__tests__|tests)/|(^|/)__tests__/|\.test\.(ts|tsx|js|jsx)$|^playwright\.config\.ts$' \
+              | grep -E '^(app|components|constants|lib|hooks|public|styles|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|\.github/workflows' || true)
             DOCKER_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
               | grep -E '^(Dockerfile|\.dockerignore)$' || true)
           else
@@ -297,6 +426,8 @@ jobs:
   install-deps:
     name: Install Dependencies
     runs-on: ubuntu-latest
+    needs: check-runs
+    if: needs.check-runs.outputs.should-run-frontend == 'true'
     timeout-minutes: 10
     outputs:
       deps-hash: ${{ steps.deps-hash.outputs.hash }}
@@ -337,6 +468,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     needs: [check-runs, install-deps]
+    if: needs.check-runs.outputs.should-run-frontend == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -366,6 +498,7 @@ jobs:
     name: Type Check
     runs-on: ubuntu-latest
     needs: [check-runs, install-deps]
+    if: needs.check-runs.outputs.should-run-frontend == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -418,7 +551,7 @@ jobs:
     name: React Doctor
     runs-on: ubuntu-latest
     needs: check-runs
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.check-runs.outputs.should-run-frontend == 'true'
     permissions:
       contents: read
       pull-requests: write
@@ -571,8 +704,8 @@ jobs:
   semgrep:
     name: Semgrep Security
     runs-on: ubuntu-latest
-    needs: [lint, type-check, build-app]
-    if: github.actor != 'dependabot[bot]'
+    needs: [check-runs, lint, type-check]
+    if: needs.check-runs.outputs.should-run-frontend == 'true' && github.actor != 'dependabot[bot]'
     permissions:
       contents: read
       security-events: write
@@ -961,7 +1094,7 @@ jobs:
     name: Build Application
     runs-on: ubuntu-latest
     needs: [check-runs, install-deps]
-    if: needs.check-runs.outputs.should-run-tests == 'true' || needs.check-runs.outputs.should-run-docker == 'true' || needs.check-runs.outputs.should-run-lighthouse == 'true' || needs.check-runs.outputs.should-run-e2e == 'true' || needs.check-runs.outputs.should-run-visual == 'true'
+    if: needs.check-runs.outputs.should-run-frontend == 'true' && (needs.check-runs.outputs.should-run-tests == 'true' || needs.check-runs.outputs.should-run-docker == 'true' || needs.check-runs.outputs.should-run-lighthouse == 'true' || needs.check-runs.outputs.should-run-e2e == 'true' || needs.check-runs.outputs.should-run-visual == 'true')
     outputs:
       build-cache-key: ${{ steps.build-key.outputs.key }}
     steps:
@@ -1238,7 +1371,7 @@ jobs:
   test:
     name: Run Tests (Group ${{ matrix.test-group }})
     runs-on: ubuntu-latest
-    needs: [check-runs, install-deps, build-app, type-check, lint]
+    needs: [check-runs, install-deps, type-check, lint]
     if: needs.check-runs.outputs.should-run-tests == 'true'
     strategy:
       fail-fast: false
@@ -1435,7 +1568,7 @@ jobs:
     name: Test Summary & Notification
     runs-on: ubuntu-latest
     needs: [test, e2e-test]
-    if: always()
+    if: always() && (needs.test.result != 'skipped' || needs.e2e-test.result != 'skipped')
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -1508,6 +1641,8 @@ jobs:
   prepare-lhci:
     name: Prepare LHCI Tools
     runs-on: ubuntu-latest
+    needs: check-runs
+    if: needs.check-runs.outputs.should-run-lighthouse == 'true'
     timeout-minutes: 3
     steps:
       - name: Checkout
