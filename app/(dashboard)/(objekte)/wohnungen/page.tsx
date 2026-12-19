@@ -2,10 +2,7 @@
 // This file now exports a Server Component by default.
 
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
-import { fetchUserProfile } from '@/lib/data-fetching';
-
-import { getPlanDetails } from '@/lib/stripe-server';
-import { isTestEnv } from '@/lib/test-utils';
+import { getApartmentLimitState } from '@/lib/server/apartment-limit';
 import WohnungenClientView from './client'; // Import the default export from client.tsx
 import type { Wohnung } from "@/types/Wohnung";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
@@ -52,9 +49,6 @@ async function WohnungenContent() {
   const canViewTenants = tenantAccess.canViewTenants;
 
   let apartmentCount = 0;
-  let userIsEligibleToAdd = false;
-  let effectiveApartmentLimit: number | typeof Infinity = 0;
-  let limitReason: 'trial' | 'subscription' | 'none' = 'none';
 
   // Load profile and main data in parallel with object-scope filtering.
   // The accessibleIds check restricts all queries to only houses/apartments
@@ -76,13 +70,13 @@ async function WohnungenContent() {
   };
 
   const [
-    userProfile,
+    limitState,
     countResult,
     rawApartmentsResult,
     tenantsResult,
     housesResult
   ] = await Promise.all([
-    fetchUserProfile(),
+    getApartmentLimitState(),
     fetchScopedApartmentsCount(),
     fetchScopedApartments(),
     // Tenants query is unscoped — tenantMap is only accessed by scoped apartment IDs,
@@ -94,41 +88,6 @@ async function WohnungenContent() {
       : supabase.from('Mieter').select('wohnung_id,einzug,auszug'),
     fetchScopedHaeuser(),
   ]);
-
-  if (userProfile) {
-    const isStripeTrial = userProfile.stripe_subscription_status === 'trialing';
-    const isEffectivelyInTrial = isStripeTrial;
-    const isPaidActiveSub = userProfile.stripe_subscription_status === 'active' && !!userProfile.stripe_price_id;
-
-    if (isEffectivelyInTrial) {
-      userIsEligibleToAdd = true;
-      effectiveApartmentLimit = 5;
-      limitReason = 'trial';
-      if (isPaidActiveSub && userProfile.stripe_price_id) {
-        try {
-          const planDetails = await getPlanDetails(userProfile.stripe_price_id);
-          if (planDetails) {
-            if (planDetails.limit_wohnungen === null) effectiveApartmentLimit = Infinity;
-            else if (typeof planDetails.limit_wohnungen === 'number' && planDetails.limit_wohnungen > effectiveApartmentLimit) {
-              effectiveApartmentLimit = planDetails.limit_wohnungen;
-            }
-            if (effectiveApartmentLimit !== 5 || planDetails.limit_wohnungen === null) limitReason = 'subscription';
-          }
-        } catch (error) { console.error('WohnungenPage: Error fetching plan details for active sub during trial:', error); }
-      }
-    } else if (isPaidActiveSub && userProfile.stripe_price_id) {
-      userIsEligibleToAdd = true;
-      limitReason = 'subscription';
-      try {
-        const planDetails = await getPlanDetails(userProfile.stripe_price_id);
-        if (planDetails) {
-          if (typeof planDetails.limit_wohnungen === 'number' && planDetails.limit_wohnungen > 0) effectiveApartmentLimit = planDetails.limit_wohnungen;
-          else if (planDetails.limit_wohnungen === null) effectiveApartmentLimit = Infinity;
-          else { userIsEligibleToAdd = false; effectiveApartmentLimit = 0; limitReason = 'none'; }
-        } else { userIsEligibleToAdd = false; effectiveApartmentLimit = 0; limitReason = 'none'; }
-      } catch (error) { console.error('WohnungenPage: Error fetching plan details:', error); userIsEligibleToAdd = false; effectiveApartmentLimit = 0; limitReason = 'none'; }
-    } else { userIsEligibleToAdd = false; effectiveApartmentLimit = 0; limitReason = 'none'; }
-  } else { userIsEligibleToAdd = false; effectiveApartmentLimit = 0; limitReason = 'none'; }
 
   // Handle count result
   if (countResult.error) console.error('Error fetching apartment count:', countResult.error.message);
@@ -186,9 +145,9 @@ async function WohnungenContent() {
       initialWohnungenData={initialWohnungen}
       housesData={houses}
       serverApartmentCount={apartmentCount}
-      serverApartmentLimit={effectiveApartmentLimit}
-      serverUserIsEligibleToAdd={userIsEligibleToAdd}
-      serverLimitReason={limitReason}
+      serverApartmentLimit={limitState.apartmentLimit}
+      serverUserIsEligibleToAdd={limitState.userIsEligibleToAdd}
+      serverLimitReason={limitState.limitReason}
       canCreate={canCreate}
       canEdit={canEdit}
       canDelete={canDelete}
