@@ -9,6 +9,8 @@
  *   (`lib/mietverhaeltnis-errors.ts`) -> `revalidatePath` for writes -> log.
  * - Tenancy creation and rent entries (including changes of the rent) are written ONLY through RPCs
  *   (`mietverhaeltnis_anlegen`, `mietverhaeltnis_miete_setzen`, `mietverhaeltnis_miete_entfernen`). No `.insert()` or `.delete()` on the tenancy tables here.
+ *   The person count ("Personen im Haushalt") is likewise written ONLY through RPCs (`mietverhaeltnis_personenzahl_setzen`,
+ *   `mietverhaeltnis_personenzahl_entfernen`).
  * - The ONLY direct write to a tenancy table is `vertragsdatenSpeichernAction`: a `.update()` on
  *   `"Mieter_Mietverhaeltnisse"` for seven contract columns (RLS applies). Rent history is never written that way.
  *   `restflaecheVerteilenSetzenAction` writes one column of the apartment (`Wohnungen.restflaeche_verteilen`, RLS applies).
@@ -42,6 +44,7 @@ import type {
   MietverhaeltnisActionResult,
   MietverhaeltnisUebersicht,
   MitmieterUebersicht,
+  PersonenzahlEintrag,
 } from "@/types/Mietverhaeltnis";
 
 // ---------------------------------------------------------------------------
@@ -126,6 +129,22 @@ export interface RestflaecheVerteilenSetzenInput {
   wert: boolean;
 }
 
+/** Person count entry ("Personen im Haushalt") of a tenancy: from `gueltigAb` on, `anzahl` persons. Same date replaces the entry. */
+export interface PersonenzahlSetzenInput {
+  mieterId: string;
+  /** Valid from `YYYY-MM-DD`. */
+  gueltigAb: string;
+  /** Whole number of persons, 0 to 99. */
+  anzahl: number;
+  /** Optional note, trimmed, at most 500 characters. Empty = `null`. */
+  notiz?: string | null;
+}
+
+export interface PersonenzahlEntfernenInput {
+  mieterId: string;
+  personenzahlId: string;
+}
+
 /** Module right actions used here. */
 type MieterAktion = "ansehen" | "bearbeiten" | "erstellen";
 
@@ -155,6 +174,9 @@ const MAX_DATUM = "2100-12-31";
 const BETRAG_MAX = 99999999.99;
 const GRUND_MAX_LAENGE = 500;
 const NOTIZ_MAX_LAENGE = 2000;
+/** Limits of the person count (database CHECK: 0 to 99; note up to 500 characters). */
+const PERSONENZAHL_MAX = 99;
+const PERSONENZAHL_NOTIZ_MAX_LAENGE = 500;
 /** Upper limit of a contract area in m², as the CHECK in the database. */
 const FLAECHE_MAX = 100000;
 /** Change type of entries entered in the rent form (the database default). */
@@ -240,6 +262,31 @@ function pruefeFlaeche(value: unknown): number | null | undefined {
   const hundertstel = Math.round(value * 100);
   if (Math.abs(value * 100 - hundertstel) > 1e-6) return undefined;
   return hundertstel / 100;
+}
+
+/** Number of persons: a whole number from 0 to 99, otherwise `null`. */
+function pruefePersonenzahl(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= PERSONENZAHL_MAX ? value : null;
+}
+
+/** Rows of `get_mietverhaeltnis_personenzahl`; `null` if the shape is wrong (an entry never gets guessed). */
+function parsePersonenzahlRows(data: unknown): PersonenzahlEintrag[] | null {
+  if (!Array.isArray(data)) return null;
+  const eintraege: PersonenzahlEintrag[] = [];
+  for (const row of data) {
+    const record = asRecord(row);
+    const gueltigAb = pruefeIsoDatum(record?.gueltig_ab);
+    const anzahl = pruefePersonenzahl(record?.anzahl);
+    if (!record || !istUuid(record.personenzahl_id) || !gueltigAb || anzahl === null) return null;
+    eintraege.push({
+      personenzahl_id: record.personenzahl_id,
+      gueltig_ab: gueltigAb,
+      anzahl,
+      notiz: typeof record.notiz === "string" ? record.notiz : null,
+      quelle: typeof record.quelle === "string" ? record.quelle : "app",
+    });
+  }
+  return eintraege;
 }
 
 /** A number from the database (`numeric` may come back as a string), `null` if missing or not finite. */
@@ -929,6 +976,110 @@ export async function mieterTrennenAction(
       if (error) return fail(mapMietverhaeltnisError(error));
       if (!istUuid(data)) return fail(mietverhaeltnisFehler("UNBEKANNT"));
       return { ok: true, data: { mietverhaeltnisId: data } };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Person count ("Personen im Haushalt")
+// ---------------------------------------------------------------------------
+
+/** Reads the person count history of a tenancy through the RPC (the database checks the right and the object scope). */
+async function ladePersonenzahl(supabase: SupabaseClient, mietverhaeltnisId: string): Promise<Step<PersonenzahlEintrag[]>> {
+  const { data, error } = await supabase.rpc("get_mietverhaeltnis_personenzahl", { p_mietverhaeltnis_id: mietverhaeltnisId });
+  if (error) return fail(mapMietverhaeltnisError(error));
+  const eintraege = parsePersonenzahlRows(data);
+  if (!eintraege) return fail(mietverhaeltnisFehler("UNBEKANNT"));
+  return { ok: true, data: eintraege };
+}
+
+/**
+ * Person count history of the tenancy of a tenant, ascending by date. The tenancy ID is read from the tenant row (`MV003` for a
+ * tenant without tenancy).
+ */
+export async function personenzahlLadenAction(mieterId: string): Promise<MietverhaeltnisActionResult<PersonenzahlEintrag[]>> {
+  return runMietverhaeltnisAction<PersonenzahlEintrag[]>({
+    actionName: "personenzahlLaden",
+    aktionen: ["ansehen"],
+    schreibend: false,
+    run: async (supabase) => {
+      if (!istUuid(mieterId)) return fail(mietverhaeltnisFehler("PZ004"));
+      const mieter = await ladeMieter(supabase, mieterId);
+      if (!mieter.ok) return mieter;
+      if (!mieter.data.mietverhaeltnisId) return fail(mietverhaeltnisFehler("MV003"));
+      return ladePersonenzahl(supabase, mieter.data.mietverhaeltnisId);
+    },
+  });
+}
+
+/**
+ * Sets the number of persons of the tenancy of a tenant from a date on (an active entry of the same date is replaced by the
+ * database). Returns the entry ID. The tenancy ID is read from the tenant row (`MV003` without tenancy).
+ */
+export async function personenzahlSetzenAction(
+  input: PersonenzahlSetzenInput
+): Promise<MietverhaeltnisActionResult<{ personenzahlId: string }>> {
+  return runMietverhaeltnisAction<{ personenzahlId: string }>({
+    actionName: "personenzahlSetzen",
+    aktionen: ["bearbeiten", "ansehen"],
+    schreibend: true,
+    run: async (supabase) => {
+      // Validation first, before any database call
+      const mieterId = input?.mieterId;
+      if (!istUuid(mieterId)) return fail(mietverhaeltnisFehler("PZ004"));
+      const gueltigAb = pruefeIsoDatum(input?.gueltigAb);
+      if (!gueltigAb) return fail(mietverhaeltnisFehler("PZ004"));
+      const anzahl = pruefePersonenzahl(input?.anzahl);
+      if (anzahl === null) return fail(mietverhaeltnisFehler("PZ004"));
+      const notiz = pruefeFreitext(input?.notiz, PERSONENZAHL_NOTIZ_MAX_LAENGE);
+      if (notiz === undefined) return fail(mietverhaeltnisFehler("PZ004"));
+
+      // The tenancy ID comes from the tenant row, never from the client.
+      const mieter = await ladeMieter(supabase, mieterId);
+      if (!mieter.ok) return mieter;
+      if (!mieter.data.mietverhaeltnisId) return fail(mietverhaeltnisFehler("MV003"));
+
+      const { data, error } = await supabase.rpc("mietverhaeltnis_personenzahl_setzen", {
+        p_mietverhaeltnis_id: mieter.data.mietverhaeltnisId,
+        p_gueltig_ab: gueltigAb,
+        p_anzahl: anzahl,
+        p_notiz: notiz,
+      });
+      if (error) return fail(mapMietverhaeltnisError(error));
+      if (!istUuid(data)) return fail(mietverhaeltnisFehler("UNBEKANNT"));
+      return { ok: true, data: { personenzahlId: data } };
+    },
+  });
+}
+
+/**
+ * Removes an entry of the person count history. The entry must belong to the history of the tenancy of this tenant,
+ * otherwise `MV003` (checked before the removal).
+ */
+export async function personenzahlEntfernenAction(input: PersonenzahlEntfernenInput): Promise<MietverhaeltnisActionResult> {
+  return runMietverhaeltnisAction<undefined>({
+    actionName: "personenzahlEntfernen",
+    aktionen: ["bearbeiten", "ansehen"],
+    schreibend: true,
+    run: async (supabase) => {
+      const mieterId = input?.mieterId;
+      const personenzahlId = input?.personenzahlId;
+      if (!istUuid(mieterId) || !istUuid(personenzahlId)) return fail(mietverhaeltnisFehler("PZ004"));
+
+      const mieter = await ladeMieter(supabase, mieterId);
+      if (!mieter.ok) return mieter;
+      const mietverhaeltnisId = mieter.data.mietverhaeltnisId;
+      if (!mietverhaeltnisId) return fail(mietverhaeltnisFehler("MV003"));
+
+      const historie = await ladePersonenzahl(supabase, mietverhaeltnisId);
+      if (!historie.ok) return historie;
+      if (!historie.data.some((eintrag) => eintrag.personenzahl_id === personenzahlId)) {
+        return fail(mietverhaeltnisFehler("MV003"));
+      }
+
+      const { error } = await supabase.rpc("mietverhaeltnis_personenzahl_entfernen", { p_eintrag_id: personenzahlId });
+      if (error) return fail(mapMietverhaeltnisError(error));
+      return { ok: true, data: undefined };
     },
   });
 }

@@ -9,6 +9,7 @@ import {
   mieterUmzugAction,
   restflaecheVerteilenSetzenAction,
   vertragsdatenSpeichernAction,
+  personenzahlLadenAction,
 } from "@/app/mietverhaeltnis-actions";
 import { toast } from "@/hooks/use-toast";
 
@@ -24,6 +25,10 @@ jest.mock("@/app/mietverhaeltnis-actions", () => ({
   getMitmieterUebersichtAction: jest.fn().mockResolvedValue({ success: true, data: { mitmieter: [], kandidaten: [] } }),
   mieterZusammenfuehrenAction: jest.fn(),
   mieterTrennenAction: jest.fn(),
+  // Person count ("Personen im Haushalt"): no entries in these tests, see personenzahl-section.test.tsx
+  personenzahlLadenAction: jest.fn().mockResolvedValue({ success: true, data: [] }),
+  personenzahlSetzenAction: jest.fn(),
+  personenzahlEntfernenAction: jest.fn(),
 }));
 
 // Contract document section: not under test here, no document linked
@@ -628,5 +633,21 @@ describe("TenantMieteSection with tenancy", () => {
     const enter = fireEvent.keyDown(feld(container, "vertragsende"), { key: "Enter" });
     expect(enter).toBe(false); // default prevented
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("TenantMieteSection person count", () => {
+  it("shows 'Personen im Haushalt' for the tenancy and loads its history", async () => {
+    mockUebersicht.mockResolvedValue({ success: true, data: mitMietverhaeltnis });
+    render(<TenantMieteSection mieterId={MIETER_ID} />);
+    expect(await screen.findByRole("heading", { name: "Personen im Haushalt" })).toBeInTheDocument();
+    expect(personenzahlLadenAction).toHaveBeenCalledWith(MIETER_ID);
+  });
+
+  it("does not show it without a tenancy and does not load anything", async () => {
+    render(<TenantMieteSection mieterId={MIETER_ID} />);
+    await screen.findByText(/noch kein Mietverhältnis angelegt/);
+    expect(screen.queryByRole("heading", { name: "Personen im Haushalt" })).not.toBeInTheDocument();
+    expect(personenzahlLadenAction).not.toHaveBeenCalled();
   });
 });

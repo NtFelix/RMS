@@ -73,7 +73,23 @@ export interface MitmieterUebersicht {
   kandidaten: { mietverhaeltnisId: string; mieterNamen: string[] }[];
 }
 
-/** Stable error codes of the tenancy functions (SQLSTATE of the database, `42501` for missing permission or scope). */
+/**
+ * One entry of the person count history of a tenancy ("Personen im Haushalt", `Mieter_Mietverhaeltnisse_Personenzahl`, GH-17).
+ * `gueltig_ab` is an ISO date (YYYY-MM-DD); `anzahl` (0 to 99) holds from that day until the day before the next entry. Without
+ * entries the Abrechnung "pro Mieter" counts the tenant rows of the tenancy (see `calculateProMieterDistribution`).
+ */
+export interface PersonenzahlEintrag {
+  personenzahl_id: string;
+  gueltig_ab: string;
+  anzahl: number;
+  notiz: string | null;
+  quelle: string;
+}
+
+/**
+ * Stable error codes of the tenancy functions (SQLSTATE of the database, `42501` for missing permission or scope).
+ * `PZ001`, `PZ003`, `PZ004`: person count functions (not signed in, not found, invalid input).
+ */
 export type MietverhaeltnisFehlerCode =
   | "MV001"
   | "MV003"
@@ -87,6 +103,9 @@ export type MietverhaeltnisFehlerCode =
   | "MV011"
   | "MV012"
   | "MV013"
+  | "PZ001"
+  | "PZ003"
+  | "PZ004"
   | "42501"
   | "23503"
   | "UNBEKANNT";

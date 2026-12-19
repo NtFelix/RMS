@@ -12,6 +12,11 @@
  * of the apartments (`Wohnungen.restflaeche_verteilen`) is read too and set on `tenant.Wohnungen`; a failed read leaves the option
  * off (the behaviour before the option).
  *
+ * Person count (optional, "Personen im Haushalt"): for the tenancies of the period the entries of `Mieter_Mietverhaeltnisse_Personenzahl`
+ * (valid from, number of persons) are read after the merge and set as `personenzahl_verlauf` on every tenant (merged or not) of such a
+ * tenancy; "pro Mieter" then counts the persons by day, see `calculateProMieterDistribution`. A tenancy without entries keeps counting its
+ * tenant rows. A failed read (e.g. the table does not exist yet) or an invalid entry leaves the history out: the rows count as before.
+ *
  * Reference day: the end of the billing period, or the move-out of the tenant if it lies inside the period. A tenant who
  * changes the tenancy inside the period is settled with the tenancy of its reference day for the whole period (a change
  * inside the period is not split). Without an assignment the tenant is settled on its own, as before.
@@ -103,6 +108,46 @@ async function ladeRestflaechenOption(
   return an;
 }
 
+type PersonenVerlauf = NonNullable<Mieter["personenzahl_verlauf"]>;
+
+/**
+ * Person count history per tenancy (`Mieter_Mietverhaeltnisse_Personenzahl`, deleted entries are invisible under RLS), ascending by date.
+ * A tenancy with an invalid entry (no ISO date, no whole number 0 to 99) is left out completely, because skipping one entry would stretch
+ * its predecessor. Empty on any error.
+ */
+async function ladePersonenzahlVerlaeufe(
+  supabase: SupabaseClient,
+  mietverhaeltnisIds: string[],
+  log: (code: string) => void
+): Promise<Map<string, PersonenVerlauf>> {
+  const verlaeufe = new Map<string, PersonenVerlauf>();
+  if (mietverhaeltnisIds.length === 0) return verlaeufe;
+  const { data, error } = await supabase
+    .from("Mieter_Mietverhaeltnisse_Personenzahl")
+    .select("mietverhaeltnis_id, gueltig_ab, anzahl")
+    .in("mietverhaeltnis_id", mietverhaeltnisIds);
+  if (error || !Array.isArray(data)) {
+    log("PERSONENZAHL_NICHT_GELADEN");
+    return verlaeufe;
+  }
+  const ungueltig = new Set<string>();
+  for (const zeile of data) {
+    const record = asRecord(zeile);
+    if (!record || typeof record.mietverhaeltnis_id !== "string") continue;
+    const ab = alsDatum(record.gueltig_ab);
+    const anzahl = record.anzahl;
+    if (!ab || typeof anzahl !== "number" || !Number.isInteger(anzahl) || anzahl < 0 || anzahl > 99) {
+      ungueltig.add(record.mietverhaeltnis_id);
+      continue;
+    }
+    verlaeufe.set(record.mietverhaeltnis_id, [...(verlaeufe.get(record.mietverhaeltnis_id) ?? []), { gueltig_ab: ab, anzahl }]);
+  }
+  if (ungueltig.size > 0) log("PERSONENZAHL_UNGUELTIG");
+  for (const id of ungueltig) verlaeufe.delete(id);
+  for (const verlauf of verlaeufe.values()) verlauf.sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab));
+  return verlaeufe;
+}
+
 export async function gruppiereNachMietverhaeltnisImZeitraum<T extends AbrechnungMietverhaeltnisDaten>(
   supabase: SupabaseClient,
   daten: T,
@@ -166,7 +211,23 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
       return { ...tenant, ...mitOption, mietverhaeltnis_id: mvId, vertragsflaeche: mvId ? (flaechen.get(mvId) ?? null) : null };
     });
     const ergebnis = fasseGemeinsameMietverhaeltnisseZusammen(imZeitraum, daten.rechnungen ?? []);
-    if (ergebnis.zusammengefasst.size > 0) return { ...daten, tenants: ergebnis.tenants, rechnungen: ergebnis.rechnungen };
+    const zusammengefasst = ergebnis.zusammengefasst.size > 0;
+
+    // Person count history of the tenancies in the period (optional). A merged tenant keeps the tenancy of its rows in `mietverhaeltnis_id`.
+    const verlaeufe = await ladePersonenzahlVerlaeufe(
+      supabase,
+      Array.from(new Set(Array.from(mvJeMieter.values()).filter((id): id is string => id !== null))),
+      log
+    );
+    if (verlaeufe.size > 0) {
+      const mitVerlauf = (zusammengefasst ? ergebnis.tenants : imZeitraum).map(tenant => {
+        const verlauf = tenant.mietverhaeltnis_id ? verlaeufe.get(tenant.mietverhaeltnis_id) : undefined;
+        return verlauf ? { ...tenant, personenzahl_verlauf: verlauf } : tenant;
+      });
+      return { ...daten, tenants: mitVerlauf, ...(zusammengefasst ? { rechnungen: ergebnis.rechnungen } : {}) };
+    }
+
+    if (zusammengefasst) return { ...daten, tenants: ergebnis.tenants, rechnungen: ergebnis.rechnungen };
     // Nothing merged: only the areas can change the result; without any area the data stays exactly as it was
     return flaechen.size > 0 ? { ...daten, tenants: imZeitraum } : daten;
   } catch {
