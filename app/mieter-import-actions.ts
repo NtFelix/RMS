@@ -198,15 +198,10 @@ export async function createApplicantsFromMails(mails: { id: string, absender: s
 
             // Kickoff first Worker call
             const workerUrl = process.env.WORKER_URL || 'https://backend.mietevo.de';
-            let workerAuthKey = process.env.WORKER_AUTH_KEY;
+            const workerAuthKey = process.env.WORKER_AUTH_KEY;
 
             if (!workerAuthKey) {
-                if (process.env.NODE_ENV === 'development') {
-                    console.warn("WORKER_AUTH_KEY not set. Using empty key for development.");
-                    workerAuthKey = "";
-                } else {
-                    throw new Error("Worker authentication key is not configured.");
-                }
+                throw new Error("Worker authentication key is not configured. Set WORKER_AUTH_KEY in your environment.");
             }
 
             try {
@@ -271,15 +266,11 @@ export async function checkWorkerQueueStatus(userId: string) {
     }
 
     const workerUrl = process.env.WORKER_URL || 'https://backend.mietevo.de';
-    let workerAuthKey = process.env.WORKER_AUTH_KEY;
+    const workerAuthKey = process.env.WORKER_AUTH_KEY;
 
     if (!workerAuthKey) {
-        if (process.env.NODE_ENV === 'development') {
-            workerAuthKey = "";
-        } else {
-            console.error("Worker authentication key is not configured.");
-            return { hasMore: false, error: "Configuration Error" };
-        }
+        console.error("Worker authentication key is not configured. Set WORKER_AUTH_KEY in your environment.");
+        return { hasMore: false, error: "Configuration Error" };
     }
 
     try {
@@ -287,7 +278,7 @@ export async function checkWorkerQueueStatus(userId: string) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'x-worker-auth': workerAuthKey!
+                'x-worker-auth': workerAuthKey
             },
             body: JSON.stringify({ user_id: userId })
         });

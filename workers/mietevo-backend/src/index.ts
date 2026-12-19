@@ -908,9 +908,9 @@ export function generateKautionAbrechnungPDF(doc: jsPDF, payload: KautionAbrechn
 }
 
 /**
- * Shared-secret check for the endpoints that render confidential data (currently the deposit statement). The header must
- * equal `WORKER_AUTH_KEY`; a worker without a configured key rejects the request (fail closed). The comparison runs in
- * constant time over the whole key so the response time does not reveal how much of a guess was right.
+ * Shared-secret check for protected worker endpoints (e.g. deposit statement rendering and queue processing). The header
+ * must equal `WORKER_AUTH_KEY`; a worker without a configured key rejects the request (fail closed). The comparison runs
+ * in constant time over the whole key so the response time does not reveal how much of a guess was right.
  */
 export function isWorkerAuthenticated(request: Request, env: Env): boolean {
     const expected = env.WORKER_AUTH_KEY;
@@ -1522,8 +1522,7 @@ export async function processQueue(request: Request, env: Env, ctx: ExecutionCon
     const logger = new WorkerLogger(env, ctx);
 
     // Auth Check
-    const authHeader = request.headers.get('x-worker-auth');
-    if (env.WORKER_AUTH_KEY && authHeader !== env.WORKER_AUTH_KEY) {
+    if (!isWorkerAuthenticated(request, env)) {
         logger.error('Unauthorized access attempt', { workerAuthKeyConfigured: !!env.WORKER_AUTH_KEY });
         logger.flush();
         return new Response('Unauthorized', { status: 401 });
