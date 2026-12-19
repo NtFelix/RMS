@@ -220,13 +220,11 @@ export function TagInput({
                                     {tags.map((tag) => {
                                         const isSelected = value.includes(tag);
                                         return (
-                                            <motion.button
+                                            <button
                                                 key={tag}
-                                                whileHover={{ scale: 1.05 }}
-                                                whileTap={{ scale: 0.95 }}
                                                 className={cn(
-                                                    "px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300",
-                                                    "border flex items-center gap-1.5 active:scale-95",
+                                                    "px-3 py-1.5 rounded-full text-xs font-medium transition-[color,background-color,border-color,box-shadow] duration-300",
+                                                    "border flex items-center gap-1.5",
                                                     isSelected
                                                         ? cn(
                                                             "bg-linear-to-br border-primary/50 text-primary shadow-xs",
@@ -242,7 +240,7 @@ export function TagInput({
                                                     <Plus className="h-3 w-3 opacity-30" />
                                                 )}
                                                 {tag}
-                                            </motion.button>
+                                            </button>
                                         );
                                     })}
                                 </div>
