@@ -83,7 +83,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
                 <RailLink
                   key={item.href}
                   item={item}
-                  isActive={isRouteActive(item.href)}
+                  isActive={isRouteActive(item.href) || !!item.activePaths?.some(isRouteActive)}
                   showLabel={showLabels}
                   openCommandMenu={setCommandMenuOpen}
                 />
