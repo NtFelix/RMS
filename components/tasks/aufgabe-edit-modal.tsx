@@ -26,6 +26,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useShallow } from "zustand/react/shallow";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { TaskBoardTask } from "@/types/Task";
 
@@ -53,7 +54,16 @@ export function AufgabeEditModal({
     aufgabeModalOnSuccess,
     isAufgabeModalDirty,
     setAufgabeModalDirty,
-  } = useModalStore();
+  } = useModalStore(
+    useShallow((s) => ({
+      isAufgabeModalOpen: s.isAufgabeModalOpen,
+      closeAufgabeModal: s.closeAufgabeModal,
+      aufgabeInitialData: s.aufgabeInitialData,
+      aufgabeModalOnSuccess: s.aufgabeModalOnSuccess,
+      isAufgabeModalDirty: s.isAufgabeModalDirty,
+      setAufgabeModalDirty: s.setAufgabeModalDirty,
+    }))
+  );
 
   const router = useRouter();
   const [name, setName] = useState("");
