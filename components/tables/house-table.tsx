@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Copy } from "lucide-react"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { formatPlzOrt, padPlz } from "@/lib/address"
@@ -379,6 +380,8 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
   contextMenuRefs: React.MutableRefObject<Map<string, HTMLElement>>;
   flags: { canEdit: boolean; canDelete: boolean };
 }) {
+  // Klick auf die Zeile öffnet das Haus (Detailansicht mit Wohnungen); Bearbeiten bleibt im Aktionsmenü
+  const router = useRouter()
   return (
     <HouseContextMenu
       house={house}
@@ -395,11 +398,11 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             contextMenuRefs.current.delete(house.id)
           }
         }}
-        className={`relative transition-colors duration-200 ease-out ${flags.canEdit ? 'cursor-pointer' : ''} ${isSelected
+        className={`relative cursor-pointer transition-colors duration-200 ease-out ${isSelected
           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
         }`}
-        onClick={flags.canEdit ? () => onEdit(house) : undefined}
+        onClick={() => router.push(`/haeuser/${house.id}`)}
       >
         <TableCell
           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
@@ -414,7 +417,12 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             />
           </div>
         </TableCell>
-        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>{house.name}</TableCell>
+        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
+          {/* Link für Tastatur und Vorladen; die ganze Zeile ist zusätzlich klickbar */}
+          <Link href={`/haeuser/${house.id}`} className="hover:underline" onClick={(event) => event.stopPropagation()}>
+            {house.name}
+          </Link>
+        </TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}><HouseAddressCell house={house} /></TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.size ? `${house.size} m²` : "-"}</TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.rent ? `${house.rent} €` : "-"}</TableCell>
