@@ -1,33 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
-import { SearchInput } from "@/components/ui/search-input";
 import { cn } from "@/lib/utils";
-import { PlusCircle, Shield, Users } from "lucide-react";
-
-const rowDelays = ["0ms", "50ms", "100ms", "150ms", "200ms"];
-
-function MemberListRows() {
-  return (
-    <div className="space-y-1 p-2">
-      {rowDelays.map((delay, index) => (
-        <div key={delay} className="flex items-center justify-between gap-3 rounded-2xl p-3" style={{ animationDelay: delay }}>
-          <div className="flex min-w-0 items-center gap-3">
-            <Skeleton className="size-9 shrink-0 rounded-full" />
-            <div className="space-y-1.5">
-              <Skeleton className={index % 2 === 0 ? "h-3.5 w-28" : "h-3.5 w-36"} />
-              <Skeleton className="h-3 w-40 max-w-[42vw]" />
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1.5">
-            <Skeleton className="h-4 w-16 rounded-full" />
-            <Skeleton className="h-4 w-12 rounded-full" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function DetailCardSkeleton({
   title,
@@ -61,39 +34,6 @@ export function MemberPermissionsSkeleton() {
       <DetailCardSkeleton title="Zugeordnete Richtlinien" description="Richtlinien und ihre Berechtigungen werden geladen." rows={3} />
       <DetailCardSkeleton title="Hauszugriff" description="Objektzugriffe werden geladen." rows={4} />
       <DetailCardSkeleton title="Modulrechte" description="Modulrechte werden geladen." rows={5} />
-    </div>
-  );
-}
-
-export function PoliciesWorkspaceSkeleton({ hasVerwaltenPermission }: { hasVerwaltenPermission: boolean }) {
-  return (
-    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3" aria-busy="true" aria-label="Richtlinien werden geladen">
-      <Card className="flex h-[calc(100vh-180px)] flex-col overflow-hidden rounded-[2rem] border border-zinc-200/50 shadow-xs dark:border-zinc-800/50 md:sticky md:top-24">
-        <div className="space-y-3 border-b border-zinc-200/50 p-4 dark:border-zinc-800/50">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-zinc-800 dark:text-zinc-200">Richtlinien</h3>
-            {hasVerwaltenPermission && (
-              <Button size="sm" className="rounded-xl bg-primary text-white flex items-center gap-1.5 h-8 text-xs font-semibold px-3">
-                <PlusCircle className="size-3.5" />
-                <span>Erstellen</span>
-              </Button>
-            )}
-          </div>
-          <SearchInput aria-label="Richtlinien durchsuchen" className="h-9 rounded-xl text-xs" placeholder="Suchen nach Richtlinien..." wrapperClassName="w-full" />
-        </div>
-        <MemberListRows />
-      </Card>
-      <Card className="h-[calc(100vh-180px)] md:col-span-2 md:sticky md:top-24 rounded-[2rem] border border-dashed border-zinc-200 dark:border-zinc-800 shadow-xs p-12 text-center text-zinc-500 flex flex-col items-center justify-center gap-4">
-        <div className="rounded-full bg-zinc-100 p-4 text-zinc-400 dark:bg-zinc-900 dark:text-zinc-600">
-          <Shield className="size-10" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="font-semibold text-lg text-zinc-800 dark:text-zinc-200">Keine Richtlinie ausgewählt</h3>
-          <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-            Wählen Sie eine Richtlinie aus der Liste aus oder erstellen Sie eine neue, um Berechtigungen anzuzeigen oder Einstellungen zu verwalten.
-          </p>
-        </div>
-      </Card>
     </div>
   );
 }
@@ -136,39 +76,6 @@ export function AuditLogDetailSkeleton() {
             <div className="flex items-center gap-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-3 w-3" /><Skeleton className="h-4 w-32" /></div>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-export function OrganisationMembersPageSkeleton() {
-  return (
-    <div className="flex flex-col gap-6 p-4 sm:gap-8 sm:p-8" aria-busy="true" aria-label="Organisation wird geladen">
-      <div className="flex w-full gap-1 rounded-full border border-zinc-200/30 bg-zinc-100/80 p-1 dark:border-zinc-800/30 dark:bg-zinc-900/80 sm:w-[480px]">
-        <Skeleton className="h-9 flex-1 rounded-full" />
-        <Skeleton className="h-9 flex-1 rounded-full" />
-        <Skeleton className="h-9 flex-1 rounded-full" />
-        <Skeleton className="h-9 flex-1 rounded-full" />
-      </div>
-      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
-        <Card className="flex h-[calc(100vh-180px)] flex-col overflow-hidden rounded-[2rem] border border-zinc-200/50 shadow-xs dark:border-zinc-800/50 md:sticky md:top-24">
-          <div className="flex flex-col gap-3 border-b border-zinc-200/50 p-4 dark:border-zinc-800/50">
-            <h3 className="text-lg font-bold text-zinc-800 dark:text-zinc-200">Mitarbeiter</h3>
-            <div className="flex items-center gap-2">
-              <SearchInput aria-label="Mitarbeiter durchsuchen" className="h-9 rounded-xl text-xs" placeholder="Suchen nach Name oder E-Mail..." wrapperClassName="w-full" />
-            </div>
-          </div>
-          <MemberListRows />
-        </Card>
-        <div className="h-[calc(100vh-180px)] overflow-hidden pr-1 md:col-span-2">
-          <Card className="flex h-full flex-col items-center justify-center gap-4 rounded-[2rem] border border-dashed border-zinc-200 p-12 text-center text-zinc-500 shadow-xs dark:border-zinc-800">
-            <div className="rounded-full bg-zinc-100 p-4 text-zinc-400 dark:bg-zinc-900 dark:text-zinc-600"><Users className="size-10" /></div>
-            <div className="space-y-1">
-              <h3 className="text-lg font-semibold text-zinc-800 dark:text-zinc-200">Kein Mitglied ausgewählt</h3>
-              <p className="mx-auto max-w-xs text-sm text-muted-foreground">Wählen Sie ein Mitglied aus der Liste aus, um Berechtigungen anzuzeigen.</p>
-            </div>
-          </Card>
-        </div>
       </div>
     </div>
   );
