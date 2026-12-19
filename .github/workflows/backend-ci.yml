@@ -22,6 +22,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  NODE_VERSION: '26'
+
 defaults:
   run:
     working-directory: workers/mietevo-backend
@@ -30,11 +33,13 @@ jobs:
   comment-start:
     name: Comment Start
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Fork protection: Don't attempt to comment on PRs from forks (read-only GITHUB_TOKEN)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: write
     steps:
       - name: Comment Backend CI Started
-        if: github.event_name == 'pull_request'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
@@ -64,10 +69,46 @@ jobs:
               });
             }
 
+  install-deps:
+    name: Install Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      deps-hash: ${{ steps.deps-hash.outputs.hash }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Compute normalized dependency hash
+        id: deps-hash
+        run: |
+          HASH=$(jq -c 'del(.version, .packages[""].version)' package-lock.json | sha256sum | cut -d' ' -f1)
+          echo "hash=${HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: workers/mietevo-backend/package-lock.json
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: workers/mietevo-backend/node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ steps.deps-hash.outputs.hash }}
+          lookup-only: true
+
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
+
   type-check:
     name: Type Check
     runs-on: ubuntu-latest
-    needs: comment-start
+    timeout-minutes: 10
+    needs: install-deps
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -75,12 +116,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
           cache-dependency-path: workers/mietevo-backend/package-lock.json
 
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: workers/mietevo-backend/node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ needs.install-deps.outputs.deps-hash }}
+
       - name: Install dependencies
-        run: npm ci
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Run TypeScript type check
         run: npm run type-check
@@ -88,7 +137,8 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
-    needs: comment-start
+    timeout-minutes: 10
+    needs: install-deps
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -96,12 +146,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
           cache-dependency-path: workers/mietevo-backend/package-lock.json
 
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: workers/mietevo-backend/node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ needs.install-deps.outputs.deps-hash }}
+
       - name: Install dependencies
-        run: npm ci
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Run ESLint
         run: npm run lint
@@ -109,7 +167,8 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    needs: comment-start
+    timeout-minutes: 15
+    needs: install-deps
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -117,12 +176,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
           cache-dependency-path: workers/mietevo-backend/package-lock.json
 
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: workers/mietevo-backend/node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ needs.install-deps.outputs.deps-hash }}
+
       - name: Install dependencies
-        run: npm ci
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Run tests
         run: npm test
@@ -130,7 +197,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [comment-start, type-check, lint, test]
+    timeout-minutes: 10
+    needs: [install-deps, type-check, lint, test]
     steps:
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -138,12 +206,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
           cache-dependency-path: workers/mietevo-backend/package-lock.json
 
+      - name: Restore node_modules
+        id: cache-node-modules
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: workers/mietevo-backend/node_modules
+          key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ needs.install-deps.outputs.deps-hash }}
+
       - name: Install dependencies
-        run: npm ci
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Build with Wrangler
         run: npx wrangler deploy --dry-run
@@ -154,8 +230,9 @@ jobs:
   comment-end:
     name: Comment End
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [type-check, lint, test, build]
-    if: always() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: write
     steps:
@@ -217,6 +294,7 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [type-check, lint, test, build]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     concurrency:
@@ -232,9 +310,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '26'
-          cache: 'npm'
-          cache-dependency-path: workers/mietevo-backend/package-lock.json
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
 
       - name: Install dependencies
         run: npm ci
