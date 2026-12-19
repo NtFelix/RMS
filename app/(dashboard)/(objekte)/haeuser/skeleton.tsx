@@ -12,7 +12,7 @@ export function HaeuserSkeleton() {
       title="Häuser"
       summary={{ label: "Übersicht", stats: 3, meter: true }}
       rail={[
-        { label: "Ansichten", items: 2 },
+        { label: "Ansichten", items: 3 },
         { label: "Filter", items: 3 },
       ]}
       rowClassName="h-[65px] md:max-[1365.98px]:h-[73px] min-[1366px]:h-[71px]"

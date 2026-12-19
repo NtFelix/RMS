@@ -13,7 +13,7 @@ import { KautionAuswahlDialog } from "@/components/kaution/kaution-auswahl-dialo
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog"
 
 import { handleSubmit as tenantServerAction } from "@/app/mieter-actions"
-import { handleSubmit as houseServerAction } from "@/app/(dashboard)/haeuser/actions"
+import { handleSubmit as houseServerAction } from "@/app/(dashboard)/(objekte)/haeuser/actions"
 import { financeServerAction } from "@/app/finanzen-actions"
 import { wohnungServerAction } from "@/app/wohnungen-actions"
 import { aufgabeServerAction } from "@/app/todos-actions"

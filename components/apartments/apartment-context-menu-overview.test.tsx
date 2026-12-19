@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { ApartmentContextMenu } from '@/components/apartments/apartment-context-menu';
 import { useModalStore } from '@/hooks/use-modal-store';
-import { loescheWohnung } from '@/app/(dashboard)/wohnungen/actions';
+import { loescheWohnung } from '@/app/(dashboard)/(objekte)/wohnungen/actions';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
@@ -11,7 +11,7 @@ const mockLoescheWohnung = loescheWohnung as jest.Mock;
 const mockStart = starteLoeschenMitKautionen as jest.Mock;
 
 // Mock the server action
-jest.mock('@/app/(dashboard)/wohnungen/actions', () => ({
+jest.mock('@/app/(dashboard)/(objekte)/wohnungen/actions', () => ({
   loescheWohnung: jest.fn(),
 }));
 

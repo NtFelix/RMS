@@ -1,9 +1,9 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { HouseContextMenu } from './house-context-menu';
-import { deleteHouseAction } from '@/app/(dashboard)/haeuser/actions';
+import { deleteHouseAction } from '@/app/(dashboard)/(objekte)/haeuser/actions';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
 
-jest.mock('@/app/(dashboard)/haeuser/actions', () => ({
+jest.mock('@/app/(dashboard)/(objekte)/haeuser/actions', () => ({
   deleteHouseAction: jest.fn(),
 }));
 jest.mock('@/lib/kautionen-loeschen', () => ({

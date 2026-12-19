@@ -94,7 +94,7 @@ describe('Button Modal Integration Tests', () => {
 
   describe('Wohnungen Page Button Integration', () => {
     it('opens Wohnung modal when add button is clicked', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -122,7 +122,7 @@ describe('Button Modal Integration Tests', () => {
     });
 
     it('disables button when user is not eligible to add', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -140,7 +140,7 @@ describe('Button Modal Integration Tests', () => {
     });
 
     it('disables button when limit is reached', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -160,7 +160,7 @@ describe('Button Modal Integration Tests', () => {
 
   describe('Häuser Page Button Integration', () => {
     it('opens House modal when add button is clicked', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
       
       const props = { enrichedHaeuser: [] };
       const user = userEvent.setup();
@@ -176,7 +176,7 @@ describe('Button Modal Integration Tests', () => {
     });
 
     it('button is enabled by default', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
       
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
@@ -375,7 +375,7 @@ describe('Button Modal Integration Tests', () => {
 
   describe('Button State Management', () => {
     it('maintains button state across re-renders', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const initialProps = {
         initialWohnungenData: [],
@@ -405,7 +405,7 @@ describe('Button Modal Integration Tests', () => {
     });
 
     it('updates tooltip message based on limit reason', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -436,7 +436,7 @@ describe('Button Modal Integration Tests', () => {
         throw new Error('Modal error');
       });
 
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
       
       const props = { enrichedHaeuser: [] };
       const user = userEvent.setup();

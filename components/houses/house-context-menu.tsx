@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
-import { deleteHouseAction } from "@/app/(dashboard)/haeuser/actions"; // Added import
+import { deleteHouseAction } from "@/app/(dashboard)/(objekte)/haeuser/actions"; // Added import
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen"
 
 export interface House {
