@@ -4,10 +4,10 @@ import { useState, useRef, useCallback } from "react";
 import { useTabParams } from "@/hooks/use-tab-params";
 import { House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import { useModalStore } from "@/hooks/use-modal-store";
-import { PageTopBar } from "@/components/dashboard/shell";
+import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
+import { useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
 import { AddHouseButton, HousesTab } from "./components/haeuser-houses-tab";
 import { OverviewTab } from "./components/haeuser-overview-tab";
-import { HaeuserRail, type HaeuserTab } from "./components/haeuser-rail";
 import { HouseBulkDeleteDialog } from "./components/house-bulk-delete-dialog";
 import { useHaeuserMetrics } from "./components/use-haeuser-metrics";
 import { useHouseBulkActions } from "./components/use-house-bulk-actions";
@@ -19,6 +19,7 @@ interface HaeuserClientViewProps {
   canDelete?: boolean;
 }
 
+type HaeuserTab = "houses" | "overview";
 const VALID_HAEUSER_TABS = ["houses", "overview"] as const;
 
 export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, canEdit = true, canDelete = true }: HaeuserClientViewProps) {
@@ -67,17 +68,18 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     [openHouseModal, refreshTable, canDelete]
   );
 
+  // Rail und Top-Bar gehören zum Layout (objekte): Ansicht und Filter dorthin melden
+  useObjekteSteuerung({
+    liste: "haeuser",
+    tab: currentTab,
+    setTab: setCurrentTab as (tab: string) => void,
+    filter,
+    setFilter,
+    filterCounts: { ...filterCounts },
+  });
+
   return (
     <div className="flex flex-col min-h-full">
-      <HaeuserRail
-        summary={summary}
-        currentTab={currentTab}
-        onTabChange={setCurrentTab}
-        filter={filter}
-        onFilterChange={setFilter}
-        filterCounts={filterCounts}
-      />
-
       {currentTab === "houses" ? (
         <HousesTab
           searchQuery={searchQuery}
@@ -106,7 +108,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
         />
       ) : (
         <>
-          <PageTopBar
+          <ObjektePageBar
             breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Übersicht" }]}
             actions={<AddHouseButton onAdd={handleAdd} canCreate={canCreate} />}
           />

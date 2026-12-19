@@ -12,12 +12,6 @@ import type { Apartment as ApartmentTableType } from "@/components/tables/apartm
 import { StatCard } from "@/components/common/stat-card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  SecondaryRail,
-  RailSection,
-  RailNavItem,
-  RailStats,
-  RailStat,
-  PageTopBar,
   ToolbarFilterMenu,
   ToolbarSortMenu,
   ToolbarSearch,
@@ -33,6 +27,8 @@ import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { useTabParams } from "@/hooks/use-tab-params";
+import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
+import { useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
 import { ApartmentsSizeDonutChart, ApartmentsOccupancyDonutChart, ApartmentsRentPerSqmBarChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
@@ -453,78 +449,26 @@ export default function WohnungenClientView({
     return () => window.removeEventListener('edit-apartment', handleEditApartmentListener);
   }, []);
 
+  // Rail und Top-Bar gehören zum Layout (objekte): Ansicht und Filter dorthin melden
+  useObjekteSteuerung({
+    liste: "wohnungen",
+    tab: currentTab,
+    setTab: setCurrentTab as (tab: string) => void,
+    filter,
+    setFilter,
+    filterCounts: { ...filterCounts },
+  });
+
   const addAction = (
     <AddApartmentButton onAdd={handleAddWohnung} disabled={isAddButtonDisabled} tooltip={buttonTooltipMessage} />
   );
 
   return (
     <div className="flex flex-col min-h-full">
-      <SecondaryRail title="Wohnungen">
-        <RailSection label="Ansichten">
-          <RailNavItem
-            icon={Home}
-            label="Wohnungen"
-            active={currentTab === "apartments"}
-            onClick={() => setCurrentTab("apartments")}
-          />
-          <RailNavItem
-            icon={BarChart3}
-            label="Übersicht"
-            active={currentTab === "overview"}
-            onClick={() => setCurrentTab("overview")}
-          />
-        </RailSection>
-
-        <RailSection label="Kennzahlen">
-          <RailStats>
-            <RailStat
-              layout="stacked"
-              label="Wohnungen gesamt"
-              value={numberFormatter.format(summary.total)}
-              icon={<Home className="size-4 text-muted-foreground" />}
-            />
-            <RailStat
-              layout="stacked"
-              label="Frei / Vermietet"
-              value={`${summary.freeCount} / ${summary.rentedCount}`}
-              icon={<Key className="size-4 text-muted-foreground" />}
-            />
-            <RailStat
-              layout="stacked"
-              label="Ø Miete"
-              value={currencyFormatter.format(summary.avgRent)}
-              unit="/ Monat"
-              icon={<Euro className="size-4 text-muted-foreground" />}
-            />
-            <RailStat
-              layout="stacked"
-              label="Ø Preis pro m²"
-              value={`${decimalFormatter.format(summary.avgPricePerSqm)} €`}
-              unit="/ m²"
-              icon={<Ruler className="size-4 text-muted-foreground" />}
-            />
-          </RailStats>
-        </RailSection>
-
-        {currentTab === "apartments" && (
-          <RailSection label="Filter">
-            {APARTMENT_FILTERS.map(({ value, label }) => (
-              <RailNavItem
-                key={value}
-                data-testid={`filter-${value}`}
-                label={label}
-                active={filter === value}
-                count={filterCounts[value]}
-                onClick={() => setFilter(value)}
-              />
-            ))}
-          </RailSection>
-        )}
-      </SecondaryRail>
 
       {currentTab === "apartments" ? (
         <>
-          <PageTopBar
+          <ObjektePageBar
             breadcrumbs={[{ label: "Objekte" }, { label: "Wohnungen" }]}
             tools={
               <>
@@ -621,7 +565,7 @@ export default function WohnungenClientView({
         </>
       ) : (
         <>
-          <PageTopBar
+          <ObjektePageBar
             breadcrumbs={[{ label: "Objekte" }, { label: "Wohnungen" }, { label: "Übersicht" }]}
             actions={addAction}
           />

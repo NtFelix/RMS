@@ -39,7 +39,8 @@ function WohnungenTableSkeleton() {
   )
 }
 
-// Suspense fallback of page.tsx and loading.tsx: same rail sections, top bar, column grid and row height as client.tsx.
+// Suspense fallback of page.tsx and loading.tsx: the table only (rail and top bar belong to the objekte layout), with
+// the same column grid and row height as client.tsx.
 // Row height of the table (measured with the seed data): 55 px on phones, 71 px from md up (all cells are single-line
 // with truncate, so the height does not depend on the data). Standard case: the rail shows the "Filter" section of the
 // Wohnungen tab (the Übersicht tab has no filters and loads on demand).
@@ -48,11 +49,8 @@ export function WohnungenSkeleton() {
     <ShellPageSkeleton
       label="Wohnungen werden geladen"
       title="Wohnungen"
-      rail={[
-        { label: "Ansichten", items: 2 },
-        { label: "Kennzahlen", stats: 4, stacked: true },
-        { label: "Filter", items: 3 },
-      ]}
+      // Rail und Top-Bar stehen im Layout (objekte) und bleiben beim Laden sichtbar
+      contentOnly
       table={<WohnungenTableSkeleton />}
     />
   )

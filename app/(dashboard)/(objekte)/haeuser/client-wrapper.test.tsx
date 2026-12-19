@@ -5,6 +5,7 @@ import { House } from '@/components/tables/house-table';
 import { useModalStore } from '@/hooks/use-modal-store';
 import { useOnboardingStore } from '@/hooks/use-onboarding-store';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
+import { createObjekteUebersicht, renderInObjekteRahmen } from '@/__tests__/utils/objekte-rahmen';
 
 // Mock dependencies
 jest.mock('@/hooks/use-modal-store');
@@ -88,6 +89,16 @@ describe('HaeuserClientView', () => {
     },
   ];
 
+  // Rail (Ansichten, Kennzahlen, Filter) und feste Top-Bar gehören zum Layout (objekte): Tests, die Rail und Seite
+  // zusammen brauchen, rendern die Seite im echten Rahmen. Die Kennzahlen kommen aus den Serverdaten des Rahmens.
+  const rahmenDaten = createObjekteUebersicht({ haeuser: 2, wohnungen: 7, freieWohnungen: 1, mieteProQm: 15.5 });
+  const renderMitRahmen = (page: React.ReactElement) =>
+    renderInObjekteRahmen(page, { pathname: '/haeuser', daten: rahmenDaten });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseModalStore.mockImplementation(selectorAware({
@@ -97,18 +108,24 @@ describe('HaeuserClientView', () => {
 
   describe('Rendering', () => {
     it('renders the view switch as buttons with the houses view active', () => {
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       expect(screen.getByRole('button', { name: 'Häuser' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: 'Übersicht' })).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('renders the KPIs in the rail', () => {
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       expect(screen.getByText('Häuser gesamt')).toBeInTheDocument();
       expect(screen.getByText('Wohnungen gesamt')).toBeInTheDocument();
       expect(screen.getByText('Freie Wohnungen')).toBeInTheDocument();
+      expect(screen.getByText('Ø Miete pro m²')).toBeInTheDocument();
+      // Die Werte kommen aus den Serverdaten des Rahmens, nicht aus den Daten der Seite
+      expect(screen.getByText('Häuser gesamt').parentElement).toHaveTextContent('2');
+      expect(screen.getByText('Wohnungen gesamt').parentElement).toHaveTextContent('7');
+      expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('15,50 €');
+      expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '86');
     });
 
     it('renders add house button', () => {
@@ -119,7 +136,7 @@ describe('HaeuserClientView', () => {
     });
 
     it('renders the filter entries with counts', () => {
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       expect(screen.getByTestId('filter-all')).toHaveTextContent('Alle Häuser');
       expect(screen.getByTestId('filter-all')).toHaveTextContent('2');
@@ -174,7 +191,7 @@ describe('HaeuserClientView', () => {
 
     it('updates filter when filter buttons are clicked', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       const fullFilterButton = screen.getByTestId('filter-full');
       await user.click(fullFilterButton);
@@ -186,7 +203,7 @@ describe('HaeuserClientView', () => {
 
     it('can switch between different filters', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       // Switch to vacant filter
       const vacantFilterButton = screen.getByTestId('filter-vacant');
@@ -253,7 +270,7 @@ describe('HaeuserClientView', () => {
 
     it('shares the Belegung state with the rail quick views', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       const menu = await openFilterMenu(user);
       await user.click(within(menu).getByRole('menuitemcheckbox', { name: /Voll belegt/ }));
@@ -269,7 +286,7 @@ describe('HaeuserClientView', () => {
 
     it('reflects a rail quick view in the menu', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       await user.click(screen.getByTestId('filter-vacant'));
       const menu = await openFilterMenu(user);
@@ -503,7 +520,7 @@ describe('HaeuserClientView', () => {
   describe('View switch', () => {
     it('switches to the overview and hides filters and search', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       await user.click(screen.getByRole('button', { name: 'Übersicht' }));
 
@@ -522,7 +539,7 @@ describe('HaeuserClientView', () => {
 
   describe('Empty state', () => {
     it('handles empty houses array', () => {
-      render(<HaeuserClientView enrichedHaeuser={[]} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={[]} />);
 
       expect(screen.getByTestId('houses-count')).toHaveTextContent('0');
       expect(screen.getByRole('button', { name: 'Häuser' })).toBeInTheDocument();
@@ -543,7 +560,7 @@ describe('HaeuserClientView', () => {
   describe('Integration', () => {
     it('maintains filter and search state independently', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       // Set filter
       const fullFilterButton = screen.getByTestId('filter-full');
@@ -560,7 +577,7 @@ describe('HaeuserClientView', () => {
 
     it('can perform multiple operations in sequence', async () => {
       const user = userEvent.setup();
-      render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       // Add a house
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });

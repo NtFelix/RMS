@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { act } from 'react';
-import WohnungenClientView from '@/app/(dashboard)/wohnungen/client';
-import HaeuserClientView from '@/app/(dashboard)/haeuser/client-wrapper';
+import WohnungenClientView from '@/app/(dashboard)/(objekte)/wohnungen/client';
+import HaeuserClientView from '@/app/(dashboard)/(objekte)/haeuser/client-wrapper';
 import MieterClientView from '@/app/(dashboard)/mieter/client-wrapper';
 import FinanzenClientWrapper from '@/app/(dashboard)/finanzen/client-wrapper';
 import BetriebskostenClientView from '@/app/(dashboard)/betriebskosten/client-wrapper';
@@ -395,10 +395,10 @@ describe('Responsive Layout Tests', () => {
         <WohnungenClientView {...props} />
       );
 
-      // Rail-Layout: Seite füllt den Hauptbereich, Titel steht in der Secondary Rail, Breadcrumb in der Top-Bar
+      // Rail-Layout: Seite füllt den Hauptbereich, Breadcrumb in der Top-Bar; die Secondary Rail gehört zum Layout (objekte)
       const mainContainer = container.firstChild;
       expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
       expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
       expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
 

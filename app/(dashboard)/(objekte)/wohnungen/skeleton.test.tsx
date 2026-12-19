@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { WohnungenSkeleton } from './skeleton';
 import { RAIL_ROUTES } from '@/components/dashboard/shell/rail-routes';
-import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes';
 import { APARTMENT_TABLE_GRID_TEMPLATE, APARTMENT_TABLE_MIN_WIDTH } from '@/components/tables/apartment-table-columns';
 
 describe('WohnungenSkeleton', () => {
@@ -13,30 +12,17 @@ describe('WohnungenSkeleton', () => {
     expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('renders the rail with the same title and sections as the loaded page', () => {
-    render(<WohnungenSkeleton />);
+  it('renders only the table placeholder: rail and top bar belong to the objekte layout', () => {
+    const { container } = render(<WohnungenSkeleton />);
 
-    expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
-    ['Ansichten', 'Kennzahlen', 'Filter'].forEach((label) => expect(screen.getByText(label)).toBeInTheDocument());
-  });
-
-  it('has as many key figures as the loaded rail (four rows)', () => {
-    render(<WohnungenSkeleton />);
-
-    // Die Rail wird in den Host der Shell gerendert (Portal), daher über das Dokument suchen
-    const stats = document.querySelector('.divide-y') as HTMLElement;
-    expect(stats.children).toHaveLength(4);
-  });
-
-  it('key figure rows have the geometry of RailStat layout="stacked" (title line 16 px, value line 24 px)', () => {
-    render(<WohnungenSkeleton />);
-
-    const rows = Array.from(document.querySelector('.divide-y')!.children) as HTMLElement[];
-    rows.forEach((row) => {
-      expect(row.className).toBe(RAIL_STAT_STACKED_CLASS);
-      expect(row.children[0]).toHaveClass('h-4');
-      expect(row.children[1]).toHaveClass('h-6');
-    });
+    // Rail und Top-Bar stehen im Layout und bleiben beim Laden sichtbar, der Skeleton ersetzt nur den Inhalt
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    ['Übersicht', 'Ansichten', 'Kennzahlen', 'Filter'].forEach((label) =>
+      expect(screen.queryByText(label)).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(document.querySelector('.divide-y')).not.toBeInTheDocument();
+    expect(container.querySelector('[role=status] .overflow-x-auto')).toBeInTheDocument();
   });
 
   it('uses the measured row heights of the table: 55 px on phones, 71 px from md', () => {

@@ -1,11 +1,12 @@
 "use client";
 
+import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
+
 import { useMemo } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Plus, Download, Trash2, Loader2 } from "lucide-react";
 import { HouseTable, House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import {
-  PageTopBar,
   ToolbarFilterMenu,
   ToolbarSortMenu,
   ToolbarSearch,
@@ -114,7 +115,7 @@ export function HousesTab({
 
   return (
     <>
-      <PageTopBar
+      <ObjektePageBar
         breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }]}
         tools={
           <>
