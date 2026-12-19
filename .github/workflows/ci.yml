@@ -684,6 +684,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4
 
+      # Daily key for the "apk upgrade" layer in the runner stage: without it the GHA build cache keeps serving an old
+      # layer and new Alpine security fixes never reach the image (Trivy then fails on CVEs that are long fixed).
+      - name: Daily cache key for system packages
+        id: apk-cache
+        run: echo "key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image (local only)
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
         with:
@@ -706,6 +712,7 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+            APK_UPGRADE_DATE=${{ steps.apk-cache.outputs.key }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
@@ -942,6 +949,7 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+            APK_UPGRADE_DATE=${{ steps.apk-cache.outputs.key }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"

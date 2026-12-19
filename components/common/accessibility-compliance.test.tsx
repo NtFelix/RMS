@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
@@ -124,6 +124,8 @@ jest.mock('@/components/finance/finance-visualization', () => ({
 
 // Mock the toaster to prevent toast-related errors
 jest.mock('@/hooks/use-toast', () => ({
+  // Seiten wie Mieter rufen toast() auch direkt auf, nicht nur über den Hook
+  toast: jest.fn(),
   useToast: () => ({
     toast: jest.fn(),
     toasts: []
@@ -137,10 +139,6 @@ jest.mock('@/components/ui/toaster', () => ({
 
 jest.mock('@/components/houses/house-filters', () => ({
   HouseFilters: () => <div>House Filters</div>
-}));
-
-jest.mock('@/components/finance/operating-costs-filters', () => ({
-  OperatingCostsFilters: () => <div>Operating Costs Filters</div>
 }));
 
 global.fetch = jest.fn(() =>
@@ -210,7 +208,7 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       addButton.focus();
       expect(addButton).toHaveFocus();
     });
@@ -252,9 +250,10 @@ describe('Accessibility Compliance Tests', () => {
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
 
-      // CardTitle should be rendered as a heading
-      const title = screen.getByText('Hausverwaltung');
-      expect(title).toBeInTheDocument();
+      // Rail-Layout: Die Top-Bar ist der Kopfbereich, der Breadcrumb markiert die aktuelle Seite
+      const banner = screen.getByRole('banner');
+      expect(banner).toHaveTextContent('Häuser');
+      expect(within(banner).getByText('Häuser')).toHaveAttribute('aria-current', 'page');
     });
 
     it('tables have proper labels', async () => {
@@ -327,7 +326,7 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
 
       // Should be focusable
       addButton.focus();
@@ -482,13 +481,9 @@ describe('Accessibility Compliance Tests', () => {
 
       render(<BetriebskostenClientView {...props} />);
 
-      // CardTitle should be a heading element
-      const title = screen.getByText('Betriebskostenübersicht');
-      expect(title).toBeInTheDocument();
-
-      // CardTitle renders as DIV with heading-like styling in shadcn/ui
-      expect(title.tagName).toBe('DIV');
-      expect(title).toHaveClass('text-2xl', 'font-semibold');
+      // Rail-Layout: Seitentitel als Überschrift in der Secondary Rail, kein Card-Titel mehr
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+      expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
     });
   });
 
@@ -539,8 +534,8 @@ describe('Accessibility Compliance Tests', () => {
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
 
-      // Button should have minimum touch target size classes
-      expect(addButton).toHaveClass('h-10'); // Minimum 40px height
+      // Top-Bar-Aktion: 32px hoch (h-8), auf dem Handy als quadratischer Icon-Button
+      expect(addButton).toHaveClass('h-8', 'max-sm:w-8');
     });
   });
 });
