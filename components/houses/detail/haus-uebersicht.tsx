@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Building2, DoorOpen, Euro, Home, MapPin, Pencil, Plus, Ruler } from "lucide-react";
+import { ArrowRight, DoorOpen, Euro, Home, Pencil, Plus, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
@@ -9,7 +9,8 @@ import type { HausDetail } from "@/lib/server/haus-detail";
 import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
 import { adresse, euro, qm, zahl } from "./format";
-import { DatenGruppe, DatenZeile, DetailKarte, DetailKopf, KennzahlKachel } from "./haus-detail-ui";
+import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
+import { HausHero } from "./haus-hero";
 import { VerlaufKarten } from "./haus-verlauf-karten";
 import { WohnungKarte } from "./wohnung-karte";
 import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
@@ -56,17 +57,15 @@ export function HausUebersicht({
       />
 
       <div className="flex flex-col gap-4 p-4 sm:p-6">
-        <DetailKopf
-          icon={<Building2 />}
-          titel={haus.name}
-          untertitel={
-            <>
-              <MapPin className="size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{anschrift || "Keine Adresse hinterlegt"}</span>
-            </>
-          }
-          aktion={<VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />}
+        <HausHero
+          name={haus.name}
+          anschrift={anschrift}
+          wohnungen={kennzahlen.wohnungen}
+          flaeche={kennzahlen.flaeche}
+          belegt={kennzahlen.belegt}
         />
+
+        <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
