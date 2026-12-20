@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Building2, DoorOpen, Euro, Gauge, MapPin, Pencil, PieChart, Ruler, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, DoorOpen, Euro, Gauge, Home, MapPin, Pencil, PieChart, Ruler, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { TENANT_CHECK_FAILED_MESSAGE } from "@/lib/tenant-access";
 import type { HausDetail, HausDetailWohnung } from "@/lib/server/haus-detail";
 import { cn } from "@/lib/utils";
 import { datum, euro, qm } from "./format";
-import { DATEN_FLAECHE_CLASS, DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
+import { DATEN_FLAECHE_CLASS, DatenGruppe, DatenZeile, DetailKarte, DetailKopf, KennzahlKachel } from "./haus-detail-ui";
 import { WohnungStatusBadge } from "./wohnung-status-badge";
 import { hausPfad, useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
 
@@ -53,23 +53,25 @@ export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung
       />
 
       <div className="flex flex-col gap-4 p-4 sm:p-6">
+        <DetailKopf
+          icon={<Home />}
+          titel={wohnung.name}
+          untertitel={
+            <>
+              <Building2 className="size-4 shrink-0" aria-hidden="true" />
+              <Link href={hausPfad(haus.id)} className="truncate hover:text-foreground hover:underline">
+                {haus.name}
+              </Link>
+              <WohnungStatusBadge status={wohnung.status} className="ml-1" />
+            </>
+          }
+        />
+
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <WohnungStatusBadge status={wohnung.status} className="w-fit" />
-                <h1 className="truncate text-2xl font-semibold tracking-tight">{wohnung.name}</h1>
-                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                  <Building2 className="size-4 shrink-0" aria-hidden="true" />
-                  <Link href={hausPfad(haus.id)} className="truncate hover:text-foreground hover:underline">
-                    {haus.name}
-                  </Link>
-                </p>
-              </div>
-              <p className="flex flex-col items-end">
-                <span className="text-3xl font-semibold tabular-nums tracking-tight">{euro(wohnung.miete)}</span>
-                <span className="text-xs text-muted-foreground">Kaltmiete pro Monat</span>
-              </p>
+            <div className="flex min-w-0 flex-col">
+              <h2 className="text-sm font-medium text-muted-foreground">Kaltmiete pro Monat</h2>
+              <p className="text-3xl font-semibold tabular-nums tracking-tight">{euro(wohnung.miete)}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, DoorOpen, Euro, Home, MapPin, Pencil, Plus, Ruler } from "lucide-react";
+import { ArrowRight, Building2, DoorOpen, Euro, Home, MapPin, Pencil, Plus, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
@@ -9,7 +9,7 @@ import type { HausDetail } from "@/lib/server/haus-detail";
 import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
 import { adresse, euro, qm, zahl } from "./format";
-import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
+import { DatenGruppe, DatenZeile, DetailKarte, DetailKopf, KennzahlKachel } from "./haus-detail-ui";
 import { VerlaufKarten } from "./haus-verlauf-karten";
 import { WohnungKarte } from "./wohnung-karte";
 import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
@@ -56,22 +56,26 @@ export function HausUebersicht({
       />
 
       <div className="flex flex-col gap-4 p-4 sm:p-6">
+        <DetailKopf
+          icon={<Building2 />}
+          titel={haus.name}
+          untertitel={
+            <>
+              <MapPin className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{anschrift || "Keine Adresse hinterlegt"}</span>
+            </>
+          }
+        />
+
         <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <h1 className="truncate text-2xl font-semibold tracking-tight">{haus.name}</h1>
-                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                  <MapPin className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{anschrift || "Keine Adresse hinterlegt"}</span>
-                </p>
+              <div className="flex min-w-0 flex-col">
+                <h2 className="text-sm font-medium text-muted-foreground">Soll-Miete pro Monat</h2>
+                <p className="text-3xl font-semibold tabular-nums tracking-tight">{euro(kennzahlen.sollMiete)}</p>
               </div>
-              <p className="flex flex-col items-end">
-                <span className="text-3xl font-semibold tabular-nums tracking-tight">{euro(kennzahlen.sollMiete)}</span>
-                <span className="text-xs text-muted-foreground">Soll-Miete pro Monat</span>
-              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
