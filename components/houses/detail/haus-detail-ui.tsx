@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Weiße Karte mit feinem Rand, wie in den Entwürfen der Haus-Detailansicht. */
+/** Silberne Karte (surface-outer) für einen Abschnitt; die Daten darin liegen auf weißen Flächen (`DATEN_FLAECHE_CLASS`). */
 export function DetailKarte({
   titel,
   aktion,
@@ -13,7 +13,7 @@ export function DetailKarte({
   className?: string;
 }) {
   return (
-    <section className={cn("flex flex-col gap-4 rounded-2xl border border-border-subtle bg-surface-container p-5", className)}>
+    <section className={cn("flex flex-col gap-4 rounded-[40px] bg-surface-outer p-5", className)}>
       {(titel || aktion) && (
         <div className="flex items-center justify-between gap-3">
           {titel && <h2 className="text-base font-semibold">{titel}</h2>}
@@ -25,13 +25,10 @@ export function DetailKarte({
   );
 }
 
-/**
- * Silberne Fläche für Daten innerhalb einer weißen Karte (surface-outer, wie die Außenfläche der Shell). Gibt
- * Kennzahlen und Stammdaten einen eigenen Rahmen, ohne weitere Ränder zu brauchen.
- */
-export const DATEN_FLAECHE_CLASS = "rounded-xl bg-surface-outer";
+/** Weiße Fläche für Daten innerhalb einer silbernen DetailKarte, wie die Kennzahlen-Box in der Secondary Rail. */
+export const DATEN_FLAECHE_CLASS = "rounded-xl bg-surface-container";
 
-/** Kennzahl-Kachel auf Silber: Wert groß, Einheit mit Icon darunter. */
+/** Kennzahl-Kachel auf Weiß: Wert groß, Einheit mit Icon darunter. */
 export function KennzahlKachel({
   wert,
   einheit,
@@ -54,7 +51,7 @@ export function KennzahlKachel({
   );
 }
 
-/** Eine Gruppe zusammengehöriger Daten (z. B. „Lage“, „Miete“) auf Silber, als Zeilen mit Wert rechts. */
+/** Eine Gruppe zusammengehöriger Daten (z. B. „Lage“, „Miete“) auf Weiß, als Zeilen mit Wert rechts. */
 export function DatenGruppe({
   titel,
   icon,
@@ -88,25 +85,5 @@ export function DatenZeile({ label, children }: { label: string; children: React
       <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
       <dd className="min-w-0 truncate text-right text-sm font-semibold tabular-nums">{children}</dd>
     </div>
-  );
-}
-
-/** Belegungs-Pille, z. B. "1/2 Wohnungen belegt". */
-export function BelegungsPille({ belegt, gesamt }: { belegt: number; gesamt: number }) {
-  const voll = gesamt > 0 && belegt === gesamt;
-  return (
-    <span
-      className={cn(
-        "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        gesamt === 0
-          ? "bg-muted text-muted-foreground"
-          : voll
-            ? "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-            : "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-      )}
-    >
-      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-      {gesamt === 0 ? "Keine Wohnungen" : `${belegt}/${gesamt} Wohnungen belegt`}
-    </span>
   );
 }

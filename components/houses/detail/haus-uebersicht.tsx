@@ -1,20 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, DoorOpen, Euro, Home, KeyRound, MapPin, Pencil, Plus, Ruler } from "lucide-react";
+import { ArrowRight, DoorOpen, Euro, Home, MapPin, Pencil, Plus, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import type { HausDetail } from "@/lib/server/haus-detail";
+import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
+import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
 import { adresse, euro, qm, zahl } from "./format";
-import { BelegungsPille, DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
+import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
+import { VerlaufKarten } from "./haus-verlauf-karten";
 import { WohnungKarte } from "./wohnung-karte";
 import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
 
 /** Inhalt von /haeuser/[id]: Steckbrief, Kennzahlen und die Wohnungen des Hauses mit ihren Bearbeiten-Funktionen. */
-export function HausUebersicht({ detail }: { detail: HausDetail }) {
+export function HausUebersicht({
+  detail,
+  einnahmen,
+  verbrauch,
+}: {
+  detail: HausDetail;
+  einnahmen: Promise<HausEinnahmen> | null;
+  verbrauch: Promise<HausVerbrauch> | null;
+}) {
   const { haus, wohnungen, kennzahlen, rechte, wohnungsLimit } = detail;
-  const { hausBearbeiten, wohnungHinzufuegen, wohnungBearbeiten, zaehlerVerwalten } = useHausDetailAktionen(detail);
+  const { hausBearbeiten, wohnungHinzufuegen, wohnungBearbeiten } = useHausDetailAktionen(detail);
   const anschrift = adresse(haus);
   const belegungsAnteil = kennzahlen.wohnungen > 0 ? kennzahlen.belegt / kennzahlen.wohnungen : 0;
 
@@ -45,11 +56,12 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
       />
 
       <div className="flex flex-col gap-4 p-4 sm:p-6">
+        <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
+
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <BelegungsPille belegt={kennzahlen.belegt} gesamt={kennzahlen.wohnungen} />
                 <h1 className="truncate text-2xl font-semibold tracking-tight">{haus.name}</h1>
                 <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                   <MapPin className="size-4 shrink-0" aria-hidden="true" />
@@ -62,7 +74,7 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <KennzahlKachel wert={zahl(kennzahlen.wohnungen)} einheit="Wohnungen" icon={<Home aria-hidden="true" />} />
               <KennzahlKachel wert={qm(kennzahlen.flaeche)} einheit="Fläche" icon={<Ruler aria-hidden="true" />} />
               <KennzahlKachel
@@ -70,19 +82,9 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                 einheit="Miete pro m²"
                 icon={<Euro aria-hidden="true" />}
               />
-              <KennzahlKachel
-                wert={`${Math.round(belegungsAnteil * 100)} %`}
-                einheit="Belegung"
-                icon={<KeyRound aria-hidden="true" />}
-              />
             </div>
 
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-              <DatenGruppe titel="Lage" icon={<MapPin aria-hidden="true" />}>
-                <DatenZeile label="Straße">{haus.strasse || "–"}</DatenZeile>
-                <DatenZeile label="PLZ">{haus.plz === null ? "–" : String(haus.plz).padStart(5, "0")}</DatenZeile>
-                <DatenZeile label="Ort">{haus.ort || "–"}</DatenZeile>
-              </DatenGruppe>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <DatenGruppe titel="Flächen" icon={<Ruler aria-hidden="true" />}>
                 <DatenZeile label="Hausgröße">
                   {qm(kennzahlen.flaeche)}
@@ -107,13 +109,17 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
 
           <DetailKarte titel="Belegung">
             <div className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between text-sm">
-                <span className="text-muted-foreground">Vermietet</span>
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="font-medium">
+                  {kennzahlen.wohnungen === 0
+                    ? "Keine Wohnungen"
+                    : `${kennzahlen.belegt} von ${kennzahlen.wohnungen} Wohnungen belegt`}
+                </span>
                 <span className="font-semibold tabular-nums">{Math.round(belegungsAnteil * 100)} %</span>
               </div>
               {/* Wie RailMeter: ein natives <meter> lässt sich nicht browserübergreifend gleich gestalten */}
               <div
-                className="h-2 overflow-hidden rounded-full bg-surface-outer"
+                className="h-2 overflow-hidden rounded-full bg-surface-container"
                 // react-doctor-disable-next-line react-doctor/prefer-tag-over-role
                 role="meter"
                 aria-label="Belegung"
@@ -124,19 +130,15 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                 <div className="h-full rounded-full bg-primary" style={{ width: `${belegungsAnteil * 100}%` }} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <KennzahlKachel wert={zahl(kennzahlen.belegt)} einheit="Belegt" />
-              <KennzahlKachel wert={zahl(kennzahlen.frei)} einheit="Frei" />
-            </div>
             {kennzahlen.frei > 0 && (
-              <DatenGruppe titel="Freie Wohnungen" icon={<DoorOpen aria-hidden="true" />} als="ul">
+              <DatenGruppe titel={`Freie Wohnungen (${kennzahlen.frei})`} icon={<DoorOpen aria-hidden="true" />} als="ul">
                 {wohnungen
                   .filter((w) => w.status === "frei")
                   .map((w) => (
                     <li key={w.id} className="py-0.5">
                         <Link
                           href={wohnungPfad(haus.id, w.id)}
-                          className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-container"
+                          className="-mx-2 flex items-center justify-between gap-2 rounded-[14px] px-2 py-1.5 text-sm transition-colors hover:bg-surface-outer"
                         >
                           <span className="truncate font-medium">{w.name}</span>
                           <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
@@ -156,7 +158,7 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
             {wohnungen.length === 0 && (
               <p className="text-sm text-muted-foreground">In diesem Haus sind noch keine Wohnungen angelegt.</p>
             )}
-            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3" aria-label="Wohnungen im Haus">
+            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3" aria-label="Wohnungen im Haus">
               {wohnungen.map((w) => (
                 <li key={w.id}>
                   <WohnungKarte
@@ -164,7 +166,6 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                     href={wohnungPfad(haus.id, w.id)}
                     rechte={rechte}
                     onBearbeiten={() => wohnungBearbeiten(w)}
-                    onZaehler={() => zaehlerVerwalten(w)}
                   />
                 </li>
               ))}
@@ -174,7 +175,7 @@ export function HausUebersicht({ detail }: { detail: HausDetail }) {
                   onClick={wohnungHinzufuegen}
                   disabled={!!wohnungsLimit.sperrgrund}
                   title={wohnungsLimit.sperrgrund || undefined}
-                  className="flex h-full min-h-40 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-surface-outer/50 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex h-full min-h-32 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[32px] border border-dashed border-muted-foreground/30 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-container hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Plus className="size-5" aria-hidden="true" />
                   Wohnung hinzufügen

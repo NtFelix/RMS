@@ -119,7 +119,7 @@ export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung
                   <DatenZeile label="Eingezogen">{datum(mieter.einzug)}</DatenZeile>
                   <DatenZeile label="Auszug">{mieter.auszug ? datum(mieter.auszug) : "–"}</DatenZeile>
                 </DatenGruppe>
-                <Button variant="secondary" size="sm" className="w-fit cursor-pointer gap-1 rounded-full" asChild>
+                <Button variant="secondary" size="sm" className="mb-1 ml-3 w-fit cursor-pointer gap-1 rounded-full" asChild>
                   <Link href="/mieter">
                     Zu den Mietern
                     <ArrowRight className="size-3.5" aria-hidden="true" />
