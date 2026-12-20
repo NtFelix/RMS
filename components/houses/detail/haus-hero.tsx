@@ -1,5 +1,4 @@
-import { Home, MapPin, Ruler } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Home, KeyRound, MapPin, Ruler } from "lucide-react";
 import { qm, zahl } from "./format";
 
 /** Isometrische Zeichnung eines Mehrfamilienhauses (helles Theme, auf das Gebäude zugeschnitten). */
@@ -63,8 +62,6 @@ export function HausHero({
   flaeche: number;
   belegt: number;
 }) {
-  const voll = wohnungen > 0 && belegt >= wohnungen;
-
   return (
     <header className="group relative isolate overflow-hidden rounded-[40px] bg-surface-outer">
       <BodenRaster />
@@ -83,14 +80,7 @@ export function HausHero({
             </EckdatenPille>
             <EckdatenPille icon={<Ruler aria-hidden="true" />}>{qm(flaeche)}</EckdatenPille>
             {wohnungen > 0 && (
-              <EckdatenPille
-                icon={
-                  <span
-                    className={cn("size-2 rounded-full", voll ? "bg-emerald-500" : "bg-amber-500")}
-                    aria-hidden="true"
-                  />
-                }
-              >
+              <EckdatenPille icon={<KeyRound aria-hidden="true" />}>
                 {belegt} von {wohnungen} belegt
               </EckdatenPille>
             )}
