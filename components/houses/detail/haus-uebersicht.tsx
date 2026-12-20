@@ -65,9 +65,8 @@ export function HausUebersicht({
               <span className="truncate">{anschrift || "Keine Adresse hinterlegt"}</span>
             </>
           }
+          aktion={<VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />}
         />
-
-        <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           <DetailKarte className="xl:col-span-2">
