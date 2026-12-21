@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useEffectEvent, useMemo } from "react";
-import { Home, Key, Euro, Ruler, Download, Trash2, Building2, Loader2, BarChart3, Plus } from "lucide-react";
+import { Home, Key, Download, Trash2, Building2, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApartmentTable, type ApartmentSortKey, type SortDirection } from "@/components/tables/apartment-table";
 import { createClient as createBrowserClient } from "@/utils/supabase/client";
@@ -53,12 +53,6 @@ const currencyFormatter = new Intl.NumberFormat("de-DE", {
   style: "currency",
   currency: "EUR",
 });
-const decimalFormatter = new Intl.NumberFormat("de-DE", {
-  style: "decimal",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const numberFormatter = new Intl.NumberFormat("de-DE");
 
 const SORT_OPTIONS: { value: ApartmentSortKey; label: string }[] = [
   { value: "name", label: "Name" },
@@ -67,12 +61,6 @@ const SORT_OPTIONS: { value: ApartmentSortKey; label: string }[] = [
   { value: "pricePerSqm", label: "Miete pro m²" },
   { value: "haus", label: "Haus" },
   { value: "status", label: "Status" },
-];
-
-const APARTMENT_FILTERS = [
-  { value: "all" as const, label: "Alle Wohnungen" },
-  { value: "free" as const, label: "Freie Wohnungen" },
-  { value: "rented" as const, label: "Vermietete Wohnungen" },
 ];
 
 function AddApartmentButton({

@@ -25,7 +25,7 @@ export default function WohnungenPage() {
 }
 
 async function WohnungenContent() {
-  const { supabase, user } = await requireAuthenticatedUser();
+  const { supabase } = await requireAuthenticatedUser();
 
   // Permission check.
   // `mieter:ansehen` runs in the same round as the others: it only decides whether tenant data is delivered with the

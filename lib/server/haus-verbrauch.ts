@@ -94,7 +94,9 @@ export async function ladeHausVerbrauch(hausId: string): Promise<HausVerbrauch> 
       const zaehler = Array.isArray(zeile.Zaehler) ? zeile.Zaehler[0] : zeile.Zaehler;
       if (!zaehler) continue;
       const key = schluessel(zaehler.zaehler_typ, zaehler.einheit);
-      ablesungenJeArt.set(key, [...(ablesungenJeArt.get(key) ?? []), zeile]);
+      const liste = ablesungenJeArt.get(key);
+      if (liste) liste.push(zeile);
+      else ablesungenJeArt.set(key, [zeile]);
     }
 
     const sortiert = [...zaehlerJeArt.entries()].sort(
