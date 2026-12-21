@@ -216,13 +216,14 @@ export function ModulePermissionEditor({
         Native HTML table with custom borders. 
         Wrapped in a relative container so row-select checkboxes can float outside.
       */}
+      {/* The header sticks below the PageTopBar (bar height + its bottom border), not behind it. */}
       <div className="relative">
         <table className="w-full border-none border-collapse text-sm">
-          <thead className="sticky top-0 z-10">
+          <thead className="sticky top-[calc(var(--spacing-shell-bar)+1px)] z-10">
             <tr className="border-none bg-transparent">
               {/* First header cell: bottom + right border */}
               <th className={cn(
-                "w-[200px] font-semibold py-3.5 pl-6 text-left align-middle text-zinc-800 dark:text-zinc-200 border-b border-r sticky top-0 z-10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md",
+                "w-[200px] font-semibold py-3.5 pl-6 text-left align-middle text-zinc-800 dark:text-zinc-200 border-b border-r sticky top-[calc(var(--spacing-shell-bar)+1px)] z-10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md",
                 borderColor
               )}>
                 Modul
@@ -239,7 +240,7 @@ export function ModulePermissionEditor({
                   <th
                     key={aktion.key}
                     className={cn(
-                      "text-center align-middle font-medium py-3.5 border-b sticky top-0 z-10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md",
+                      "text-center align-middle font-medium py-3.5 border-b sticky top-[calc(var(--spacing-shell-bar)+1px)] z-10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md",
                       !isLastColumn && "border-r",
                       borderColor
                     )}

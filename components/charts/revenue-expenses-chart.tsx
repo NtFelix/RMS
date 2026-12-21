@@ -4,6 +4,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { createClient } from "@/utils/supabase/client";
+import { useAnimateOnce } from "./use-animate-once";
 
 const initialRevenueData = Array.from({ length: 12 }, (_, i) => ({
   month: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"][i],
@@ -13,6 +14,8 @@ const initialRevenueData = Array.from({ length: 12 }, (_, i) => ({
 
 export function RevenueExpensesChart() {
   const [revenueData, setRevenueData] = useState(initialRevenueData);
+  const [loaded, setLoaded] = useState(false);
+  const barAnimation = useAnimateOnce(loaded);
 
   // Dynamic tick count for Y axis
   const [tickCount, setTickCount] = useState(5);
@@ -20,8 +23,9 @@ export function RevenueExpensesChart() {
 
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
-      const h = entry.contentRect.height;
-      setTickCount(Math.max(3, Math.floor(h / 50)));
+      const next = Math.max(3, Math.floor(entry.contentRect.height / 50));
+      // Nur bei geändertem Wert setzen: vermeidet Commits bei jedem Resize-Schritt
+      setTickCount((prev) => (prev === next ? prev : next));
     });
     if (containerRef.current) ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -98,7 +102,7 @@ export function RevenueExpensesChart() {
 
       setRevenueData(formattedRevenueData);
     };
-    fetchData();
+    fetchData().finally(() => setLoaded(true));
   }, []);
 
   return (
@@ -126,8 +130,8 @@ export function RevenueExpensesChart() {
             <YAxis tick={{ fontSize: 11 }} width={40} tickCount={tickCount} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} />
-            <Bar dataKey="ausgaben" fill="var(--color-ausgaben)" radius={4} />
+            <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} {...barAnimation} />
+            <Bar dataKey="ausgaben" fill="var(--color-ausgaben)" radius={4} {...barAnimation} />
           </BarChart>
         </ChartContainer>
         </div>
