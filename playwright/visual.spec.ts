@@ -64,6 +64,33 @@ async function triggerScrollAnimations(page: Page) {
   });
 }
 
+// Highest viewport the screenshots may grow to; browsers cap a single capture at around 16k px.
+const MAX_SCREENSHOT_HEIGHT = 15000;
+
+/**
+ * Grows the viewport until the dashboard's scroll container shows its whole content.
+ * The dashboard shell is exactly one screen high (h-dvh) and only <main> scrolls, so `fullPage: true` alone would
+ * capture just the first screen of a page (e.g. only the top charts of an overview). With the taller viewport the
+ * whole content is laid out without scrolling and lands in the screenshot. Measured again after each resize,
+ * because content sized relative to the viewport can grow with it.
+ */
+async function expandDashboardScrollContainer(page: Page) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const hiddenHeight = await page.evaluate(() => {
+      const main = document.querySelector('main');
+      return main ? Math.max(0, main.scrollHeight - main.clientHeight) : 0;
+    });
+    const viewport = page.viewportSize();
+    if (hiddenHeight === 0 || !viewport || viewport.height >= MAX_SCREENSHOT_HEIGHT) return;
+    await page.setViewportSize({
+      width: viewport.width,
+      height: Math.min(viewport.height + hiddenHeight, MAX_SCREENSHOT_HEIGHT),
+    });
+    // Let charts and resize observers react to the new size
+    await page.waitForTimeout(300);
+  }
+}
+
 // Ensure snapshot directory exists
 const snapshotDir = path.join(__dirname, '__snapshots__');
 
@@ -112,7 +139,7 @@ const pagesWithTabs: Record<string, Array<{ tabKey: string; tabText: string }>> 
     { tabKey: 'uebersicht', tabText: 'Übersicht' },
   ],
   '/finanzen': [
-    { tabKey: 'finanzen', tabText: 'Finanzen' },
+    { tabKey: 'finanzen', tabText: 'Transaktionen' },
     { tabKey: 'uebersicht', tabText: 'Übersicht' },
   ],
   '/betriebskosten': [
@@ -225,10 +252,11 @@ for (const theme of themes) {
         }, theme);
 
         if (tabInfo) {
-          // Only the tab switcher's buttons carry aria-pressed; scoping to them avoids collisions with action
-          // buttons of the same name (e.g. a second "Häuser" button on /haeuser).
+          // Only the view switcher's buttons carry aria-pressed; scoping to them avoids collisions with action
+          // buttons of the same name (e.g. a second "Häuser" button on /haeuser). In the new layout the views sit in
+          // the secondary rail (aside#secondary-rail, outside <main>), on pages without a rail still in <main>.
           await page
-            .locator('main button[aria-pressed]:visible')
+            .locator('#secondary-rail button[aria-pressed]:visible, main button[aria-pressed]:visible')
             .filter({ hasText: new RegExp(`^\\s*${tabInfo.tabText}\\s*$`) })
             .first()
             .click();
@@ -236,6 +264,9 @@ for (const theme of themes) {
 
         // Small wait to allow theme switch and tab transitions to settle
         await page.waitForTimeout(500);
+
+        // Lay out the whole content at once: lazy parts below the first screen render and load before the waits below
+        await expandDashboardScrollContainer(page);
 
         // Scroll the page to trigger all animations
         await triggerScrollAnimations(page);
@@ -251,6 +282,9 @@ for (const theme of themes) {
           state: 'visible',
           timeout: hasCharts ? 5000 : 1500,
         }).catch(() => {});
+
+        // Only <main> scrolls in the dashboard shell: grow the viewport so the whole content is in the screenshot
+        await expandDashboardScrollContainer(page);
 
         // Capture screenshot for PostHog Visual Review
         await page.screenshot({
