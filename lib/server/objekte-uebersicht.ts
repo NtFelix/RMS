@@ -37,7 +37,12 @@ export const LEERE_OBJEKTE_UEBERSICHT: ObjekteUebersicht = {
 export const ladeObjekteUebersicht = cache(async (): Promise<ObjekteUebersicht> => {
   try {
     const { supabase } = await requireAuthenticatedUser();
-    const { data: accessibleIds } = await supabase.rpc("get_accessible_haeuser_ids");
+    const { data: accessibleIds, error: scopeError } = await supabase.rpc("get_accessible_haeuser_ids");
+    // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang keine Zahlen statt ungefilterter Zahlen
+    if (scopeError) {
+      console.error("ladeObjekteUebersicht: get_accessible_haeuser_ids fehlgeschlagen:", scopeError);
+      return LEERE_OBJEKTE_UEBERSICHT;
+    }
 
     let haeuserQuery = supabase.from("Haeuser").select("id,name");
     let wohnungenQuery = supabase.from("Wohnungen").select("id,name,haus_id,groesse,miete");

@@ -141,6 +141,11 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
 
   if (!canViewHaeuser) return { status: "keinZugriff" };
 
+  // Fail-closed wie lib/object-scope: schlägt die RPC fehl, gilt das als "kein Haus" statt als "alle Häuser"
+  if (accessibleIdsResult.error) {
+    console.error("ladeHausDetail: get_accessible_haeuser_ids fehlgeschlagen:", accessibleIdsResult.error);
+    return { status: "nichtGefunden" };
+  }
   const accessibleIds: string[] | null = accessibleIdsResult.data ?? null;
   if (accessibleIds !== null && !accessibleIds.includes(hausId)) return { status: "nichtGefunden" };
 
@@ -185,7 +190,11 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     const mieterResult = tenantAccess.canViewTenants
       ? await supabase.from("Mieter").select(`id,wohnung_id,einzug,auszug,${MIETER_PERSON_EMBED}`).in("wohnung_id", wohnungIds)
       : await supabase.from("Mieter").select("wohnung_id,einzug,auszug").in("wohnung_id", wohnungIds);
-    if (mieterResult.error) console.error("ladeHausDetail: Mieter konnten nicht geladen werden:", mieterResult.error);
+    // Ohne Mieterdaten stünde jede Wohnung auf "frei" und die Ist-Miete auf 0: lieber ein Fehler als falsche Zahlen
+    if (mieterResult.error) {
+      console.error("ladeHausDetail: Mieter konnten nicht geladen werden:", mieterResult.error);
+      return { status: "fehler" };
+    }
     mieterZeilen = (mieterResult.data ?? []) as MieterZeile[];
   }
 
