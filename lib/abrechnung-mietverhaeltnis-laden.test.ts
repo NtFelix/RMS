@@ -12,17 +12,18 @@ const tenant = (id: string, einzug = "2024-01-01", auszug: string | null = null)
 type Antwort = { data: unknown; error: unknown };
 type Zeile = { mieter_id: string; mietverhaeltnis_id: string; gueltig_ab: string; gueltig_bis: string | null };
 
-/** Test double: answers per table; `in()` is the last call of the query. */
+/** Test double: answers per table, filtered by `in()` (the last call of the query) like the database does. */
 function client(antworten: Record<string, Antwort | (() => never)>) {
   const aufrufe: string[] = [];
   const supabase = {
     from: (table: string) => ({
       select: () => ({
-        in: async () => {
+        in: async (spalte: string, werte: unknown[]) => {
           aufrufe.push(table);
           const antwort = antworten[table];
           if (typeof antwort === "function") return antwort();
-          return antwort ?? { data: [], error: null };
+          if (!Array.isArray(antwort?.data)) return antwort ?? { data: [], error: null };
+          return { ...antwort, data: antwort.data.filter((zeile: Record<string, unknown>) => werte.includes(zeile[spalte])) };
         },
       }),
     }),
@@ -299,6 +300,90 @@ describe("gruppiereNachMietverhaeltnisImZeitraum", () => {
       const ergebnis = await gruppiereNachMietverhaeltnisImZeitraum(supabase, daten(), JAHR_2025);
       expect(ergebnis.tenants[0]).toMatchObject({ id: "a1", vertragsflaeche: 50, personenzahl_verlauf: [{ gueltig_ab: "2025-01-01", anzahl: 3 }] });
       expect(ergebnis.tenants[1].personenzahl_verlauf).toBeUndefined();
+    });
+  });
+
+  describe("notes on the person count (melde)", () => {
+    const eintrag = (mv: string, ab: string, anzahl: unknown) => ({ mietverhaeltnis_id: mv, gueltig_ab: ab, anzahl });
+    const z = (mieter: string, mv: string, ab = "2023-01-01", bis: string | null = null): Zeile => ({ mieter_id: mieter, mietverhaeltnis_id: mv, gueltig_ab: ab, gueltig_bis: bis });
+    const laufe = async (tenants: Mieter[], antworten: Record<string, Antwort | (() => never)>) => {
+      const melde = jest.fn();
+      const log = jest.fn();
+      const { supabase, aufrufe } = client(antworten);
+      const eingabe = { tenants, rechnungen: [] };
+      const ergebnis = await gruppiereNachMietverhaeltnisImZeitraum(supabase, eingabe, JAHR_2025, log, melde);
+      return { ergebnis, eingabe, aufrufe, log, hinweise: melde.mock.calls.map(([hinweis]) => hinweis) };
+    };
+    const paar = { data: [z("a1", "mv-1"), z("a2", "mv-1")], error: null };
+
+    it("reports a move-out in the period while the old entry still counts, and does not change the history", async () => {
+      const { ergebnis, hinweise } = await laufe([tenant("a1"), tenant("a2", "2024-01-01", "2025-06-30")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: paar,
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: [eintrag("mv-1", "2025-01-01", 3)], error: null },
+      });
+      expect(hinweise).toEqual([{ art: "auszug", mieter: "a1, a2", ab: "2025-07-01", anzahl: 3 }]);
+      expect(ergebnis.tenants[0].personenzahl_verlauf).toEqual([{ gueltig_ab: "2025-01-01", anzahl: 3 }]);
+    });
+
+    it("reports a move-out before the period (the tenant is not part of the settlement any more)", async () => {
+      const { hinweise } = await laufe([tenant("a1")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: { data: [z("a1", "mv-1")], error: null },
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: [eintrag("mv-1", "2024-01-01", 3)], error: null },
+        Mieter: { data: [{ id: "a9", mietverhaeltnis_id: "mv-1", einzug: "2024-01-01", auszug: "2024-10-31" }], error: null },
+      });
+      expect(hinweise).toEqual([{ art: "auszug", mieter: "a1", ab: "2024-11-01", anzahl: 3 }]);
+    });
+
+    it("reports a move to a new tenancy without entries; the entries of the former one do not count", async () => {
+      const { ergebnis, eingabe, hinweise } = await laufe([tenant("a1")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: { data: [z("a1", "mv-alt", "2023-01-01", "2025-06-30"), z("a1", "mv-neu", "2025-07-01")], error: null },
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: [eintrag("mv-alt", "2025-01-01", 3)], error: null },
+      });
+      expect(hinweise).toEqual([{ art: "vertragswechsel", mieter: "a1", ab: "2025-01-01" }]);
+      expect(ergebnis).toBe(eingabe);
+    });
+
+    it("reports entries that cannot be read", async () => {
+      const { hinweise } = await laufe([tenant("a1")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: { data: [z("a1", "mv-1")], error: null },
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: null, error: { code: "57014" } },
+      });
+      expect(hinweise).toEqual([{ art: "nicht_geladen" }]);
+    });
+
+    it.each([
+      ["error", { data: null, error: { code: "57014" } }],
+      ["exception", () => { throw new Error("x"); }],
+    ] as [string, Antwort | (() => never)][])("reports an %s while reading the assignments", async (_name, antwort) => {
+      const { hinweise } = await laufe([tenant("a1")], { Mieter_Mietverhaeltnis_Zuordnungen: antwort });
+      expect(hinweise).toEqual([{ art: "nicht_geladen" }]);
+    });
+
+    it("reports an invalid entry with the tenant it belongs to", async () => {
+      const { hinweise } = await laufe([tenant("a1"), tenant("b1")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: { data: [z("a1", "mv-1"), z("b1", "mv-2")], error: null },
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: [eintrag("mv-1", "2025-01-01", 2.5), eintrag("mv-2", "2025-01-01", 2)], error: null },
+      });
+      expect(hinweise).toEqual([{ art: "ungueltig", mieter: "a1" }]);
+    });
+
+    it.each([
+      ["error", { data: null, error: { code: "57014" } }, "AUFENTHALTE_NICHT_GELADEN"],
+      ["exception", () => { throw new Error("x"); }, "HINWEISE_FEHLER"],
+    ] as [string, Antwort | (() => never), string][])("keeps the person counts on an %s while working out the notes", async (_name, antwort, code) => {
+      const { ergebnis, log } = await laufe([tenant("a1")], {
+        Mieter_Mietverhaeltnis_Zuordnungen: { data: [z("a1", "mv-1")], error: null },
+        Mieter_Mietverhaeltnisse_Personenzahl: { data: [eintrag("mv-1", "2025-01-01", 3)], error: null },
+        Mieter: antwort,
+      });
+      expect(ergebnis.tenants[0].personenzahl_verlauf).toEqual([{ gueltig_ab: "2025-01-01", anzahl: 3 }]);
+      expect(log).toHaveBeenCalledWith(code);
+    });
+
+    it("has nothing to report and reads no tenants without entries", async () => {
+      const { hinweise, aufrufe } = await laufe([tenant("a1"), tenant("a2", "2024-01-01", "2025-06-30")], { Mieter_Mietverhaeltnis_Zuordnungen: paar });
+      expect(hinweise).toEqual([]);
+      expect(aufrufe).not.toContain("Mieter");
     });
   });
 

@@ -17,6 +17,10 @@
  * tenancy; "pro Mieter" then counts the persons by day, see `calculateProMieterDistribution`. A tenancy without entries keeps counting its
  * tenant rows. A failed read (e.g. the table does not exist yet) or an invalid entry leaves the history out: the rows count as before.
  *
+ * Notes (optional callback `melde`): cases in which the person count may not be what the user expects (not readable, invalid entry, move-out
+ * of one tenant while the old entry still counts, change of the tenancy in the period), see `utils/personenzahl-hinweise.ts`. They never
+ * change the data; a failure while working them out is only logged.
+ *
  * Reference day: the end of the billing period, or the move-out of the tenant if it lies inside the period. A tenant who
  * changes the tenancy inside the period is settled with the tenancy of its reference day for the whole period (a change
  * inside the period is not split). Without an assignment the tenant is settled on its own, as before.
@@ -28,6 +32,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Mieter, Rechnung } from "@/lib/types";
 import { fasseGemeinsameMietverhaeltnisseZusammen } from "@/utils/abrechnung-mietverhaeltnis";
+import {
+  auszugHinweise,
+  vertragswechselHinweis,
+  type Aufenthalt,
+  type PersonenzahlHinweis,
+  type VertragsAbschnitt,
+} from "@/utils/personenzahl-hinweise";
 
 export interface AbrechnungMietverhaeltnisDaten {
   tenants: Mieter[];
@@ -40,11 +51,7 @@ export interface Abrechnungszeitraum {
   enddatum: unknown;
 }
 
-interface Zuordnung {
-  mietverhaeltnisId: string;
-  ab: string;
-  bis: string | null;
-}
+type Zuordnung = VertragsAbschnitt;
 
 const ISO_DATUM = /^\d{4}-\d{2}-\d{2}/;
 
@@ -113,24 +120,24 @@ type PersonenVerlauf = NonNullable<Mieter["personenzahl_verlauf"]>;
 /**
  * Person count history per tenancy (`Mieter_Mietverhaeltnisse_Personenzahl`, deleted entries are invisible under RLS), ascending by date.
  * A tenancy with an invalid entry (no ISO date, no whole number 0 to 99) is left out completely, because skipping one entry would stretch
- * its predecessor. Empty on any error.
+ * its predecessor; its ID is returned in `ungueltig`. `null` if the entries cannot be read.
  */
 async function ladePersonenzahlVerlaeufe(
   supabase: SupabaseClient,
   mietverhaeltnisIds: string[],
   log: (code: string) => void
-): Promise<Map<string, PersonenVerlauf>> {
+): Promise<{ verlaeufe: Map<string, PersonenVerlauf>; ungueltig: Set<string> } | null> {
   const verlaeufe = new Map<string, PersonenVerlauf>();
-  if (mietverhaeltnisIds.length === 0) return verlaeufe;
+  const ungueltig = new Set<string>();
+  if (mietverhaeltnisIds.length === 0) return { verlaeufe, ungueltig };
   const { data, error } = await supabase
     .from("Mieter_Mietverhaeltnisse_Personenzahl")
     .select("mietverhaeltnis_id, gueltig_ab, anzahl")
     .in("mietverhaeltnis_id", mietverhaeltnisIds);
   if (error || !Array.isArray(data)) {
     log("PERSONENZAHL_NICHT_GELADEN");
-    return verlaeufe;
+    return null;
   }
-  const ungueltig = new Set<string>();
   for (const zeile of data) {
     const record = asRecord(zeile);
     if (!record || typeof record.mietverhaeltnis_id !== "string") continue;
@@ -145,14 +152,40 @@ async function ladePersonenzahlVerlaeufe(
   if (ungueltig.size > 0) log("PERSONENZAHL_UNGUELTIG");
   for (const id of ungueltig) verlaeufe.delete(id);
   for (const verlauf of verlaeufe.values()) verlauf.sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab));
-  return verlaeufe;
+  return { verlaeufe, ungueltig };
+}
+
+/**
+ * Stays of all tenants of the given tenancies (`Mieter.mietverhaeltnis_id`) by tenant ID, under RLS. Needed for tenants who moved out
+ * before the period: they are not part of the settlement. Only dates are read. Empty on any error (the tenants of the period remain).
+ */
+async function ladeAufenthalte(
+  supabase: SupabaseClient,
+  mietverhaeltnisIds: string[],
+  log: (code: string) => void
+): Promise<Map<string, Map<string, Aufenthalt>>> {
+  const jeVertrag = new Map<string, Map<string, Aufenthalt>>();
+  const { data, error } = await supabase.from("Mieter").select("id, mietverhaeltnis_id, einzug, auszug").in("mietverhaeltnis_id", mietverhaeltnisIds);
+  if (error || !Array.isArray(data)) {
+    log("AUFENTHALTE_NICHT_GELADEN");
+    return jeVertrag;
+  }
+  for (const zeile of data) {
+    const record = asRecord(zeile);
+    if (!record || typeof record.id !== "string" || typeof record.mietverhaeltnis_id !== "string") continue;
+    const aufenthalte = jeVertrag.get(record.mietverhaeltnis_id) ?? new Map<string, Aufenthalt>();
+    aufenthalte.set(record.id, { einzug: alsDatum(record.einzug), auszug: alsDatum(record.auszug) });
+    jeVertrag.set(record.mietverhaeltnis_id, aufenthalte);
+  }
+  return jeVertrag;
 }
 
 export async function gruppiereNachMietverhaeltnisImZeitraum<T extends AbrechnungMietverhaeltnisDaten>(
   supabase: SupabaseClient,
   daten: T,
   zeitraum: Abrechnungszeitraum,
-  log: (code: string) => void = () => {}
+  log: (code: string) => void = () => {},
+  melde: (hinweis: PersonenzahlHinweis) => void = () => {}
 ): Promise<T> {
   try {
     const tenants = daten.tenants;
@@ -172,6 +205,7 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
       .in("mieter_id", tenants.map(tenant => tenant.id));
     if (error || !Array.isArray(zeilen)) {
       log("ZUORDNUNG_NICHT_GELADEN");
+      melde({ art: "nicht_geladen" });
       return daten;
     }
 
@@ -185,11 +219,13 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
       jeMieter.set(record.mieter_id, [...(jeMieter.get(record.mieter_id) ?? []), { mietverhaeltnisId: record.mietverhaeltnis_id, ab, bis }]);
     }
 
+    const stichtagVon = (tenant: Mieter): string => {
+      const auszug = alsDatum(tenant.auszug);
+      return auszug && auszug >= start && auszug < ende ? auszug : ende;
+    };
     const mvJeMieter = new Map<string, string | null>();
     for (const tenant of tenants) {
-      const auszug = alsDatum(tenant.auszug);
-      const stichtag = auszug && auszug >= start && auszug < ende ? auszug : ende;
-      mvJeMieter.set(tenant.id, mietverhaeltnisAmStichtag(jeMieter.get(tenant.id) ?? [], start, stichtag));
+      mvJeMieter.set(tenant.id, mietverhaeltnisAmStichtag(jeMieter.get(tenant.id) ?? [], start, stichtagVon(tenant)));
     }
 
     // Contract areas of these tenancies (optional). A failed read only drops the areas: equal split as before.
@@ -214,12 +250,45 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
     const zusammengefasst = ergebnis.zusammengefasst.size > 0;
 
     // Person count history of the tenancies in the period (optional). A merged tenant keeps the tenancy of its rows in `mietverhaeltnis_id`.
-    const verlaeufe = await ladePersonenzahlVerlaeufe(
-      supabase,
-      Array.from(new Set(Array.from(mvJeMieter.values()).filter((id): id is string => id !== null))),
-      log
+    // Former tenancies of the period are read too, but only for the note: they never count.
+    const abgerechnet = new Set(Array.from(mvJeMieter.values()).filter((id): id is string => id !== null));
+    const fruehere = tenants.flatMap(tenant =>
+      (jeMieter.get(tenant.id) ?? []).filter(z => z.ab <= stichtagVon(tenant) && (z.bis === null || z.bis >= start)).map(z => z.mietverhaeltnisId)
     );
-    if (verlaeufe.size > 0) {
+    const personenzahl = await ladePersonenzahlVerlaeufe(supabase, Array.from(new Set([...abgerechnet, ...fruehere])), log);
+    if (personenzahl === null) melde({ art: "nicht_geladen" });
+    const verlaeufe = personenzahl?.verlaeufe ?? new Map<string, PersonenVerlauf>();
+    const mitEintraegen = Array.from(abgerechnet).filter(id => verlaeufe.has(id));
+
+    // Notes only: a failure here must never change the settlement
+    if (personenzahl) {
+      try {
+        for (const tenant of tenants) {
+          const mvId = mvJeMieter.get(tenant.id);
+          if (!mvId) continue;
+          if (personenzahl.ungueltig.has(mvId)) melde({ art: "ungueltig", mieter: tenant.name });
+          const einzug = alsDatum(tenant.einzug);
+          const wechsel = vertragswechselHinweis(
+            tenant.name, mvId, jeMieter.get(tenant.id) ?? [], verlaeufe, einzug && einzug > start ? einzug : start, stichtagVon(tenant)
+          );
+          if (wechsel) melde(wechsel);
+        }
+        if (mitEintraegen.length > 0) {
+          const geladen = await ladeAufenthalte(supabase, mitEintraegen, log);
+          for (const mvId of mitEintraegen) {
+            const zeilenDesVertrags = imZeitraum.filter(tenant => tenant.mietverhaeltnis_id === mvId);
+            const aufenthalte = new Map(geladen.get(mvId) ?? []);
+            for (const zeile of zeilenDesVertrags) aufenthalte.set(zeile.id, { einzug: alsDatum(zeile.einzug), auszug: alsDatum(zeile.auszug) });
+            const name = zeilenDesVertrags.map(zeile => zeile.name).join(", ");
+            auszugHinweise(name, Array.from(aufenthalte.values()), verlaeufe.get(mvId) ?? [], start, ende).forEach(melde);
+          }
+        }
+      } catch {
+        log("HINWEISE_FEHLER");
+      }
+    }
+
+    if (mitEintraegen.length > 0) {
       const mitVerlauf = (zusammengefasst ? ergebnis.tenants : imZeitraum).map(tenant => {
         const verlauf = tenant.mietverhaeltnis_id ? verlaeufe.get(tenant.mietverhaeltnis_id) : undefined;
         return verlauf ? { ...tenant, personenzahl_verlauf: verlauf } : tenant;
@@ -232,6 +301,7 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
     return flaechen.size > 0 ? { ...daten, tenants: imZeitraum } : daten;
   } catch {
     log("GRUPPIERUNG_FEHLER");
+    melde({ art: "nicht_geladen" });
     return daten;
   }
 }

@@ -53,6 +53,7 @@ import { isoToGermanDate } from "@/utils/date-calculations"; // New import for n
 
 import { analysiereWgVerteilung, computeWgFactorsByTenant, getApartmentOccupants, type WgVerteilungJeWohnung } from "@/utils/wg-cost-calculations";
 import { wgVerteilungHinweise } from "@/utils/vertragsflaeche-hinweise";
+import { personenzahlHinweisTexte, type PersonenzahlHinweis } from "@/utils/personenzahl-hinweise";
 import { formatNumber, formatMonthlyPrepayment } from "@/utils/format"; // New import for number formatting
 import { roundToNearest5 } from "@/lib/utils";
 import { calculateCompleteTenantResult, findUnrecognisedBerechnungsarten, isAreaBasedBerechnungsart } from "@/utils/abrechnung-calculations";
@@ -208,6 +209,7 @@ interface AbrechnungModalProps {
   ownerName: string;
   ownerAddress: string;
   actualPayments?: any[]; // Actual financial entries
+  personenzahlHinweise?: PersonenzahlHinweis[]; // Cases to check in the person count
 }
 
 export function AbrechnungModal({
@@ -221,6 +223,7 @@ export function AbrechnungModal({
   ownerName,
   ownerAddress,
   actualPayments = [], // Default to empty array
+  personenzahlHinweise,
 }: AbrechnungModalProps) {
   const posthog = usePostHog();
   const { toast } = useToast();
@@ -639,6 +642,12 @@ export function AbrechnungModal({
     [nebenkostenItem]
   );
 
+  // Person counts that were not applied or are probably outdated change the amounts of all tenants
+  const personenzahlTexte = useMemo(
+    () => personenzahlHinweisTexte(personenzahlHinweise, nebenkostenItem?.berechnungsart),
+    [personenzahlHinweise, nebenkostenItem?.berechnungsart]
+  );
+
   const is360 = isRechenbasis360(nebenkostenItem);
   const periodSuffix = is360 ? ' (gerechnet mit 360 Tagen, 30-Tage-Monate)' : '';
 
@@ -705,6 +714,11 @@ export function AbrechnungModal({
                 ⚠ Für {unrecognisedBerechnungsarten.map(item => `„${item.costName}“`).join(', ')} ist keine gültige Berechnungsart hinterlegt. Diese Kosten werden „pro Fläche“ verteilt. Bitte die Berechnungsart in den Betriebskosten prüfen.
               </span>
             )}
+            {personenzahlTexte.map(text => (
+              <span key={text} className="block text-sm text-amber-600 dark:text-amber-500 mt-1">
+                ⚠ {text}
+              </span>
+            ))}
             {roundedTenantsNote && (
               <span className="block text-sm text-muted-foreground mt-1">
                 ℹ {roundedTenantsNote}
