@@ -66,7 +66,16 @@ function EinnahmenKarteInhalt({
         hatEinnahmen ? (
           <ChartContainer config={config} className="aspect-auto h-28 w-full">
             <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
-              <XAxis dataKey="monat" tickLine={false} axisLine={false} tickMargin={6} interval={0} fontSize={11} />
+              {/* Alle zwölf Monate, wenn sie passen; auf schmalen Karten jeder zweite statt ineinanderlaufender Namen */}
+              <XAxis
+                dataKey="monat"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={6}
+                interval="equidistantPreserveStart"
+                minTickGap={4}
+                fontSize={11}
+              />
               <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
               {/* extendDomain: die Soll-Linie liegt immer im Plot, auch über der höchsten Säule */}
               <ReferenceLine

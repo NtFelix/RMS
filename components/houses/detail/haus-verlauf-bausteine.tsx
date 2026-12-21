@@ -50,13 +50,13 @@ export function VerlaufKarte({
 }) {
   return (
     <DetailKarte className={cn("gap-3", className)}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="flex min-w-0 flex-col">
           <h2 className="text-sm font-medium text-muted-foreground">{titel}</h2>
           {/* aria-live bewusst aus: der Wert wechselt mit dem Zeiger, das soll nicht vorgelesen werden */}
           <p className="truncate text-2xl font-semibold tabular-nums tracking-tight">{wert}</p>
         </div>
-        <p className="shrink-0 pt-0.5 text-right text-xs text-muted-foreground">{zusatz}</p>
+        <p className="shrink-0 pt-0.5 text-xs text-muted-foreground sm:text-right">{zusatz}</p>
       </div>
       {auswahl}
       {chart}
