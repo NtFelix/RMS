@@ -363,7 +363,9 @@ describe('WohnungenClientView - Layout Changes', () => {
       const { container } = render(<WohnungenClientView {...defaultProps} />);
 
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      // flex-1 statt min-h-full: die Top-Bar teilt sich die Höhe mit dem Inhalt, sonst scrollt jede kurze Seite
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
+      expect(mainContainer).not.toHaveClass('min-h-full');
     });
 
     it('collapses the add button to its icon on narrow screens', () => {

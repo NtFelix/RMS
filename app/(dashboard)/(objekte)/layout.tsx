@@ -12,8 +12,11 @@ export default function ObjekteLayout({ children }: { children: React.ReactNode 
   return (
     <ObjekteRahmenProvider daten={ladeObjekteUebersicht()}>
       <ObjekteRail />
-      <ObjekteTopBar />
-      {children}
+      {/* Top-Bar und Inhalt füllen zusammen <main>: eine Seite mit eigener voller Mindesthöhe wäre um die Bar zu hoch */}
+      <div className="flex min-h-full flex-col">
+        <ObjekteTopBar />
+        {children}
+      </div>
     </ObjekteRahmenProvider>
   );
 }

@@ -452,7 +452,7 @@ export default function WohnungenClientView({
   );
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-1 flex-col">
 
       {currentTab === "apartments" ? (
         <>

@@ -79,7 +79,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
   });
 
   return (
-    <div className="flex flex-col min-h-full">
+    <div className="flex flex-1 flex-col">
       {currentTab === "houses" ? (
         <HousesTab
           searchQuery={searchQuery}

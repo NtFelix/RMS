@@ -143,6 +143,33 @@ describe("ladeObjekteUebersicht: Objekt-Umfang", () => {
     expect(mock.from).not.toHaveBeenCalled();
   });
 
+  it("zählt eine Wohnung nach einem Mieterwechsel als vermietet, auch wenn der ausgezogene Mieter zuerst kommt", async () => {
+    const mock = supabaseMock({
+      rpc: { data: null, error: null },
+      tabellen: {
+        Haeuser: { data: [{ id: HAUS_ID, name: "Testhaus" }], error: null },
+        Wohnungen: {
+          data: [
+            { id: "w1", name: "EG", haus_id: HAUS_ID, groesse: 50, miete: 500 },
+            { id: "w2", name: "OG", haus_id: HAUS_ID, groesse: 50, miete: 500 },
+          ],
+          error: null,
+        },
+        Mieter: {
+          data: [
+            { wohnung_id: "w1", einzug: "2015-01-01", auszug: "2019-12-31" },
+            { wohnung_id: "w1", einzug: "2020-01-01", auszug: null },
+            { wohnung_id: "w2", einzug: "2015-01-01", auszug: "2019-12-31" },
+          ],
+          error: null,
+        },
+      },
+    });
+    anmelden(mock);
+
+    await expect(ladeObjekteUebersicht()).resolves.toMatchObject({ wohnungen: 2, freieWohnungen: 1 });
+  });
+
   it("filtert Häuser und Wohnungen auf den Objekt-Umfang", async () => {
     const mock = supabaseMock({
       rpc: { data: [HAUS_ID], error: null },

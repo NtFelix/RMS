@@ -122,7 +122,7 @@ export function ShellPageSkeleton({
         ))}
       </SecondaryRail>}
 
-      <div className="flex min-h-full flex-col" role="status" aria-busy="true" aria-label={label}>
+      <div className={cn("flex flex-col", contentOnly ? "flex-1" : "min-h-full")} role="status" aria-busy="true" aria-label={label}>
         {!contentOnly && <ShellTopBarSkeleton />}
         <div className="flex flex-col p-4 sm:p-6" aria-hidden="true">
           {table ?? (
