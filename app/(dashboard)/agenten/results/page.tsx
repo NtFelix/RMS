@@ -17,9 +17,5 @@ export default async function AgentResultsPage({
 
   const { agentId } = await searchParams;
 
-  return (
-    <div className="p-8">
-      <AgentResultsView initialAgentId={agentId || null} />
-    </div>
-  );
+  return <AgentResultsView initialAgentId={agentId || null} />;
 }

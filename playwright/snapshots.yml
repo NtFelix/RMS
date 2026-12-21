@@ -8,52 +8,72 @@ snapshots:
         hash: v1.k04ffa068.7e9667ed7deb4e84795d82d03e4fbe61393830e64ee22440422b563f9d4d5433.huOpZv4IJAwpx9ivWzBKVUdKLtyNg7jErDXiWmSto78
     chromium-agb-light:
         hash: v1.k04ffa068.5724aa1586fd2a30aab3491d4c0e0a642866c41b5a79d9ea448c201393ddbddb.4fL3wyfr8IUhTpEjmbDqekRaDVK1Xjci5naW4CT_1r0
-    chromium-dashboard-betriebskosten-dark:
-        hash: v1.k04ffa068.4a61d643f3f4a21830464d67bbcb140df92ebbb8ede4d2d555beb83a6b677d2b.16Do33fJSSvE-exbGFVX57VsPD8ZTBSRqTUEFe3RYl0
-    chromium-dashboard-betriebskosten-light:
-        hash: v1.k04ffa068.f8c9a3c3648b7ed6bc1d06e7aa97b0adc5f0220e5e21a6f38da48a9a742867ae.8Pjg3dUT5FHuzx09TqdTaWFbpQxGNqzcAVlrT81OA-M
+    chromium-dashboard-betriebskosten-betriebskosten-dark:
+        hash: v1.k04ffa068.eb434a78efefdba7905ae23e199bf9a1aee6d1ebcf3625c4adee479db659d2a7.bOaY7OruUfN_ALW1g0eyS3MIeJkWku37qkWDTTPSUMY
+    chromium-dashboard-betriebskosten-betriebskosten-light:
+        hash: v1.k04ffa068.59f20c8aaf2160e135944b196e5940e52e0c81d3c5297eaf8e215bf27f132119.xbu-qC8yhlFIA0oWqFgwEMJvDmkf2NFH1x6jb0qTSrc
+    chromium-dashboard-betriebskosten-uebersicht-dark:
+        hash: v1.k04ffa068.167e843a82c5398d1dad83a0b32c305ad3ab6f1c2d73b0305aca829cfe4844d0.FOJTOwSJ1zHFUVUJ2tEPNdW3BXo0gZ7d-zLMOoezFwI
+    chromium-dashboard-betriebskosten-uebersicht-light:
+        hash: v1.k04ffa068.a57d8f703affe09549fc0633f5871651eddc3f881b04a67a96f18b45dc7b568f.ZTkYpdrPajCsIjdIjGqmyhDgciE3EvJ9Wj2hvbDnTXI
     chromium-dashboard-dashboard-dark:
-        hash: v1.k04ffa068.6e697de1e8117bca123354f74030507a808eb754b50f0e8bd562954b7e22b50d.wzBpiINoJXDzbc1fpLHGWSX77sDFTjlrc4B7GEIH0RY
+        hash: v1.k04ffa068.a5c0f328a5b173a61c7eafea90d880bf30ddfc6d4ec69237f5efae32bb2e6079.iTTn2Gr-lxJlMjieU9KvrDoY4YYDXmldc2XjG0dMlss
     chromium-dashboard-dashboard-light:
-        hash: v1.k04ffa068.369d679a3fd9d94cdaa61d03f9a831283c2fb0ea5471a6b72656d227be2298f8.2o2IZSsZyI2InDaKMqlleiFY-m24pVcM_Y2EMPVpNrg
+        hash: v1.k04ffa068.09fff10af1f92949af6a426ec5b3b73e6a332a98ad5082b8b17fba4fd312295c.k39BExyWy-G_9H82VyJAoaQE6M51JgOI5mECRcidX8c
     chromium-dashboard-dateien-dark:
-        hash: v1.k04ffa068.af7565c1b7ad40460f4ec582d3b293bfd84abff379ec476d1edcf0f8cbf60610.e7XGTV0qKTv7HKME80IQmSggZpV_XleJ1qg8cCe9aQE
+        hash: v1.k04ffa068.0b4728fb7061eda43219a79dd1014675ed74229eb136e3b4c4bd76176860a4ec.ukwZ4Lo60b9KJGfFzRgC88Pni0r8_JGFN8vHD4RTFpc
     chromium-dashboard-dateien-light:
-        hash: v1.k04ffa068.ae97107a2f1db27abc72e2eb785fb2d71bbb1bab5a91acb3b4e0c17b40fddf17.UkK6zlZgyWJ6QxsiS1qRZgRVF6jsZoBbXthSykyV2qo
-    chromium-dashboard-finanzen-dark:
-        hash: v1.k04ffa068.fd9f088d0b158ad34ecca3baa5f7eee081ac050d57516fb137e6611250b20b68.U9HIsUySkfwQBsj-7XvkAEWlMNSgaU_BssZmvECiVco
-    chromium-dashboard-finanzen-light:
-        hash: v1.k04ffa068.5669628b29483ca57cc8471318de656027c6fb4241b1f009cc39cc85a9773345.WCAy-f4XByWHL8msC7h0rg6_ofchgf0VrYXHuqiC5GA
-    chromium-dashboard-haeuser-dark:
-        hash: v1.k04ffa068.4350195840ae487413cff1d75cf2bf89e7a2fe67c7890d63c5a98af5d9b823cd.F85lpwHdaY38jqu0jeYSDLx9i7DPcYPqOK-FwVROV1o
-    chromium-dashboard-haeuser-light:
-        hash: v1.k04ffa068.8d02700276f823ad3f19e5eaae09221e9282e899a053c196d1a5f512265468e0.n97YqjNlorpkBnknMEtsijDwvUAwMc2QN7-wX_8wIGY
+        hash: v1.k04ffa068.eaf2daf051fbe8849c0e303953cc06c472d5d0468a922740fc7a61f4d69a586c.Y93IhNmuOH4_gWidbo1jyXsz28hg32l6DX_kP1txn3U
+    chromium-dashboard-finanzen-finanzen-dark:
+        hash: v1.k04ffa068.d977e9dc14027bba22adc5ca3fab53d410b2d2c6ccf7bf55c97718a804331d86.g1czmHfiZPFv5L71KnD4wdarz7aNOtdgNilnCwyNAnU
+    chromium-dashboard-finanzen-finanzen-light:
+        hash: v1.k04ffa068.43d5417ab279d039b569622ef17b26d03797f67a465e9e3eadd6d51905f7c034.6Ab7BvMG8NnYcvF35J5qvoYmxRtlnkWs4QiI2Tz6JqY
+    chromium-dashboard-finanzen-uebersicht-dark:
+        hash: v1.k04ffa068.7b8330b5196d7bfb395c9e62cc60d3ed4565975b960af5a6c42296d1e1cff758.Q0_7QqWUyrs5CRUQ5J11bYNJv0NM5sxBX78IgtAGK9g
+    chromium-dashboard-finanzen-uebersicht-light:
+        hash: v1.k04ffa068.aa81062e3a214a86bf1ff380c1078a67b35435231f9a3caa1b2b8d1a7816b93b.w5s_IA2hpvPyvVaMeYPO0dKDxp_R92S2poBUlHoU6JU
+    chromium-dashboard-haeuser-haeuser-dark:
+        hash: v1.k04ffa068.9ba0886c4efb1b71dde78892bbb047859402ece44a05e6d2085993c98ad8301a.hCFsLePONX8cDj1Lqk4AzCB1JyfzCKghrSRyoEEtYs0
+    chromium-dashboard-haeuser-haeuser-light:
+        hash: v1.k04ffa068.01e2566efbdb814add0265b3b960d46c36cefa47b5d52730e6a0b229ae3ee36a._EOQO03r7on6VRRqne1tq3AtiMUfw0yA0jagL5TtaJ8
+    chromium-dashboard-haeuser-uebersicht-dark:
+        hash: v1.k04ffa068.a27ce0d3d90c8e56e20a9a004dfb0b2048a901437ff951391b1156fc757a098c.WMpD7svYpEy8g0ozrLcxKz2wg4QRZHIw_THcfSOk9sQ
+    chromium-dashboard-haeuser-uebersicht-light:
+        hash: v1.k04ffa068.00661323c86a0a75098bef68e86f73d650655acd49da91e6b774ff0412992387.aVDOb8GyqQ4mXYtbL4zbhu1y_ymnay_U0UAB3O1zbH8
     chromium-dashboard-mails-dark:
-        hash: v1.k04ffa068.c219ffef02f5e6120c5e6a2968f84edbcf6363d71d2a19cc3f1c01faa808830c.IAz-GXCaYzB6A-KpCTSjLujQrHpObPwNIo_JmJhO1rQ
+        hash: v1.k04ffa068.ebe0bb43567a61a7d725209fb50ae3356fdfe8006cdee484308f9b58fb660de2.Fr53e08M32DUb33UbsMTTiEqUjnw8IAQVQ_vv9OIhhc
     chromium-dashboard-mails-light:
-        hash: v1.k04ffa068.6624eaefee2b332989c3324956a8f8a62fa7cfded319e132459e565c066f20b5.wVrarLcY4E8Kxnwo_uZOa3Ntey2mWVplHLxpoqFV_zs
-    chromium-dashboard-mieter-dark:
-        hash: v1.k04ffa068.5a8aa2262dca7a5833355672a59d11a2c2696445224401c4c114fdc530d026d4.j5zw9-4WIuJAw8auj-GKMDbD97NmiJ0AfX8OvJKjLEA
-    chromium-dashboard-mieter-light:
-        hash: v1.k04ffa068.4a28a98446b0e5cd60e3b3931c752ef99e059a697ba2f9a58cb03b32dbcfb7a9.m7Qh-sLEHBZZiiC3BUgufSQf-10heXA0icBwQdUQYMk
+        hash: v1.k04ffa068.3eaa4764c47b3ede0ad46437203826c05070f6294fba2c0ac3b770f8a9e56fc7.Xy1yDu9dRTLj3-IdgZHtGf9Lw9KH47vT1uGDcBTDYss
+    chromium-dashboard-mieter-mieter-dark:
+        hash: v1.k04ffa068.4d3ad8b6aa1c0d620cef8274c3a1bc25a5a6fb02126bcf1b00397340e4a352df.Yk9uYdngrdFoPL_neLvteq-BkDqDOTfeXYXLoZhBkOg
+    chromium-dashboard-mieter-mieter-light:
+        hash: v1.k04ffa068.441aa2ba0b9da13db1a9a85814c883f72ecb2391efa86dd5745b1d41d30ed074.Sm2Ijco32uEXYHW68t5p71vS0GgsB52l3MABls5DRm8
+    chromium-dashboard-mieter-uebersicht-dark:
+        hash: v1.k04ffa068.7f2fcc50b7a8b7499f67a377c0c4a0aac04e406e0d02ad6f6142626bbfa63bc6.XLNWOovSSOYV7OqyEpTznjbtPCJvtW-TS5vAZPaymmY
+    chromium-dashboard-mieter-uebersicht-light:
+        hash: v1.k04ffa068.c70d106850c7a80c023929b34734fe24f9656fcea8cb022799e888fc204f3701.lqhnuXb8MwRw8qZgYqcGY5K7XbX5kj9Eyf_zJS6jJj8
     chromium-dashboard-todos-dark:
-        hash: v1.k04ffa068.813a78e22ee1e929ed1316838a472d51fed4782678d93c1c92adf94f2f7400d7.KcRbaQU0uStdLRsVgowHJWsYwZWMwxUOZLKhfr1CiM0
+        hash: v1.k04ffa068.8ddaec29e1e4f90024a7869c608d7a4d076c9d9c36d60adce1d15c71c27a4f3d.mWmgFdEERGPRJTa3Z7ko3l8MLVDnkRFrnU7PIqcfJFo
     chromium-dashboard-todos-light:
-        hash: v1.k04ffa068.a347322efcc620b532aeaa15f6489d09bbbbacdde95c59e527ef9af8b934f2c6.j9vx8Y2sWCDhh0hP8NE5bAv-YiXO8yKPtEuScjkZINg
-    chromium-dashboard-wohnungen-dark:
-        hash: v1.k04ffa068.b0f9940e0ac7d9fbeddb63e1632e321dcf21728e6cd5700cff82d34d7a39be0e.WHCo7YrL9YOad3rfmxjYgIbhZIxUG1HdaxentMcneCo
-    chromium-dashboard-wohnungen-light:
-        hash: v1.k04ffa068.ad27e8d8584e49d0d9696850d8d7d8e81dd9fa483c5a81bdc13e5f3ace81fba1.sgxdfCWuVawd0VJsD63krIK-FSzU4NMELVKC_Ax4SJo
+        hash: v1.k04ffa068.45cecfdf9cd0a8d86224d876ea3f53dba68aa490e56985b9b5cc81a62028384e.NB_4F7obCOfqSz6T8504i84hth0O0f-1Q9t3zLFZLjQ
+    chromium-dashboard-wohnungen-uebersicht-dark:
+        hash: v1.k04ffa068.f531000e244a843d3fe07b04e7f983a9a96b3feed15b47947f098a5454c3c4bd.aYtITcsyNQ0b0W2u3Oz_xHoZ6D2jjrpKxN2Snv2VLKI
+    chromium-dashboard-wohnungen-uebersicht-light:
+        hash: v1.k04ffa068.4a1130ba70a587aa4cad6fcfbdac525908d9ead0d09d351e23a7aa6ae60b37fe.tPxEViWbs5i201rFh3zTqrnn8QAtBoKVF_S1PjPRVDQ
+    chromium-dashboard-wohnungen-wohnungen-dark:
+        hash: v1.k04ffa068.ded61b086da52b117202beaa6785c8b2977bccf46009d1d19b205faa76087a30.wOz2NnvlsIjmNzpI1KH2SpWiQskpZM96CgmqXI42cTw
+    chromium-dashboard-wohnungen-wohnungen-light:
+        hash: v1.k04ffa068.71e760352ad3ed8aab67e2fd9aa2630bb3435126d6f41af84458f857984243fe.X31PCsFbMwwblyz1akNzM55wLAbsIZtn6exgoqo5UkE
     chromium-datenschutz-dark:
         hash: v1.k04ffa068.346db3a0d8046a5bc91fbbde8722b83aeb297bdb3861b048d166a0be0d1c871b.eUcz3S8UAF2rLQXJBa9TjeXI2mBRhP1DTeVvx88f0p0
     chromium-datenschutz-light:
         hash: v1.k04ffa068.9fdf9a27b00e4c0ba974c47e9b671ba3517b04b9cc1f36878f3d34fefdf67bd0.d2coGO94KvElDDQfPZaSvWxMEfNeCuJw7vPQo1B6zpM
     chromium-funktionen-betriebskosten-dark:
-        hash: v1.k04ffa068.6bb9988313c32d859955eec1731499aef482074db72e0f5b21c0d47140f25093.zLCES7t8uGWOnUzdvwMpx3qpPR0f3zIHKkQNb9N7DWU
+        hash: v1.k04ffa068.8b7b8e4d3c30a3c6d408d56e3cf3418405a857d729b097279c54130c21404a84.z095N9AHxfwyRU_cGjRHm9PK6gX-9l1HeiTHrg00bYs
     chromium-funktionen-betriebskosten-light:
-        hash: v1.k04ffa068.52126aa0e2568465fe42acbc33be149f5bf6b5606551b1b1459a41c2f5b564cc.rTKUJMlMaTv8pmlUub9Py2PtpCXywbxsgNzviWl35SE
+        hash: v1.k04ffa068.bd477175924c39f0bff484efe74765f073bf00a7dcc9072b5d4f945b882cb9bf.9xpfSW6a9efieQup7OAB1OHFLvjRsaCbBlZgs--3DhI
     chromium-funktionen-finanzverwaltung-dark:
-        hash: v1.k04ffa068.43405f93299c64dee62a647e1d62c61eea76c8c3ff92a4029dbeb4a42907b5bf.JaxEOCkAwyWCU0IcrpiPVKy4Go-1AT-FJh79zf4uIek
+        hash: v1.k04ffa068.56aba9803cf471852c21b5ae484396828f9b9e7d0d6cfade13387573fcf92058.Ap8eSIJAtIpDwbBRaDMasp88LirPd6IrwQS20UPz3js
     chromium-funktionen-finanzverwaltung-light:
         hash: v1.k04ffa068.f7225348548ca33f137cb00aee1ff15f93817e97072aed2701b58d4c8db71e8e.wGj4Cl847wmANrstw3BPxR4MMRjBSVz0QfS_mfB4exw
     chromium-funktionen-wohnungsverwaltung-dark:
@@ -65,9 +85,9 @@ snapshots:
     chromium-impressum-light:
         hash: v1.k04ffa068.02e0e45b93144a590b54b87084d09350465e4cc4168a27edbd33e2da7830911c.DMCLR7FF9RyX3MAJbptTjKEO2iCa-zM-1pX8MHY7iS4
     chromium-landing-dark:
-        hash: v1.k04ffa068.60f0621d78f57b7a0f5a2c18bfb867aaa1d8b8c236d1a6f92f405847c70df2b7.5bPA0W7LCEllMFEj8Km_-24oYHGbwsQM0zzT-SzPB1k
+        hash: v1.k04ffa068.c3a64e29b0b161f7a76232d9489f4e3c0eb3623facf656a3ce96f90f362c725b.vm7tfPQh5IQMWQWq92C--SnpmZ16S9qCeuN_baoQIPQ
     chromium-landing-light:
-        hash: v1.k04ffa068.f44e878d95237fb06e4af662759c977dc23c3a17eb0e6362ab70472f89c1e830.jWFJ96GddKe8pS7mABf41DAyJDPAubssb5G0bu21uE4
+        hash: v1.k04ffa068.ea923eeae01b653605e82c6d7259479d85d14d368add520228ba1feade927fd4.JfX85rVxTQ2zWfQwTNTEb57ni6KjEGFYZOxPLwm3eIM
     chromium-loesungen-grosse-hausverwaltungen-dark:
         hash: v1.k04ffa068.500e10c01224f32d3555c0d0ccb399cc0cb2136b6fc45028201cc7a3d44da1a5.R9frR2RmRpZURoJPg8Qzhf8S2gq1q7ibAjGMXegqBmY
     chromium-loesungen-grosse-hausverwaltungen-light:
@@ -81,9 +101,9 @@ snapshots:
     chromium-loesungen-privatvermieter-light:
         hash: v1.k04ffa068.f43b13f735be2350b4950a7349ec300d2ba9e48e063f7d0d536a9241a5d3d13d.NijVVTqJKEIjdUiZy6mafGNAforuQewXu9auLHuCRts
     chromium-preise-dark:
-        hash: v1.k04ffa068.09517f54e443bcc9c9f4493ffbba7ac029f9e5c444a28e853559e8b8b0f6ca0f.cbCsQlbVvXL_CnwB0EBRCNIO7ssQKPe2OdHCmfpxaIU
+        hash: v1.k04ffa068.7b8d66173defcb52fc948d3f22a5a2fde0628c7fd2ac9802363732dd399d9865.A2I-5aaMaGhrVd6MJJT5zboNRy0L2oD-EpsayklzM18
     chromium-preise-light:
-        hash: v1.k04ffa068.fe8d8f8c74181396cc15419bc4d5c3b9524d8b946bb44d4342497fc11938ec8a.qD0V3qzoVjv94zQkr7jOhZTN7NeES9tuPSulfS0Tuss
+        hash: v1.k04ffa068.cdb1be9b659962b97676136d2864b6a1945d016d2f0c0ef15555764e3bfe6030.p9oxalSlLJNlp4zowuzqqpVSsilg7VKFUi_w3mvqj7Y
     chromium-warteliste-browser-erweiterung-dark:
         hash: v1.k04ffa068.500e10c01224f32d3555c0d0ccb399cc0cb2136b6fc45028201cc7a3d44da1a5.P412H0BOA-lgbsHgHY_ojOKm2efCl8v3Q5DQ3f7zx30
     chromium-warteliste-browser-erweiterung-light:

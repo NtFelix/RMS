@@ -1,5 +1,6 @@
 import { test, expect } from './diagnostics';
-import { login, hasTestCredentials, makeE2ERandomId, isStaleE2EName, acceptCookieConsent, getUiErrorMessage } from './utils';
+import { hasTestCredentials, makeE2ERandomId, isStaleE2EName, getUiErrorMessage } from './utils';
+import { sharedAuthState } from './auth-state';
 
 
 import { Page } from '@playwright/test';
@@ -38,8 +39,14 @@ async function deleteE2EEntries(page: Page, entity: CleanupEntity, deadline: num
   }
   await safeNavigate(page, entity.path);
 
+  // Im neuen Layout steckt die Suche hinter einem Icon-Button "Suchen", ältere Seiten zeigen das Feld direkt
   const searchInput = page.locator('input[placeholder*="suchen" i]').first();
-  await expect(searchInput).toBeVisible({ timeout: 15000 });
+  const searchToggle = page.getByRole('button', { name: 'Suchen', exact: true });
+  await expect(searchInput.or(searchToggle).first()).toBeVisible({ timeout: 15000 });
+  if (!(await searchInput.isVisible().catch(() => false))) {
+    await searchToggle.click();
+  }
+  await expect(searchInput).toBeVisible({ timeout: 5000 });
   await searchInput.fill('E2E');
 
   const rowRe = new RegExp(`^${entity.rowLabel} (E2E .+) auswählen$`);
@@ -90,10 +97,11 @@ async function deleteE2EEntries(page: Page, entity: CleanupEntity, deadline: num
       throw new Error(`selection mismatch: ${checkedLabels.length} rows checked, expected ${expectedLabels.length} (different rows)`);
     }
 
-    // Der Button heißt "Löschen (N)"; ein zweiter Span nur für Mobile steckt im Text, nicht im Accessible Name
+    // Der Accessible Name ist "Löschen (N)"; in der Auswahl-Pille steht die Anzahl nur im aria-label, nicht im Text
     const deleteBtn = page.getByRole('button', { name: /Löschen \(\d+\)/ }).first();
     await expect(deleteBtn).toBeVisible({ timeout: 10000 });
-    const selectedCount = Number((await deleteBtn.innerText()).match(/\((\d+)\)/)?.[1]);
+    const deleteLabel = (await deleteBtn.getAttribute('aria-label')) ?? (await deleteBtn.innerText());
+    const selectedCount = Number(deleteLabel.match(/\((\d+)\)/)?.[1]);
     if (selectedCount !== batch.length) {
       throw new Error(`selection mismatch: clicked ${batch.length}, button says ${selectedCount}`);
     }
@@ -120,6 +128,8 @@ async function deleteE2EEntries(page: Page, entity: CleanupEntity, deadline: num
 test.describe('Business Logic Flows', () => {
   // Use serial mode because we are creating dependencies (House -> Apt -> Tenant)
   test.describe.configure({ mode: 'serial' });
+  // Geteilter Login aus dem Setup-Projekt statt login() vor jedem Test (e2e/auth-state.ts)
+  test.use({ storageState: ({ browserName }, use) => use(sharedAuthState(browserName)) });
 
   const randomId = makeE2ERandomId();
   const houseName = `E2E House ${randomId}`;
@@ -132,20 +142,17 @@ test.describe('Business Logic Flows', () => {
     }
   });
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(() => {
     if (!hasTestCredentials()) {
       test.skip();
     }
-    // In serial mode, each test gets a fresh page context, so we need to log in each time
-    await login(page);
-    await acceptCookieConsent(page);
   });
 
   test('Create a House', async ({ page }) => {
     await safeNavigate(page, '/haeuser');
 
-    // Wait for the page content to fully load (look for a key element)
-    await expect(page.getByText('Hausverwaltung').first()).toBeAttached({ timeout: 15000 });
+    // Wait for the page content to fully load: the KPI in the secondary rail only appears with the data
+    await expect(page.getByText('Häuser gesamt').first()).toBeAttached({ timeout: 15000 });
     await page.waitForTimeout(500); // Short wait for React hydration
 
     // Open modal - button shows "Hinzufügen" on mobile, "Haus hinzufügen" on desktop
@@ -209,8 +216,8 @@ test.describe('Business Logic Flows', () => {
   test('Create an Apartment linked to the House', async ({ page }) => {
     await safeNavigate(page, '/wohnungen');
 
-    // Wait for the page content to fully load (card with title)
-    await expect(page.getByText('Wohnungsverwaltung').first()).toBeAttached({ timeout: 15000 });
+    // Wait for the page content to fully load: the KPI in the secondary rail only appears with the data
+    await expect(page.getByText('Wohnungen gesamt').first()).toBeAttached({ timeout: 15000 });
     await page.waitForTimeout(500); // Short wait for React hydration
 
     // Open modal - button shows "Hinzufügen" on mobile, "Wohnung hinzufügen" on desktop
@@ -293,7 +300,8 @@ test.describe('Business Logic Flows', () => {
     await safeNavigate(page, '/mieter');
 
     // Wait for the page content to fully load (look for a key element)
-    await expect(page.getByText('Mieterverwaltung').first()).toBeAttached({ timeout: 15000 });
+    // Neues Layout: die Kennzahl in der Secondary Rail erscheint erst mit den Daten
+    await expect(page.getByText('Mieter gesamt').first()).toBeAttached({ timeout: 15000 });
 
 
     // Open modal - button shows "Hinzufügen" on mobile, "Mieter hinzufügen" on desktop
@@ -387,7 +395,7 @@ test.describe('Business Logic Flows', () => {
     await expect(page.getByText(tenantName).first()).toBeVisible({ timeout: 10000 });
   });
 
-  test.afterAll(async ({ browser }) => {
+  test.afterAll(async ({ browser, browserName }) => {
     // Only cleanup if we have credentials
     if (!hasTestCredentials()) return;
 
@@ -396,14 +404,11 @@ test.describe('Business Logic Flows', () => {
     test.setTimeout(180000);
     const cleanupDeadline = Date.now() + 140000;
 
-    // Fresh browser context for cleanup
-    const context = await browser.newContext();
+    // Eigener Context für das Cleanup, mit dem geteilten Login aus dem Setup-Projekt
+    const context = await browser.newContext({ storageState: sharedAuthState(browserName) });
     const page = await context.newPage();
 
     try {
-      await login(page);
-      await acceptCookieConsent(page);
-
       // Reihenfolge: Mieter -> Wohnung -> Haus. Fehler pro Entität werden mit Grund geloggt,
       // lassen den Test aber nicht scheitern.
       const entities: CleanupEntity[] = [
