@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { useTabParams } from "@/hooks/use-tab-params";
 import { House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
-import { useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
-import { AddHouseButton, HousesTab } from "./components/haeuser-houses-tab";
+import { useHausVorschau, useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
+import { Portfolio } from "@/components/houses/gebaeude/portfolio";
+import { filterHaeuser } from "@/components/houses/filter-haeuser";
+import { formatPlzOrt } from "@/lib/address";
+import { AddHouseButton, HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
 import { OverviewTab } from "./components/haeuser-overview-tab";
 import { HouseBulkDeleteDialog } from "./components/house-bulk-delete-dialog";
 import { useHaeuserMetrics } from "./components/use-haeuser-metrics";
@@ -19,8 +22,8 @@ interface HaeuserClientViewProps {
   canDelete?: boolean;
 }
 
-type HaeuserTab = "houses" | "overview";
-const VALID_HAEUSER_TABS = ["houses", "overview"] as const;
+type HaeuserTab = "houses" | "portfolio" | "overview";
+const VALID_HAEUSER_TABS = ["houses", "portfolio", "overview"] as const;
 
 export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, canEdit = true, canDelete = true }: HaeuserClientViewProps) {
   const [currentTab, setCurrentTab] = useTabParams<HaeuserTab>("houses", VALID_HAEUSER_TABS);
@@ -78,6 +81,30 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     filterCounts: { ...filterCounts },
   });
 
+  // Für den Übergang ins Haus: das Gebäude steht dort schon, bevor die Daten des Hauses da sind
+  const vorschau = useMemo(
+    () =>
+      enrichedHaeuser.map((h) => ({
+        id: h.id,
+        name: h.name,
+        anschrift: [h.strasse, formatPlzOrt(h.plz, h.ort)].filter(Boolean).join(", "),
+        belegung: h.belegung ?? [],
+      })),
+    [enrichedHaeuser],
+  );
+
+  const portfolioHaeuser = useMemo(
+    () =>
+      filterHaeuser(enrichedHaeuser, { filter, cityFilter, searchQuery }).map((h) => ({
+        id: h.id,
+        name: h.name,
+        ort: h.ort,
+        belegung: h.belegung ?? [],
+      })),
+    [enrichedHaeuser, filter, cityFilter, searchQuery],
+  );
+  useHausVorschau(vorschau, portfolioHaeuser);
+
   return (
     <div className="flex flex-1 flex-col">
       {currentTab === "houses" ? (
@@ -106,6 +133,25 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
           enrichedHaeuser={enrichedHaeuser}
           tableReloadRef={tableReloadRef}
         />
+      ) : currentTab === "portfolio" ? (
+        <>
+          <HaeuserWerkzeuge
+            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Portfolio" }]}
+            enrichedHaeuser={enrichedHaeuser}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            filter={filter}
+            onFilterChange={setFilter}
+            filterCounts={filterCounts}
+            cityFilter={cityFilter}
+            onCityFilterChange={setCityFilter}
+            onAdd={handleAdd}
+            canCreate={canCreate}
+          />
+          <div className="flex flex-1 flex-col p-4 sm:p-6">
+            <Portfolio haeuser={portfolioHaeuser} gefiltert={enrichedHaeuser.length > 0} />
+          </div>
+        </>
       ) : (
         <>
           <ObjektePageBar

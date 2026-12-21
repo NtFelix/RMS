@@ -8,14 +8,13 @@ import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import type { HausDetail } from "@/lib/server/haus-detail";
 import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
-import { adresse, euro, qm, zahl } from "./format";
+import { euro, qm, zahl } from "./format";
 import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
-import { HausHero } from "./haus-hero";
 import { VerlaufKarten } from "./haus-verlauf-karten";
 import { WohnungKarte } from "./wohnung-karte";
 import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
 
-/** Inhalt von /haeuser/[id]: Steckbrief, Kennzahlen und die Wohnungen des Hauses mit ihren Bearbeiten-Funktionen. */
+/** Inhalt von /haeuser/[id] unter dem Gebäude (Layout): Verläufe, Kennzahlen und die Wohnungen des Hauses mit ihren Bearbeiten-Funktionen. */
 export function HausUebersicht({
   detail,
   einnahmen,
@@ -27,7 +26,6 @@ export function HausUebersicht({
 }) {
   const { haus, wohnungen, kennzahlen, rechte, wohnungsLimit } = detail;
   const { hausBearbeiten, wohnungHinzufuegen, wohnungBearbeiten } = useHausDetailAktionen(detail);
-  const anschrift = adresse(haus);
   const belegungsAnteil = kennzahlen.wohnungen > 0 ? kennzahlen.belegt / kennzahlen.wohnungen : 0;
 
   return (
@@ -56,15 +54,7 @@ export function HausUebersicht({
         }
       />
 
-      <div className="flex flex-col gap-4 p-4 sm:p-6">
-        <HausHero
-          name={haus.name}
-          anschrift={anschrift}
-          wohnungen={kennzahlen.wohnungen}
-          flaeche={kennzahlen.flaeche}
-          belegt={kennzahlen.belegt}
-        />
-
+      <div className="flex flex-col gap-4 p-4 sm:px-6 sm:pb-6">
         <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">

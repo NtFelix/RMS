@@ -29,6 +29,7 @@ import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
 import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
 import { useTableSelection } from "@/hooks/use-table-selection"
 import { parseSortNumber } from "@/components/tables/house-table-sort"
+import { filterHaeuser } from "@/components/houses/filter-haeuser"
 
 export interface House {
   id: string
@@ -42,9 +43,11 @@ export interface House {
   status?: string
   totalApartments?: number
   freeApartments?: number
+  /** Je Wohnung: vermietet? In der Reihenfolge der gezeichneten Häuser (sortiereFuerGebaeude). */
+  belegung?: boolean[]
 }
 
-export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments'> | 'status'
+export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung'> | 'status'
 export type SortDirection = "asc" | "desc"
 
 interface HouseTableProps {
@@ -633,30 +636,7 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
   }, [fetchHouses, initialHouses, reloadRef])
 
   const sortedAndFilteredData = useMemo(() => {
-    let result = [...houses]
-
-    if (filter === "full") {
-      result = result.filter((house) => house.freeApartments === 0)
-    } else if (filter === "vacant") {
-      result = result.filter((house) => (house.freeApartments ?? 0) > 0)
-    }
-
-    if (cityFilter && cityFilter.length > 0) {
-      const cities = new Set(cityFilter)
-      result = result.filter((house) => !!house.ort && cities.has(house.ort))
-    }
-
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase()
-      result = result.filter(
-        (house) =>
-          house.name.toLowerCase().includes(query) ||
-          (house.ort && house.ort.toLowerCase().includes(query)) ||
-          (house.size && house.size.toLowerCase().includes(query)) ||
-          (house.rent && house.rent.toLowerCase().includes(query)) ||
-          (house.pricePerSqm && house.pricePerSqm.toLowerCase().includes(query))
-      )
-    }
+    const result = filterHaeuser(houses, { filter, cityFilter, searchQuery })
 
     if (sortKey) {
       result.sort((a, b) => {

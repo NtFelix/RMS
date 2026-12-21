@@ -13,6 +13,7 @@ import {
   ToolbarPrimaryButton,
   SelectionPill,
   SelectionPillAction,
+  type PageBreadcrumb,
 } from "@/components/dashboard/shell";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import type { HouseFilterCounts } from "./use-haeuser-metrics";
@@ -59,6 +60,97 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "status", label: "Status" },
 ];
 
+/** Filter, Sortierung und Suche der Häuserseite in der Top-Bar; das Portfolio hat keine Sortierung. */
+export function HaeuserWerkzeuge({
+  breadcrumbs,
+  enrichedHaeuser,
+  searchQuery,
+  onSearchChange,
+  filter,
+  onFilterChange,
+  filterCounts,
+  cityFilter,
+  onCityFilterChange,
+  sort,
+  onAdd,
+  canCreate,
+}: {
+  breadcrumbs: PageBreadcrumb[];
+  enrichedHaeuser: House[];
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
+  filter: string;
+  onFilterChange: (filter: string) => void;
+  filterCounts: Pick<HouseFilterCounts, "full" | "vacant">;
+  cityFilter: string[];
+  onCityFilterChange: (cities: string[]) => void;
+  sort?: { key: SortKey; direction: SortDirection; onChange: (key: SortKey, direction: SortDirection) => void };
+  onAdd: () => void;
+  canCreate: boolean;
+}) {
+  // Orte mit Anzahl Häuser, alphabetisch
+  const cityOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    enrichedHaeuser.forEach((h) => {
+      if (h.ort) counts.set(h.ort, (counts.get(h.ort) ?? 0) + 1);
+    });
+    return [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b, "de-DE"))
+      .map(([value, count]) => ({ value, label: value, count }));
+  }, [enrichedHaeuser]);
+
+  return (
+    <ObjektePageBar
+      breadcrumbs={breadcrumbs}
+      tools={
+        <>
+          <ToolbarFilterMenu
+            groups={[
+              {
+                id: "belegung",
+                label: "Belegung",
+                options: [
+                  { value: "full", label: "Voll belegt", count: filterCounts.full },
+                  { value: "vacant", label: "Mit freien Wohnungen", count: filterCounts.vacant },
+                ],
+                selected: filter === "all" ? [] : [filter],
+                onChange: (selected) => onFilterChange(selected[0] ?? "all"),
+              },
+              {
+                id: "ort",
+                label: "Ort",
+                options: cityOptions,
+                selected: cityFilter,
+                multiple: true,
+                onChange: onCityFilterChange,
+              },
+            ]}
+            onReset={() => {
+              onFilterChange("all");
+              onCityFilterChange([]);
+            }}
+          />
+          {sort && (
+            <ToolbarSortMenu
+              options={SORT_OPTIONS}
+              sortKey={sort.key}
+              direction={sort.direction}
+              onChange={(key, direction) => sort.onChange(key as SortKey, direction)}
+            />
+          )}
+          <ToolbarSearch
+            data-testid="search-input"
+            placeholder="Häuser suchen…"
+            value={searchQuery}
+            onChange={onSearchChange}
+          />
+        </>
+      }
+      actions={<AddHouseButton onAdd={onAdd} canCreate={canCreate} />}
+    />
+  );
+}
+
 export function HousesTab({
   searchQuery,
   onSearchChange,
@@ -102,64 +194,21 @@ export function HousesTab({
   tableReloadRef: React.MutableRefObject<(() => void) | null>;
   onSelectionChange: (selected: Set<string>) => void;
 }) {
-  // Orte mit Anzahl Häuser, alphabetisch
-  const cityOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    enrichedHaeuser.forEach((h) => {
-      if (h.ort) counts.set(h.ort, (counts.get(h.ort) ?? 0) + 1);
-    });
-    return [...counts.entries()]
-      .sort(([a], [b]) => a.localeCompare(b, "de-DE"))
-      .map(([value, count]) => ({ value, label: value, count }));
-  }, [enrichedHaeuser]);
-
   return (
     <>
-      <ObjektePageBar
+      <HaeuserWerkzeuge
         breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }]}
-        tools={
-          <>
-            <ToolbarFilterMenu
-              groups={[
-                {
-                  id: "belegung",
-                  label: "Belegung",
-                  options: [
-                    { value: "full", label: "Voll belegt", count: filterCounts.full },
-                    { value: "vacant", label: "Mit freien Wohnungen", count: filterCounts.vacant },
-                  ],
-                  selected: filter === "all" ? [] : [filter],
-                  onChange: (selected) => onFilterChange(selected[0] ?? "all"),
-                },
-                {
-                  id: "ort",
-                  label: "Ort",
-                  options: cityOptions,
-                  selected: cityFilter,
-                  multiple: true,
-                  onChange: onCityFilterChange,
-                },
-              ]}
-              onReset={() => {
-                onFilterChange("all");
-                onCityFilterChange([]);
-              }}
-            />
-            <ToolbarSortMenu
-              options={SORT_OPTIONS}
-              sortKey={sortKey}
-              direction={sortDirection}
-              onChange={(key, direction) => onSortChange(key as SortKey, direction)}
-            />
-            <ToolbarSearch
-              data-testid="search-input"
-              placeholder="Häuser suchen…"
-              value={searchQuery}
-              onChange={onSearchChange}
-            />
-          </>
-        }
-        actions={<AddHouseButton onAdd={onAdd} canCreate={flags.canCreate} />}
+        enrichedHaeuser={enrichedHaeuser}
+        searchQuery={searchQuery}
+        onSearchChange={onSearchChange}
+        filter={filter}
+        onFilterChange={onFilterChange}
+        filterCounts={filterCounts}
+        cityFilter={cityFilter}
+        onCityFilterChange={onCityFilterChange}
+        sort={{ key: sortKey, direction: sortDirection, onChange: onSortChange }}
+        onAdd={onAdd}
+        canCreate={flags.canCreate}
       />
       <div className="flex flex-col gap-4 p-4 sm:p-6">
         <HouseTable

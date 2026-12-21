@@ -535,6 +535,23 @@ describe('HaeuserClientView', () => {
       expect(screen.getByText('Häuser gesamt')).toBeInTheDocument();
       expect(screen.getByText('Ø Hausgröße')).toBeInTheDocument();
     });
+
+    it('shows the portfolio with the same search as the table', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses.map((h) => ({ ...h, belegung: [true, false] }))} />);
+
+      await user.click(screen.getByRole('button', { name: 'Portfolio' }));
+
+      expect(screen.getByRole('button', { name: 'Portfolio' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Häuser' })).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.queryByTestId('house-table')).not.toBeInTheDocument();
+      expect(screen.getByTestId('filter-all')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Haus Alpha, 1 von 2 belegt' })).toHaveAttribute('href', '/haeuser/1');
+
+      await user.type(await openSearch(user), 'gibt es nicht');
+      expect(screen.queryByRole('link', { name: /Haus Alpha/ })).not.toBeInTheDocument();
+      expect(screen.getByText('Kein Haus passt zu Suche und Filter')).toBeInTheDocument();
+    });
   });
 
   describe('Empty state', () => {

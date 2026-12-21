@@ -21,6 +21,8 @@ export interface PageBreadcrumb {
   /** Text, or e.g. a name that streams in later (Suspense with a placeholder). */
   label: React.ReactNode
   href?: string
+  /** View-Transition-Typen des Links (next/link). */
+  transitionTypes?: string[]
 }
 
 /**
@@ -76,7 +78,7 @@ export function PageTopBar({
                     <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>
                   ) : crumb.href ? (
                     <BreadcrumbLink asChild className="truncate">
-                      <Link href={crumb.href}>{crumb.label}</Link>
+                      <Link href={crumb.href} transitionTypes={crumb.transitionTypes}>{crumb.label}</Link>
                     </BreadcrumbLink>
                   ) : (
                     <span className="truncate">{crumb.label}</span>

@@ -1,1 +1,1 @@
-export { HaeuserSkeleton as default } from "./skeleton"
+export { HaeuserLaden as default } from "./laden"

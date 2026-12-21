@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, use, useContext, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
+import type { PortfolioHaus } from "@/components/houses/gebaeude/insel";
 
 /**
  * Gemeinsamer Rahmen von /haeuser und /wohnungen (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
@@ -23,7 +24,23 @@ export interface ObjekteSteuerung {
   filterCounts: Record<string, number>;
 }
 
+/** Was die Häuserseite schon über ein Haus weiß; die Hausansicht zeigt es, bis ihre eigenen Daten da sind. */
+export interface HausVorschau {
+  id: string;
+  name: string;
+  anschrift: string;
+  /** Je Wohnung: vermietet? In der Reihenfolge von sortiereFuerGebaeude. */
+  belegung: boolean[];
+}
+
 interface ObjekteRahmenValue {
+  hausVorschau: ReadonlyMap<string, HausVorschau>;
+  setHausVorschau: (vorschau: ReadonlyMap<string, HausVorschau>) => void;
+  /** Häuser, die das Portfolio zuletzt gezeigt hat (nach Suche und Filter). */
+  portfolio: readonly PortfolioHaus[];
+  setPortfolio: (haeuser: readonly PortfolioHaus[]) => void;
+  /** Zuletzt offene Ansicht der Häuserseite: dorthin führt "Häuser" in der Breadcrumb zurück. */
+  haeuserTab: string | null;
   daten: Promise<ObjekteUebersicht> | ObjekteUebersicht;
   steuerung: ObjekteSteuerung | null;
   setSteuerung: (steuerung: ObjekteSteuerung | null) => void;
@@ -43,13 +60,33 @@ export function ObjekteRahmenProvider({
   daten: Promise<ObjekteUebersicht> | ObjekteUebersicht;
   children: React.ReactNode;
 }) {
-  const [steuerung, setSteuerung] = useState<ObjekteSteuerung | null>(null);
+  const [steuerung, setSteuerungRoh] = useState<ObjekteSteuerung | null>(null);
+  const [haeuserTab, setHaeuserTab] = useState<string | null>(null);
+  const [hausVorschau, setHausVorschau] = useState<ReadonlyMap<string, HausVorschau>>(() => new Map());
+  const [portfolio, setPortfolio] = useState<readonly PortfolioHaus[]>([]);
+  const setSteuerung = useCallback((neu: ObjekteSteuerung | null) => {
+    setSteuerungRoh(neu);
+    if (neu?.liste === "haeuser") setHaeuserTab(neu.tab);
+  }, []);
   const [toolsNode, setToolsNode] = useState<HTMLElement | null>(null);
   const [actionsNode, setActionsNode] = useState<HTMLElement | null>(null);
 
   const value = useMemo<ObjekteRahmenValue>(
-    () => ({ daten, steuerung, setSteuerung, toolsNode, actionsNode, setToolsNode, setActionsNode }),
-    [daten, steuerung, toolsNode, actionsNode],
+    () => ({
+      daten,
+      steuerung,
+      setSteuerung,
+      toolsNode,
+      actionsNode,
+      setToolsNode,
+      setActionsNode,
+      hausVorschau,
+      setHausVorschau,
+      portfolio,
+      setPortfolio,
+      haeuserTab,
+    }),
+    [daten, steuerung, setSteuerung, toolsNode, actionsNode, hausVorschau, portfolio, haeuserTab],
   );
   return <ObjekteRahmenContext.Provider value={value}>{children}</ObjekteRahmenContext.Provider>;
 }
@@ -86,4 +123,15 @@ export function useObjekteSteuerung(steuerung: ObjekteSteuerung) {
     if (!setSteuerung) return;
     return () => setSteuerung(null);
   }, [setSteuerung]);
+}
+
+/** Hinterlegt die Häuser der Liste als Vorschau für die Hausansicht und das gezeigte Portfolio für die Rückkehr. */
+export function useHausVorschau(haeuser: readonly HausVorschau[], portfolio: readonly PortfolioHaus[]) {
+  const rahmen = useContext(ObjekteRahmenContext);
+  const setHausVorschau = rahmen?.setHausVorschau;
+  const setPortfolio = rahmen?.setPortfolio;
+  useEffect(() => {
+    setHausVorschau?.(new Map(haeuser.map((h) => [h.id, h])));
+  }, [setHausVorschau, haeuser]);
+  useEffect(() => setPortfolio?.(portfolio), [setPortfolio, portfolio]);
 }

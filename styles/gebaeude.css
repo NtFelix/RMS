@@ -1,0 +1,313 @@
+/*
+  Farben und Bewegung der gezeichneten Häuser (components/houses/gebaeude). Tonwerte aus dem Anatomy-Skill:
+  oben am hellsten, links im Licht, rechts im Schatten. Warmes Fensterlicht heißt vermietet, dunkles Glas frei.
+*/
+.gebaeude {
+  --g-strich: rgb(20 20 18 / 0.26);
+  --g-wand-o: #f7f6f2;
+  --g-wand-l: #dedbd3;
+  --g-wand-r: #c2beb5;
+  --g-zier-o: #faf9f6;
+  --g-zier-l: #eceae4;
+  --g-zier-r: #d1cec6;
+  --g-stein-o: #e2dfd9;
+  --g-stein-l: #cecbc4;
+  --g-stein-r: #aea9a0;
+  --g-dach-o: #f1efe9;
+  --g-dunkel-o: #696762;
+  --g-dunkel-l: #4a4844;
+  --g-dunkel-r: #33322f;
+  --g-solar: #3d4a63;
+  --g-glas-l: #4a4844;
+  --g-glas-r: #3f3e3a;
+  --g-glanz: rgb(255 255 255 / 0.22);
+  --g-licht-l: #ffd98c;
+  --g-licht-r: #f0bd62;
+  --g-tuer: #33322f;
+  --g-tief: #2b2a27;
+  --g-schacht-o: #4a4844;
+  --g-schacht-r: #3a3935;
+  --g-ziegel-o: #c98d74;
+  --g-ziegel-l: #b97a62;
+  --g-ziegel-r: #96604c;
+  --g-holz-o: #d9bf9c;
+  --g-holz-l: #c4a67f;
+  --g-holz-r: #a5875f;
+  --g-stoff-o: #9db4c9;
+  --g-stoff-l: #86a0b8;
+  --g-stoff-r: #6b859e;
+  --g-teppich: #e6d3bd;
+  --g-fliese: #d5e0e4;
+  --g-wasser: #a9d0de;
+  --g-innen-l: #f4efe6;
+  --g-innen-r: #e4ddd0;
+  --g-gruen-o: #a9bf93;
+  --g-gruen-l: #8ba674;
+  --g-gruen-r: #6f8b5b;
+  --g-rasen-o: #d5dec7;
+  --g-weg-o: #eceae4;
+  --g-strasse-o: #cfcdc7;
+  --g-platte-l: #dfdcd5;
+  --g-platte-r: #c9c5bd;
+  --g-linie-o: #fbfaf7;
+  --g-akzent-l: #e2856e;
+  --g-akzent-r: #c96b55;
+  --g-schatten: rgb(20 20 18 / 0.1);
+}
+
+/* Fassadentöne: Stein (0) ist der Grundton, dazu Klinker, Salbei und Schieferblau */
+.gebaeude[data-ton='1'] {
+  --g-wand-l: #d3a48f;
+  --g-wand-r: #b3826d;
+}
+.gebaeude[data-ton='2'] {
+  --g-wand-l: #cbd3bf;
+  --g-wand-r: #aab49c;
+}
+.gebaeude[data-ton='3'] {
+  --g-wand-l: #c6d0da;
+  --g-wand-r: #a2afbc;
+  --g-ziegel-l: #6f7682;
+  --g-ziegel-r: #565c67;
+}
+
+/* Nachts: Wände dunkel, die Fenster leuchten */
+.dark .gebaeude {
+  --g-strich: rgb(0 0 0 / 0.42);
+  --g-wand-o: #6b6e76;
+  --g-wand-l: #575a62;
+  --g-wand-r: #43464d;
+  --g-zier-o: #82858d;
+  --g-zier-l: #6d7078;
+  --g-zier-r: #53565d;
+  --g-stein-o: #5e6169;
+  --g-stein-l: #4c4f56;
+  --g-stein-r: #3a3d43;
+  --g-dach-o: #61646c;
+  --g-dunkel-o: #44464c;
+  --g-dunkel-l: #2b2d32;
+  --g-dunkel-r: #1f2125;
+  --g-solar: #27324a;
+  --g-glas-l: #22252b;
+  --g-glas-r: #1b1e23;
+  --g-glanz: rgb(255 255 255 / 0.08);
+  --g-licht-l: #ffcf70;
+  --g-licht-r: #eab04a;
+  --g-tuer: #1d1f23;
+  --g-tief: #131417;
+  --g-schacht-o: #26282d;
+  --g-schacht-r: #1c1e22;
+  --g-ziegel-o: #8a5a49;
+  --g-ziegel-l: #75493a;
+  --g-ziegel-r: #59372c;
+  --g-holz-o: #9c8464;
+  --g-holz-l: #846e51;
+  --g-holz-r: #69573f;
+  --g-stoff-o: #6d859b;
+  --g-stoff-l: #597087;
+  --g-stoff-r: #46596d;
+  --g-teppich: #a8937b;
+  --g-fliese: #7f8f96;
+  --g-wasser: #5f8ea0;
+  --g-innen-l: #a39a8b;
+  --g-innen-r: #857d70;
+  --g-gruen-o: #5f7550;
+  --g-gruen-l: #4b603e;
+  --g-gruen-r: #3a4b30;
+  --g-rasen-o: #343d30;
+  --g-weg-o: #44474d;
+  --g-strasse-o: #2c2e33;
+  --g-platte-l: #3a3d43;
+  --g-platte-r: #2b2d32;
+  --g-linie-o: #75787f;
+  --g-akzent-l: #b9614c;
+  --g-akzent-r: #974d3c;
+  --g-schatten: rgb(0 0 0 / 0.3);
+}
+.dark .gebaeude[data-ton='1'] {
+  --g-wand-l: #6e4a3e;
+  --g-wand-r: #54382f;
+}
+.dark .gebaeude[data-ton='2'] {
+  --g-wand-l: #535c4a;
+  --g-wand-r: #3f4738;
+}
+.dark .gebaeude[data-ton='3'] {
+  --g-wand-l: #48535f;
+  --g-wand-r: #37404a;
+  --g-ziegel-l: #3f4550;
+  --g-ziegel-r: #30353e;
+}
+
+/* Wohnung unter der Maus: die Fassadentafel kommt ein Stück heraus, wie eine angetippte Schublade */
+.einheit-tafel {
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gebaeude a {
+  cursor: pointer;
+  outline: none;
+}
+.gebaeude a:is(:hover, :focus-visible) .einheit-tafel {
+  transform: translate(-5.6px, 2.8px);
+}
+.gebaeude a:is(:hover, :focus-visible) .gebaeude-einheit {
+  --g-wand-l: var(--g-zier-o);
+}
+
+/* Ist die Wohnung herausgefahren, brennt in ihrem Schacht kein Licht mehr */
+.gebaeude-einheit.ist-leer {
+  --g-licht-r: var(--g-glas-r);
+}
+
+/* Schublade: herausfahren, dann hebt der Deckel ab; zurück umgekehrt */
+.gebaeude-schublade {
+  --fahrt: 760ms;
+}
+.schublade-fahrt {
+  transition: transform var(--fahrt) cubic-bezier(0.3, 0.9, 0.25, 1) 180ms;
+}
+.ist-offen .schublade-fahrt {
+  transform: translate(var(--weg-x), var(--weg-y));
+  transition-delay: 60ms;
+}
+.schublade-deckel {
+  transition: opacity 160ms ease-out;
+}
+.ist-offen .schublade-deckel {
+  opacity: 0;
+  transition: opacity 0s linear calc(var(--fahrt) + 20ms);
+}
+.schublade-deckel-frei {
+  opacity: 0;
+}
+.ist-offen .schublade-deckel-frei {
+  animation: schublade-deckel-ab 620ms cubic-bezier(0.32, 0.72, 0, 1) calc(var(--fahrt) + 20ms);
+}
+@starting-style {
+  .ist-offen .schublade-fahrt {
+    transform: translate(0, 0);
+  }
+  .ist-offen .schublade-deckel {
+    opacity: 1;
+  }
+}
+@keyframes schublade-deckel-ab {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px);
+  }
+}
+
+.gebaeude-rauch circle {
+  fill: var(--g-zier-r);
+  opacity: 0;
+  animation: gebaeude-rauch 5.4s ease-out infinite;
+}
+.gebaeude-rauch circle:nth-child(2) {
+  animation-delay: 1.8s;
+}
+.gebaeude-rauch circle:nth-child(3) {
+  animation-delay: 3.6s;
+}
+@keyframes gebaeude-rauch {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  20% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(12px, -30px) scale(2.1);
+  }
+}
+
+/* Insel im Portfolio */
+.insel-haus {
+  transform-origin: 50% 90%;
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.insel-link:is(:hover, :focus-visible) .insel-haus {
+  transform: translateY(-3.5%);
+}
+.insel-bau {
+  animation: insel-haus-waechst 620ms cubic-bezier(0.3, 1.35, 0.5, 1) both;
+  animation-delay: calc(var(--platz) * 70ms);
+  transform-origin: 50% 92%;
+}
+@keyframes insel-haus-waechst {
+  from {
+    opacity: 0;
+    transform: translateY(6%) scaleY(0.2);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.insel-auto {
+  animation: insel-auto-faehrt var(--dauer, 14s) linear infinite;
+  animation-delay: var(--start, 0s);
+}
+@keyframes insel-auto-faehrt {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  6%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--weg-x), var(--weg-y));
+  }
+}
+
+/* Haus zwischen Portfolio und Hausansicht: dasselbe Element wandert */
+::view-transition-group(.haus-wandert) {
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition {
+  pointer-events: none;
+}
+
+.haus-kamera {
+  transition: transform 940ms cubic-bezier(0.45, 0.05, 0.15, 1);
+}
+/* Nah an einer Wohnung tritt das übrige Haus zurück; als Gruppe, damit nichts durchscheint */
+.gebaeude-haus {
+  transition: opacity 600ms ease-out;
+}
+.haus-kamera[data-nah] .gebaeude-haus {
+  opacity: 0.5;
+}
+.haus-kamera[data-nah] .gebaeude-haus:hover {
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gebaeude *,
+  .insel-haus,
+  .insel-bau,
+  .haus-kamera {
+    animation: none !important;
+    transition: none !important;
+  }
+  .insel-auto {
+    display: none;
+  }
+  ::view-transition-group(.haus-wandert),
+  ::view-transition-old(.haus-wandert),
+  ::view-transition-new(.haus-wandert) {
+    animation-duration: 0s !important;
+  }
+}

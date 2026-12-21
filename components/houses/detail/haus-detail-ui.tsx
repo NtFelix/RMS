@@ -87,39 +87,3 @@ export function DatenZeile({ label, children }: { label: string; children: React
     </div>
   );
 }
-
-/**
- * Kopf einer Detailseite: großes Icon, Titel und eine Zeile darunter (z. B. die Adresse). Rechts daneben optional
- * `aktion` (z. B. die Verlaufskacheln); bei wenig Platz rutscht sie unter den Titel.
- */
-export function DetailKopf({
-  icon,
-  titel,
-  untertitel,
-  aktion,
-}: {
-  icon: React.ReactNode;
-  titel: string;
-  untertitel?: React.ReactNode;
-  aktion?: React.ReactNode;
-}) {
-  return (
-    <header className="flex flex-wrap items-center justify-between gap-4 px-1">
-      <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-4">
-        <span
-          className="flex size-16 shrink-0 items-center justify-center rounded-[20px] bg-surface-outer text-foreground [&_svg]:size-8"
-          aria-hidden="true"
-        >
-          {icon}
-        </span>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="truncate text-3xl font-semibold tracking-tight sm:text-4xl">{titel}</h1>
-          {untertitel && (
-            <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground sm:text-base">{untertitel}</div>
-          )}
-        </div>
-      </div>
-      {aktion}
-    </header>
-  );
-}

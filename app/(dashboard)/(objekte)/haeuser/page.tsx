@@ -8,13 +8,14 @@ import { hasPermission } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 import { pickCurrentTenantPerApartment } from "@/lib/tenant-access";
 import { isTenantActive } from "@/utils/date-calculations";
+import { sortiereFuerGebaeude } from "@/components/houses/gebaeude/bauplan";
 
 import { Suspense } from "react";
-import { HaeuserSkeleton } from "./skeleton";
+import { HaeuserLaden } from "./laden";
 
 export default function HaeuserPage() {
   return (
-    <Suspense fallback={<HaeuserSkeleton />}>
+    <Suspense fallback={<HaeuserLaden />}>
       <HaeuserContent />
     </Suspense>
   );
@@ -110,11 +111,11 @@ async function HaeuserContent() {
     const apts = apartments.filter(a => a.haus_id === house.id);
     const totalApartments = apts.length;
     // Der aktuelle Mieter je Wohnung (nicht die erste Zeile: ausgezogene Mieter können zuerst kommen), wie auf /wohnungen
-    const freeApartments = apts.reduce((acc, apt) => {
+    const belegung = sortiereFuerGebaeude(apts).map((apt) => {
       const tenant = currentTenants.get(apt.id);
-      const occupied = !!tenant && isTenantActive(tenant.auszug, todayStr);
-      return acc + (occupied ? 0 : 1);
-    }, 0);
+      return !!tenant && isTenantActive(tenant.auszug, todayStr);
+    });
+    const freeApartments = belegung.filter((belegt) => !belegt).length;
 
     let displaySize;
     if (typeof house.groesse === 'number') {
@@ -134,6 +135,7 @@ async function HaeuserContent() {
       ...house,
       totalApartments,
       freeApartments,
+      belegung,
       size: displaySize,
       rent: formatNumber(totalRent),
       pricePerSqm: formatNumber(avgRentPerSqm),

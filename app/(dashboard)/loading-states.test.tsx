@@ -14,6 +14,7 @@ import BetriebskostenLoading from './betriebskosten/loading';
 import DateienLoading from './dateien/loading';
 import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
+import { HaeuserLaden } from './(objekte)/haeuser/laden';
 import { HaeuserSkeleton } from './(objekte)/haeuser/skeleton';
 import { KontakteSkeleton } from './kontakte/skeleton';
 import { WohnungenSkeleton } from './(objekte)/wohnungen/skeleton';
@@ -48,7 +49,7 @@ describe('route loading states', () => {
   // page.tsx uses the same skeleton as its Suspense fallback, so loading.tsx must be that component.
   it.each([
     ['mieter', MieterLoading, MieterSkeleton],
-    ['haeuser', HaeuserLoading, HaeuserSkeleton],
+    ['haeuser', HaeuserLoading, HaeuserLaden],
     ['kontakte', KontakteLoading, KontakteSkeleton],
     ['wohnungen', WohnungenLoading, WohnungenSkeleton],
     ['finanzen', FinanzenLoading, FinanzenSkeleton],

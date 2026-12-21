@@ -2,9 +2,10 @@
 
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building, Building2, Home, Key } from "lucide-react";
+import { BarChart3, Building, Building2, Home, Key, TreePine } from "lucide-react";
 import { SecondaryRail, RailSection, RailNavItem, RailStats, RailStat, RailMeter } from "@/components/dashboard/shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
 import { useObjekteDaten, useObjekteRahmen, type ObjekteListe } from "./objekte-rahmen";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 
@@ -60,6 +61,7 @@ export function ObjekteRail() {
     pathname === LISTEN_PFAD.haeuser ? "haeuser" : pathname === LISTEN_PFAD.wohnungen ? "wohnungen" : null;
   const aktiveSteuerung = steuerung && steuerung.liste === aktuelleListe ? steuerung : null;
   const zeigtUebersicht = aktiveSteuerung?.tab === "overview";
+  const zeigtPortfolio = aktiveSteuerung?.liste === "haeuser" && aktiveSteuerung.tab === "portfolio";
 
   // Auf der eigenen Liste schaltet ein Eintrag die Ansicht der Seite um (ohne Navigation), sonst ist er ein Link
   const listenEintrag = (liste: ObjekteListe) =>
@@ -68,7 +70,7 @@ export function ObjekteRail() {
       : { href: LISTEN_PFAD[liste] };
 
   const haeuserAktiv =
-    (pathname === "/haeuser" && !zeigtUebersicht) || pathname.startsWith("/haeuser/");
+    (pathname === "/haeuser" && !zeigtUebersicht && !zeigtPortfolio) || pathname.startsWith("/haeuser/");
   const wohnungenAktiv = pathname === "/wohnungen" && !zeigtUebersicht;
 
   return (
@@ -104,6 +106,14 @@ export function ObjekteRail() {
       <RailSection label="Ansichten">
         <RailNavItem icon={Building2} label="Häuser" active={haeuserAktiv} {...listenEintrag("haeuser")} />
         <RailNavItem icon={Home} label="Wohnungen" active={wohnungenAktiv} {...listenEintrag("wohnungen")} />
+        <RailNavItem
+          icon={TreePine}
+          label="Portfolio"
+          active={zeigtPortfolio}
+          {...(aktiveSteuerung?.liste === "haeuser"
+            ? { onClick: () => aktiveSteuerung.setTab("portfolio") }
+            : { href: "/haeuser?tab=portfolio", transitionTypes: HAUS_WANDERT })}
+        />
         <RailNavItem
           icon={BarChart3}
           label="Übersicht"
