@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import { ArrowRight } from "lucide-react"
 import { CTAButton } from "@/components/ui/cta-button"
 import { ROUTES } from "@/lib/constants"
@@ -18,17 +18,13 @@ interface MonatswahlProps {
   onWahl: (monat: number) => void
 }
 
-interface AnsichtProps {
-  ansicht: Ansicht
-  onAnsicht: (ansicht: Ansicht) => void
-}
-
-const ANSICHTEN: { wert: Ansicht; name: string }[] = [
+const FILTER: { wert: Ansicht; name: string }[] = [
   { wert: "einnahmen", name: "Einnahmen" },
   { wert: "ausgaben", name: "Ausgaben" },
-  { wert: "rest", name: "Bleibt übrig" },
+  { wert: "rest", name: "Alle" },
 ]
-const FILTER = ANSICHTEN.map((a) => (a.wert === "rest" ? { ...a, name: "Alle" } : a))
+/** Vorzeichen der Beträge an der Straße, sie ersetzen dort die Legende */
+const ZEICHEN: Record<Ansicht, string> = { einnahmen: "+", ausgaben: "−", rest: "=" }
 
 const SZENE_MASSE: Vars = { "--breite": szene.breite, "--hoehe": szene.hoehe, "--grund": szene.grund }
 const ROHR_MITTE = szene.breite / 2
@@ -38,29 +34,30 @@ const GLAS_VOLL = 4100
 const UEBERSCHRIFT = "text-[clamp(2rem,3.8vw,3.375rem)] font-bold leading-[1.05] tracking-[-0.035em] text-balance"
 const FLIESSTEXT = "max-w-[32em] text-lg leading-relaxed"
 
-function Umschalter({ name, optionen, ansicht, onAnsicht, hell = false, className }: AnsichtProps & { name: string; optionen: typeof ANSICHTEN; hell?: boolean; className?: string }) {
-  return (
-    <div role="group" aria-label={name} className={cn("flex flex-wrap", className)}>
-      {optionen.map(({ wert, name: beschriftung }) => {
-        const an = wert === ansicht
-        return (
-          <button
-            key={wert}
-            type="button"
-            aria-pressed={an}
-            onClick={() => onAnsicht(wert)}
-            className={cn(
-              "min-h-12 cursor-pointer rounded-full px-3 text-sm font-semibold min-[430px]:px-4 min-[430px]:text-base md:px-6 md:text-[17px]",
-              hell && (an ? "bg-(--schiefer) text-white" : "bg-(--wand) text-(--schiefer) hover:bg-(--nebel)"),
-              !hell && (an ? "bg-(--licht) text-(--licht-text)" : "text-white hover:bg-white/10"),
-            )}
-          >
-            {beschriftung}
-          </button>
-        )
-      })}
-    </div>
-  )
+/**
+ * Die Straße rechnet beim Scrollen vor: erst die Einnahmen über den Dächern, dann die Ausgaben unter den Kellern, dann
+ * was übrig bleibt. Maßgeblich ist, wie hoch der Gehweg gerade im Fenster steht.
+ */
+function useAnsichtBeimScrollen(gehweg: RefObject<HTMLElement | null>) {
+  const [ansicht, setAnsicht] = useState<Ansicht>("einnahmen")
+  useEffect(() => {
+    const messen = () => {
+      if (!gehweg.current) return
+      const y = gehweg.current.getBoundingClientRect().top
+      // Auf hohen Bildschirmen steht der Gehweg von Anfang an weit oben: Auch dort beginnt es mit den Einnahmen
+      const keller = Math.min(window.innerHeight * 0.66, y + window.scrollY - 80)
+      const ergebnis = Math.min(window.innerHeight * 0.42, keller - 160)
+      setAnsicht(y > keller ? "einnahmen" : y > ergebnis ? "ausgaben" : "rest")
+    }
+    messen()
+    window.addEventListener("scroll", messen, { passive: true })
+    window.addEventListener("resize", messen)
+    return () => {
+      window.removeEventListener("scroll", messen)
+      window.removeEventListener("resize", messen)
+    }
+  }, [gehweg])
+  return ansicht
 }
 
 function Aufrufe({ onKlick, className }: { onKlick?: (text: string) => void; className?: string }) {
@@ -115,7 +112,9 @@ function Schacht({ nr }: { nr: 0 | 1 | 2 | 3 }) {
   )
 }
 
-function Strasse({ gewaehlt, onWahl, ansicht }: MonatswahlProps & { ansicht: Ansicht }) {
+function Strasse({ gewaehlt, onWahl }: MonatswahlProps) {
+  const gehweg = useRef<HTMLDivElement>(null)
+  const ansicht = useAnsichtBeimScrollen(gehweg)
   const { rohr, rohrOben } = MONATE[gewaehlt].bild
   const leitung: [x: number, y: number, breite: number, hoehe: number][] = [
     [rohr, rohrOben, 3, szene.sammelrohr - rohrOben],
@@ -125,30 +124,31 @@ function Strasse({ gewaehlt, onWahl, ansicht }: MonatswahlProps & { ansicht: Ans
   return (
     <div className={styles.szene} style={SZENE_MASSE} role="group" aria-label="Monat wählen">
       <div className={cn(styles.abgedunkelt, styles.himmel)} data-an={ansicht === "ausgaben"} />
-      <div className={cn(styles.abgedunkelt, styles.erdreich)} data-an={ansicht === "einnahmen"} />
+      <div ref={gehweg} className={cn(styles.abgedunkelt, styles.erdreich)} data-an={ansicht === "einnahmen"} />
       <div className={styles.buehne}>
         {leitung.map(([x, y, b, h], i) => (
           <div key={i} className={styles.glut} style={{ "--x": x, "--y": y, "--b": b, "--h": h } as Vars} />
         ))}
-        {MONATE.map((m, i) => {
-          const unten = ansicht === "ausgaben"
-          return (
-            <button
-              key={m.monat}
-              type="button"
-              className={styles.monat}
-              style={{ "--x": m.bild.links } as Vars}
-              aria-label={`${m.monat}: Einnahmen ${euro(m.einnahmen)}, Ausgaben ${euro(m.ausgaben)}`}
-              aria-pressed={i === gewaehlt}
-              onClick={() => onWahl(i)}
+        {MONATE.map((m, i) => (
+          <button
+            key={m.monat}
+            type="button"
+            className={styles.monat}
+            style={{ "--x": m.bild.links } as Vars}
+            aria-label={`${m.monat}: Einnahmen ${euro(m.einnahmen)}, Ausgaben ${euro(m.ausgaben)}, bleibt übrig ${euro(m.rest)}`}
+            aria-pressed={i === gewaehlt}
+            onClick={() => onWahl(i)}
+          >
+            <span
+              className={styles.schild}
+              data-ansicht={ansicht}
+              style={{ "--y": ansicht === "einnahmen" ? m.bild.schildOben : m.bild.schildUnten } as Vars}
             >
-              <span className={styles.schild} data-unten={unten} style={{ "--y": unten ? m.bild.schildUnten : m.bild.schildOben } as Vars}>
-                {euro(m[ansicht])}
-              </span>
-              {m.kurz}
-            </button>
-          )
-        })}
+              {ZEICHEN[ansicht]}{euro(m[ansicht])}
+            </span>
+            {m.kurz}
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -223,10 +223,11 @@ function Posteingang({ gewaehlt }: { gewaehlt: number }) {
   )
 }
 
-function Archiv({ gewaehlt, onWahl, ansicht, onAnsicht }: MonatswahlProps & AnsichtProps) {
+function Archiv({ gewaehlt, onWahl }: MonatswahlProps) {
+  const [filter, setFilter] = useState<Ansicht>("rest")
   const monat = MONATE[gewaehlt]
-  const liste = gefiltert(monat, ansicht)
-  const titel = ansicht === "rest" ? "Alle Buchungen" : ansicht === "einnahmen" ? "Einnahmen" : "Ausgaben"
+  const liste = gefiltert(monat, filter)
+  const titel = filter === "rest" ? "Alle Buchungen" : filter === "einnahmen" ? "Einnahmen" : "Ausgaben"
   return (
     <div className={cn(styles.raum, styles.hell, "bg-(--kreide)")}>
       <div className={styles.innen}>
@@ -243,7 +244,22 @@ function Archiv({ gewaehlt, onWahl, ansicht, onAnsicht }: MonatswahlProps & Ansi
           ))}
         </div>
         <div className="min-w-0 max-w-full flex-[1_1_500px]">
-          <Umschalter name="Buchungen filtern" optionen={FILTER} ansicht={ansicht} onAnsicht={onAnsicht} hell className="gap-2 pb-5.5" />
+          <div role="group" aria-label="Buchungen filtern" className="flex flex-wrap gap-2 pb-5.5">
+            {FILTER.map(({ wert, name }) => (
+              <button
+                key={wert}
+                type="button"
+                aria-pressed={wert === filter}
+                onClick={() => setFilter(wert)}
+                className={cn(
+                  "min-h-12 cursor-pointer rounded-full px-3 text-sm font-semibold min-[430px]:px-4 min-[430px]:text-base md:px-6 md:text-[17px]",
+                  wert === filter ? "bg-(--schiefer) text-white" : "bg-(--wand) text-(--schiefer) hover:bg-(--nebel)",
+                )}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
           <table className="w-full border-collapse">
             <caption className="pb-4.5 text-left text-xl font-semibold">
               {titel} im {monat.monat}
@@ -329,25 +345,21 @@ function Maschinenraum({ gewaehlt, onWahl }: MonatswahlProps) {
  */
 export default function FinanzGeschichte() {
   const [gewaehlt, setGewaehlt] = useState(2)
-  const [ansicht, setAnsicht] = useState<Ansicht>("rest")
   const monat = MONATE[gewaehlt]
 
   return (
     <div className={styles.welt}>
       <section className="bg-(--himmel) text-white">
-        <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-28 md:px-10 md:pt-32">
+        <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-36 md:px-10 md:pt-44">
           <h1 className="text-[clamp(2.5rem,4.9vw,4.375rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-balance">
             Sehen Sie, was jeden Monat übrig bleibt.
           </h1>
           <p className="mt-5 max-w-[38em] text-lg leading-relaxed text-(--nebel) md:text-xl">
             Finanzverwaltung für Vermieter: Mieten, Rechnungen und Belege an einem Ort, ausgewertet nach Monat und Jahr.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-x-10 gap-y-8">
-            <Aufrufe />
-            <Umschalter name="Ansicht" optionen={ANSICHTEN} ansicht={ansicht} onAnsicht={setAnsicht} className="gap-1 rounded-full bg-[#33445c] p-1.5" />
-          </div>
+          <Aufrufe className="mt-8" />
         </div>
-        <Strasse gewaehlt={gewaehlt} onWahl={setGewaehlt} ansicht={ansicht} />
+        <Strasse gewaehlt={gewaehlt} onWahl={setGewaehlt} />
       </section>
 
       <section className={cn(styles.erde, styles.schicht0)}>
@@ -375,7 +387,7 @@ export default function FinanzGeschichte() {
       </section>
       <Schacht nr={2} />
       <section className={cn(styles.erde, styles.schicht3)}>
-        <Archiv gewaehlt={gewaehlt} onWahl={setGewaehlt} ansicht={ansicht} onAnsicht={setAnsicht} />
+        <Archiv gewaehlt={gewaehlt} onWahl={setGewaehlt} />
       </section>
       <Schacht nr={3} />
       <section className={cn(styles.erde, styles.schicht4)}>

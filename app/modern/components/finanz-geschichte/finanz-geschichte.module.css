@@ -119,10 +119,16 @@
   color: #fff;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  transition: top 0.45s cubic-bezier(0.3, 0, 0.2, 1);
 }
 
-.schild[data-unten='true'] {
+.schild:not([data-ansicht='einnahmen']) {
   background: #161d34;
+}
+
+/* Ergebniszeile: alle Beträge auf einer Höhe, knapp über den Monatsnamen */
+.schild[data-ansicht='rest'] {
+  top: calc(264 * var(--px) - 38px);
 }
 
 .monat[aria-pressed='true'] .schild {
@@ -460,6 +466,13 @@
   }
 }
 
+@media (max-width: 860px) {
+  .schild {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+}
+
 /* Ab hier steht der Text im Posteingang über der Szene statt daneben und verdeckt das Rohr */
 @media (max-width: 900px) {
   .welt {
@@ -495,6 +508,11 @@
 
   .monat:not([aria-pressed='true']) .schild {
     display: none;
+  }
+
+  .schild {
+    padding-inline: 5px;
+    font-size: 12px;
   }
 
   .innen {
@@ -549,6 +567,7 @@
   }
 
   .abgedunkelt,
+  .schild,
   .ruecken,
   .fuellung {
     transition: none;

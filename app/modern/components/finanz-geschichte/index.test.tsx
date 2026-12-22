@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import FinanzGeschichte from "."
 import { MONATE, jahresstand } from "./daten"
@@ -44,7 +44,32 @@ describe("FinanzGeschichte", () => {
     const tabelle = screen.getByRole("table", { name: "Ausgaben im März" })
     expect(within(tabelle).queryByText("Miete März")).not.toBeInTheDocument()
     expect(text(within(tabelle).getByRole("row", { name: /Summe/ }))).toBe("Summe− 1.860 €")
-    expect(gruppe("Ansicht").getByRole("button", { name: "Ausgaben" })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("rechnet an der Straße beim Scrollen vor, ohne den Filter im Archiv zu verstellen", () => {
+    let gehweg = 900
+    const rect = jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: gehweg - window.scrollY }) as DOMRect)
+    const scrolle = (y: number) => act(() => {
+      window.scrollY = y
+      window.dispatchEvent(new Event("scroll"))
+    })
+    const maerz = () => text(gruppe("Monat wählen").getByRole("button", { name: /^März/ }))
+    render(<FinanzGeschichte />)
+
+    expect(maerz()).toBe("+3.330 €Mär")
+    scrolle(450)
+    expect(maerz()).toBe("−1.860 €Mär")
+    scrolle(650)
+    expect(maerz()).toBe("=1.470 €Mär")
+    expect(screen.getByRole("table", { name: "Alle Buchungen im März" })).toBeInTheDocument()
+    scrolle(0)
+    expect(maerz()).toBe("+3.330 €Mär")
+
+    // Hoher Bildschirm: Der Gehweg steht schon ohne Scrollen in der oberen Hälfte
+    gehweg = 200
+    scrolle(0)
+    expect(maerz()).toBe("+3.330 €Mär")
+    rect.mockRestore()
   })
 
   it("führt oben und unten zur Anmeldung und zählt nur den Aufruf am Seitenende", () => {
