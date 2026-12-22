@@ -6,7 +6,7 @@ import { ChevronDown, Mail } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useFeatureFlagEnabled } from "posthog-js/react"
-import { BRAND_NAME_PART_1, BRAND_NAME_PART_2, BRAND_NAME, SUPPORT_EMAIL, ROUTES, EXTERNAL_LINKS, LOGO_URL } from "@/lib/constants"
+import { BRAND_NAME, SUPPORT_EMAIL, ROUTES, EXTERNAL_LINKS, LOGO_URL } from "@/lib/constants"
 import { trackFooterLinkClicked, trackFooterSocialClicked, type FooterCategory } from "@/lib/posthog-landing-events"
 import type { FooterLink } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -98,7 +98,7 @@ export default function Footer() {
                   className="w-8 h-8 object-contain select-none"
                 />
                 <h3 className="text-xl font-bold text-foreground tracking-tight">
-                  <span className="text-[#ffc864]">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                  {BRAND_NAME}
                 </h3>
               </div>
               
