@@ -117,7 +117,7 @@ const OHNE_MIETVERHAELTNISSE =
 const MIETVERHAELTNISSE_NICHT_GELADEN = `Die Mietverhältnisse konnten nicht geladen werden. ${OHNE_MIETVERHAELTNISSE}`;
 
 const LADEFEHLER_TEXTE: Record<AbrechnungLadefehler, string> = {
-  ZEITRAUM_UNGUELTIG: `Der Abrechnungszeitraum fehlt oder ist ungültig. ${OHNE_MIETVERHAELTNISSE}`,
+  ZEITRAUM_UNGUELTIG: `Der Abrechnungszeitraum fehlt oder ist ungültig und muss in den Betriebskosten korrigiert werden. ${OHNE_MIETVERHAELTNISSE}`,
   ZUORDNUNG_NICHT_GELADEN: MIETVERHAELTNISSE_NICHT_GELADEN,
   GRUPPIERUNG_FEHLER: MIETVERHAELTNISSE_NICHT_GELADEN,
   CLIENT: MIETVERHAELTNISSE_NICHT_GELADEN,

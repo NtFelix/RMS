@@ -76,7 +76,8 @@ describe("ladefehlerHinweise", () => {
   it("has a German text for every kind and shows the same text once", () => {
     expect(ladefehlerHinweise(["FLAECHE_NICHT_GELADEN"])[0]).toContain("gleich je Mitbewohner");
     expect(ladefehlerHinweise(["RESTFLAECHE_NICHT_GELADEN"])[0]).toContain("Restflächen-Option");
-    expect(ladefehlerHinweise(["ZEITRAUM_UNGUELTIG"])[0]).toContain("Abrechnungszeitraum");
+    // Opening the dialog again does not help here, so the text names the way out
+    expect(ladefehlerHinweise(["ZEITRAUM_UNGUELTIG"])[0]).toContain("muss in den Betriebskosten korrigiert werden");
     const gleich = ladefehlerHinweise(["ZUORDNUNG_NICHT_GELADEN", "GRUPPIERUNG_FEHLER", "CLIENT"]);
     expect(gleich).toHaveLength(1);
     expect(gleich[0]).toContain("Die Mietverhältnisse konnten nicht geladen werden.");
