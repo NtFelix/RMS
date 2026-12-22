@@ -523,7 +523,7 @@ function zeichneFlur() {
   mensch(b, 82, B, SCHIEFER, STAHL_HELL, { arm: 'rechts' });
   b.kasten(96, B - 16, 8, 6, WEISS, STAHL);
   b.flaeche(99, B - 13, 2, 1, STAHL);
-  // Briefkästen, einer je Wohnung. Das dritte Lämpchen deckt die Seite ab, wenn die Wohnung leer steht (.leerfach).
+  // Briefkästen, einer je Wohnung. Die Lämpchen deckt die Seite ab, wenn keine Miete da ist (.leerfach).
   b.kasten(118, B - 52, 58, 32, STEIN, STAHL);
   for (let i = 0; i < 5; i++) {
     const x = 121 + i * 11;
@@ -534,14 +534,13 @@ function zeichneFlur() {
   b.flaeche(122, B - 20, 3, 20, STAHL);
   b.flaeche(169, B - 20, 3, 20, STAHL);
   b.motiv(150, B - 62, KATZE_SITZT, KATZE_DRINNEN);
-  // Einwurf der Rohrpost
+  // Einwurf der Rohrpost. Die Kapsel darin zeichnet die Seite, sie ist beweglich.
   b.kasten(186, B - 34, 20, 34, STAHL, SCHIEFER);
   b.flaeche(182, B - 38, 28, 5, STEIN);
   b.flaeche(182, B - 38, 28, 1, NEBEL);
   b.flaeche(189, B - 28, 14, 4, NACHT);
   b.flaeche(189, B - 20, 14, 16, NACHT);
   rohrSenkrecht(b, 196, B - 20, 26);
-  b.flaeche(193, B - 16, 7, 8, LICHT);
   mensch(b, 220, B, LICHT_TIEF, SCHIEFER_HELL, { arm: 'links' });
   b.flaeche(208, B - 17, 5, 4, WEISS);
   // Kinderwagen
@@ -576,9 +575,6 @@ function zeichnePosteingang() {
   b.flaeche(170, B - 60, 53, 5, STEIN);
   b.flaeche(170, B - 60, 53, 1, NEBEL);
   b.flaeche(180, B - 49, 33, 22, NACHT);
-  b.flaeche(192, B - 47, 9, 14, LICHT);
-  b.flaeche(191, B - 45, 11, 2, LICHT_TIEF);
-  b.flaeche(191, B - 36, 11, 2, LICHT_TIEF);
   b.flaeche(182, B - 29, 29, 2, STAHL_HELL);
   b.kreis(186, B - 16, 6, KREIDE);
   b.flaeche(186, B - 20, 1, 5, SCHIEFER);

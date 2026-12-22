@@ -70,16 +70,14 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
     }
   })
 
-  it("verdeckt im Posteingang die ganze gemalte Kapsel, bis sie angekommen ist", () => {
-    const { breite, hoehe, farbe } = liesPng("posteingang")
-    const regel = /\.leeresFenster {[^}]*}/.exec(css)![0]
-    // Reihenfolge in der Regel: left, bottom, width, height
-    const [links, unten, b, h] = [...regel.matchAll(/(\d+) \* var\(--p\)/g)].map((treffer) => Number(treffer[1]))
-    const [x0, y1] = [breite / 2 - links, hoehe - unten]
-    // Sichtfenster des Automaten: Außerhalb der Abdeckung darf nur noch Nacht zu sehen sein
-    for (let y = 285; y < 303; y++)
-      for (let x = 182; x < 212; x++)
-        if (x < x0 || x >= x0 + b || y < y1 - h || y >= y1) expect(farbe(x, y)).toBe("#0a0f22")
+  it("malt keine Kapsel in die Stationen, weil dort die bewegliche liegt", () => {
+    const [flur, post] = [liesPng("flur"), liesPng("posteingang")]
+    const gelb = ["#ffdc93", "#f7c062"]
+    for (let x = 186; x < 206; x++) for (let y = 56; y < 96; y++) expect(gelb).not.toContain(flur.farbe(x, y))
+    for (let x = 180; x < 213; x++) for (let y = 285; y < 305; y++) expect(gelb).not.toContain(post.farbe(x, y))
+    // Das Rohr im Hausflur ist ab dem Einwurf offen und trifft genau auf den Schacht darunter
+    for (let y = 70; y < 96; y++) expect(flur.farbe(193, y)).toBe("#0a0f22")
+    expect(liesPng("schacht-1").farbe(317, 36)).toBe("#0a0f22")
   })
 
   it("stellt bei reduzierter Bewegung alles ans Ziel und hält Übergänge an", () => {

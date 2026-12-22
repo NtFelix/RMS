@@ -19,7 +19,7 @@
   --leise: #4e5d74;
   --fokus: #fff;
   --p: 3px;
-  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in index.tsx */
+  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in mitfahren.ts */
   --fokus-hoehe: 55vh;
   overflow-x: clip;
   /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
@@ -198,7 +198,7 @@
 
 .kapsel {
   position: sticky;
-  top: calc(var(--fokus-hoehe) - 5.5 * var(--p));
+  top: calc(var(--fokus-hoehe) + var(--nachlauf, 0px) - 5.5 * var(--p));
   display: block;
   width: calc(7 * var(--p));
   height: calc(11 * var(--p));
@@ -244,20 +244,47 @@
   background-image: url('./flur.png');
 }
 
-/* Deckt das Lämpchen am dritten Briefkasten ab, wenn die Wohnung leer steht */
+/* Deckt das Lämpchen am Briefkasten einer Wohnung ab, wenn keine Miete da ist */
 .leerfach {
   position: absolute;
-  left: calc(50% - 50 * var(--p));
+  left: calc(50% + (11 * var(--fach) - 72) * var(--p));
   bottom: calc(34 * var(--p));
   width: calc(3 * var(--p));
   height: calc(2 * var(--p));
   background: var(--stahl);
 }
 
+/* Vom Einwurf durch den Boden. Oben ragt die Bahn nicht hinaus: Hier wartet die Kapsel sichtbar */
+.flurRohr {
+  inset-block: calc(70 * var(--p)) 0;
+}
+
+.flurRohr .bahn {
+  top: calc(4 * var(--p));
+}
+
+.miete {
+  cursor: pointer;
+}
+
+.miete:hover {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08) 12% 88%, transparent);
+}
+
+.miete:hover .lampe {
+  box-shadow: 0 0 0 3px var(--licht);
+}
+
+.miete:has(input:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
 .lampe {
   flex: none;
   width: 15px;
   height: 15px;
+  color: var(--licht-text);
   background: var(--nacht-hell);
   box-shadow: 0 0 0 3px var(--stahl);
 }
@@ -283,19 +310,15 @@
   inset-block: 0 calc(66 * var(--p));
 }
 
-/* Deckt die gemalte Kapsel im Sichtfenster ab, bis sie angekommen ist */
-.leeresFenster {
-  position: absolute;
+/* Sichtfenster des Automaten. Unten endet die Bahn sichtbar: Hier bleibt die Kapsel liegen */
+.posteingangFenster {
   z-index: -1;
-  left: calc(50% - 5 * var(--p));
-  bottom: calc(39 * var(--p));
-  width: calc(11 * var(--p));
-  height: calc(14 * var(--p));
-  background: var(--nacht);
+  inset-block: auto calc(35 * var(--p));
+  height: calc(20 * var(--p));
 }
 
-.leeresFenster[data-an='true'] {
-  visibility: hidden;
+.posteingangFenster .bahn {
+  bottom: calc(3 * var(--p));
 }
 
 .posteingangText {
@@ -458,7 +481,8 @@
   --mitte: 452;
   --boden: 232;
   min-height: calc(300 * var(--p));
-  padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 5.5rem;
+  /* Unten viel Luft, damit der Aufruf nicht wie ein Teil des Footers wirkt */
+  padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 13rem;
   background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
   image-rendering: pixelated;
 }
@@ -580,7 +604,7 @@
   .unterseite {
     --mitte: 320;
     --boden: 206;
-    padding: calc(262 * var(--p)) 24px 6rem;
+    padding: calc(262 * var(--p)) 24px 11rem;
     background-image: url('./unterseite-schmal.png');
   }
 
@@ -596,6 +620,7 @@
   .abschluss {
     max-width: 520px;
     margin-inline: auto;
+    text-align: center;
   }
 }
 
@@ -718,7 +743,6 @@
 
   .wegQuer,
   .wegKamin,
-  .leeresFenster,
   .buerolicht {
     display: none;
   }
