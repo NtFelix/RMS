@@ -23,10 +23,10 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
 }))
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: jest.fn(() => ({
+  useModalStore: jest.fn((selector?: (s: unknown) => unknown) => { const state = ({
     openTemplatesModal: jest.fn(),
     openTrashBinModal: jest.fn(),
-  })),
+  }); return selector ? selector(state) : state }),
 }))
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({
@@ -106,6 +106,26 @@ describe('UserSettings Organisation Permissions (isOrgAdminOrOwner)', () => {
       isLoading: false,
       error: null,
       progressPercentage: 0,
+    })
+  })
+
+  it('reaches the user menu by keyboard: focusable trigger, opens with Enter', async () => {
+    render(
+      <UserSettings 
+        initialData={mockSidebarData}
+        organisations={sampleOrgs}
+        currentOrgId={null}
+      />
+    )
+
+    const trigger = screen.getByRole('button', { name: 'User menu' })
+    expect(trigger).toHaveAttribute('tabindex', '0')
+    trigger.focus()
+    expect(trigger).toHaveFocus()
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(screen.getByText('Papierkorb')).toBeInTheDocument()
     })
   })
 

@@ -892,7 +892,7 @@ export function AblesungenModal() {
                                   </div>
                                 </div>
 
-                                <Separator className="bg-gray-200 dark:bg-gray-700" />
+                                <Separator className="border-gray-200 dark:border-gray-700" />
 
                                 {/* Information Grid */}
                                 <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">

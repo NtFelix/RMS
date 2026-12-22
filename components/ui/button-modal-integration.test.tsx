@@ -22,7 +22,8 @@ const mockUseModalStore = {
 };
 
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: Object.assign(() => mockUseModalStore, {
+  // Answers selectors like the real store (the pages read single actions)
+  useModalStore: Object.assign((selector?: (state: typeof mockUseModalStore) => unknown) => (selector ? selector(mockUseModalStore) : mockUseModalStore), {
     getState: () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,
@@ -32,6 +33,7 @@ jest.mock('@/hooks/use-modal-store', () => ({
 
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({ toast: jest.fn() }),
+  toast: jest.fn(),
 }));
 
 jest.mock('next/navigation', () => ({
@@ -247,7 +249,7 @@ describe('Button Modal Integration Tests', () => {
       render(<BetriebskostenClientView {...props} />);
 
       // Click the dropdown trigger to open the menu
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
       
       // Click "Leere Abrechnung" menu item to trigger the modal
@@ -274,7 +276,7 @@ describe('Button Modal Integration Tests', () => {
       render(<BetriebskostenClientView {...props} />);
 
       // Click the dropdown trigger to open the menu
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
       
       // Click "Leere Abrechnung" menu item to trigger the modal
@@ -337,11 +339,11 @@ describe('Button Modal Integration Tests', () => {
 
       render(<FinanzenClientWrapper {...props} />);
 
-      // Verify the component renders with the finance tab
-      expect(screen.getByText('Finanzen')).toBeInTheDocument();
+      // Rail-Layout: der primäre Button sitzt in der Top-Bar
+      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toBeInTheDocument();
     });
 
-    it('has special layout with summary cards', async () => {
+    it('has the summary figures in the rail', async () => {
       const FinanzenClientWrapper = (await import('@/app/(dashboard)/finanzen/client-wrapper')).default;
       
       const props = {
@@ -361,17 +363,13 @@ describe('Button Modal Integration Tests', () => {
         },
       };
 
-      const { container } = render(<FinanzenClientWrapper {...props} />);
+      render(<FinanzenClientWrapper {...props} />);
 
-      // Check for summary cards grid
-      const summaryGrid = container.querySelector('.flex.flex-col.gap-3.sm\\:grid.sm\\:grid-cols-2.md\\:grid-cols-4.sm\\:gap-4');
-      expect(summaryGrid).toBeInTheDocument();
-
-      // Check for summary card titles
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatliche Ausgaben')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatlicher Cashflow')).toBeInTheDocument();
-      expect(screen.getByText('Jahresprognose')).toBeInTheDocument();
+      // Kennzahlen stehen als Zeilen in der Secondary Rail statt als Karten über der Tabelle
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(screen.getByText('Prognose')).toBeInTheDocument();
+      expect(screen.getByText('Jahresgewinn')).toBeInTheDocument();
+      expect(screen.queryByText('Ø Monatliche Einnahmen')).not.toBeInTheDocument();
     });
   });
 

@@ -684,6 +684,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4
 
+      # Daily key for the "apk upgrade" layer in the runner stage: without it the GHA build cache keeps serving an old
+      # layer and new Alpine security fixes never reach the image (Trivy then fails on CVEs that are long fixed).
+      - name: Daily cache key for system packages
+        id: apk-cache
+        run: echo "key=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image (local only)
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
         with:
@@ -706,6 +712,7 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+            APK_UPGRADE_DATE=${{ steps.apk-cache.outputs.key }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
@@ -942,6 +949,7 @@ jobs:
             ROBOTS_INDEXING=${{ github.event_name == 'pull_request' && 'false' || 'true' }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             POSTHOG_HOST=${{ secrets.POSTHOG_HOST }}
+            APK_UPGRADE_DATE=${{ steps.apk-cache.outputs.key }}
           secrets: |
             "POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}"
             "RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}"
@@ -993,9 +1001,11 @@ jobs:
 
       - name: Restore build cache
         id: build-cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          path: |
+            .next
+            !.next/standalone
           key: ${{ steps.build-key.outputs.key }}
           restore-keys: |
             ${{ runner.os }}-nextjs-build-
@@ -1025,16 +1035,10 @@ jobs:
         if: steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          path: |
+            .next
+            !.next/standalone
           key: ${{ steps.build-key.outputs.key }}
-
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: nextjs-build
-          path: .next
-          retention-days: 1
-          include-hidden-files: true
 
   e2e-smoke:
     name: E2E Smoke Check
@@ -1050,6 +1054,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
+      - name: Install zstd for cache compatibility
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends zstd
+
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
@@ -1064,11 +1071,15 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
@@ -1132,6 +1143,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
+      - name: Install zstd for cache compatibility
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends zstd
+
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
@@ -1146,12 +1160,16 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
+      - name: Restore Build Output
         if: ${{ !matrix.instant }}
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         if: ${{ !matrix.instant }}
@@ -1568,11 +1586,15 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
@@ -2060,6 +2082,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
+      - name: Install zstd for cache compatibility
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends zstd
+
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
@@ -2078,11 +2103,15 @@ jobs:
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline
 
-      - name: Download Build Artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: Restore Build Output
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          name: nextjs-build
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
+          key: ${{ needs.build-app.outputs.build-cache-key }}
+          fail-on-cache-miss: true
 
       - name: Verify Build Artifact
         run: |
