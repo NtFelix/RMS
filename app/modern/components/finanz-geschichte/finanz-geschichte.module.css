@@ -19,6 +19,8 @@
   --leise: #4e5d74;
   --fokus: #fff;
   --p: 3px;
+  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in index.tsx */
+  --fokus-hoehe: 55vh;
   overflow-x: clip;
   /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
   margin-bottom: -2.5rem;
@@ -82,6 +84,20 @@
   height: calc(var(--h) * var(--px));
   background: var(--licht);
   pointer-events: none;
+  /* --lauf (0 bis 1) kommt beim Scrollen aus index.tsx */
+  --stand: clamp(0, (var(--lauf, 0) - var(--von)) / var(--anteil), 1);
+  transform: scaleY(var(--stand));
+  transform-origin: top;
+}
+
+.glut[data-richtung='rechts'] {
+  transform: scaleX(var(--stand));
+  transform-origin: left;
+}
+
+.glut[data-richtung='links'] {
+  transform: scaleX(var(--stand));
+  transform-origin: right;
 }
 
 .monat {
@@ -164,36 +180,38 @@
 .schacht2 { background-image: url('./schacht-2.png'); }
 .schacht3 { background-image: url('./schacht-3.png'); }
 
-/* Sichtbarer Teil des Rohrs zwischen den beiden Flanschen */
+/* Sichtbarer Teil des Rohrs zwischen den beiden Flanschen. clip statt hidden, sonst klebt die Kapsel am Rohr statt am Fenster */
 .rohr {
   position: absolute;
   inset-block: calc(5 * var(--p));
   left: calc(50% - 3 * var(--p));
   width: calc(7 * var(--p));
-  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Ragt oben und unten über den sichtbaren Teil hinaus: Dort wartet die Kapsel, bis das Rohr auf ihrer Höhe ist */
+.bahn {
+  position: absolute;
+  inset: calc(-12 * var(--p)) 0;
 }
 
 .kapsel {
+  position: sticky;
+  top: calc(var(--fokus-hoehe) - 5.5 * var(--p));
+  display: block;
+  width: calc(7 * var(--p));
   height: calc(11 * var(--p));
   background: url('./kapsel.png') 0 0 / 100% 100% no-repeat;
-  transform: translateY(calc(24 * var(--p)));
-  animation: kapsel-faellt 2.8s linear var(--versatz) infinite;
-}
-
-@keyframes kapsel-faellt {
-  from {
-    transform: translateY(calc(-14 * var(--p)));
-  }
-  to {
-    transform: translateY(calc(74 * var(--p)));
-  }
+  image-rendering: pixelated;
 }
 
 .raum {
   position: relative;
   width: min(100% - 32px, 1200px);
   margin-inline: auto;
-  overflow: hidden;
+  /* clip statt hidden, sonst fährt die Kapsel im Posteingang nicht mit */
+  overflow: clip;
   border: calc(4 * var(--p)) solid var(--stein);
   outline: var(--p) solid var(--schiefer-hell);
 }
@@ -252,8 +270,32 @@
 /* ---------- Posteingang ---------- */
 
 .posteingang {
+  position: relative;
+  isolation: isolate;
   min-height: 690px;
   background-image: url('./posteingang.png');
+}
+
+/* Das Rohr endet 66 Kunstpixel über dem Boden im Automaten. Es liegt hinter dem Text, der es auf Handys verdeckt */
+
+.posteingangRohr {
+  z-index: -1;
+  inset-block: 0 calc(66 * var(--p));
+}
+
+/* Deckt die gemalte Kapsel im Sichtfenster ab, bis sie angekommen ist */
+.leeresFenster {
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - 5 * var(--p));
+  bottom: calc(39 * var(--p));
+  width: calc(11 * var(--p));
+  height: calc(14 * var(--p));
+  background: var(--nacht);
+}
+
+.leeresFenster[data-an='true'] {
+  visibility: hidden;
 }
 
 .posteingangText {
@@ -411,6 +453,10 @@
 
 /* Der Text steht im Fluss: Braucht er mehr Platz als das Bild, wächst der Abschnitt, statt unter den Footer zu geraten */
 .unterseite {
+  position: relative;
+  /* Mitte des Büros und Boden darunter, Kunstpixel im Bild */
+  --mitte: 452;
+  --boden: 232;
   min-height: calc(300 * var(--p));
   padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 5.5rem;
   background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
@@ -419,6 +465,93 @@
 
 .abschluss {
   max-width: min(520px, 45%);
+}
+
+/* Ursprung ist die Oberkante des Rohrs in der Bildmitte; alle Maße darin sind Kunstpixel im Bild */
+.weg {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 320 * var(--p));
+  width: calc(640 * var(--p));
+  height: calc(300 * var(--p));
+  pointer-events: none;
+}
+
+.wegInsel {
+  inset-block: calc(5 * var(--p)) auto;
+  height: calc(113 * var(--p));
+}
+
+.wegEnde {
+  inset-block: calc(123 * var(--p)) auto;
+  height: calc(27 * var(--p));
+}
+
+.wegQuer,
+.wegKamin {
+  position: absolute;
+  top: calc(143 * var(--p));
+  overflow: clip;
+}
+
+.wegQuer {
+  left: calc(317 * var(--p));
+  width: calc(139 * var(--p));
+  height: calc(7 * var(--p));
+}
+
+/* Die beiden Schellen des Rohrs liegen über der Kapsel */
+.wegQuer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--stein) 0 0) calc(33 * var(--p)) 0 / calc(5 * var(--p)) 100% no-repeat,
+    linear-gradient(var(--stein) 0 0) calc(95 * var(--p)) 0 / calc(5 * var(--p)) 100% no-repeat;
+}
+
+.wegKamin {
+  left: calc(449 * var(--p));
+  width: calc(7 * var(--p));
+  height: calc(30 * var(--p));
+}
+
+/* --weg (0 bis 180 Kunstpixel) kommt beim Scrollen aus index.tsx */
+.wegQuer .kapsel,
+.wegKamin .kapsel {
+  position: absolute;
+  top: calc(-2 * var(--p));
+  left: calc(-9 * var(--p));
+  transform: translateX(calc(var(--weg, 0) * var(--p))) rotate(90deg);
+}
+
+.wegKamin .kapsel {
+  top: calc(-11 * var(--p));
+  left: 0;
+  transform: translateY(calc(max(0, var(--weg, 0) - 139) * var(--p)));
+}
+
+/* Dunkle Scheiben vor den gemalten Fenstern, der Tür und der Laterne, bis die Post da ist */
+.buerolicht {
+  --dunkel: linear-gradient(#17213a 0 0);
+  position: absolute;
+  left: calc((var(--mitte) - 22) * var(--p));
+  top: calc((var(--boden) - 48) * var(--p));
+  width: calc(62 * var(--p));
+  height: calc(48 * var(--p));
+  background:
+    var(--dunkel) 0 calc(26 * var(--p)) / calc(10 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(33 * var(--p)) calc(26 * var(--p)) / calc(10 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(19 * var(--p)) calc(30 * var(--p)) / calc(7 * var(--p)) calc(8 * var(--p)),
+    var(--dunkel) calc(15 * var(--p)) 0 / calc(15 * var(--p)) calc(7 * var(--p)),
+    var(--dunkel) calc(57 * var(--p)) calc(22 * var(--p)) / calc(5 * var(--p)) calc(5 * var(--p));
+  background-repeat: no-repeat;
+  opacity: 0.92;
+  transition: opacity 0.5s;
+}
+
+.buerolicht[data-an='true'] {
+  opacity: 0;
 }
 
 /* ---------- Bildschirmgrößen ---------- */
@@ -445,8 +578,19 @@
 
   /* Neben dem Text wäre das Büro angeschnitten: Büro mittig, Text darunter */
   .unterseite {
+    --mitte: 320;
+    --boden: 206;
     padding: calc(262 * var(--p)) 24px 6rem;
     background-image: url('./unterseite-schmal.png');
+  }
+
+  .wegEnde {
+    height: calc(24 * var(--p));
+  }
+
+  .wegQuer,
+  .wegKamin {
+    display: none;
   }
 
   .abschluss {
@@ -562,8 +706,21 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Alles steht am Ziel: Leitung gefüllt, Kapseln ruhen in den Rohren, im Büro brennt Licht */
+  .glut {
+    transform: none;
+  }
+
   .kapsel {
-    animation: none;
+    position: relative;
+    top: calc(50% - 5.5 * var(--p));
+  }
+
+  .wegQuer,
+  .wegKamin,
+  .leeresFenster,
+  .buerolicht {
+    display: none;
   }
 
   .abgedunkelt,

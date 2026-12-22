@@ -56,9 +56,37 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
     }
   })
 
-  it("hält Kapsel und Übergänge bei reduzierter Bewegung an", () => {
+  it("legt die dunklen Scheiben im Büro genau auf die gemalten Lichter", () => {
+    const licht = "#ffdc93"
+    for (const [name, mitte, boden] of [["unterseite", 452, 232], ["unterseite-schmal", 320, 206]] as const) {
+      expect(css).toContain(`--mitte: ${mitte};`)
+      expect(css).toContain(`--boden: ${boden};`)
+      const bild = liesPng(name)
+      // Linke obere und rechte untere Ecke von zwei Fenstern, Tür, Dachfenster und Laterne
+      for (const [x, y, b, h] of [[-22, -22, 10, 12], [11, -22, 10, 12], [-3, -18, 7, 8], [-7, -48, 15, 7], [35, -26, 5, 5]]) {
+        expect(bild.farbe(mitte + x, boden + y)).toBe(licht)
+        expect(bild.farbe(mitte + x + b - 1, boden + y + h - 1)).toBe(licht)
+      }
+    }
+  })
+
+  it("verdeckt im Posteingang die ganze gemalte Kapsel, bis sie angekommen ist", () => {
+    const { breite, hoehe, farbe } = liesPng("posteingang")
+    const regel = /\.leeresFenster {[^}]*}/.exec(css)![0]
+    // Reihenfolge in der Regel: left, bottom, width, height
+    const [links, unten, b, h] = [...regel.matchAll(/(\d+) \* var\(--p\)/g)].map((treffer) => Number(treffer[1]))
+    const [x0, y1] = [breite / 2 - links, hoehe - unten]
+    // Sichtfenster des Automaten: Außerhalb der Abdeckung darf nur noch Nacht zu sehen sein
+    for (let y = 285; y < 303; y++)
+      for (let x = 182; x < 212; x++)
+        if (x < x0 || x >= x0 + b || y < y1 - h || y >= y1) expect(farbe(x, y)).toBe("#0a0f22")
+  })
+
+  it("stellt bei reduzierter Bewegung alles ans Ziel und hält Übergänge an", () => {
     const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"))
-    expect(block).toMatch(/\.kapsel\s*{\s*animation: none;/)
+    expect(block).toMatch(/\.glut\s*{\s*transform: none;/)
+    expect(block).toMatch(/\.kapsel\s*{\s*position: relative;/)
+    expect(css).not.toContain("@keyframes")
     expect(block).toMatch(/\.fuellung\s*{\s*transition: none;/)
   })
 })

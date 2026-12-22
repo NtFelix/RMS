@@ -65,6 +65,12 @@ describe("FinanzGeschichte", () => {
     scrolle(0)
     expect(maerz()).toBe("+3.330 €Mär")
 
+    // Die Leitung füllt sich erst mit dem Ergebnis
+    const lauf = () => Number(gruppe("Monat wählen").getByRole("button", { name: /^März/ }).parentElement!.style.getPropertyValue("--lauf"))
+    expect(lauf()).toBe(0)
+    scrolle(2000)
+    expect(lauf()).toBe(1)
+
     // Hoher Bildschirm: Der Gehweg steht schon ohne Scrollen in der oberen Hälfte
     gehweg = 200
     scrolle(0)

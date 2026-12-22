@@ -28,35 +28,51 @@ const ZEICHEN: Record<Ansicht, string> = { einnahmen: "+", ausgaben: "−", rest
 
 const SZENE_MASSE: Vars = { "--breite": szene.breite, "--hoehe": szene.hoehe, "--grund": szene.grund }
 const ROHR_MITTE = szene.breite / 2
+/** Auf dieser Höhe im Fenster fährt die Kapsel mit. Dieselbe Zahl steht als --fokus-hoehe im CSS. */
+const FOKUS = 0.55
+/** Kunstpixel, die die Kapsel vom Knick unter der Insel bis in den Schornstein der Steuerberatung zurücklegt */
+const WEG_INS_BUERO = 180
 /** Überschuss, bei dem ein Glas im Maschinenraum voll ist */
 const GLAS_VOLL = 4100
 
 const UEBERSCHRIFT = "text-[clamp(2rem,3.8vw,3.375rem)] font-bold leading-[1.05] tracking-[-0.035em] text-balance"
 const FLIESSTEXT = "max-w-[32em] text-lg leading-relaxed"
 
+const begrenzt = (wert: number) => Math.min(1, Math.max(0, wert))
+
+/** Misst sofort und bei jeder Änderung des Ausschnitts. Zum direkten Zurückgeben aus useEffect. */
+function beiAusschnitt(messen: () => void) {
+  messen()
+  window.addEventListener("scroll", messen, { passive: true })
+  window.addEventListener("resize", messen)
+  return () => {
+    window.removeEventListener("scroll", messen)
+    window.removeEventListener("resize", messen)
+  }
+}
+
 /**
  * Die Straße rechnet beim Scrollen vor: erst die Einnahmen über den Dächern, dann die Ausgaben unter den Kellern, dann
  * was übrig bleibt. Maßgeblich ist, wie hoch der Gehweg gerade im Fenster steht.
  */
-function useAnsichtBeimScrollen(gehweg: RefObject<HTMLElement | null>) {
+function useStrasseBeimScrollen(buehne: RefObject<HTMLElement | null>, gehweg: RefObject<HTMLElement | null>) {
   const [ansicht, setAnsicht] = useState<Ansicht>("einnahmen")
-  useEffect(() => {
-    const messen = () => {
-      if (!gehweg.current) return
-      const y = gehweg.current.getBoundingClientRect().top
-      // Auf hohen Bildschirmen steht der Gehweg von Anfang an weit oben: Auch dort beginnt es mit den Einnahmen
-      const keller = Math.min(window.innerHeight * 0.66, y + window.scrollY - 80)
-      const ergebnis = Math.min(window.innerHeight * 0.42, keller - 160)
-      setAnsicht(y > keller ? "einnahmen" : y > ergebnis ? "ausgaben" : "rest")
-    }
-    messen()
-    window.addEventListener("scroll", messen, { passive: true })
-    window.addEventListener("resize", messen)
-    return () => {
-      window.removeEventListener("scroll", messen)
-      window.removeEventListener("resize", messen)
-    }
-  }, [gehweg])
+  useEffect(
+    () =>
+      beiAusschnitt(() => {
+        if (!buehne.current || !gehweg.current) return
+        const y = gehweg.current.getBoundingClientRect().top
+        const fenster = window.innerHeight
+        // Auf hohen Bildschirmen steht der Gehweg von Anfang an weit oben: Auch dort beginnt es mit den Einnahmen
+        const keller = Math.min(fenster * 0.66, y + window.scrollY - 80)
+        const ergebnis = Math.min(fenster * 0.42, keller - 160)
+        setAnsicht(y > keller ? "einnahmen" : y > ergebnis ? "ausgaben" : "rest")
+        // Mit dem Ergebnis läuft das Geld los und ist unten, wenn die Tafel auf Höhe der Kapsel steht
+        const unten = Math.min(fenster * FOKUS - gehweg.current.offsetHeight, ergebnis - 160)
+        buehne.current.style.setProperty("--lauf", begrenzt((ergebnis - y) / (ergebnis - unten)).toFixed(3))
+      }),
+    [buehne, gehweg],
+  )
   return ansicht
 }
 
@@ -100,35 +116,91 @@ function Zahl({ name, wert, betont = false, klein = false }: { name: string; wer
   )
 }
 
-/** Stück Erdreich zwischen zwei Räumen. Im Rohr fällt eine Kapsel zum nächsten Raum. */
+/** Stück Rohr, in dem die Kapsel mitfährt, solange es auf Höhe des Lesers liegt. Nur CSS, daher ruckelfrei. */
+function Rohr({ className, ref }: { className?: string; ref?: RefObject<HTMLSpanElement | null> }) {
+  return (
+    <span ref={ref} aria-hidden="true" className={cn(styles.rohr, className)}>
+      <span className={styles.bahn}>
+        <span className={styles.kapsel} />
+      </span>
+    </span>
+  )
+}
+
+/** Stück Erdreich zwischen zwei Räumen */
 function Schacht({ nr }: { nr: 0 | 1 | 2 | 3 }) {
   return (
     <div aria-hidden="true" className={cn(styles.schacht, styles[`schacht${nr}`])}>
-      <div className={styles.rohr}>
-        {/* Negativer Versatz: Die Kapseln sind von Anfang an unterwegs, aber nicht im Gleichtakt */}
-        <div className={styles.kapsel} style={{ "--versatz": `${-0.8 * nr}s` } as Vars} />
-      </div>
+      <Rohr />
     </div>
+  )
+}
+
+/** Letztes Stück der Rohrpost: um die Ecke ins Büro der Steuerberatung, wo mit der Ankunft das Licht angeht. */
+function WegInsBuero() {
+  const ende = useRef<HTMLSpanElement>(null)
+  const quer = useRef<HTMLSpanElement>(null)
+  const licht = useRef<HTMLSpanElement>(null)
+  useEffect(
+    () =>
+      beiAusschnitt(() => {
+        if (!ende.current || !quer.current || !licht.current) return
+        const { bottom, width } = ende.current.getBoundingClientRect()
+        const gefahren = window.innerHeight * FOKUS - bottom
+        const bisSeitenende = document.documentElement.scrollHeight - window.innerHeight - window.scrollY
+        // Auf schmalen Bildschirmen gibt es keinen Knick, dort endet das Rohr direkt im Schornstein.
+        // Sonst fährt die Kapsel doppelt so schnell wie die Seite, damit das Büro bei der Ankunft noch im Bild ist.
+        const strecke = quer.current.offsetWidth ? (WEG_INS_BUERO * (width / 7)) / 2 : 1
+        const weg = bisSeitenende < 2 ? 1 : begrenzt(gefahren / Math.min(strecke, Math.max(1, (gefahren + bisSeitenende) * 0.8)))
+        quer.current.parentElement?.style.setProperty("--weg", (weg * WEG_INS_BUERO).toFixed(1))
+        licht.current.dataset.an = String(weg === 1)
+      }),
+    [],
+  )
+  return (
+    <span aria-hidden="true" className={styles.weg}>
+      <Rohr className={styles.wegInsel} />
+      <Rohr ref={ende} className={styles.wegEnde} />
+      <span ref={quer} className={styles.wegQuer}>
+        <span className={styles.kapsel} />
+      </span>
+      <span className={styles.wegKamin}>
+        <span className={styles.kapsel} />
+      </span>
+      <span ref={licht} className={styles.buerolicht} data-an="false" />
+    </span>
   )
 }
 
 function Strasse({ gewaehlt, onWahl }: MonatswahlProps) {
   const gehweg = useRef<HTMLDivElement>(null)
-  const ansicht = useAnsichtBeimScrollen(gehweg)
+  const buehne = useRef<HTMLDivElement>(null)
+  const ansicht = useStrasseBeimScrollen(buehne, gehweg)
   const { rohr, rohrOben } = MONATE[gewaehlt].bild
-  const leitung: [x: number, y: number, breite: number, hoehe: number][] = [
-    [rohr, rohrOben, 3, szene.sammelrohr - rohrOben],
-    [Math.min(rohr, ROHR_MITTE - 3), szene.sammelrohr - 2, Math.abs(rohr - ROHR_MITTE) + 3, 5],
-    [ROHR_MITTE - 3, szene.sammelrohr + 9, 7, szene.hoehe - szene.sammelrohr - 9],
+  const { sammelrohr, hoehe } = szene
+  // Leuchtende Leitung vom Keller zur Tafel. Jedes Stück füllt sich erst, wenn das vorige voll ist.
+  const leitung = [
+    { x: rohr, y: rohrOben, b: 3, h: sammelrohr - rohrOben, laenge: sammelrohr - rohrOben, richtung: "unten" },
+    { x: Math.min(rohr, ROHR_MITTE - 3), y: sammelrohr - 2, b: Math.abs(rohr - ROHR_MITTE) + 3, h: 5, laenge: Math.abs(rohr - ROHR_MITTE), richtung: rohr < ROHR_MITTE ? "rechts" : "links" },
+    { x: ROHR_MITTE - 3, y: sammelrohr + 9, b: 7, h: hoehe - sammelrohr - 9, laenge: hoehe - sammelrohr - 9, richtung: "unten" },
   ]
+  const gesamt = leitung.reduce((summe, l) => summe + l.laenge, 0)
   return (
     <div className={styles.szene} style={SZENE_MASSE} role="group" aria-label="Monat wählen">
       <div className={cn(styles.abgedunkelt, styles.himmel)} data-an={ansicht === "ausgaben"} />
       <div ref={gehweg} className={cn(styles.abgedunkelt, styles.erdreich)} data-an={ansicht === "einnahmen"} />
-      <div className={styles.buehne}>
-        {leitung.map(([x, y, b, h], i) => (
-          <div key={i} className={styles.glut} style={{ "--x": x, "--y": y, "--b": b, "--h": h } as Vars} />
-        ))}
+      <div ref={buehne} className={styles.buehne}>
+        {leitung.map(({ x, y, b, h, laenge, richtung }, i) => {
+          const davor = leitung.slice(0, i).reduce((summe, l) => summe + l.laenge, 0)
+          return (
+            <div
+              key={i}
+              className={styles.glut}
+              data-richtung={richtung}
+              style={{ "--x": x, "--y": y, "--b": b, "--h": h, "--von": davor / gesamt, "--anteil": laenge / gesamt } as Vars}
+            />
+          )
+        })}
         {MONATE.map((m, i) => (
           <button
             key={m.monat}
@@ -192,10 +264,22 @@ function Hausflur({ gewaehlt }: { gewaehlt: number }) {
 }
 
 function Posteingang({ gewaehlt }: { gewaehlt: number }) {
+  const rohr = useRef<HTMLSpanElement>(null)
+  const fach = useRef<HTMLSpanElement>(null)
+  useEffect(
+    () =>
+      beiAusschnitt(() => {
+        if (!rohr.current || !fach.current) return
+        fach.current.dataset.an = String(rohr.current.getBoundingClientRect().bottom <= window.innerHeight * FOKUS)
+      }),
+    [],
+  )
   const { rechnung, notiz } = MONATE[gewaehlt]
   return (
     <div className={cn(styles.raum, styles.hell, "bg-(--wand)")}>
       <div className={cn(styles.innen, styles.bild, styles.posteingang)}>
+        <Rohr ref={rohr} className={styles.posteingangRohr} />
+        <span ref={fach} aria-hidden="true" className={styles.leeresFenster} data-an="false" />
         <div className={cn(styles.posteingangText, "flex flex-col gap-5")}>
           <h2 className={cn(UEBERSCHRIFT, "max-w-[9em]")}>Dann kommt die Rechnung</h2>
           <p className={FLIESSTEXT}>Laden Sie das PDF oder ein Foto hoch. Der Beleg hängt danach direkt an der Buchung, Ihre Notiz auch.</p>
@@ -395,6 +479,7 @@ export default function FinanzGeschichte() {
       </section>
 
       <section className={cn(styles.unterseite, "text-white")}>
+        <WegInsBuero />
         <div className={cn(styles.abschluss, "flex flex-col gap-5")}>
           <h2 className={UEBERSCHRIFT}>Und einmal im Jahr geht alles raus</h2>
           <p className={cn(FLIESSTEXT, "text-(--nebel)")}>
