@@ -9,12 +9,22 @@ import { useSubscriptionUser } from '@/hooks/use-subscription-user';
 import { useSubscriptionCheckout } from '@/hooks/use-subscription-checkout';
 import { useAuthRedirects } from '@/hooks/use-auth-redirect-handler';
 
-function PricingPageContent() {
+// Isoliert useSearchParams(), damit /preise außerhalb der Suspense-Boundary
+// vollständig im SSR-/Prerender-HTML ausgeliefert wird (vgl. LandingRedirectsHandler).
+function PricingRedirectsHandler({
+    sessionUser,
+    userProfile,
+    isLoadingUser,
+    isProcessingCheckout,
+    handleAuthFlow,
+}: {
+    sessionUser: ReturnType<typeof useSubscriptionUser>['user'];
+    userProfile: ReturnType<typeof useSubscriptionUser>['profile'];
+    isLoadingUser: boolean;
+    isProcessingCheckout: boolean;
+    handleAuthFlow: ReturnType<typeof useSubscriptionCheckout>['handleAuthFlow'];
+}) {
     const searchParams = useSearchParams();
-
-    // Use custom hooks
-    const { user: sessionUser, profile: userProfile, isLoading: isLoadingUser } = useSubscriptionUser();
-    const { isProcessingCheckout, handleAuthFlow } = useSubscriptionCheckout();
 
     // Handle redirects and errors
     useAuthRedirects(sessionUser, isLoadingUser);
@@ -40,6 +50,14 @@ function PricingPageContent() {
         }
     }, [searchParams, sessionUser, userProfile, isProcessingCheckout, handleAuthFlow]);
 
+    return null;
+}
+
+export default function PricingPage() {
+    // Use custom hooks
+    const { user: sessionUser, profile: userProfile, isLoading: isLoadingUser } = useSubscriptionUser();
+    const { isProcessingCheckout, handleAuthFlow } = useSubscriptionCheckout();
+
     const handleSelectPlan = async (priceId: string) => {
         await handleAuthFlow(
             sessionUser,
@@ -55,6 +73,15 @@ function PricingPageContent() {
             <Suspense fallback={null}>
                 <EmailVerificationNotifier />
             </Suspense>
+            <Suspense fallback={null}>
+                <PricingRedirectsHandler
+                    sessionUser={sessionUser}
+                    userProfile={userProfile}
+                    isLoadingUser={isLoadingUser}
+                    isProcessingCheckout={isProcessingCheckout}
+                    handleAuthFlow={handleAuthFlow}
+                />
+            </Suspense>
             <div className="min-h-screen overflow-x-hidden pt-20">
                 <div id="pricing">
                     <Pricing
@@ -65,13 +92,5 @@ function PricingPageContent() {
                 </div>
             </div>
         </>
-    );
-}
-
-export default function PricingPage() {
-    return (
-        <Suspense fallback={null}>
-            <PricingPageContent />
-        </Suspense>
     );
 }
