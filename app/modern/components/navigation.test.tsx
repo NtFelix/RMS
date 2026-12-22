@@ -55,7 +55,7 @@ jest.mock('@/components/ui/avatar', () => ({
 }));
 
 jest.mock('@/components/ui/pill-container', () => ({
-  PillContainer: ({ children }: any) => <div data-testid="pill-container">{children}</div>,
+  PillContainer: ({ children, className }: any) => <div data-testid="pill-container" className={className}>{children}</div>,
 }));
 
 jest.mock('@/components/ui/dropdown-menu', () => ({
@@ -313,6 +313,18 @@ describe('Navigation - Jetzt loslegen Feature', () => {
   });
 
   describe('Responsive Behavior', () => {
+    it.each([
+      ['desktop', false],
+      ['mobile', true],
+    ])('keeps every %s pill opaque enough to stay readable over the dark footer', (_name, overflowing) => {
+      (useIsOverflowing as jest.Mock).mockReturnValue({ ref: { current: null }, isOverflowing: overflowing });
+      render(<Navigation />);
+
+      const pills = screen.getAllByTestId('pill-container');
+      expect(pills).toHaveLength(overflowing ? 2 : 1);
+      pills.forEach((pill) => expect(pill).toHaveClass('bg-white/85'));
+    });
+
     it('renders desktop navigation elements', () => {
       setMobile(false);
       render(<Navigation onLogin={mockOnLogin} />);
