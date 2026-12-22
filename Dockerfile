@@ -1,5 +1,5 @@
 # Stage 1: Dependencies
-FROM node:26.13.1-alpine AS deps
+FROM node:26.14.0-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci
 
 # Stage 2: Build the source code
-FROM node:26.13.1-alpine AS builder
+FROM node:26.14.0-alpine AS builder
 WORKDIR /app
 
 # Required at build time: inlined into client bundles
@@ -52,8 +52,10 @@ RUN --mount=type=cache,target=/app/.next/cache \
     npm run build
 
 # Stage 3: Production image
-FROM node:26.13.1-alpine AS runner
-RUN apk upgrade --no-cache && \
+FROM node:26.14.0-alpine AS runner
+# Changes daily in CI, so the build cache cannot keep an outdated "apk upgrade" layer (security fixes from Alpine)
+ARG APK_UPGRADE_DATE=unset
+RUN echo "apk upgrade: ${APK_UPGRADE_DATE}" && apk upgrade --no-cache && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 
