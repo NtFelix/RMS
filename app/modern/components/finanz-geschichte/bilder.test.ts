@@ -10,7 +10,7 @@ import szene from "./szene.json"
 const ORDNER = "app/modern/components/finanz-geschichte"
 const liesPng = (name: string) => liesDatei(repoPath(ORDNER, `${name}.png`))
 const css = readFileSync(repoPath(ORDNER, "finanz-geschichte.module.css"), "utf8")
-const schicht = (nr: number) => new RegExp(`\\.schicht${nr} { background-color: (#[0-9a-f]{6});`).exec(css)?.[1]
+const SCHICHTEN = [...css.matchAll(/\.schicht\d { background-color: (#[0-9a-f]{6});/g)].map((treffer) => treffer[1])
 
 /** Häufigste Farbe einer Bildzeile; einzelne Steinchen und das Rohr zählen so nicht mit. */
 function zeilenfarbe({ breite, farbe }: ReturnType<typeof liesPng>, y: number) {
@@ -39,13 +39,13 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
 
   it("geht ohne Farbkante von der Straße durch die Schächte bis in die Nacht über", () => {
     expect(zeilenfarbe(strasse, 0)).toBe(/--himmel: (#[0-9a-f]{6});/.exec(css)?.[1])
-    expect(zeilenfarbe(strasse, szene.hoehe - 1)).toBe(schicht(0))
+    expect(zeilenfarbe(strasse, szene.hoehe - 1)).toBe(SCHICHTEN[0])
     for (let nr = 0; nr < 4; nr++) {
       const schacht = liesPng(`schacht-${nr}`)
-      expect(zeilenfarbe(schacht, 0)).toBe(schicht(nr))
-      expect(zeilenfarbe(schacht, schacht.hoehe - 1)).toBe(schicht(nr + 1))
+      expect(zeilenfarbe(schacht, 0)).toBe(SCHICHTEN[nr])
+      expect(zeilenfarbe(schacht, schacht.hoehe - 1)).toBe(SCHICHTEN[nr + 1])
     }
-    for (const name of ["unterseite", "unterseite-schmal"]) expect(zeilenfarbe(liesPng(name), 0)).toBe(schicht(4))
+    for (const name of ["unterseite", "unterseite-schmal"]) expect(zeilenfarbe(liesPng(name), 0)).toBe(SCHICHTEN[4])
   })
 
   it("lässt das Rohr in jedem Schacht in der Mitte laufen", () => {
