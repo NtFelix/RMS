@@ -350,14 +350,14 @@ export default function FinanzGeschichte() {
   return (
     <div className={styles.welt}>
       <section className="bg-(--himmel) text-white">
-        <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-36 md:px-10 md:pt-44">
-          <h1 className="text-[clamp(2.5rem,4.9vw,4.375rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-balance">
+        <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-36 text-center md:px-10 md:pt-44">
+          <h1 className="mx-auto max-w-[13em] text-[clamp(2.5rem,4.9vw,4.375rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-balance">
             Sehen Sie, was jeden Monat übrig bleibt.
           </h1>
-          <p className="mt-5 max-w-[38em] text-lg leading-relaxed text-(--nebel) md:text-xl">
+          <p className="mx-auto mt-5 max-w-[34em] text-lg leading-relaxed text-balance text-(--nebel) md:text-xl">
             Finanzverwaltung für Vermieter: Mieten, Rechnungen und Belege an einem Ort, ausgewertet nach Monat und Jahr.
           </p>
-          <Aufrufe className="mt-8" />
+          <Aufrufe className="mt-8 justify-center" />
         </div>
         <Strasse gewaehlt={gewaehlt} onWahl={setGewaehlt} />
       </section>
