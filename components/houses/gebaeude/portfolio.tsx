@@ -37,17 +37,6 @@ function belegungText(haus: PortfolioHaus) {
   return gesamt === 0 ? "Keine Wohnungen" : `${belegtVon(haus)} von ${gesamt} belegt`;
 }
 
-/** Punkt vor der Belegung: Licht wie in den Fenstern, dunkel sobald etwas frei ist. */
-function LichtPunkt({ haus }: { haus: PortfolioHaus }) {
-  const voll = haus.belegung.length > 0 && belegtVon(haus) === haus.belegung.length;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("size-2 shrink-0 rounded-full", voll ? "bg-amber-400" : "bg-foreground/60 ring-1 ring-foreground/20")}
-    />
-  );
-}
-
 function HausAufInsel({ eintrag, insel, platz, waechst }: { eintrag: InselHaus; insel: Insel; platz: number; waechst: boolean }) {
   const { haus, plan, rahmen, spitze } = eintrag;
   return (
@@ -75,7 +64,6 @@ function HausAufInsel({ eintrag, insel, platz, waechst }: { eintrag: InselHaus; 
             top: `${((spitze.y - rahmen.y) / rahmen.h) * 100}%`,
           }}
         >
-          <LichtPunkt haus={haus} />
           <span className="truncate">{haus.name}</span>
           <span className="shrink-0 tabular-nums opacity-60">
             {belegtVon(haus)}/{haus.belegung.length}
@@ -135,10 +123,9 @@ function InselKarte({ insel, start, waechst, pixel, sparsam }: { insel: Insel; s
           <li key={haus.id}>
             <Link
               href={hausPfad(haus.id)}
-        transitionTypes={HAUS_WANDERT}
+              transitionTypes={HAUS_WANDERT}
               className="flex min-h-11 items-center gap-2.5 rounded-2xl bg-surface-container px-3.5 py-2 text-sm"
             >
-              <LichtPunkt haus={haus} />
               <span className="min-w-0 flex-1 truncate font-medium">{haus.name}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{belegungText(haus)}</span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -186,23 +173,6 @@ export function Portfolio({
           <InselKarte key={insel.id} insel={insel} start={Math.min(starts[i], 20)} waechst={waechst} pixel={massstab(haeuser.length)} sparsam={haeuser.length > VIELE_HAEUSER} />
         ))}
       </div>
-      <Legende className="relative justify-center" />
     </div>
-  );
-}
-
-/** Was Licht und Dunkel in den Fenstern heißen. */
-export function Legende({ className }: { className?: string }) {
-  return (
-    <p className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground", className)}>
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3 w-2 rounded-[2px] bg-amber-300 ring-1 ring-foreground/20" />
-        Licht an: vermietet
-      </span>
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3 w-2 rounded-[2px] bg-neutral-700 ring-1 ring-foreground/20" />
-        Dunkel: frei
-      </span>
-    </p>
   );
 }

@@ -14,7 +14,6 @@ import { BodenRaster } from "./boden-raster";
 import { planeGebaeude, type Bauplan, type Einheit } from "./bauplan";
 import { Gebaeude, type Schublade } from "./gebaeude";
 import { planVon } from "./insel";
-import { Legende } from "./portfolio";
 import { HAUS_WANDERT_KLASSE } from "./uebergang";
 import { projiziere, type Rahmen } from "./zeichner";
 import { zeichneGebaeude, zeichneSchublade } from "./zeichnung";
@@ -256,7 +255,6 @@ export function HausBuehne({ haus }: { haus: BuehnenHaus }) {
               </EckdatenPille>
             )}
           </ul>
-          {liste.length > 0 && <Legende />}
         </HausText>
       )}
     </BuehnenRahmen>
