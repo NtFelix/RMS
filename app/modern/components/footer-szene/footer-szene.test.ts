@@ -1,28 +1,13 @@
 /** @jest-environment node */
 import { readFileSync } from "node:fs"
-import { inflateSync } from "node:zlib"
+import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
 import szene from "./szene.json"
 
 // Bilder, Maße und CSS hängen zusammen: Wer die Szene ändert, muss scripts/generate-footer-szene.mjs laufen lassen
 // und die beiden Randfarben im CSS nachziehen. Sonst rutscht der Rauch vom Schornstein oder es entstehen Farbkanten.
 const ORDNER = "app/modern/components/footer-szene"
-
-/** Liest die Palettenbilder des Generators (8 Bit je Pixel, ohne Zeilenfilter). */
-function liesPng(datei: string) {
-  const roh = readFileSync(repoPath(ORDNER, datei))
-  const bloecke = new Map<string, Buffer>()
-  for (let i = 8; i < roh.length; ) {
-    const laenge = roh.readUInt32BE(i)
-    bloecke.set(roh.toString("latin1", i + 4, i + 8), roh.subarray(i + 8, i + 8 + laenge))
-    i += laenge + 12
-  }
-  const [breite, hoehe] = [bloecke.get("IHDR")!.readUInt32BE(0), bloecke.get("IHDR")!.readUInt32BE(4)]
-  const zeilen = inflateSync(bloecke.get("IDAT")!)
-  const index = (x: number, y: number) => zeilen[y * (breite + 1) + 1 + x]
-  const farbe = (x: number, y: number) => `#${bloecke.get("PLTE")!.subarray(index(x, y) * 3, index(x, y) * 3 + 3).toString("hex")}`
-  return { breite, hoehe, index, farbe }
-}
+const liesPng = (datei: string) => liesDatei(repoPath(ORDNER, datei))
 
 const css = readFileSync(repoPath(ORDNER, "footer-szene.module.css"), "utf8")
 const himmel = /--himmel: (#[0-9a-f]{6});/.exec(css)?.[1]
