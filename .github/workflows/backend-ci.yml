@@ -34,8 +34,8 @@ jobs:
     name: Comment Start
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Fork protection: Don't attempt to comment on PRs from forks (read-only GITHUB_TOKEN)
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Fork & Dependabot protection: Don't attempt to comment on PRs with read-only GITHUB_TOKEN
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     permissions:
       pull-requests: write
     steps:
@@ -223,16 +223,13 @@ jobs:
 
       - name: Build with Wrangler
         run: npx wrangler deploy --dry-run
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
   comment-end:
     name: Comment End
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [type-check, lint, test, build]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     permissions:
       pull-requests: write
     steps:

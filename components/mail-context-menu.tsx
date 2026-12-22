@@ -24,6 +24,7 @@ import {
   MoreVertical
 } from "lucide-react"
 import { useState, ReactNode } from "react"
+import { LazyOnFirstOpen } from "@/components/common/lazy-on-first-open"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -206,11 +207,14 @@ export function MailContextMenu({
         </ContextMenuContent>
       </ContextMenu>
 
-      <DeleteConfirmDialog
-        open={actions.showDeleteDialog}
-        onOpenChange={actions.setShowDeleteDialog}
-        onConfirm={actions.handleDeleteConfirm}
-      />
+      {/* Je Zeile ein Dialog: erst beim ersten Öffnen mounten, nicht für jede Zeile der Liste */}
+      <LazyOnFirstOpen open={actions.showDeleteDialog}>
+        <DeleteConfirmDialog
+          open={actions.showDeleteDialog}
+          onOpenChange={actions.setShowDeleteDialog}
+          onConfirm={actions.handleDeleteConfirm}
+        />
+      </LazyOnFirstOpen>
     </>
   );
 }
@@ -258,7 +262,7 @@ export function MailActionsDropdown({
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={actions.handleDeleteClick}
-            className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950 hover:bg-red-50 hover:scale-[1.02]"
+            className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950 hover:bg-red-50"
           >
             <Trash2 className="mr-2 h-4 w-4" />
             Löschen
@@ -266,11 +270,14 @@ export function MailActionsDropdown({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DeleteConfirmDialog
-        open={actions.showDeleteDialog}
-        onOpenChange={actions.setShowDeleteDialog}
-        onConfirm={actions.handleDeleteConfirm}
-      />
+      {/* Je Zeile ein Dialog: erst beim ersten Öffnen mounten, nicht für jede Zeile der Liste */}
+      <LazyOnFirstOpen open={actions.showDeleteDialog}>
+        <DeleteConfirmDialog
+          open={actions.showDeleteDialog}
+          onOpenChange={actions.setShowDeleteDialog}
+          onConfirm={actions.handleDeleteConfirm}
+        />
+      </LazyOnFirstOpen>
     </>
   );
 }
