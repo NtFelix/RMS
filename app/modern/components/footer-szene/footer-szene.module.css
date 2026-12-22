@@ -41,6 +41,17 @@
   image-rendering: pixelated;
 }
 
+/* Unsichtbare Kacheln würden sonst trotzdem Rauch animieren. Eine Szene ist ab 1024 px Breite 1920 px breit. */
+.rand {
+  display: none;
+}
+
+@media (min-width: 1900px) {
+  .rand {
+    display: block;
+  }
+}
+
 .mond {
   position: absolute;
   left: calc(var(--mond-x) * var(--px));

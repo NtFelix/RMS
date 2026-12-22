@@ -10,7 +10,8 @@ import { BRAND_NAME_PART_1, BRAND_NAME_PART_2, BRAND_NAME, SUPPORT_EMAIL, ROUTES
 import { trackFooterLinkClicked, trackFooterSocialClicked, type FooterCategory } from "@/lib/posthog-landing-events"
 import type { FooterLink } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { FooterSterne, FooterSzene, nachtKlasse } from "./footer-szene"
+import { FooterSterne, FooterSzene } from "./footer-szene"
+import szeneStyles from "./footer-szene/footer-szene.module.css"
 
 // Pixel-perfect official X (formerly Twitter) SVG logo icon
 const XIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -80,7 +81,7 @@ export default function Footer() {
   return (
     <footer
       id="footer"
-      className={cn("relative overflow-hidden rounded-t-[2rem] md:rounded-t-[2.5rem] text-foreground", nachtKlasse)}
+      className={cn("relative overflow-hidden rounded-t-[2rem] md:rounded-t-[2.5rem] text-foreground", szeneStyles.nacht)}
     >
       <div className="relative">
         <div className="max-w-6xl mx-auto relative z-10 px-6 md:px-8 pt-14 md:pt-20">
