@@ -1,0 +1,397 @@
+"use client"
+
+import { useState } from "react"
+import { ArrowRight } from "lucide-react"
+import { CTAButton } from "@/components/ui/cta-button"
+import { ROUTES } from "@/lib/constants"
+import { PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
+import { trackCTAClicked } from "@/lib/posthog-landing-events"
+import { cn } from "@/lib/utils"
+import { MONATE, WOHNUNGEN, datum, datumMitJahr, euro, euroMitVorzeichen, gefiltert, jahresstand, type Ansicht } from "./daten"
+import styles from "./finanz-geschichte.module.css"
+import szene from "./szene.json"
+
+type Vars = React.CSSProperties & Record<`--${string}`, string | number>
+
+interface MonatswahlProps {
+  gewaehlt: number
+  onWahl: (monat: number) => void
+}
+
+interface AnsichtProps {
+  ansicht: Ansicht
+  onAnsicht: (ansicht: Ansicht) => void
+}
+
+const ANSICHTEN: { wert: Ansicht; name: string }[] = [
+  { wert: "einnahmen", name: "Einnahmen" },
+  { wert: "ausgaben", name: "Ausgaben" },
+  { wert: "rest", name: "Bleibt übrig" },
+]
+const FILTER = ANSICHTEN.map((a) => (a.wert === "rest" ? { ...a, name: "Alle" } : a))
+
+const SZENE_MASSE: Vars = { "--breite": szene.breite, "--hoehe": szene.hoehe, "--grund": szene.grund }
+const ROHR_MITTE = szene.breite / 2
+/** Überschuss, bei dem ein Glas im Maschinenraum voll ist */
+const GLAS_VOLL = 4100
+
+const UEBERSCHRIFT = "text-[clamp(2rem,3.8vw,3.375rem)] font-bold leading-[1.05] tracking-[-0.035em] text-balance"
+const FLIESSTEXT = "max-w-[32em] text-lg leading-relaxed"
+
+function Umschalter({ name, optionen, ansicht, onAnsicht, hell = false, className }: AnsichtProps & { name: string; optionen: typeof ANSICHTEN; hell?: boolean; className?: string }) {
+  return (
+    <div role="group" aria-label={name} className={cn("flex flex-wrap", className)}>
+      {optionen.map(({ wert, name: beschriftung }) => {
+        const an = wert === ansicht
+        return (
+          <button
+            key={wert}
+            type="button"
+            aria-pressed={an}
+            onClick={() => onAnsicht(wert)}
+            className={cn(
+              "min-h-12 cursor-pointer rounded-full px-3 text-sm font-semibold min-[430px]:px-4 min-[430px]:text-base md:px-6 md:text-[17px]",
+              hell && (an ? "bg-(--schiefer) text-white" : "bg-(--wand) text-(--schiefer) hover:bg-(--nebel)"),
+              !hell && (an ? "bg-(--licht) text-(--licht-text)" : "text-white hover:bg-white/10"),
+            )}
+          >
+            {beschriftung}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Aufrufe({ onKlick, className }: { onKlick?: (text: string) => void; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap gap-2.5 md:gap-3", className)}>
+      <CTAButton
+        size="default"
+        text={PREVIEW_PHASE_COPY.ctaLabel}
+        href={ROUTES.LOGIN}
+        icon={ArrowRight}
+        onClick={() => onKlick?.(PREVIEW_PHASE_COPY.ctaLabel)}
+        className="h-12 bg-(--licht) px-3.5 text-base text-(--licht-text) hover:bg-[#ffe9b8] md:h-13 md:px-7 md:text-lg"
+      />
+      <CTAButton
+        size="default"
+        variant="secondary"
+        text="Preise ansehen"
+        href={ROUTES.PRICING}
+        onClick={() => onKlick?.("Preise ansehen")}
+        className="h-12 border-transparent bg-[#33445c] px-3.5 text-base text-white hover:scale-100 hover:bg-(--schiefer-hell) hover:text-white dark:border-transparent md:h-13 md:px-7 md:text-lg"
+      />
+    </div>
+  )
+}
+
+function Zahl({ name, wert, betont = false, klein = false }: { name: string; wert: number; betont?: boolean; klein?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-[15px] text-(--nebel)">{name}</dt>
+      <dd
+        className={cn(
+          "font-bold tracking-[-0.02em] tabular-nums",
+          klein ? "text-[clamp(1.375rem,2.2vw,1.875rem)]" : "text-[clamp(1.375rem,2.6vw,2.375rem)]",
+          betont && "text-(--licht)",
+        )}
+      >
+        {euro(wert)}
+      </dd>
+    </div>
+  )
+}
+
+/** Stück Erdreich zwischen zwei Räumen. Im Rohr fällt eine Kapsel zum nächsten Raum. */
+function Schacht({ nr }: { nr: 0 | 1 | 2 | 3 }) {
+  return (
+    <div aria-hidden="true" className={cn(styles.schacht, styles[`schacht${nr}`])}>
+      <div className={styles.rohr}>
+        {/* Negativer Versatz: Die Kapseln sind von Anfang an unterwegs, aber nicht im Gleichtakt */}
+        <div className={styles.kapsel} style={{ "--versatz": `${-0.8 * nr}s` } as Vars} />
+      </div>
+    </div>
+  )
+}
+
+function Strasse({ gewaehlt, onWahl, ansicht }: MonatswahlProps & { ansicht: Ansicht }) {
+  const { rohr, rohrOben } = MONATE[gewaehlt].bild
+  const leitung: [x: number, y: number, breite: number, hoehe: number][] = [
+    [rohr, rohrOben, 3, szene.sammelrohr - rohrOben],
+    [Math.min(rohr, ROHR_MITTE - 3), szene.sammelrohr - 2, Math.abs(rohr - ROHR_MITTE) + 3, 5],
+    [ROHR_MITTE - 3, szene.sammelrohr + 9, 7, szene.hoehe - szene.sammelrohr - 9],
+  ]
+  return (
+    <div className={styles.szene} style={SZENE_MASSE} role="group" aria-label="Monat wählen">
+      <div className={cn(styles.abgedunkelt, styles.himmel)} data-an={ansicht === "ausgaben"} />
+      <div className={cn(styles.abgedunkelt, styles.erdreich)} data-an={ansicht === "einnahmen"} />
+      <div className={styles.buehne}>
+        {leitung.map(([x, y, b, h], i) => (
+          <div key={i} className={styles.glut} style={{ "--x": x, "--y": y, "--b": b, "--h": h } as Vars} />
+        ))}
+        {MONATE.map((m, i) => {
+          const unten = ansicht === "ausgaben"
+          return (
+            <button
+              key={m.monat}
+              type="button"
+              className={styles.monat}
+              style={{ "--x": m.bild.links } as Vars}
+              aria-label={`${m.monat}: Einnahmen ${euro(m.einnahmen)}, Ausgaben ${euro(m.ausgaben)}`}
+              aria-pressed={i === gewaehlt}
+              onClick={() => onWahl(i)}
+            >
+              <span className={styles.schild} data-unten={unten} style={{ "--y": unten ? m.bild.schildUnten : m.bild.schildOben } as Vars}>
+                {euro(m[ansicht])}
+              </span>
+              {m.kurz}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function Hausflur({ gewaehlt }: { gewaehlt: number }) {
+  const monat = MONATE[gewaehlt]
+  const mieten = WOHNUNGEN.map((wohnung) => ({ wohnung, miete: monat.buchungen.find((b) => b.wohnung === wohnung && b.betrag > 0) }))
+  return (
+    <div className={cn(styles.raum, styles.hell, "bg-(--kreide)")}>
+      <div className={cn(styles.innen, "pb-11!")}>
+        <div className="flex flex-[1_1_340px] flex-col gap-5">
+          <h2 className={UEBERSCHRIFT}>Zuerst kommen die Mieten</h2>
+          <p className={FLIESSTEXT}>Haken Sie ab, wer bezahlt hat. Was fehlt, sehen Sie sofort, für jeden Mieter und jeden Monat.</p>
+        </div>
+        <div className="min-w-0 max-w-[min(520px,100%)] flex-[1_1_400px] self-start bg-(--schiefer) px-4 pb-3 pt-4.5 text-white md:px-6 md:pb-5 md:pt-5.5">
+          <div className="flex justify-between gap-4 pb-3.5 text-lg font-semibold">
+            <span>{monat.titel}</span>
+            <span className="tabular-nums">{euro(monat.einnahmen)}</span>
+          </div>
+          <ul>
+            {mieten.map(({ wohnung, miete }) => (
+              <li key={wohnung} className="flex items-center gap-2.5 border-t border-(--stahl) py-3 text-sm max-[350px]:text-xs md:gap-3.5 md:text-base">
+                <span aria-hidden="true" className={styles.lampe} data-an={!!miete} />
+                <span className="flex-1 font-semibold">{wohnung}</span>
+                <span className="whitespace-nowrap text-(--nebel)">
+                  {/* Auf schmalen Handys reicht das Datum, die Lampe zeigt den Rest */}
+                  {miete ? <><span className="sr-only min-[430px]:not-sr-only">bezahlt </span>{datum(miete.tag, gewaehlt)}</> : "steht leer"}
+                </span>
+                <span className="min-w-11 text-right md:min-w-[62px] tabular-nums">{miete && euro(miete.betrag)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div aria-hidden="true" className={cn(styles.bild, styles.flur)}>
+        {!mieten[2].miete && <div className={styles.leerfach} />}
+      </div>
+    </div>
+  )
+}
+
+function Posteingang({ gewaehlt }: { gewaehlt: number }) {
+  const { rechnung, notiz } = MONATE[gewaehlt]
+  return (
+    <div className={cn(styles.raum, styles.hell, "bg-(--wand)")}>
+      <div className={cn(styles.innen, styles.bild, styles.posteingang)}>
+        <div className={cn(styles.posteingangText, "flex flex-col gap-5")}>
+          <h2 className={cn(UEBERSCHRIFT, "max-w-[9em]")}>Dann kommt die Rechnung</h2>
+          <p className={FLIESSTEXT}>Laden Sie das PDF oder ein Foto hoch. Der Beleg hängt danach direkt an der Buchung, Ihre Notiz auch.</p>
+        </div>
+        <div className="flex max-w-full flex-col items-end gap-3.5">
+          <div className={styles.beleg}>
+            <div className="flex justify-between gap-3 text-[15px] text-(--leise)">
+              <span>Rechnung</span>
+              <span className="tabular-nums">{datumMitJahr(rechnung.tag, gewaehlt)}</span>
+            </div>
+            <div className="mt-5 text-2xl font-bold leading-tight tracking-[-0.02em]">{rechnung.name}</div>
+            <div className="mt-1.5 text-(--leise)">{rechnung.wohnung === "Haus" ? "Ganzes Haus" : rechnung.wohnung}</div>
+            <div className="mt-5.5 flex items-baseline justify-between gap-3 border-t-2 border-dashed border-(--stein) pt-3.5">
+              <span>Betrag</span>
+              <strong className="whitespace-nowrap text-[28px] tracking-[-0.02em] tabular-nums">{euro(-rechnung.betrag)}</strong>
+            </div>
+          </div>
+          <div className="w-[270px] max-w-full bg-(--schiefer) px-4.5 py-3.5 leading-snug text-white">
+            <span className="block text-sm text-(--nebel)">Notiz</span>
+            {notiz}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Archiv({ gewaehlt, onWahl, ansicht, onAnsicht }: MonatswahlProps & AnsichtProps) {
+  const monat = MONATE[gewaehlt]
+  const liste = gefiltert(monat, ansicht)
+  const titel = ansicht === "rest" ? "Alle Buchungen" : ansicht === "einnahmen" ? "Einnahmen" : "Ausgaben"
+  return (
+    <div className={cn(styles.raum, styles.hell, "bg-(--kreide)")}>
+      <div className={styles.innen}>
+        <h2 className={cn(UEBERSCHRIFT, "max-w-[13em] flex-[1_1_380px]")}>Jede Buchung findet ihr Fach</h2>
+        <p className={cn(FLIESSTEXT, "flex-[1_1_340px] self-end")}>Suchen Sie, oder filtern Sie nach Typ, Jahr, Wohnung und Tags. Die Summe rechnet mit.</p>
+        <div role="group" aria-label="Monat im Archiv wählen" className={styles.regal}>
+          {MONATE.map((m, i) => (
+            <button key={m.monat} type="button" className={styles.ordner} aria-label={m.monat} aria-pressed={i === gewaehlt} onClick={() => onWahl(i)}>
+              <span className={styles.ruecken}>
+                <span className={styles.etikett}>{m.kurz}</span>
+                <span className={styles.griffloch} />
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="min-w-0 max-w-full flex-[1_1_500px]">
+          <Umschalter name="Buchungen filtern" optionen={FILTER} ansicht={ansicht} onAnsicht={onAnsicht} hell className="gap-2 pb-5.5" />
+          <table className="w-full border-collapse">
+            <caption className="pb-4.5 text-left text-xl font-semibold">
+              {titel} im {monat.monat}
+            </caption>
+            <thead className="text-left text-sm text-(--leise) [&_th]:pb-3 [&_th]:pr-3 [&_th]:font-medium [&_th:last-child]:pr-0">
+              <tr>
+                <th scope="col">Datum</th>
+                <th scope="col">Buchung</th>
+                <th scope="col" className="hidden md:table-cell">Wohnung</th>
+                <th scope="col" className="text-right">Betrag</th>
+              </tr>
+            </thead>
+            <tbody className="[&_td]:py-3 [&_td]:pr-3 [&_td:last-child]:pr-0">
+              {liste.map((b) => (
+                <tr key={`${b.name}-${b.wohnung}`} className="border-t border-(--nebel)">
+                  <td className="tabular-nums">{datum(b.tag, gewaehlt)}</td>
+                  <td className="font-semibold">{b.name}</td>
+                  <td className="hidden text-(--leise) md:table-cell">{b.wohnung}</td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{euroMitVorzeichen(b.betrag)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-3 border-(--schiefer) font-bold [&>*]:py-3.5">
+                <th scope="row" colSpan={2} className="text-left">Summe</th>
+                <td className="hidden md:table-cell" />
+                <td className="whitespace-nowrap text-right tabular-nums">{euroMitVorzeichen(liste.reduce((s, b) => s + b.betrag, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="mt-2.5 text-sm text-(--leise)">Alle Zahlen sind Beispieldaten.</p>
+        </div>
+        <div aria-hidden="true" className={cn(styles.bild, styles.archiv)} />
+      </div>
+    </div>
+  )
+}
+
+function Maschinenraum({ gewaehlt, onWahl }: MonatswahlProps) {
+  const { bisher, durchschnitt, prognose } = jahresstand(gewaehlt)
+  return (
+    <div className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
+      <div className={cn(styles.innen, "pb-10!")}>
+        <div className="flex flex-[1_1_330px] flex-col gap-5">
+          <h2 className={cn(UEBERSCHRIFT, "max-w-[10em]")}>Unten kommt eine Zahl heraus</h2>
+          <p className={cn(FLIESSTEXT, "text-(--nebel)")}>Aus den Buchungen werden Diagramme, ein Durchschnitt je Monat und eine Schätzung für das ganze Jahr.</p>
+        </div>
+        <div role="group" aria-label="Was je Monat übrig bleibt" className={cn(styles.tanks, "min-w-0 max-w-full flex-[1.35_1_440px]")}>
+          {MONATE.map((m, i) => {
+            const geschaetzt = i > gewaehlt
+            const wert = geschaetzt ? durchschnitt : m.rest
+            return (
+              <button
+                key={m.monat}
+                type="button"
+                className={styles.tank}
+                aria-label={`${m.monat}: ${geschaetzt ? "geschätzt" : "bleibt übrig"} ${euro(wert)}`}
+                aria-pressed={i === gewaehlt}
+                onClick={() => onWahl(i)}
+              >
+                <span className={styles.glas}>
+                  <span className={styles.fuellung} data-geschaetzt={geschaetzt} style={{ "--stand": `${((wert / GLAS_VOLL) * 100).toFixed(1)}%` } as Vars} />
+                </span>
+                {m.kurz}
+              </button>
+            )
+          })}
+        </div>
+        <dl className="flex flex-[1_1_100%] flex-wrap justify-between gap-x-10 gap-y-5 border-t-2 border-(--schiefer-hell) pt-6">
+          <Zahl klein name={gewaehlt ? `Januar bis ${MONATE[gewaehlt].monat}` : "Januar"} wert={bisher} />
+          <Zahl klein name="Durchschnitt je Monat" wert={durchschnitt} />
+          <Zahl klein betont name="Voraussichtlich im Jahr" wert={prognose} />
+        </dl>
+      </div>
+      <div aria-hidden="true" className={cn(styles.bild, styles.maschinenraum)} />
+    </div>
+  )
+}
+
+/**
+ * Funktionsseite "Finanzverwaltung" als Geschichte: Die Buchungen eines Monats fallen per Rohrpost von der Straße durch
+ * Hausflur, Posteingang, Archiv und Maschinenraum bis zur Steuerberatung. Alle Räume zeigen den gewählten Monat.
+ */
+export default function FinanzGeschichte() {
+  const [gewaehlt, setGewaehlt] = useState(2)
+  const [ansicht, setAnsicht] = useState<Ansicht>("rest")
+  const monat = MONATE[gewaehlt]
+
+  return (
+    <div className={styles.welt}>
+      <section className="bg-(--himmel) text-white">
+        <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-28 md:px-10 md:pt-32">
+          <h1 className="text-[clamp(2.5rem,4.9vw,4.375rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-balance">
+            Sehen Sie, was jeden Monat übrig bleibt.
+          </h1>
+          <p className="mt-5 max-w-[38em] text-lg leading-relaxed text-(--nebel) md:text-xl">
+            Finanzverwaltung für Vermieter: Mieten, Rechnungen und Belege an einem Ort, ausgewertet nach Monat und Jahr.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-x-10 gap-y-8">
+            <Aufrufe />
+            <Umschalter name="Ansicht" optionen={ANSICHTEN} ansicht={ansicht} onAnsicht={setAnsicht} className="gap-1 rounded-full bg-[#33445c] p-1.5" />
+          </div>
+        </div>
+        <Strasse gewaehlt={gewaehlt} onWahl={setGewaehlt} ansicht={ansicht} />
+      </section>
+
+      <section className={cn(styles.erde, styles.schicht0)}>
+        <div className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
+          <div aria-live="polite" className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-[clamp(20px,4.6vw,60px)] pt-9">
+            <strong className="flex-[1_1_240px] text-[clamp(1.75rem,3vw,2.75rem)] leading-[1.1] tracking-[-0.03em]">{monat.titel}</strong>
+            <dl className="flex flex-wrap gap-x-6 gap-y-5 md:gap-x-13">
+              <Zahl name="Einnahmen" wert={monat.einnahmen} />
+              <Zahl name="Ausgaben" wert={monat.ausgaben} />
+              <Zahl name="Bleibt übrig" wert={monat.rest} betont />
+            </dl>
+          </div>
+          <p className="max-w-[44em] px-[clamp(20px,4.6vw,60px)] pb-10 pt-7 text-lg leading-relaxed text-(--nebel)">
+            Über der Erde steht, was reinkommt. Im Keller liegt, was rausgeht. Folgen Sie der Rohrpost nach unten, dann sehen Sie, was dazwischen passiert.
+          </p>
+        </div>
+      </section>
+      <Schacht nr={0} />
+      <section className={cn(styles.erde, styles.schicht1)}>
+        <Hausflur gewaehlt={gewaehlt} />
+      </section>
+      <Schacht nr={1} />
+      <section className={cn(styles.erde, styles.schicht2)}>
+        <Posteingang gewaehlt={gewaehlt} />
+      </section>
+      <Schacht nr={2} />
+      <section className={cn(styles.erde, styles.schicht3)}>
+        <Archiv gewaehlt={gewaehlt} onWahl={setGewaehlt} ansicht={ansicht} onAnsicht={setAnsicht} />
+      </section>
+      <Schacht nr={3} />
+      <section className={cn(styles.erde, styles.schicht4)}>
+        <Maschinenraum gewaehlt={gewaehlt} onWahl={setGewaehlt} />
+      </section>
+
+      <section className={cn(styles.unterseite, "text-white")}>
+        <div className={cn(styles.abschluss, "flex flex-col gap-5")}>
+          <h2 className={UEBERSCHRIFT}>Und einmal im Jahr geht alles raus</h2>
+          <p className={cn(FLIESSTEXT, "text-(--nebel)")}>
+            Buchungen auswählen, als CSV exportieren und an die Steuerberatung geben. Fangen Sie am besten mit diesem Monat an.
+          </p>
+          <Aufrufe className="mt-2" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
+          <p className="text-sm text-(--nebel)">{PREVIEW_PHASE_COPY.pricingNote}</p>
+        </div>
+      </section>
+    </div>
+  )
+}

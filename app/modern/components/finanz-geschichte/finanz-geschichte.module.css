@@ -1,0 +1,556 @@
+/*
+  Pixel-Geschichte der Finanzverwaltung. Maße der Bilder sind Kunstpixel mal --px (Straße) oder mal --p (alles darunter).
+  Die Bilder kommen aus scripts/generate-finanz-geschichte.mjs, ihre Größen für die Straße aus szene.json.
+  Draußen ist wie im Footer immer Nacht, die Seite sieht deshalb im hellen und dunklen Design gleich aus.
+*/
+.welt {
+  --nacht: #0a0f22;
+  --himmel: #1e2a45;
+  --nacht-hell: #1d2a42;
+  --schiefer: #2c3e50;
+  --schiefer-hell: #43566a;
+  --stahl: #5c6f84;
+  --stein: #94a5b6;
+  --nebel: #cad4dc;
+  --wand: #dfe6eb;
+  --kreide: #f1f3f3;
+  --licht: #ffdc93;
+  --licht-text: #1b1404;
+  --leise: #4e5d74;
+  --fokus: #fff;
+  --p: 3px;
+  overflow-x: clip;
+  /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
+  margin-bottom: -2.5rem;
+  background: var(--nacht);
+}
+
+.welt button:focus-visible,
+.welt a:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+/* ---------- Straße ---------- */
+
+.szene {
+  --px: 3px;
+  position: relative;
+  height: calc(var(--hoehe) * var(--px));
+  overflow: hidden;
+  background: url('./strasse.png') 50% 0 / calc(var(--breite) * var(--px)) 100% no-repeat #11172c;
+  image-rendering: pixelated;
+}
+
+.abgedunkelt {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.abgedunkelt[data-an='true'] {
+  opacity: 0.62;
+}
+
+.himmel {
+  top: 0;
+  height: calc(var(--grund) * var(--px));
+  background: var(--himmel);
+}
+
+.erdreich {
+  top: calc(var(--grund) * var(--px));
+  bottom: 0;
+  background: #11172c;
+}
+
+/* Alles auf der Bühne rechnet ab der linken Bildkante */
+.buehne {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--breite) / 2 * var(--px));
+  height: 100%;
+}
+
+.glut {
+  position: absolute;
+  left: calc(var(--x) * var(--px));
+  top: calc(var(--y) * var(--px));
+  width: calc(var(--b) * var(--px));
+  height: calc(var(--h) * var(--px));
+  background: var(--licht);
+  pointer-events: none;
+}
+
+.monat {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) * var(--px));
+  width: calc(36 * var(--px));
+  height: calc(264 * var(--px));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--nebel);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.monat:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+
+.monat[aria-pressed='true'] {
+  color: var(--licht);
+  background: linear-gradient(to bottom, rgb(255 220 147 / 0) 12%, rgb(255 220 147 / 0.18) 40%);
+}
+
+.schild {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--y) * var(--px));
+  transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  border-radius: 9px;
+  color: #fff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.schild[data-unten='true'] {
+  background: #161d34;
+}
+
+.monat[aria-pressed='true'] .schild {
+  background: var(--licht);
+  color: var(--licht-text);
+}
+
+/* ---------- Erdreich, Schächte, Räume ---------- */
+
+.erde {
+  background-position: 50% 0;
+  background-size: calc(640 * var(--p)) calc(120 * var(--p));
+  image-rendering: pixelated;
+}
+
+.schicht0 { background-color: #11172c; background-image: url('./erde-0.png'); }
+.schicht1 { background-color: #161e36; background-image: url('./erde-1.png'); }
+.schicht2 { background-color: #1b2740; background-image: url('./erde-2.png'); }
+.schicht3 { background-color: #22314a; background-image: url('./erde-3.png'); }
+.schicht4 { background-color: #2c3e50; background-image: url('./erde-4.png'); }
+
+.schacht {
+  position: relative;
+  height: calc(72 * var(--p));
+  background-position: 50% 0;
+  background-size: calc(640 * var(--p)) 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.schacht0 { background-image: url('./schacht-0.png'); }
+.schacht1 { background-image: url('./schacht-1.png'); }
+.schacht2 { background-image: url('./schacht-2.png'); }
+.schacht3 { background-image: url('./schacht-3.png'); }
+
+/* Sichtbarer Teil des Rohrs zwischen den beiden Flanschen */
+.rohr {
+  position: absolute;
+  inset-block: calc(5 * var(--p));
+  left: calc(50% - 3 * var(--p));
+  width: calc(7 * var(--p));
+  overflow: hidden;
+}
+
+.kapsel {
+  height: calc(11 * var(--p));
+  background: url('./kapsel.png') 0 0 / 100% 100% no-repeat;
+  transform: translateY(calc(24 * var(--p)));
+  animation: kapsel-faellt 2.8s linear var(--versatz) infinite;
+}
+
+@keyframes kapsel-faellt {
+  from {
+    transform: translateY(calc(-14 * var(--p)));
+  }
+  to {
+    transform: translateY(calc(74 * var(--p)));
+  }
+}
+
+.raum {
+  position: relative;
+  width: min(100% - 32px, 1200px);
+  margin-inline: auto;
+  overflow: hidden;
+  border: calc(4 * var(--p)) solid var(--stein);
+  outline: var(--p) solid var(--schiefer-hell);
+}
+
+.hell {
+  --fokus: var(--schiefer);
+  color: var(--schiefer);
+}
+
+.innen {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 40px 56px;
+  padding: 64px 60px;
+}
+
+.bild {
+  background-position: 50% 100%;
+  background-repeat: no-repeat;
+  background-size: calc(392 * var(--p)) auto;
+  image-rendering: pixelated;
+}
+
+/* ---------- Hausflur ---------- */
+
+.flur {
+  position: relative;
+  height: calc(96 * var(--p));
+  background-image: url('./flur.png');
+}
+
+/* Deckt das Lämpchen am dritten Briefkasten ab, wenn die Wohnung leer steht */
+.leerfach {
+  position: absolute;
+  left: calc(50% - 50 * var(--p));
+  bottom: calc(34 * var(--p));
+  width: calc(3 * var(--p));
+  height: calc(2 * var(--p));
+  background: var(--stahl);
+}
+
+.lampe {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: var(--nacht-hell);
+  box-shadow: 0 0 0 3px var(--stahl);
+}
+
+.lampe[data-an='true'] {
+  background: var(--licht);
+  box-shadow: 0 0 0 3px #f7c062;
+}
+
+/* ---------- Posteingang ---------- */
+
+.posteingang {
+  min-height: 690px;
+  background-image: url('./posteingang.png');
+}
+
+.posteingangText {
+  flex: 1 1 300px;
+  max-width: min(460px, 41%);
+}
+
+/* Papier mit abgerissener Unterkante */
+.beleg {
+  width: 330px;
+  max-width: 100%;
+  padding: 26px 26px 40px;
+  background: #fff;
+  mask: conic-gradient(from -45deg at 50% 100%, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 30px 100%;
+}
+
+/* ---------- Archiv ---------- */
+
+.regal {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  width: 100%;
+  padding-inline: 6px;
+  border: calc(2 * var(--p)) solid var(--stahl);
+  background: var(--schiefer-hell);
+  box-shadow: inset 0 9px 0 var(--schiefer);
+  --fokus: #fff;
+}
+
+.ordner {
+  display: flex;
+  align-items: flex-end;
+  height: 176px;
+  padding-inline: 3px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ruecken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 76%;
+  padding: 14px 0 16px;
+  background: var(--stein);
+  transition: height 0.2s steps(4);
+}
+
+.ordner:nth-child(3n + 2) .ruecken {
+  height: 82%;
+  background: #7d8fa2;
+}
+
+.ordner:nth-child(3n) .ruecken {
+  height: 79%;
+  background: #b3c0cc;
+}
+
+.ordner:hover .ruecken {
+  height: 88%;
+}
+
+.ordner[aria-pressed='true'] .ruecken {
+  height: 94%;
+  background: var(--licht);
+}
+
+.etikett {
+  width: 76%;
+  padding-block: 7px;
+  background: #fff;
+  text-align: center;
+}
+
+.griffloch {
+  width: 15px;
+  height: 15px;
+  background: var(--nacht-hell);
+  box-shadow: 0 0 0 3px var(--nebel);
+}
+
+.archiv {
+  align-self: flex-end;
+  width: calc(150 * var(--p));
+  max-width: 100%;
+  height: calc(120 * var(--p));
+  margin: 0 0 -64px auto;
+  background-image: url('./archiv.png');
+  background-size: calc(150 * var(--p)) auto;
+}
+
+/* ---------- Maschinenraum ---------- */
+
+.tanks {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 8px;
+}
+
+.tank {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--nebel);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tank[aria-pressed='true'] {
+  color: var(--licht);
+}
+
+.glas {
+  position: relative;
+  display: block;
+  height: 216px;
+  border: 3px solid #7d8fa2;
+  background: var(--nacht);
+  box-shadow: 0 -6px 0 var(--stein);
+}
+
+.tank:hover .glas {
+  border-color: #fff;
+}
+
+.fuellung {
+  position: absolute;
+  inset: auto 3px 3px;
+  height: var(--stand);
+  background: var(--stein);
+  transition: height 0.3s steps(8);
+}
+
+/* Monate nach dem gewählten sind nur geschätzt */
+.fuellung[data-geschaetzt='true'] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--stahl);
+}
+
+.tank[aria-pressed='true'] .fuellung {
+  background: var(--licht);
+}
+
+.maschinenraum {
+  height: calc(92 * var(--p));
+  background-image: url('./maschinenraum.png');
+}
+
+/* ---------- Unterseite der Insel mit dem Aufruf am Seitenende ---------- */
+
+/* Der Text steht im Fluss: Braucht er mehr Platz als das Bild, wächst der Abschnitt, statt unter den Footer zu geraten */
+.unterseite {
+  min-height: calc(300 * var(--p));
+  padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 5.5rem;
+  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
+  image-rendering: pixelated;
+}
+
+.abschluss {
+  max-width: min(520px, 45%);
+}
+
+/* ---------- Bildschirmgrößen ---------- */
+
+@media (min-width: 1921px) {
+  .welt {
+    --p: calc(100vw / 640);
+  }
+
+  .szene {
+    --px: calc(100vw / 640);
+  }
+}
+
+@media (max-width: 1100px) {
+  .szene {
+    --px: 2px;
+  }
+
+  .schild {
+    padding: 2px 5px;
+    font-size: 13px;
+  }
+
+  /* Neben dem Text wäre das Büro angeschnitten: Büro mittig, Text darunter */
+  .unterseite {
+    padding: calc(262 * var(--p)) 24px 6rem;
+    background-image: url('./unterseite-schmal.png');
+  }
+
+  .abschluss {
+    max-width: 520px;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .szene {
+    --px: calc(100vw / 480);
+  }
+
+  .schild {
+    padding: 2px 4px;
+    font-size: 12px;
+  }
+}
+
+/* Ab hier steht der Text im Posteingang über der Szene statt daneben und verdeckt das Rohr */
+@media (max-width: 900px) {
+  .welt {
+    --p: calc(100vw / 392);
+  }
+
+  .posteingang {
+    min-height: 0;
+    padding-bottom: calc(112 * var(--p));
+  }
+
+  .posteingang > div {
+    width: 100%;
+    background: var(--wand);
+  }
+
+  .posteingangText {
+    max-width: none;
+    margin-bottom: -40px;
+    padding-bottom: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .welt {
+    --p: 2px;
+  }
+
+  .monat {
+    padding-right: 4px;
+    font-size: 11px;
+  }
+
+  .monat:not([aria-pressed='true']) .schild {
+    display: none;
+  }
+
+  .innen {
+    padding: 36px 20px 32px;
+  }
+
+  .posteingang {
+    padding-bottom: calc(112 * var(--p));
+  }
+
+  .beleg {
+    width: 100%;
+  }
+
+  .regal {
+    grid-template-columns: repeat(6, 1fr);
+    padding-inline: 2px;
+  }
+
+  .ordner {
+    height: 118px;
+    padding: 0 2px 5px;
+    font-size: 13px;
+    box-shadow: inset 0 -5px 0 var(--stahl);
+  }
+
+  .archiv {
+    margin: 0 auto -32px;
+  }
+
+  .tanks {
+    gap: 3px;
+  }
+
+  .tank {
+    font-size: 10px;
+  }
+
+  .glas {
+    height: 150px;
+    border-width: 2px;
+  }
+
+  .fuellung {
+    inset: auto 1px 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kapsel {
+    animation: none;
+  }
+
+  .abgedunkelt,
+  .ruecken,
+  .fuellung {
+    transition: none;
+  }
+}
