@@ -852,7 +852,7 @@ jobs:
           fi
 
       - name: Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@314ff8b43182423b84c50b1670b0e10f858f2d98 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
         with:
           image-ref: ${{ steps.image.outputs.full_name }}
           format: sarif
@@ -871,7 +871,7 @@ jobs:
           category: trivy-docker
 
       - name: Generate SBOM
-        uses: aquasecurity/trivy-action@314ff8b43182423b84c50b1670b0e10f858f2d98 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
         with:
           image-ref: ${{ steps.image.outputs.full_name }}
           format: spdx-json
