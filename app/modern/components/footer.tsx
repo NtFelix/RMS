@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { motion, useMotionValue, useSpring, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence } from "framer-motion"
 import { ChevronDown, Mail } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -9,6 +9,8 @@ import { useFeatureFlagEnabled } from "posthog-js/react"
 import { BRAND_NAME_PART_1, BRAND_NAME_PART_2, BRAND_NAME, SUPPORT_EMAIL, ROUTES, EXTERNAL_LINKS, LOGO_URL } from "@/lib/constants"
 import { trackFooterLinkClicked, trackFooterSocialClicked, type FooterCategory } from "@/lib/posthog-landing-events"
 import type { FooterLink } from "@/lib/types"
+import { cn } from "@/lib/utils"
+import { FooterSterne, FooterSzene, nachtKlasse } from "./footer-szene"
 
 // Pixel-perfect official X (formerly Twitter) SVG logo icon
 const XIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -69,21 +71,6 @@ export default function Footer() {
     } : {})
   }
 
-  // Custom cursor spotlight tracking using MotionValues for performance (0 re-renders)
-  const mouseX = useMotionValue(0)
-  const mouseY = useMotionValue(0)
-  
-  // Smooth out the mouse movement
-  const springConfig = { damping: 25, stiffness: 700 }
-  const smoothX = useSpring(mouseX, springConfig)
-  const smoothY = useSpring(mouseY, springConfig)
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    mouseX.set(e.clientX - rect.left)
-    mouseY.set(e.clientY - rect.top)
-  }
-
   // Mobile Accordion state
   const [openMobileCategory, setOpenMobileCategory] = useState<string | null>(null)
   const toggleCategory = (category: string) => {
@@ -91,35 +78,14 @@ export default function Footer() {
   }
 
   return (
-    <footer 
-      id="footer" 
-      className="relative py-16 px-4 md:py-24 overflow-hidden bg-background"
+    <footer
+      id="footer"
+      className={cn("relative overflow-hidden rounded-t-[2rem] md:rounded-t-[2.5rem] text-foreground", nachtKlasse)}
     >
-      {/* Huge Watermark Background Logo, partially cut off at the bottom */}
-      <div className="hidden md:block absolute left-1/2 -translate-x-1/2 bottom-[-160px] text-[22rem] font-black text-foreground/[0.05] dark:text-foreground/[0.03] tracking-tighter select-none font-sans uppercase pointer-events-none z-0 whitespace-nowrap">
-        {BRAND_NAME}
-      </div>
-
-      <div className="max-w-6xl mx-auto relative z-10">
-        {/* Floating Card Container */}
-        <motion.div 
-          onMouseMove={handleMouseMove}
-          className="bg-card dark:bg-card/45 backdrop-blur-md rounded-[2.5rem] border border-border/80 p-8 md:p-12 shadow-2xl hover:shadow-[0_20px_50px_rgba(99,102,241,0.03)] transition-all duration-500 overflow-hidden relative group"
-        >
-          {/* Subtle Dynamic Glow Spotlight inside the card (visible in dark mode) */}
-          <motion.div 
-            className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500 dark:block hidden"
-            style={{
-              background: `radial-gradient(600px circle at var(--x) var(--y), rgba(99,102,241,0.04), transparent 80%)`,
-              // Using CSS variables with motion values to avoid re-renders
-              // @ts-expect-error - Custom properties are supported by Framer Motion but not in base types
-              "--x": smoothX,
-              "--y": smoothY,
-            }}
-          />
-
+      <div className="relative">
+        <div className="max-w-6xl mx-auto relative z-10 px-6 md:px-8 pt-14 md:pt-20">
           {/* Dynamic grid classes based on showLoesungen feature flag */}
-          <div className={`grid grid-cols-1 md:grid-cols-2 ${showLoesungen ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-12 mb-12 relative z-10`}>
+          <div className={`grid grid-cols-1 md:grid-cols-2 ${showLoesungen ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-x-12 gap-y-6 md:gap-y-12`}>
             {/* Brand Section (spans 2 columns on desktop) */}
             <div className="lg:col-span-2 space-y-6">
               <div className="flex items-center gap-3">
@@ -131,7 +97,7 @@ export default function Footer() {
                   className="w-8 h-8 object-contain select-none"
                 />
                 <h3 className="text-xl font-bold text-foreground tracking-tight">
-                  <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                  <span className="text-[#ffc864]">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
                 </h3>
               </div>
               
@@ -233,43 +199,43 @@ export default function Footer() {
                 )
               })}
           </div>
+        </div>
+        <FooterSterne />
+        <FooterSzene />
+      </div>
 
-          {/* Solid card-level divider line */}
-          <div className="border-t border-border/80 my-8 relative z-10" />
-
-          {/* Bottom Bar: Copyright on left, legal links on right */}
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground relative z-10">
-            <div className="flex items-center gap-4 flex-wrap justify-center md:justify-start">
-              <span>© {process.env.NEXT_PUBLIC_BUILD_YEAR ?? new Date().getFullYear()} {BRAND_NAME}. Alle Rechte vorbehalten.</span>
-            </div>
-            
-            {/* Inline right-aligned legal links with analytics tracking restored */}
-            <div className="flex flex-wrap justify-center gap-6">
-              <Link 
-                href={ROUTES.PRIVACY} 
-                className="hover:text-foreground transition-colors hover:underline"
-                onClick={() => trackFooterLinkClicked("Datenschutz", "rechtliches", ROUTES.PRIVACY)}
-              >
-                Datenschutz
-              </Link>
-              <Link 
-                href={ROUTES.TERMS} 
-                className="hover:text-foreground transition-colors hover:underline"
-                onClick={() => trackFooterLinkClicked("AGB", "rechtliches", ROUTES.TERMS)}
-              >
-                AGB
-              </Link>
-              <Link 
-                href={ROUTES.IMPRESSUM} 
-                className="hover:text-foreground transition-colors hover:underline"
-                onClick={() => trackFooterLinkClicked("Impressum", "rechtliches", ROUTES.IMPRESSUM)}
-              >
-                Impressum
-              </Link>
-            </div>
+      {/* Bottom Bar below the roofs: Copyright on left, legal links on right */}
+      <div className="bg-(--boden) border-t border-border pt-6 pb-8">
+        <div className="max-w-6xl mx-auto px-6 md:px-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-4 flex-wrap justify-center md:justify-start">
+            <span>© {process.env.NEXT_PUBLIC_BUILD_YEAR ?? new Date().getFullYear()} {BRAND_NAME}. Alle Rechte vorbehalten.</span>
           </div>
-
-        </motion.div>
+          
+          {/* Inline right-aligned legal links with analytics tracking restored */}
+          <div className="flex flex-wrap justify-center gap-6">
+            <Link 
+              href={ROUTES.PRIVACY} 
+              className="hover:text-foreground transition-colors hover:underline"
+              onClick={() => trackFooterLinkClicked("Datenschutz", "rechtliches", ROUTES.PRIVACY)}
+            >
+              Datenschutz
+            </Link>
+            <Link 
+              href={ROUTES.TERMS} 
+              className="hover:text-foreground transition-colors hover:underline"
+              onClick={() => trackFooterLinkClicked("AGB", "rechtliches", ROUTES.TERMS)}
+            >
+              AGB
+            </Link>
+            <Link 
+              href={ROUTES.IMPRESSUM} 
+              className="hover:text-foreground transition-colors hover:underline"
+              onClick={() => trackFooterLinkClicked("Impressum", "rechtliches", ROUTES.IMPRESSUM)}
+            >
+              Impressum
+            </Link>
+          </div>
+        </div>
       </div>
     </footer>
   )
