@@ -228,21 +228,23 @@ export default function Navigation({ onLogin }: NavigationProps) {
                 <span className="text-sm font-medium">Menü</span>
               </button>
             </PillContainer>
-            <Link href="/" className="flex items-center gap-1 group">
-              <div className="relative size-6 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
-                <Image
-                  src={LOGO_URL}
-                  alt="Mietevo Logo"
-                  fill
-                  sizes="24px"
-                  className="object-cover"
-                  unoptimized // Supabase images are stored as pre-optimized .avif
-                />
-              </div>
-              <span className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors">
-                <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
-              </span>
-            </Link>
+            <PillContainer>
+              <Link href="/" className="flex items-center gap-1 px-3 py-2 group">
+                <div className="relative size-6 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
+                  <Image
+                    src={LOGO_URL}
+                    alt="Mietevo Logo"
+                    fill
+                    sizes="24px"
+                    className="object-cover"
+                    unoptimized // Supabase images are stored as pre-optimized .avif
+                  />
+                </div>
+                <span className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors">
+                  <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                </span>
+              </Link>
+            </PillContainer>
           </div>
         )}
 
