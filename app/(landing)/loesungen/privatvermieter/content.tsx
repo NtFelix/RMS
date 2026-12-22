@@ -122,7 +122,7 @@ export default function PrivateLandlordsPage() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button asChild size="lg">
-                <Link href="/?getStarted=true">
+                <Link href="/auth/login">
                   Jetzt kostenlos testen
                 </Link>
               </Button>

@@ -307,7 +307,7 @@ function SpreadsheetHero() {
               <CTAButton
                 variant="primary"
                 text={PREVIEW_PHASE_COPY.ctaLabel}
-                href="/?getStarted=true"
+                href="/auth/login"
                 icon={ArrowRight}
                 iconPosition="right"
               />
@@ -1031,7 +1031,7 @@ export default function UtilityCostPage() {
         <TimelineGuideSection />
         <BentoGridSection />
         <BottomCTA
-          onGetStarted={() => router.push('/?getStarted=true')}
+          onGetStarted={() => router.push('/auth/login')}
           title="Bereit für transparente"
           subtitle="Betriebskostenabrechnungen?"
           description="Digitale Verwaltung muss nicht kompliziert sein. Starten Sie jetzt und erstellen Sie Ihre erste Abrechnung in wenigen Minuten."

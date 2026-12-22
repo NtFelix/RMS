@@ -99,7 +99,7 @@ export default function FinanceManagementPage() {
   const router = useRouter();
 
   const handleGetStarted = () => {
-    router.push('/?getStarted=true');
+    router.push('/auth/login');
   };
 
   return (
@@ -119,7 +119,7 @@ export default function FinanceManagementPage() {
             <CTAButton
               variant="primary"
               text={PREVIEW_PHASE_COPY.ctaLabel}
-              href="/?getStarted=true"
+              href="/auth/login"
               icon={ArrowRight}
               iconPosition="right"
             />

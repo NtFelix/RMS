@@ -146,7 +146,7 @@ export default function LargePropertyManagementPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href="/?getStarted=true">
+                <Link href="/auth/login">
                   Demo anfordern
                 </Link>
               </Button>

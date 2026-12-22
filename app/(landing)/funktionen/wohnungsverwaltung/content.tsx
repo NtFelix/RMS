@@ -40,7 +40,7 @@ export default function ApartmentManagementPage() {
   const router = useRouter();
 
   const handleGetStarted = () => {
-    router.push('/?getStarted=true');
+    router.push('/auth/login');
   };
 
   return (
@@ -60,7 +60,7 @@ export default function ApartmentManagementPage() {
             <CTAButton
               variant="primary"
               text={PREVIEW_PHASE_COPY.ctaLabel}
-              href="/?getStarted=true"
+              href="/auth/login"
               icon={ArrowRight}
               iconPosition="right"
             />
