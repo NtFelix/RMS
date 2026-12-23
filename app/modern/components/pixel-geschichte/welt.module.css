@@ -1,6 +1,6 @@
 /*
   Gemeinsame Grundlage der Pixel-Geschichten auf den Funktionsseiten: Farben, Fokusrahmen, Übergang zum Footer.
-  Draußen ist wie im Footer immer Nacht, die Seiten sehen deshalb im hellen und dunklen Design gleich aus.
+  Im dunklen Design ist draußen Nacht, im hellen Tag. Der Footer bleibt in beiden bei Nacht.
 */
 .welt {
   --nacht: #0a0f22;
@@ -17,12 +17,40 @@
   --licht-text: #1b1404;
   --leise: #4e5d74;
   --fokus: #fff;
+  /* Rollen, die im hellen Design andere Farben haben */
+  --schrift: #fff;
+  --schrift-leise: var(--nebel);
+  --schrift-wahl: var(--licht);
+  --tinte: var(--schiefer);
+  --draussen: var(--nacht);
+  --rahmen: var(--stein);
+  --knopf: var(--licht);
+  --knopf-hover: #ffe9b8;
+  --zweitknopf: #33445c;
+  --zweitknopf-hover: var(--schiefer-hell);
   /* Auf dieser Höhe im Fenster fahren Kapsel und Aufzug mit, siehe FOKUS in mitfahren.ts. dvh wie window.innerHeight, also ohne Adressleiste */
   --fokus-hoehe: 55dvh;
   overflow-x: clip;
-  /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
+  /* Der Footer hat runde Ecken: Der Himmel muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
   margin-bottom: -2.5rem;
-  background: var(--nacht);
+  background: var(--draussen);
+}
+
+/* Helles Design: gleiche Geschichte bei Tag. Die Klasse .dark setzt next-themes schon vor dem ersten Bild */
+:global(html:not(.dark)) .welt {
+  --himmel: #bfd2e2;
+  --licht: #ffc857;
+  --fokus: #1d2a42;
+  --schrift: #1d2a42;
+  --schrift-leise: #2c3e50;
+  --schrift-wahl: #1d2a42;
+  --tinte: #1d2a42;
+  --draussen: #dbe6ee;
+  --rahmen: #5f7287;
+  --knopf: #f7c062;
+  --knopf-hover: #ffd07a;
+  --zweitknopf: #fff;
+  --zweitknopf-hover: #f1f3f3;
 }
 
 .welt button:focus-visible,

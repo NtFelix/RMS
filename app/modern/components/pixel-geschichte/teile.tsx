@@ -21,7 +21,7 @@ export function Aufrufe({ onKlick, className }: { onKlick?: (text: string) => vo
         href={ROUTES.LOGIN}
         icon={ArrowRight}
         onClick={() => onKlick?.(PREVIEW_PHASE_COPY.ctaLabel)}
-        className="h-12 bg-(--licht) px-3.5 text-base text-(--licht-text) hover:bg-[#ffe9b8] md:h-13 md:px-7 md:text-lg"
+        className="h-12 bg-(--knopf) px-3.5 text-base text-(--licht-text) hover:bg-(--knopf-hover) md:h-13 md:px-7 md:text-lg"
       />
       <CTAButton
         size="default"
@@ -29,7 +29,7 @@ export function Aufrufe({ onKlick, className }: { onKlick?: (text: string) => vo
         text="Preise ansehen"
         href={ROUTES.PRICING}
         onClick={() => onKlick?.("Preise ansehen")}
-        className="h-12 border-transparent bg-[#33445c] px-3.5 text-base text-white hover:scale-100 hover:bg-(--schiefer-hell) hover:text-white dark:border-transparent md:h-13 md:px-7 md:text-lg"
+        className="h-12 border-transparent bg-(--zweitknopf) px-3.5 text-base text-(--schrift) hover:scale-100 hover:bg-(--zweitknopf-hover) hover:text-(--schrift) dark:border-transparent md:h-13 md:px-7 md:text-lg"
       />
     </div>
   )
@@ -40,7 +40,7 @@ export function Kopf({ titel, children }: { titel: string; children: React.React
   return (
     <div className="mx-auto max-w-[1360px] px-5 pb-6 pt-36 text-center md:px-10 md:pt-44">
       <h1 className="mx-auto max-w-[13em] text-[clamp(2.5rem,4.9vw,4.375rem)] font-extrabold leading-[1.02] tracking-[-0.045em] text-balance">{titel}</h1>
-      <p className="mx-auto mt-5 max-w-[34em] text-lg leading-relaxed text-balance text-(--nebel) md:text-xl">{children}</p>
+      <p className="mx-auto mt-5 max-w-[34em] text-lg leading-relaxed text-balance text-(--schrift-leise) md:text-xl">{children}</p>
       <Aufrufe className="mt-8 justify-center" />
     </div>
   )

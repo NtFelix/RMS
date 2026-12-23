@@ -5,6 +5,10 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 
+/** Mit --tag entstehen die Bilder für das helle Design. Gleiche Zeichnung, andere Farben, Sonne statt Mond. */
+export const TAG = process.argv.includes('--tag');
+export const je = (nacht, tag) => (TAG ? tag : nacht);
+
 export const NACHT = '#0a0f22';
 export const NACHT_HELL = '#1d2a42';
 export const SCHIEFER = '#2c3e50';
@@ -21,9 +25,9 @@ export const LICHT_TIEF = '#f7c062';
 export const HAUT = '#e6c3a6';
 
 // Fünf Schichten Erdreich, nach unten heller. Die Farben stehen auch in den CSS-Modulen der Seiten.
-export const SCHICHT = ['#11172c', '#161e36', '#1b2740', '#22314a', '#2c3e50'];
-export const KRUME_HELL = ['#28324f', '#2c3854', '#34435d', '#3d4f66', '#4a5e74'];
-export const KRUME_DUNKEL = ['#0a0f22', '#0e1529', '#131c33', '#19253c', '#213043'];
+export const SCHICHT = je(['#11172c', '#161e36', '#1b2740', '#22314a', '#2c3e50'], ['#8c9cac', '#95a5b4', '#9eadbb', '#a7b5c2', '#b0bdc9']);
+export const KRUME_HELL = je(['#28324f', '#2c3854', '#34435d', '#3d4f66', '#4a5e74'], ['#a0aebc', '#a9b6c3', '#b2beca', '#bbc6d1', '#c5cfd8']);
+export const KRUME_DUNKEL = je(['#0a0f22', '#0e1529', '#131c33', '#19253c', '#213043'], ['#7b8c9d', '#8495a5', '#8d9dad', '#96a5b4', '#9fadbb']);
 
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((z) => z.map((n) => (n + 0.5) / 16));
 export const mod = (n, m) => ((n % m) + m) % m;
@@ -42,6 +46,8 @@ export function wuerfel(saat) {
 export class Bild {
   /** Ordner, in dem speichere() die Bilder ablegt. Setzt jedes Skript einmal selbst. */
   static ziel = '';
+  /** Je Bild (ohne Nummer): Nachtfarbe zu Tagfarbe. Gilt nur mit --tag. */
+  static tagfarben = {};
 
   constructor(w, h) {
     this.w = w;
@@ -119,7 +125,9 @@ export class Bild {
   }
 
   speichere(name) {
-    writeFileSync(`${Bild.ziel}${name}.png`, this.png());
+    const tagfarben = (TAG && Bild.tagfarben[name.replace(/-\d$/, '')]) || {};
+    this.farben = this.farben.map((farbe) => tagfarben[farbe] ?? farbe);
+    writeFileSync(`${Bild.ziel}${je('', 'tag/')}${name}.png`, this.png());
   }
 }
 
@@ -149,19 +157,21 @@ export const KATZE_SITZT = ['..#..#.', '..####.', '..#o#o.', '..####.', '.#####.
 export const KATZE_DRINNEN = { '#': NACHT_HELL, o: LICHT };
 export const KATZE_DRAUSSEN = { '#': NACHT, o: LICHT };
 
+const ROHR = je({ kante: STAHL_HELL, innen: NACHT, glanz: SCHIEFER_HELL }, { kante: STAHL, innen: '#3a4b5f', glanz: '#4f6277' });
+
 export function rohrSenkrecht(b, x, y, h, w = 9) {
   const l = x - (w - 1) / 2;
-  b.flaeche(l, y, w, h, STAHL_HELL);
-  b.flaeche(l + 1, y, w - 2, h, NACHT);
-  b.flaeche(l + 2, y, 1, h, SCHIEFER_HELL);
+  b.flaeche(l, y, w, h, ROHR.kante);
+  b.flaeche(l + 1, y, w - 2, h, ROHR.innen);
+  b.flaeche(l + 2, y, 1, h, ROHR.glanz);
   b.flaeche(l + w - 1, y, 1, h, STAHL);
 }
 
 export function rohrWaagerecht(b, x, y, w, h = 9) {
   const t = y - (h - 1) / 2;
-  b.flaeche(x, t, w, h, STAHL_HELL);
-  b.flaeche(x, t + 1, w, h - 2, NACHT);
-  b.flaeche(x, t + 2, w, 1, SCHIEFER_HELL);
+  b.flaeche(x, t, w, h, ROHR.kante);
+  b.flaeche(x, t + 1, w, h - 2, ROHR.innen);
+  b.flaeche(x, t + 2, w, 1, ROHR.glanz);
   b.flaeche(x, t + h - 1, w, 1, STAHL);
 }
 

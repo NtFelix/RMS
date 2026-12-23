@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { readFileSync } from "node:fs"
+import { readFileSync, readdirSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
 import { MONATE } from "./daten"
@@ -12,7 +12,15 @@ const ORDNER = "app/modern/components/finanz-geschichte"
 const liesPng = (name: string) => liesDatei(repoPath(ORDNER, `${name}.png`))
 const css = readFileSync(repoPath(ORDNER, "finanz-geschichte.module.css"), "utf8")
 const welt = readFileSync(repoPath("app/modern/components/pixel-geschichte/welt.module.css"), "utf8")
-const SCHICHTEN = [...css.matchAll(/\.schicht\d { background-color: (#[0-9a-f]{6});/g)].map((treffer) => treffer[1])
+/** Alle Treffer eines Musters mit einer Fundgruppe. Im CSS steht zuerst die Nacht, dann der Tag. */
+const funde = (quelle: string, muster: RegExp) => [...quelle.matchAll(muster)].map((treffer) => treffer[1])
+const SCHICHTEN = funde(css, /\.schicht\d { background-color: (#[0-9a-f]{6});/g)
+const HIMMEL = funde(welt, /--himmel: (#[0-9a-f]{6});/g)
+
+const FASSUNGEN = [
+  { fassung: "dunkel", ordner: "", schichten: SCHICHTEN.slice(0, 5), himmel: HIMMEL[0], dachkante: "#354258", kellerwand: "#aab4be", rohr: "#0a0f22" },
+  { fassung: "hell", ordner: "tag/", schichten: SCHICHTEN.slice(5), himmel: HIMMEL[1], dachkante: "#3f5166", kellerwand: "#ffffff", rohr: "#3a4b5f" },
+]
 
 /** Häufigste Farbe einer Bildzeile; einzelne Steinchen und das Rohr zählen so nicht mit. */
 function zeilenfarbe({ breite, farbe }: ReturnType<typeof liesPng>, y: number) {
@@ -21,8 +29,9 @@ function zeilenfarbe({ breite, farbe }: ReturnType<typeof liesPng>, y: number) {
   return [...anzahl].sort((a, b) => b[1] - a[1])[0][0]
 }
 
-describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
-  const strasse = liesPng("strasse")
+describe.each(FASSUNGEN)("Finanz-Geschichte $fassung: Bilder, Buchungen und CSS passen zusammen", ({ ordner, schichten, himmel, dachkante, kellerwand, rohr: rohrfarbe }) => {
+  const lies = (name: string) => liesPng(ordner + name)
+  const strasse = lies("strasse")
 
   it("hat die Bildgröße aus szene.json", () => {
     expect([strasse.breite, strasse.hoehe]).toEqual([szene.breite, szene.hoehe])
@@ -32,30 +41,35 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
     const mitte = szene.ersterMonat + i * szene.abstand
     const first = szene.grund - Math.round(monat.einnahmen * szene.skala)
     const kellerboden = szene.grund + Math.round(monat.ausgaben * szene.skala)
-    const [dachkante, kellerwand] = ["#354258", "#aab4be"]
     expect(strasse.farbe(mitte, first)).toBe(dachkante)
     expect(strasse.farbe(mitte, first - 1)).not.toBe(dachkante)
     expect(strasse.farbe(mitte - 10, kellerboden)).toBe(kellerwand)
     expect(strasse.farbe(mitte - 10, kellerboden + 1)).not.toBe(kellerwand)
   })
 
-  it("geht ohne Farbkante von der Straße durch die Schächte bis in die Nacht über", () => {
-    expect(zeilenfarbe(strasse, 0)).toBe(/--himmel: (#[0-9a-f]{6});/.exec(welt)?.[1])
-    expect(zeilenfarbe(strasse, szene.hoehe - 1)).toBe(SCHICHTEN[0])
+  it("geht ohne Farbkante von der Straße durch die Schächte bis unter die Insel über", () => {
+    expect(zeilenfarbe(strasse, 0)).toBe(himmel)
+    expect(zeilenfarbe(strasse, szene.hoehe - 1)).toBe(schichten[0])
     for (let nr = 0; nr < 4; nr++) {
-      const schacht = liesPng(`schacht-${nr}`)
-      expect(zeilenfarbe(schacht, 0)).toBe(SCHICHTEN[nr])
-      expect(zeilenfarbe(schacht, schacht.hoehe - 1)).toBe(SCHICHTEN[nr + 1])
+      const schacht = lies(`schacht-${nr}`)
+      expect(zeilenfarbe(schacht, 0)).toBe(schichten[nr])
+      expect(zeilenfarbe(schacht, schacht.hoehe - 1)).toBe(schichten[nr + 1])
     }
-    for (const name of ["unterseite", "unterseite-schmal"]) expect(zeilenfarbe(liesPng(name), 0)).toBe(SCHICHTEN[4])
+    for (const name of ["unterseite", "unterseite-schmal"]) expect(zeilenfarbe(lies(name), 0)).toBe(schichten[4])
   })
 
   it("lässt das Rohr in jedem Schacht in der Mitte laufen", () => {
-    const rohr = liesPng("schacht-0")
+    const rohr = lies("schacht-0")
     for (let nr = 1; nr < 4; nr++) {
-      const schacht = liesPng(`schacht-${nr}`)
+      const schacht = lies(`schacht-${nr}`)
       for (let x = 316; x <= 324; x++) expect(schacht.farbe(x, 36)).toBe(rohr.farbe(x, 36))
     }
+  })
+
+  it("bindet jedes Bild im CSS ein", () => {
+    const bilder = readdirSync(repoPath(ORDNER, ordner)).filter((datei) => datei.endsWith(".png"))
+    expect(bilder).toHaveLength(17)
+    for (const bild of bilder) expect(css).toContain(`url('./${ordner}${bild}')`)
   })
 
   it("legt die dunklen Scheiben im Büro genau auf die gemalten Lichter", () => {
@@ -63,7 +77,7 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
     for (const [name, mitte, boden] of [["unterseite", 452, 232], ["unterseite-schmal", 320, 206]] as const) {
       expect(css).toContain(`--mitte: ${mitte};`)
       expect(css).toContain(`--boden: ${boden};`)
-      const bild = liesPng(name)
+      const bild = lies(name)
       // Linke obere und rechte untere Ecke von zwei Fenstern, Tür, Dachfenster und Laterne
       for (const [x, y, b, h] of [[-22, -22, 10, 12], [11, -22, 10, 12], [-3, -18, 7, 8], [-7, -48, 15, 7], [35, -26, 5, 5]]) {
         expect(bild.farbe(mitte + x, boden + y)).toBe(licht)
@@ -73,15 +87,17 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
   })
 
   it("malt keine Kapsel in die Stationen, weil dort die bewegliche liegt", () => {
-    const [flur, post] = [liesPng("flur"), liesPng("posteingang")]
+    const [flur, post] = [lies("flur"), lies("posteingang")]
     const gelb = ["#ffdc93", "#f7c062"]
     for (let x = 186; x < 206; x++) for (let y = 56; y < 96; y++) expect(gelb).not.toContain(flur.farbe(x, y))
     for (let x = 180; x < 213; x++) for (let y = 285; y < 305; y++) expect(gelb).not.toContain(post.farbe(x, y))
     // Das Rohr im Hausflur ist ab dem Einwurf offen und trifft genau auf den Schacht darunter
-    for (let y = 70; y < 96; y++) expect(flur.farbe(193, y)).toBe("#0a0f22")
-    expect(liesPng("schacht-1").farbe(317, 36)).toBe("#0a0f22")
+    for (let y = 70; y < 96; y++) expect(flur.farbe(193, y)).toBe(rohrfarbe)
+    expect(lies("schacht-1").farbe(317, 36)).toBe(rohrfarbe)
   })
+})
 
+describe("Finanz-Geschichte: Verhalten im CSS", () => {
   // dvh, weil window.innerHeight auf Handys mit der Adressleiste schrumpft und vh nicht
   it("lässt die Kapsel im CSS auf derselben Höhe mitfahren wie in mitfahren.ts", () => {
     expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(welt)?.[1]) / 100).toBeCloseTo(FOKUS)

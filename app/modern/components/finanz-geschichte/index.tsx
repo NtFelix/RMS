@@ -58,12 +58,12 @@ function useStrasseBeimScrollen(buehne: RefObject<HTMLElement | null>, gehweg: R
 function Zahl({ name, wert, betont = false, klein = false }: { name: string; wert: number; betont?: boolean; klein?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-[15px] text-(--nebel)">{name}</dt>
+      <dt className="text-[15px] text-(--schrift-leise)">{name}</dt>
       <dd
         className={cn(
           "font-bold tracking-[-0.02em] tabular-nums",
           klein ? "text-[clamp(1.375rem,2.2vw,1.875rem)]" : "text-[clamp(1.375rem,2.6vw,2.375rem)]",
-          betont && "text-(--licht)",
+          betont && "text-(--schrift-wahl) not-dark:-ml-2 not-dark:self-start not-dark:bg-[#ffdc93] not-dark:px-2",
         )}
       >
         {euro(wert)}
@@ -216,18 +216,18 @@ function Hausflur({ gewaehlt, mietstand, onAbhaken }: HausflurProps) {
   })
   const eingegangen = mieten.reduce((summe, m) => summe + (m.bezahltAm ? m.betrag : 0), 0)
   return (
-    <div className={cn(styles.raum, styles.hell, "bg-(--kreide)")}>
+    <div className={cn(styles.raum, styles.hell, "bg-(--flurwand)")}>
       <div className={cn(styles.innen, "pb-11!")}>
         <div className="flex flex-[1_1_340px] flex-col gap-5">
           <h2 className={UEBERSCHRIFT}>Zuerst kommen die Mieten</h2>
           <p className={FLIESSTEXT}>Haken Sie ab, wer bezahlt hat. Was fehlt, sehen Sie sofort, für jeden Mieter und jeden Monat.</p>
         </div>
-        <div className="min-w-0 max-w-[min(520px,100%)] flex-[1_1_400px] self-start bg-(--schiefer) px-4 pb-3 pt-4.5 text-white md:px-6 md:pb-5 md:pt-5.5">
+        <div className="min-w-0 max-w-[min(520px,100%)] flex-[1_1_400px] self-start bg-(--zettel) px-4 pb-3 pt-4.5 text-(--schrift) md:px-6 md:pb-5 md:pt-5.5">
           <div className="flex justify-between gap-4 pb-3.5 text-lg font-semibold">
             <span>{monat.titel}</span>
             <span className="tabular-nums">
               {euro(eingegangen)}
-              {eingegangen < monat.einnahmen && <span className="font-normal text-(--nebel) max-[429px]:sr-only"> von {euro(monat.einnahmen)}</span>}
+              {eingegangen < monat.einnahmen && <span className="font-normal text-(--schrift-leise) max-[429px]:sr-only"> von {euro(monat.einnahmen)}</span>}
             </span>
           </div>
           <ul>
@@ -236,7 +236,7 @@ function Hausflur({ gewaehlt, mietstand, onAbhaken }: HausflurProps) {
                 <>
                   <Lampe an={!!bezahltAm} />
                   <span className="flex-1 font-semibold">{wohnung}</span>
-                  <span className="whitespace-nowrap text-(--nebel)">
+                  <span className="whitespace-nowrap text-(--schrift-leise)">
                     {/* Auf schmalen Handys reicht das Datum, die Lampe zeigt den Rest */}
                     {bezahltAm ? <><span className="sr-only min-[430px]:not-sr-only">bezahlt </span>{bezahltAm}</> : betrag ? "offen" : "steht leer"}
                   </span>
@@ -245,7 +245,7 @@ function Hausflur({ gewaehlt, mietstand, onAbhaken }: HausflurProps) {
               )
               const klasse = "flex items-center gap-2.5 py-3 text-sm max-[350px]:text-xs md:gap-3.5 md:text-base"
               return (
-                <li key={wohnung} className="border-t border-(--stahl)">
+                <li key={wohnung} className="border-t border-(--zettel-linie)">
                   {betrag ? (
                     <label className={cn(klasse, styles.miete)}>
                       <input type="checkbox" className="sr-only" checked={!!bezahltAm} onChange={(e) => onAbhaken(wohnung, e.target.checked)} />
@@ -292,8 +292,8 @@ function Posteingang({ gewaehlt }: { gewaehlt: number }) {
               <strong className="whitespace-nowrap text-[28px] tracking-[-0.02em] tabular-nums">{euro(-rechnung.betrag)}</strong>
             </div>
           </div>
-          <div className="w-[270px] max-w-full bg-(--schiefer) px-4.5 py-3.5 leading-snug text-white">
-            <span className="block text-sm text-(--nebel)">Notiz</span>
+          <div className="w-[270px] max-w-full bg-(--notiz) px-4.5 py-3.5 leading-snug text-(--schrift)">
+            <span className="block text-sm text-(--schrift-leise)">Notiz</span>
             {notiz}
           </div>
         </div>
@@ -305,7 +305,7 @@ function Posteingang({ gewaehlt }: { gewaehlt: number }) {
 function Archiv({ monate, gewaehlt, onWahl }: MonatswahlProps) {
   const monat = monate[gewaehlt]
   return (
-    <div className={cn(styles.raum, styles.hell, "bg-(--kreide)")}>
+    <div className={cn(styles.raum, styles.hell, "bg-(--archivwand)")}>
       <div className={styles.innen}>
         <h2 className={cn(UEBERSCHRIFT, "max-w-[13em] flex-[1_1_380px]")}>Jede Buchung findet ihr Fach</h2>
         <p className={cn(FLIESSTEXT, "flex-[1_1_340px] self-end")}>In Mietevo suchen und filtern Sie nach Typ, Jahr, Wohnung und Tags. Die Summe rechnet mit.</p>
@@ -334,7 +334,7 @@ function Archiv({ monate, gewaehlt, onWahl }: MonatswahlProps) {
             </thead>
             <tbody className="[&_td]:py-3 [&_td]:pr-3 [&_td:last-child]:pr-0">
               {monat.buchungen.map((b) => (
-                <tr key={`${b.name}-${b.wohnung}`} className="border-t border-(--nebel)">
+                <tr key={`${b.name}-${b.wohnung}`} className="border-t border-(--linie)">
                   <td className="tabular-nums">{datum(b.tag, b.bezahltIm ?? gewaehlt)}</td>
                   <td className="font-semibold">{b.name}</td>
                   <td className="hidden text-(--leise) md:table-cell">{b.wohnung}</td>
@@ -361,11 +361,11 @@ function Archiv({ monate, gewaehlt, onWahl }: MonatswahlProps) {
 function Maschinenraum({ monate, gewaehlt, onWahl }: MonatswahlProps) {
   const { bisher, durchschnitt, prognose } = jahresstand(monate, gewaehlt)
   return (
-    <div className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
+    <div className={cn(styles.raum, "bg-(--maschinenwand) text-(--schrift)")}>
       <div className={cn(styles.innen, "pb-10!")}>
         <div className="flex flex-[1_1_330px] flex-col gap-5">
           <h2 className={cn(UEBERSCHRIFT, "max-w-[10em]")}>Unten kommt eine Zahl heraus</h2>
-          <p className={cn(FLIESSTEXT, "text-(--nebel)")}>Aus den Buchungen werden Diagramme, ein Durchschnitt je Monat und eine Schätzung für das ganze Jahr.</p>
+          <p className={cn(FLIESSTEXT, "text-(--schrift-leise)")}>Aus den Buchungen werden Diagramme, ein Durchschnitt je Monat und eine Schätzung für das ganze Jahr.</p>
         </div>
         <div role="group" aria-label="Was je Monat übrig bleibt" className={cn(styles.tanks, "min-w-0 max-w-full flex-[1.35_1_440px]")}>
           {monate.map((m, i) => {
@@ -388,7 +388,7 @@ function Maschinenraum({ monate, gewaehlt, onWahl }: MonatswahlProps) {
             )
           })}
         </div>
-        <dl className="flex flex-[1_1_100%] flex-wrap justify-between gap-x-10 gap-y-5 border-t-2 border-(--schiefer-hell) pt-6">
+        <dl className="flex flex-[1_1_100%] flex-wrap justify-between gap-x-10 gap-y-5 border-t-2 border-(--trenner) pt-6">
           <Zahl klein name={gewaehlt ? `Januar bis ${MONATE[gewaehlt].monat}` : "Januar"} wert={bisher} />
           <Zahl klein name="Durchschnitt je Monat" wert={durchschnitt} />
           <Zahl klein betont name="Voraussichtlich im Jahr" wert={prognose} />
@@ -418,7 +418,7 @@ export default function FinanzGeschichte() {
 
   return (
     <div className={cn(basis.welt, styles.welt)}>
-      <section className="bg-(--himmel) text-white">
+      <section className="bg-(--himmel) text-(--schrift)">
         <Kopf titel="Sehen Sie, was jeden Monat übrig bleibt.">
           Finanzverwaltung für Vermieter: Mieten, Rechnungen und Belege an einem Ort, ausgewertet nach Monat und Jahr.
         </Kopf>
@@ -426,7 +426,7 @@ export default function FinanzGeschichte() {
       </section>
 
       <section className={cn(styles.erde, styles.schicht0)}>
-        <div className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
+        <div className={cn(styles.raum, "bg-(--tafel) text-(--schrift)")}>
           <div aria-live="polite" aria-atomic="true" className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-[clamp(20px,4.6vw,60px)] pt-9">
             <strong className="flex-[1_1_240px] text-[clamp(1.75rem,3vw,2.75rem)] leading-[1.1] tracking-[-0.03em]">{monat.titel}</strong>
             <dl className="flex flex-wrap gap-x-6 gap-y-5 md:gap-x-13">
@@ -435,7 +435,7 @@ export default function FinanzGeschichte() {
               <Zahl name="Bleibt übrig" wert={monat.rest} betont />
             </dl>
           </div>
-          <p className="max-w-[44em] px-[clamp(20px,4.6vw,60px)] pb-10 pt-7 text-lg leading-relaxed text-(--nebel)">
+          <p className="max-w-[44em] px-[clamp(20px,4.6vw,60px)] pb-10 pt-7 text-lg leading-relaxed text-(--schrift-leise)">
             Über der Erde steht, was reinkommt. Im Keller liegt, was rausgeht. Folgen Sie der Rohrpost nach unten, dann sehen Sie, was dazwischen passiert.
           </p>
         </div>
@@ -457,15 +457,15 @@ export default function FinanzGeschichte() {
         <Maschinenraum monate={monate} gewaehlt={gewaehlt} onWahl={setGewaehlt} />
       </section>
 
-      <section className={cn(styles.unterseite, "text-white")}>
+      <section className={cn(styles.unterseite, "text-(--schrift)")}>
         <WegInsBuero />
         <div className={cn(styles.abschluss, "flex flex-col gap-5")}>
           <h2 className={UEBERSCHRIFT}>Und einmal im Jahr geht alles raus</h2>
-          <p className={cn(FLIESSTEXT, "text-(--nebel)")}>
+          <p className={cn(FLIESSTEXT, "text-(--schrift-leise)")}>
             Buchungen auswählen, als CSV exportieren und an die Steuerberatung geben. Fangen Sie am besten mit diesem Monat an.
           </p>
           <Aufrufe className="mt-2 max-[1100px]:justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
-          <p className="text-sm text-(--nebel)">{PREVIEW_PHASE_COPY.pricingNote}</p>
+          <p className="text-sm text-(--schrift-leise)">{PREVIEW_PHASE_COPY.pricingNote}</p>
         </div>
       </section>
     </div>
