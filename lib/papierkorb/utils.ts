@@ -1,104 +1,73 @@
-import { createClient } from '@/utils/supabase/server';
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { revalidatePath } from 'next/cache';
+import { createDeleteError } from '@/lib/bulk-delete-summary';
 
+/**
+ * Löscht einen Datensatz weich (Papierkorb).
+ *
+ * Haus und Wohnung gehen über die Datenbankfunktion `soft_delete_mit_kautionen`: die EINE atomare Kaskade Haus ->
+ * Wohnungen -> Mieter (samt Kautionen) in einer Transaktion mit einem Zeitstempel. Schlägt ein Schritt fehl (z. B. weil
+ * eine Kaution mit Buchungen die Löschung sperrt, `KA009`), wird nichts gelöscht und die Meldung der Datenbank
+ * weitergereicht. Es gibt keine Teilerfolge und keinen zweiten Kaskadenweg in der App. Alle anderen Datensätze
+ * (auch Mieter) gehen über `soft_delete_record`.
+ */
 export async function softDeleteEntryAction(tableName: string, recordId: string): Promise<void> {
-  const supabase = await createClient();
+  const supabase = await createSupabaseServerClient();
 
-  const { error } = await supabase.rpc('soft_delete_record', {
-    p_table_name: tableName,
-    p_record_id: recordId,
-  });
+  const ueberKaskade = tableName === 'Haeuser' || tableName === 'Wohnungen';
+  const { error } = ueberKaskade
+    ? await supabase.rpc('soft_delete_mit_kautionen', { p_table_name: tableName, p_record_id: recordId })
+    : await supabase.rpc('soft_delete_record', { p_table_name: tableName, p_record_id: recordId });
   if (error) {
-    console.error('Error soft deleting record %s from %s:', recordId, tableName, error);
-    throw new Error(error.message);
-  }
-
-  // Cascade: Haeuser -> Wohnungen -> Mieter
-  if (tableName === 'Haeuser') {
-    const { data: wohnungen } = await supabase
-      .from('Wohnungen')
-      .select('id')
-      .eq('haus_id', recordId);
-
-    if (wohnungen && wohnungen.length > 0) {
-      const wohnungIds = wohnungen.map(w => w.id);
-
-      await Promise.all(
-        wohnungIds.map(wId =>
-          supabase.rpc('soft_delete_record', {
-            p_table_name: 'Wohnungen',
-            p_record_id: wId,
-          }).then(({ error }) => {
-            if (error) console.warn('Failed to cascade soft-delete apartment ' + wId + ':', error.message);
-          })
-        )
-      );
-
-      const { data: mieter } = await supabase
-        .from('Mieter')
-        .select('id')
-        .in('wohnung_id', wohnungIds);
-
-      if (mieter && mieter.length > 0) {
-        await Promise.all(
-          mieter.map(m =>
-            supabase.rpc('soft_delete_record', {
-              p_table_name: 'Mieter',
-              p_record_id: m.id,
-            }).then(({ error }) => {
-              if (error) console.warn('Failed to cascade soft-delete tenant ' + m.id + ':', error.message);
-            })
-          )
-        );
-      }
-    }
-  } else if (tableName === 'Wohnungen') {
-    const { data: mieter } = await supabase
-      .from('Mieter')
-      .select('id')
-      .eq('wohnung_id', recordId);
-
-    if (mieter && mieter.length > 0) {
-      await Promise.all(
-        mieter.map(m =>
-          supabase.rpc('soft_delete_record', {
-            p_table_name: 'Mieter',
-            p_record_id: m.id,
-          }).then(({ error }) => {
-            if (error) console.warn('Failed to cascade soft-delete tenant ' + m.id + ':', error.message);
-          })
-        )
+    // Nur Tabelle, Kennung und Code loggen (keine Inhalte der Datensätze).
+    console.error('Error soft deleting record %s from %s: %s', recordId, tableName, error.code);
+    // Die Datenbankfunktion fehlt (App vor dem Datenbank-Update ausgerollt): eine klare Meldung statt des technischen Textes.
+    if (ueberKaskade && (error.code === 'PGRST202' || error.code === '42883')) {
+      throw createDeleteError(
+        'Das Löschen ist derzeit nicht möglich: Die benötigte Datenbankfunktion ist noch nicht eingespielt. Bitte versuchen Sie es später erneut oder wenden Sie sich an den Support.',
+        error.code
       );
     }
+    throw createDeleteError(error.message, error.code);
   }
 
   revalidatePathsForTable(tableName);
 }
 
+/**
+ * Ziel einer Revalidierung: ein konkreter Pfad oder ein Routenmuster mit Typ, z. B. für Catch-all-Routen,
+ * die `revalidatePath('/dateien')` allein nicht erreicht.
+ */
+type RevalidationTarget = string | readonly [pattern: string, type: 'page' | 'layout'];
+
+/**
+ * Pro Tabelle die Seiten, deren Daten von ihr abhängen. Ihre Reihenfolge bestimmt die Revalidierung.
+ * `/betriebskosten` steht bei allen Tabellen, deren Actions diese Seite ebenfalls revalidieren.
+ */
+const TABLE_REVALIDATION_PATHS: Record<string, readonly RevalidationTarget[]> = {
+  Haeuser: ['/haeuser', '/wohnungen', '/mieter', '/betriebskosten'],
+  Wohnungen: ['/wohnungen', '/mieter'],
+  Mieter: ['/mieter', '/wohnungen'],
+  Kautionen: ['/mieter'],
+  Mieter_Mietverhaeltnisse: ['/mieter', '/finanzen'],
+  Finanzen: ['/finanzen'],
+  Aufgaben: ['/todos'],
+  Zaehler: ['/wohnungen', '/betriebskosten'],
+  Zaehler_Ablesungen: ['/wohnungen', '/betriebskosten'],
+  Nebenkosten: ['/betriebskosten'],
+  Dokumente_Metadaten: ['/dateien', ['/dateien/[...slug]', 'page']],
+  Rechnungen: ['/finanzen', '/betriebskosten'],
+};
+
 export function revalidatePathsForTable(tableName: string) {
-  if (tableName === 'Haeuser') {
-    revalidatePath('/haeuser');
-    revalidatePath('/wohnungen');
-    revalidatePath('/mieter');
-  } else if (tableName === 'Wohnungen') {
-    revalidatePath('/wohnungen');
-    revalidatePath('/mieter');
-  } else if (tableName === 'Mieter') {
-    revalidatePath('/mieter');
-    revalidatePath('/wohnungen');
-  } else if (tableName === 'Finanzen') {
-    revalidatePath('/finanzen');
-  } else if (tableName === 'Aufgaben') {
-    revalidatePath('/todos');
-  } else if (tableName === 'Zaehler' || tableName === 'Zaehler_Ablesungen') {
-    revalidatePath('/wohnungen');
-  } else if (tableName === 'Nebenkosten') {
-    revalidatePath('/betriebskosten');
-  } else if (tableName === 'Dokumente_Metadaten') {
-    revalidatePath('/dateien');
-  } else if (tableName === 'Rechnungen') {
-    revalidatePath('/finanzen');
+  // Object.hasOwn: Namen wie 'constructor' oder '__proto__' treffen keine geerbten Eigenschaften.
+  const paths = Object.hasOwn(TABLE_REVALIDATION_PATHS, tableName) ? TABLE_REVALIDATION_PATHS[tableName] : [];
+  for (const target of paths) {
+    if (typeof target === 'string') {
+      revalidatePath(target);
+    } else {
+      revalidatePath(target[0], target[1]);
+    }
   }
   revalidatePath('/dashboard');
 }
-

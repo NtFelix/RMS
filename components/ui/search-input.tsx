@@ -33,7 +33,7 @@ export function SearchInput({
 
   return (
     <div className={cn(
-      "relative transition-all duration-200 has-focus-visible:scale-[1.01]",
+      "relative",
       modeClasses[mode],
       wrapperClassName
     )}>
@@ -41,7 +41,7 @@ export function SearchInput({
         type={type}
         sizeVariant={sizeVariant}
         className={cn(
-          "pl-10 focus-visible:scale-100 [&::-webkit-search-cancel-button]:hidden",
+          "pl-10 [&::-webkit-search-cancel-button]:hidden",
           showClearButton ? "pr-10" : "",
           className
         )}

@@ -11,7 +11,7 @@ const mockOpenAufgabeModal = jest.fn();
 
 // Mock all dependencies to focus on layout testing
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => ({
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = ({
     openWohnungModal: mockOpenWohnungModal,
     openHouseModal: mockOpenHouseModal,
     openTenantModal: mockOpenTenantModal,
@@ -20,15 +20,18 @@ jest.mock('@/hooks/use-modal-store', () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,
     }),
-  }),
+  }); return selector ? selector(state) : state },
 }));
 
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({ toast: jest.fn() }),
+  toast: jest.fn(),
 }));
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
 }));
 
 jest.mock('@/hooks/use-debounce', () => ({
@@ -64,10 +67,6 @@ jest.mock('@/components/tables/operating-costs-table', () => ({
   OperatingCostsTable: () => <div role="table">Operating Costs Table</div>
 }));
 
-jest.mock('@/components/tasks/task-board', () => ({
-  TaskBoard: () => <div role="table">Task Board</div>
-}));
-
 jest.mock('@/components/finance/finance-visualization', () => ({
   FinanceVisualization: () => <div>Finance Visualization</div>
 }));
@@ -94,18 +93,12 @@ describe('Layout Changes Integration Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container } = render(<WohnungenClientView {...props} />);
+      render(<WohnungenClientView {...props} />);
 
-      // Should have card-based layout without redundant page header
-      expect(screen.getByText('Wohnungsverwaltung')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
       expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
-      
-      // Should NOT have old page header
-      expect(screen.queryByText('Wohnungen')).not.toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
     });
 
     it('Häuser page has correct inline header-button layout', async () => {
@@ -114,13 +107,10 @@ describe('Layout Changes Integration Tests', () => {
       const props = { enrichedHaeuser: [] };
       const { container } = render(<HaeuserClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Hausliste')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Häuser');
       expect(screen.getByRole('button', { name: /Haus hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Hausverwaltung')).not.toBeInTheDocument();
     });
 
     it('Mieter page has correct inline header-button layout', async () => {
@@ -132,15 +122,12 @@ describe('Layout Changes Integration Tests', () => {
         serverAction: jest.fn(),
       };
 
-      const { container } = render(<MieterClientView {...props} />);
+      render(<MieterClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Mieterverwaltung')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Mieter');
       expect(screen.getByRole('button', { name: /Mieter hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Mieterverwaltung')).not.toBeInTheDocument();
     });
 
     it('Betriebskosten page has correct inline header-button layout', async () => {
@@ -152,35 +139,29 @@ describe('Layout Changes Integration Tests', () => {
         ownerName: 'Test Owner',
       };
 
-      const { container } = render(<BetriebskostenClientView {...props} />);
+      render(<BetriebskostenClientView {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Betriebskosten');
+      expect(screen.getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
+      expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
     });
 
     it('Todos page has correct inline header-button layout', async () => {
       const TodosClientWrapper = (await import('@/app/(dashboard)/todos/client-wrapper')).default;
       
       const props = { tasks: [] };
-      const { container } = render(<TodosClientWrapper {...props} />);
+      render(<TodosClientWrapper {...props} />);
 
-      // Should have card-based layout
-      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
+      // Rail-Layout: Breadcrumb und Aktion in der Top-Bar statt Card-Kopf
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
       expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeInTheDocument();
-      
-      // Should have inline header-button layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.queryByText('Aufgaben Board')).not.toBeInTheDocument();
     });
   });
 
   describe('Finanzen Special Layout', () => {
-    it('has special layout with summary cards and repositioned saldo', async () => {
+    it('has summary figures and saldo in the rail', async () => {
       const FinanzenClientWrapper = (await import('@/app/(dashboard)/finanzen/client-wrapper')).default;
       
       const props = {
@@ -200,18 +181,13 @@ describe('Layout Changes Integration Tests', () => {
         },
       };
 
-      const { container } = render(<FinanzenClientWrapper {...props} />);
+      render(<FinanzenClientWrapper {...props} />);
 
-      // Should have summary cards at top
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatliche Ausgaben')).toBeInTheDocument();
-      
-      // Should have summary cards grid
-      const summaryGrid = container.querySelector('.grid.gap-4.md\\:grid-cols-2.lg\\:grid-cols-4');
-      expect(summaryGrid).toBeInTheDocument();
-      
-      // Should have saldo display (positioned separately)
-      expect(screen.getByText('Aktueller Saldo')).toBeInTheDocument();
+      // Rail-Layout: Jahreskennzahlen und gefilterte Summen als Rail-Abschnitte statt Karten über der Tabelle
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(screen.getByText('Gefiltert')).toBeInTheDocument();
+      expect(screen.getByText('Saldo')).toBeInTheDocument();
+      expect(screen.queryByText('Ø Monatliche Einnahmen')).not.toBeInTheDocument();
     });
   });
 
@@ -250,9 +226,15 @@ describe('Layout Changes Integration Tests', () => {
       for (const { component: Component, props } of components) {
         const { container } = render(<Component {...(props as any)} />);
         
-        // All should have consistent main container layout
         const mainContainer = container.firstChild;
-        expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+        if (mainContainer) {
+          const classes = Array.from((mainContainer as HTMLElement).classList);
+          // Most pages use flex-col layout with gap-6 and p-4/sm:p-8
+          // Todos fills the main area (h-full) instead of using the page padding
+          expect(classes).toEqual(
+            expect.arrayContaining(['flex', 'flex-col'])
+          );
+        }
       }
     });
 
@@ -270,8 +252,9 @@ describe('Layout Changes Integration Tests', () => {
 
       render(<WohnungenClientView {...props} />);
 
+      // Auf dem Handy nur das Icon, ab sm bestimmt das Label die Breite
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('px-3.5', 'max-sm:w-8');
     });
   });
 
@@ -314,13 +297,12 @@ describe('Layout Changes Integration Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const user = userEvent.setup();
       render(<WohnungenClientView {...props} />);
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
       
       // Should be focusable
-      await user.tab();
+      addButton.focus();
       expect(addButton).toHaveFocus();
       
       // Should have accessible name
@@ -333,23 +315,23 @@ describe('Layout Changes Integration Tests', () => {
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
 
-      // Should have proper heading structure
-      const title = screen.getByText('Hausliste');
-      expect(title).toBeInTheDocument();
+      // Seitentitel als Überschrift in der Rail
+      expect(screen.getByRole('heading', { name: 'Häuser' })).toBeInTheDocument();
     });
   });
 
   describe('Card Structure', () => {
     it('all pages use consistent card structure', async () => {
-      const MieterClientView = (await import('@/app/(dashboard)/mieter/client-wrapper')).default;
+      // Häuser und Mieter haben im Rail-Layout keine Card mehr um die Tabelle
+      const BetriebskostenClientView = (await import('@/app/(dashboard)/betriebskosten/client-wrapper')).default;
       
       const props = {
-        initialTenants: [],
-        initialWohnungen: [],
-        serverAction: jest.fn(),
+        initialNebenkosten: [],
+        initialHaeuser: [],
+        ownerName: 'Test Owner',
       };
 
-      const { container } = render(<MieterClientView {...props} />);
+      const { container } = render(<BetriebskostenClientView {...props} />);
 
       // Should have card with proper classes
       const card = container.querySelector('[class*="rounded-xl"][class*="shadow-md"]');
@@ -364,8 +346,9 @@ describe('Layout Changes Integration Tests', () => {
       const props = { tasks: [] };
       render(<TodosClientWrapper {...props} />);
 
-      // Should render table component
-      expect(screen.getByRole('table')).toBeInTheDocument();
+      // Should render the tasks list in the rail and the calendar
+      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
     });
   });
 });

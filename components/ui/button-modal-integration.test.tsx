@@ -14,6 +14,7 @@ const mockUseModalStore = {
   openHouseModal: mockOpenHouseModal,
   openTenantModal: mockOpenTenantModal,
   openBetriebskostenModal: mockOpenBetriebskostenModal,
+  openAufgabeModal: mockOpenAufgabeModal,
   getState: () => ({
     openFinanceModal: mockOpenFinanceModal,
     openAufgabeModal: mockOpenAufgabeModal,
@@ -21,7 +22,8 @@ const mockUseModalStore = {
 };
 
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: Object.assign(() => mockUseModalStore, {
+  // Answers selectors like the real store (the pages read single actions)
+  useModalStore: Object.assign((selector?: (state: typeof mockUseModalStore) => unknown) => (selector ? selector(mockUseModalStore) : mockUseModalStore), {
     getState: () => ({
       openFinanceModal: mockOpenFinanceModal,
       openAufgabeModal: mockOpenAufgabeModal,
@@ -31,10 +33,13 @@ jest.mock('@/hooks/use-modal-store', () => ({
 
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({ toast: jest.fn() }),
+  toast: jest.fn(),
 }));
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
 }));
 
 jest.mock('@/hooks/use-debounce', () => ({
@@ -68,14 +73,6 @@ jest.mock('@/components/tables/tenant-table', () => ({
 
 jest.mock('@/components/tables/operating-costs-table', () => ({
   OperatingCostsTable: () => <div role="table">Operating Costs Table</div>
-}));
-
-jest.mock('@/components/tasks/task-board', () => ({
-  TaskBoard: () => <div role="table">Task Board</div>
-}));
-
-jest.mock('@/components/finance-transactions', () => ({
-  FinanceTransactions: () => <div role="table">Finance Transactions</div>
 }));
 
 jest.mock('@/components/finance/finance-visualization', () => ({
@@ -206,7 +203,7 @@ describe('Button Modal Integration Tests', () => {
       await user.click(addButton);
 
       expect(mockOpenTenantModal).toHaveBeenCalledWith(
-        undefined,
+        { status: 'mieter' },
         props.initialWohnungen
       );
     });
@@ -232,7 +229,7 @@ describe('Button Modal Integration Tests', () => {
       await user.click(addButton);
 
       expect(mockOpenTenantModal).toHaveBeenCalledWith(
-        undefined,
+        { status: 'mieter' },
         mockWohnungen
       );
     });
@@ -251,8 +248,13 @@ describe('Button Modal Integration Tests', () => {
       const user = userEvent.setup();
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      // Click the dropdown trigger to open the menu
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
+      
+      // Click "Leere Abrechnung" menu item to trigger the modal
+      const blankOption = screen.getByText('Leere Abrechnung');
+      await user.click(blankOption);
 
       expect(mockOpenBetriebskostenModal).toHaveBeenCalledWith(
         null,
@@ -273,8 +275,13 @@ describe('Button Modal Integration Tests', () => {
       const user = userEvent.setup();
       render(<BetriebskostenClientView {...props} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      // Click the dropdown trigger to open the menu
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
+      
+      // Click "Leere Abrechnung" menu item to trigger the modal
+      const blankOption = screen.getByText('Leere Abrechnung');
+      await user.click(blankOption);
 
       // Check that a callback function was passed
       expect(mockOpenBetriebskostenModal).toHaveBeenCalledWith(
@@ -330,18 +337,13 @@ describe('Button Modal Integration Tests', () => {
         summaryData: null,
       };
 
-      const user = userEvent.setup();
       render(<FinanzenClientWrapper {...props} />);
 
-      // Find the add transaction button (it should be in the FinanceTransactions component)
-      // Since it's mocked, we'll test the component's handleAddTransaction function indirectly
-      // by checking if the modal store method would be called
-      
-      // This test verifies the component structure is correct
-      expect(screen.getByText('Finance Transactions')).toBeInTheDocument();
+      // Rail-Layout: der primäre Button sitzt in der Top-Bar
+      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toBeInTheDocument();
     });
 
-    it('has special layout with summary cards', async () => {
+    it('has the summary figures in the rail', async () => {
       const FinanzenClientWrapper = (await import('@/app/(dashboard)/finanzen/client-wrapper')).default;
       
       const props = {
@@ -361,17 +363,13 @@ describe('Button Modal Integration Tests', () => {
         },
       };
 
-      const { container } = render(<FinanzenClientWrapper {...props} />);
+      render(<FinanzenClientWrapper {...props} />);
 
-      // Check for summary cards grid
-      const summaryGrid = container.querySelector('.grid.gap-4.md\\:grid-cols-2.lg\\:grid-cols-4');
-      expect(summaryGrid).toBeInTheDocument();
-
-      // Check for summary card titles
-      expect(screen.getByText('Ø Monatliche Einnahmen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatliche Ausgaben')).toBeInTheDocument();
-      expect(screen.getByText('Ø Monatlicher Cashflow')).toBeInTheDocument();
-      expect(screen.getByText('Jahresprognose')).toBeInTheDocument();
+      // Kennzahlen stehen als Zeilen in der Secondary Rail statt als Karten über der Tabelle
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(screen.getByText('Prognose')).toBeInTheDocument();
+      expect(screen.getByText('Jahresgewinn')).toBeInTheDocument();
+      expect(screen.queryByText('Ø Monatliche Einnahmen')).not.toBeInTheDocument();
     });
   });
 

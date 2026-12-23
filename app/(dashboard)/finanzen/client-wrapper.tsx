@@ -1,42 +1,61 @@
 "use client";
 
+import { mietHistorieQuery } from "@/lib/mietverhaeltnis-historie-query";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { motion } from "framer-motion";
+import { LazyMotion, m } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
-import { FinanceDonutChart, BaseDonutChart } from "@/components/dashboard/dashboard-charts";
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+// Diagramme der Übersicht: recharts wird erst mit der Übersicht geladen, nicht mit der Seite
+import { FinanceDonutChart, BaseDonutChart, FinanceTrendChart } from "@/components/finance/finance-charts-lazy";
 
 import dynamic from "next/dynamic";
-import { ArrowUpCircle, ArrowDownCircle, BarChart3, Wallet, PlusCircle, Search, Euro, TrendingUp, TrendingDown, Download, Info, Building2, Coins, Clock, Percent, Activity } from "lucide-react";
+import { useTabParams } from "@/hooks/use-tab-params";
+import { ArrowUpCircle, ArrowDownCircle, BarChart3, Wallet, Plus, Euro, Info, Building2, Coins, Activity, LineChart as LineChartIcon } from "lucide-react";
 
 // Dynamically import heavy components
 const FinanceVisualization = dynamic(
   () => import("@/components/finance/finance-visualization").then((mod) => mod.FinanceVisualization),
-  { ssr: false } // Charts are client-side only
+  {
+    ssr: false,
+    loading: () => <div className="h-[300px] w-full bg-gray-100 dark:bg-zinc-800/40 rounded-2xl animate-pulse" />
+  }
 );
 
-const FinanceTable = dynamic(
-  () => import("@/components/tables/finance-table").then((mod) => mod.FinanceTable),
-  { ssr: true } // Table benefits from SSR for SEO/initial paint
-);
+// Layout-Animationen (layoutId) brauchen domMax; geladen wird es erst, wenn die Übersicht die Zeitraum-Auswahl zeigt
+const loadMotionFeatures = () => import("@/components/finance/motion-features").then((mod) => mod.default);
 
 import { FinanceBulkActionBar } from "@/components/finance/finance-bulk-action-bar";
-import { SummaryCardSkeleton } from "@/components/skeletons/summary-card-skeleton";
-import { SummaryCard } from "@/components/common/summary-card";
+// Statt next/dynamic: die Tabelle ist die Startansicht und wird auf dem Server gerendert; ein Lade-Platzhalter würde beim
+// Zurückwechseln von einem anderen Tab kurz 400 px Höhe zeigen
+import { FinanceTable } from "@/components/tables/finance-table";
+import type { FinanceSortKey, SortDirection } from "@/components/tables/finance-table";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
-import { StatCard } from "@/components/common/stat-card";
-import { ResponsiveButtonWithTooltip } from "@/components/ui/responsive-button";
-import { CustomCombobox } from "@/components/ui/custom-combobox";
-import { TagInput, ALL_FINANCE_TAGS } from "@/components/ui/tag-input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ALL_FINANCE_TAGS } from "@/components/ui/tag-input";
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  RailStats,
+  RailStat,
+  PageTopBar,
+  ToolbarFilterMenu,
+  ToolbarSortMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+  type ToolbarFilterGroup,
+} from "@/components/dashboard/shell";
 
 import { PAGINATION } from "@/constants";
+import { GERMAN_MONTHS } from "@/lib/constants";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { useDebounce } from "@/hooks/use-debounce";
 import { toast } from "@/hooks/use-toast";
+import { API_PERMISSION_DENIED_CODE } from "@/lib/permissions-core";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { FINANCE_CSV_HEADERS, mapFinanceToCsvRow } from "@/lib/csv-export-mappers";
 
 interface Finanz {
   id: string;
@@ -51,6 +70,17 @@ interface Finanz {
 }
 
 interface Wohnung { id: string; name: string; miete?: number; }
+
+interface TenantPaymentRecord {
+  id?: string;
+  status?: string;
+  wohnung_id?: string | null;
+  einzug?: string | null;
+  auszug?: string | null;
+  actualRent?: number | string;
+  Wohnungen?: { id?: string; miete?: number | string };
+  [key: string]: unknown;
+}
 
 interface SummaryData {
   year: number;
@@ -96,18 +126,85 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 0 
 });
 
-const CURRENCY_FORMATTER_WITH_DECIMALS = new Intl.NumberFormat('de-DE', {
-  style: 'currency',
-  currency: 'EUR',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-});
+const EMPTY_WOHNUNGEN: Wohnung[] = [];
+const EMPTY_AVAILABLE_YEARS: number[] = [];
+const VALID_FINANZEN_TABS = ["finance", "charts", "overview"] as const;
+type FinanzenTab = (typeof VALID_FINANZEN_TABS)[number];
+
+// Werte der Filter, die "kein Filter" bedeuten (so erwartet sie auch /api/finanzen)
+const ALL_APARTMENTS_FILTER = 'Alle Wohnungen';
+const ALL_YEARS_FILTER = 'Alle Jahre';
+const ALL_TYPES_FILTER = 'Alle Transaktionen';
+
+const TYPE_FILTERS = [
+  { value: ALL_TYPES_FILTER, label: "Alle Transaktionen", testId: "filter-all" },
+  { value: "Einnahme", label: "Einnahmen", testId: "filter-income" },
+  { value: "Ausgabe", label: "Ausgaben", testId: "filter-expense" },
+] as const;
+
+const SORT_OPTIONS: { value: Exclude<FinanceSortKey, "">; label: string }[] = [
+  { value: "name", label: "Bezeichnung" },
+  { value: "wohnung", label: "Wohnung" },
+  { value: "datum", label: "Datum" },
+  { value: "betrag", label: "Betrag" },
+  { value: "typ", label: "Typ" },
+];
+
+function AddTransactionButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
+  const button = (
+    <ToolbarPrimaryButton
+      icon={Plus}
+      aria-label="Transaktion hinzufügen"
+      disabled={!canCreate}
+      onClick={onAdd}
+    >
+      Neue Transaktion
+    </ToolbarPrimaryButton>
+  );
+
+  if (canCreate) return button;
+
+  // Disabled Buttons feuern keine Pointer-Events: Tooltip hängt am umgebenden span
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-block cursor-not-allowed">{button}</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="center" sideOffset={5}>
+          Keine Berechtigung zum Erstellen
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** Wert einer Kennzahl in der Rail; solange sie lädt, hält ein Platzhalter die Breite. */
+function StatValue({ loading, children }: { loading: boolean; children: React.ReactNode }) {
+  return loading ? <Skeleton className="h-4 w-14" aria-hidden="true" /> : <>{children}</>;
+}
+
+function FallbackYearBanner({ year, currentYear }: { year: number; currentYear: number }) {
+  return (
+    <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50">
+      <Info className="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
+      <div>
+        <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+          Daten aus {year} werden angezeigt
+        </p>
+        <p className="text-xs text-amber-600 dark:text-amber-400">
+          Für das aktuelle Jahr ({currentYear}) liegen noch keine Finanzdaten vor.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default function FinanzenClientWrapper({
   finances: initialFinances,
-  wohnungen = [],
+  wohnungen = EMPTY_WOHNUNGEN,
   summaryData: initialSummaryData,
-  initialAvailableYears = [],
+  initialAvailableYears = EMPTY_AVAILABLE_YEARS,
   initialYear,
   isUsingFallbackYear = false,
   currentYear = new Date().getFullYear(),
@@ -115,16 +212,22 @@ export default function FinanzenClientWrapper({
   canEdit = true,
   canDelete = true,
 }: FinanzenClientWrapperProps) {
-  const [currentTab, setCurrentTab] = useState<"finance" | "overview">("finance");
+  const [currentTab, setCurrentTab] = useTabParams<FinanzenTab>("finance", VALID_FINANZEN_TABS);
   const [finData, setFinData] = useState<Finanz[]>(() => deduplicateFinances(initialFinances));
   const [summaryData, setSummaryData] = useState<SummaryData | null>(initialSummaryData);
   const [unitSearch, setUnitSearch] = useState<string>("");
   const [hoveredPieIndex, setHoveredPieIndex] = useState<number | null>(null);
-  const [tenantPaymentsData, setTenantPaymentsData] = useState<any[]>([]);
+  const [tenantPaymentsData, setTenantPaymentsData] = useState<TenantPaymentRecord[]>([]);
   const [isTenantPaymentsLoading, setIsTenantPaymentsLoading] = useState<boolean>(false);
+  // /api/tenants-data answered 403 PERMISSION_DENIED (needs mieter:ansehen and finanzen:ansehen): the rent collection
+  // box shows "no access" instead of loading forever
+  const [tenantPaymentsNoAccess, setTenantPaymentsNoAccess] = useState<boolean>(false);
   const [financeTimeframe, setFinanceTimeframe] = useState<"1" | "2" | "5">("1");
   const [chartFinances, setChartFinances] = useState<Finanz[]>([]);
   const [isChartLoading, setIsChartLoading] = useState<boolean>(false);
+
+  const effectiveIsChartLoading = isChartLoading || (currentTab === "overview" && chartFinances.length === 0);
+  const effectiveIsTenantPaymentsLoading = !tenantPaymentsNoAccess && (isTenantPaymentsLoading || (currentTab === "overview" && tenantPaymentsData.length === 0));
 
   // ... (useEffect for chartFinances remains same)
   useEffect(() => {
@@ -163,12 +266,19 @@ export default function FinanzenClientWrapper({
 
   // Fetch tenant payment data using the exact same dashboard RPC backend logic
   useEffect(() => {
-    if (currentTab !== "overview" || tenantPaymentsData.length > 0) return;
+    if (currentTab !== "overview" || tenantPaymentsData.length > 0 || tenantPaymentsNoAccess) return;
 
     const fetchTenantPayments = async () => {
       try {
         setIsTenantPaymentsLoading(true);
-        const response = await fetch("/api/tenants-data");
+        const response = await fetch(`/api/tenants-data${mietHistorieQuery()}`);
+        if (response.status === 403) {
+          const body = await response.json().catch(() => null);
+          if (body?.code === API_PERMISSION_DENIED_CODE) {
+            setTenantPaymentsNoAccess(true);
+            return;
+          }
+        }
         if (!response.ok) throw new Error("Failed to fetch tenant payments");
         const data = await response.json();
         setTenantPaymentsData(data.tenants || []);
@@ -180,11 +290,9 @@ export default function FinanzenClientWrapper({
     };
 
     fetchTenantPayments();
-  }, [currentTab, tenantPaymentsData.length]);
+  }, [currentTab, tenantPaymentsData.length, tenantPaymentsNoAccess]);
 
-  const monthlyChartSource = useMemo(() => {
-    return chartFinances.length > 0 ? chartFinances : finData;
-  }, [chartFinances, finData]);
+  const monthlyChartSource = chartFinances.length > 0 ? chartFinances : finData;
 
   // Compute stats for finance dashboard overview
   const financeStats = useMemo(() => {
@@ -261,17 +369,14 @@ export default function FinanzenClientWrapper({
       paidCount: 0,
       unpaidCount: 0,
       activeTenantsCount: 0,
-      activeTenants: [] as any[]
+      activeTenants: [] as TenantPaymentRecord[]
     };
 
     const metrics = tenantPaymentsData.reduce((acc, t) => {
-      // 1. Exclude applicants
-      if (t.status === "bewerber") return acc;
-      
-      // 2. Must have a valid apartment assigned
+      // 1. Must have a valid apartment assigned (applicants are not in the tenant data: they live in "Bewerber")
       if (!t.wohnung_id && !t.Wohnungen?.id) return acc;
       
-      // 3. Must have an expected rent or has paid something
+      // 2. Must have an expected rent or has paid something
       const expectedRent = Number(t.Wohnungen?.miete) || 0;
       if (expectedRent <= 0 && (Number(t.actualRent) || 0) <= 0) return acc;
       
@@ -310,7 +415,7 @@ export default function FinanzenClientWrapper({
       return acc;
     }, initialMetrics);
 
-    const { totalCurrentMonthExpected, totalCurrentMonthCollected, currentMonthRentStatus, paidCount, unpaidCount, activeTenantsCount } = {
+    const { totalCurrentMonthExpected, totalCurrentMonthCollected, currentMonthRentStatus, paidCount, unpaidCount } = {
       ...metrics,
       currentMonthRentStatus: metrics.activeTenants
     };
@@ -396,10 +501,7 @@ export default function FinanzenClientWrapper({
       "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"
     ];
 
-    const fullMonthNamesGerman = [
-      "Januar", "Februar", "März", "April", "Mai", "Juni", 
-      "Juli", "August", "September", "Oktober", "November", "Dezember"
-    ];
+    const fullMonthNamesGerman = GERMAN_MONTHS;
 
     // Build the dataset chronologically
     return allMonthKeys.map(monthKey => {
@@ -450,19 +552,24 @@ export default function FinanzenClientWrapper({
       .sort((a, b) => b.netProfit - a.netProfit);
   }, [monthlyChartSource, wohnungen]);
 
-  // Compute annualized operating income and rental yields
-  const annualizedIncome = useMemo(() => financeStats.totalIncome, [financeStats.totalIncome]);
-  const annualizedExpenses = useMemo(() => financeStats.totalExpenses, [financeStats.totalExpenses]);
-  const netAnnualOperatingIncome = useMemo(() => annualizedIncome - annualizedExpenses, [annualizedIncome, annualizedExpenses]);
-
   const [isSummaryLoading, setIsSummaryLoading] = useState(false);
-  const [hasInitialData, setHasInitialData] = useState(initialSummaryData !== null);
+  // Sortierung der Tabelle (Spaltenköpfe und Toolbar teilen sich diesen Zustand); sortiert wird auf den geladenen Zeilen
+  const [tableSort, setTableSort] = useState<{ key: FinanceSortKey; direction: SortDirection }>({ key: "datum", direction: "desc" });
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [availableYears, setAvailableYears] = useState<number[]>(initialAvailableYears);
   const [selectedFinances, setSelectedFinances] = useState<Set<string>>(new Set());
+  // Filter und Suche laden finData neu: nicht mehr enthaltene Buchungen verlassen die Auswahl, sonst würden
+  // Löschen, Typ ändern und Wohnung zuweisen Buchungen treffen, die der Nutzer nicht mehr sieht
+  useEffect(() => {
+    const loaded = new Set(finData.map((f) => f.id));
+    setSelectedFinances((prev) => {
+      const kept = Array.from(prev).filter((id) => loaded.has(id));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
+  }, [finData]);
   const [filters, setFilters] = useState({
     searchQuery: '',
     selectedApartment: 'Alle Wohnungen',
@@ -476,9 +583,9 @@ export default function FinanzenClientWrapper({
   const [totalBalance, setTotalBalance] = useState(0);
   const [filteredIncome, setFilteredIncome] = useState(0);
   const [filteredExpenses, setFilteredExpenses] = useState(0);
-  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [balanceLoading, setBalanceLoading] = useState(true);
 
-  const reloadRef = useRef<(() => void) | null>(null);
+  const isInitialMountRef = useRef(true);
   const debouncedSearchQuery = useDebounce(filters.searchQuery, 500);
   const filtersRef = useRef(filters);
   const debouncedSearchQueryRef = useRef(debouncedSearchQuery);
@@ -594,7 +701,6 @@ export default function FinanzenClientWrapper({
       if (response.ok) {
         const newSummaryData = await response.json();
         setSummaryData(newSummaryData);
-        setHasInitialData(true);
       }
     } catch (error) {
       console.error('Failed to refresh summary data:', error);
@@ -653,19 +759,23 @@ export default function FinanzenClientWrapper({
     fetchBalance();
   }, [refreshSummaryData, fetchBalance]);
 
-  const handleSuccess = useCallback((data: any) => {
+  const handleSuccess = useCallback((data: (Finanz & { deleted?: boolean }) | Finanz[]) => {
     if (data) {
-      handleAddFinance(data);
+      if (!Array.isArray(data) && data.deleted) {
+        setFinData(prev => prev.filter(item => item.id !== data.id));
+        refreshSummaryData();
+        fetchBalance();
+      } else {
+        handleAddFinance(data as Finanz);
+      }
     }
-  }, [handleAddFinance]);
+  }, [handleAddFinance, refreshSummaryData, fetchBalance]);
 
   // Use server-provided summary data or fallback to default values
   const averageMonthlyIncome = summaryData?.averageMonthlyIncome ?? 0;
   const averageMonthlyExpenses = summaryData?.averageMonthlyExpenses ?? 0;
   const averageMonthlyCashflow = summaryData?.averageMonthlyCashflow ?? 0;
   const yearlyProjection = summaryData?.yearlyProjection ?? 0;
-  const totalIncome = summaryData?.totalIncome ?? 0;
-  const totalExpenses = summaryData?.totalExpenses ?? 0;
 
   const handleEdit = useCallback((finance: Finanz) => {
     useModalStore.getState().openFinanceModal(finance, wohnungen, handleSuccess);
@@ -676,67 +786,51 @@ export default function FinanzenClientWrapper({
   }, [wohnungen, handleSuccess]);
 
   const refreshFinances = useCallback(async () => {
-    await loadMoreTransactions(true);
-    await refreshSummaryData();
-    await fetchBalance();
+    await Promise.all([
+      loadMoreTransactions(true),
+      refreshSummaryData(),
+      fetchBalance(),
+    ]);
   }, [loadMoreTransactions, refreshSummaryData, fetchBalance]);
 
-  // Constants for filter options
-  const ALL_APARTMENTS_FILTER = 'Alle Wohnungen';
-  const ALL_YEARS_FILTER = 'Alle Jahre';
-
-  // Filter options
+  // Optionen der Filter im Toolbar-Menü (ohne die "Alle …"-Einträge: kein Haken heißt kein Filter)
   const apartmentOptions = useMemo(() =>
-    [ALL_APARTMENTS_FILTER, ...wohnungen.map(w => w.name)].map(a => ({ value: a, label: a })),
+    [...new Set(wohnungen.map(w => w.name))].map(name => ({ value: name, label: name })),
     [wohnungen]
   );
 
   const yearOptions = useMemo(() =>
-    [ALL_YEARS_FILTER, ...availableYears.map(y => y.toString())].map(y => ({ value: y, label: y })),
+    availableYears.map(y => ({ value: y.toString(), label: y.toString() })),
     [availableYears]
   );
 
-  const handleFilterChange = (key: keyof typeof filters, value: string) => {
-    setFilters({
-      ...filters,
-      [key]: value
-    });
-  };
+  // Vorgegebene Tags plus die gerade gewählten (damit auch ein anderswo gesetzter Tag abwählbar bleibt)
+  const tagOptions = useMemo(() =>
+    [...new Set([...ALL_FINANCE_TAGS, ...filters.selectedTags])].map(tag => ({ value: tag, label: tag })),
+    [filters.selectedTags]
+  );
 
-  // Summary calculation for StatCards
-  const summary = useMemo(() => {
-    const totalTransactions = finData.length;
-    const initialSummary = {
-      incomeCount: 0,
-      expenseCount: 0,
-      totalAmountForAvg: 0,
-      countForAvg: 0
-    };
+  const handleFilterChange = useCallback((key: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+  }, []);
 
-    const result = finData.reduce((acc, f) => {
-      if (f.ist_einnahmen) {
-        acc.incomeCount++;
-      } else {
-        acc.expenseCount++;
-      }
-      
-      const amount = Number(f.betrag || 0);
-      if (amount > 0) {
-        acc.totalAmountForAvg += amount;
-        acc.countForAvg++;
-      }
-      return acc;
-    }, initialSummary);
+  const handleTagsChange = useCallback((selectedTags: string[]) => {
+    setFilters(prev => ({ ...prev, selectedTags }));
+  }, []);
 
-    const avgTransaction = result.countForAvg > 0 ? result.totalAmountForAvg / result.countForAvg : 0;
+  const handleResetFilters = useCallback(() => {
+    setFilters(prev => ({
+      ...prev,
+      selectedApartment: ALL_APARTMENTS_FILTER,
+      selectedYear: ALL_YEARS_FILTER,
+      selectedType: ALL_TYPES_FILTER,
+      selectedTags: [],
+    }));
+  }, []);
 
-    return { 
-      totalTransactions, 
-      incomeCount: result.incomeCount, 
-      expenseCount: result.expenseCount, 
-      avgTransaction 
-    };
-  }, [finData]);
+  const handleSortChange = useCallback((key: FinanceSortKey, direction: SortDirection) => {
+    setTableSort({ key, direction });
+  }, []);
 
   // Wohnungen map for bulk actions
   const wohnungsMap = useMemo(() => {
@@ -744,17 +838,6 @@ export default function FinanzenClientWrapper({
     wohnungen?.forEach(w => { map[w.id] = w.name })
     return map
   }, [wohnungen]);
-
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedFinances.size === 0) return;
@@ -799,43 +882,12 @@ export default function FinanzenClientWrapper({
 
   const handleBulkExport = useCallback(() => {
     const selectedFinancesData = finData.filter(f => selectedFinances.has(f.id))
-
-    // Create CSV header
-    const headers = ['Bezeichnung', 'Wohnung', 'Datum', 'Betrag', 'Typ', 'Notiz']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedFinancesData.map(f => {
-      const row = [
-        f.name,
-        f.Wohnungen?.name || '',
-        f.datum || '',
-        f.betrag.toString(),
-        f.ist_einnahmen ? 'Einnahme' : 'Ausgabe',
-        f.notiz || ''
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
-  }, [selectedFinances, finData, escapeCsvValue]);
-
-  const handleExportCsv = () => {
-    const params = new URLSearchParams();
-    if (filters.searchQuery) params.append('searchQuery', filters.searchQuery);
-    if (filters.selectedApartment) params.append('selectedApartment', filters.selectedApartment);
-    if (filters.selectedYear) params.append('selectedYear', filters.selectedYear);
-    if (filters.selectedType) params.append('selectedType', filters.selectedType);
-
-    const url = `/api/finanzen/export?${params.toString()}`;
-    window.open(url, '_blank');
-  };
+    const csvContent = buildCsvContent(
+      FINANCE_CSV_HEADERS,
+      selectedFinancesData.map(mapFinanceToCsvRow)
+    )
+    downloadCsv(csvContent, `finanzen_export_${new Date().toISOString().split('T')[0]}.csv`)
+  }, [selectedFinances, finData]);
 
   const fetchAvailableYears = useCallback(async () => {
     try {
@@ -868,6 +920,11 @@ export default function FinanzenClientWrapper({
   }, []); // Only run once on mount
 
   useEffect(() => {
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+
     setIsFilterLoading(true);
     const timer = setTimeout(() => {
       loadMoreTransactions(true).finally(() => setIsFilterLoading(false));
@@ -878,90 +935,221 @@ export default function FinanzenClientWrapper({
   }, [filters.selectedApartment, filters.selectedYear, filters.selectedType, filters.selectedTags, filters.sortKey, filters.sortDirection, debouncedSearchQuery]);
 
 
+  const isFinance = currentTab === "finance";
+  const isCharts = currentTab === "charts";
+  const isOverview = currentTab === "overview";
+
+  const allFilterGroups: ToolbarFilterGroup[] = [
+    {
+      id: "typ",
+      label: "Typ",
+      options: TYPE_FILTERS.filter(({ value }) => value !== ALL_TYPES_FILTER).map(({ value, label }) => ({ value, label })),
+      selected: filters.selectedType === ALL_TYPES_FILTER ? [] : [filters.selectedType],
+      onChange: (selected) => handleFilterChange('selectedType', selected[0] ?? ALL_TYPES_FILTER),
+    },
+    {
+      id: "jahr",
+      label: "Jahr",
+      options: yearOptions,
+      selected: filters.selectedYear === ALL_YEARS_FILTER ? [] : [filters.selectedYear],
+      onChange: (selected) => handleFilterChange('selectedYear', selected[0] ?? ALL_YEARS_FILTER),
+    },
+    {
+      id: "wohnung",
+      label: "Wohnung",
+      options: apartmentOptions,
+      selected: filters.selectedApartment === ALL_APARTMENTS_FILTER ? [] : [filters.selectedApartment],
+      onChange: (selected) => handleFilterChange('selectedApartment', selected[0] ?? ALL_APARTMENTS_FILTER),
+    },
+    {
+      id: "tags",
+      label: "Tags",
+      options: tagOptions,
+      selected: filters.selectedTags,
+      multiple: true,
+      onChange: handleTagsChange,
+    },
+  ];
+  // Eine Gruppe ohne Optionen (z. B. noch keine Jahre geladen) bliebe im Menü eine leere Überschrift
+  const filterGroups = allFilterGroups.filter((group) => group.options.length > 0);
+
   return (
-    <div className="flex flex-col gap-6 sm:gap-8 p-4 sm:p-8">
-      <AnimatedPillToggle
-        tabs={[
-          { value: "finance", label: "Finanzen", icon: Wallet },
-          { value: "overview", label: "Übersicht", icon: BarChart3 },
+    <div className="flex flex-col min-h-full">
+      <SecondaryRail title="Finanzen">
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Wallet}
+            label="Transaktionen"
+            active={isFinance}
+            onClick={() => setCurrentTab("finance")}
+          />
+          <RailNavItem
+            icon={LineChartIcon}
+            label="Diagramme"
+            active={isCharts}
+            onClick={() => setCurrentTab("charts")}
+          />
+          <RailNavItem
+            icon={BarChart3}
+            label="Übersicht"
+            active={isOverview}
+            onClick={() => setCurrentTab("overview")}
+          />
+        </RailSection>
+
+        {isOverview ? (
+          <RailSection label="Kennzahlen">
+            <RailStats>
+              <RailStat
+                label="Einnahmen"
+                value={CURRENCY_FORMATTER.format(financeStats.totalIncome)}
+                icon={<ArrowUpCircle className="size-4 text-emerald-500" />}
+              />
+              <RailStat
+                label="Ausgaben"
+                value={CURRENCY_FORMATTER.format(financeStats.totalExpenses)}
+                icon={<ArrowDownCircle className="size-4 text-red-500" />}
+              />
+              <RailStat
+                label="Netto-Cashflow"
+                value={CURRENCY_FORMATTER.format(financeStats.netCashflow)}
+                icon={<Wallet className="size-4 text-muted-foreground" />}
+              />
+              <RailStat
+                label="Ø pro Buchung"
+                value={CURRENCY_FORMATTER.format(financeStats.avgTransaction)}
+                icon={<Euro className="size-4 text-muted-foreground" />}
+              />
+            </RailStats>
+          </RailSection>
+        ) : (
+          <>
+            <RailSection label="Ø pro Monat">
+              <RailStats>
+                <RailStat
+                  label="Einnahmen"
+                  value={<StatValue loading={isSummaryLoading}>{CURRENCY_FORMATTER.format(averageMonthlyIncome)}</StatValue>}
+                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
+                />
+                <RailStat
+                  label="Ausgaben"
+                  value={<StatValue loading={isSummaryLoading}>{CURRENCY_FORMATTER.format(averageMonthlyExpenses)}</StatValue>}
+                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
+                />
+                <RailStat
+                  label="Cashflow"
+                  value={<StatValue loading={isSummaryLoading}>{CURRENCY_FORMATTER.format(averageMonthlyCashflow)}</StatValue>}
+                  icon={<Wallet className="size-4 text-muted-foreground" />}
+                />
+              </RailStats>
+            </RailSection>
+
+            <RailSection label="Prognose">
+              <RailStats>
+                <RailStat
+                  label="Jahresgewinn"
+                  value={<StatValue loading={isSummaryLoading}>{CURRENCY_FORMATTER.format(yearlyProjection)}</StatValue>}
+                  icon={<BarChart3 className="size-4 text-muted-foreground" />}
+                />
+              </RailStats>
+            </RailSection>
+          </>
+        )}
+
+        {isFinance && (
+          <>
+            <RailSection label="Gefiltert">
+              <RailStats>
+                <RailStat
+                  label="Einnahmen"
+                  value={<StatValue loading={balanceLoading}>{CURRENCY_FORMATTER.format(filteredIncome)}</StatValue>}
+                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
+                />
+                <RailStat
+                  label="Ausgaben"
+                  value={<StatValue loading={balanceLoading}>{CURRENCY_FORMATTER.format(filteredExpenses)}</StatValue>}
+                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
+                />
+                <RailStat
+                  label="Saldo"
+                  value={<StatValue loading={balanceLoading}>{CURRENCY_FORMATTER.format(totalBalance)}</StatValue>}
+                  icon={<Wallet className="size-4 text-muted-foreground" />}
+                />
+              </RailStats>
+            </RailSection>
+
+            <RailSection label="Typ">
+              {TYPE_FILTERS.map(({ value, label, testId }) => (
+                <RailNavItem
+                  key={value}
+                  data-testid={testId}
+                  label={label}
+                  active={filters.selectedType === value}
+                  onClick={() => handleFilterChange('selectedType', value)}
+                />
+              ))}
+            </RailSection>
+          </>
+        )}
+      </SecondaryRail>
+
+      <PageTopBar
+        breadcrumbs={[
+          { label: "Finanzen" },
+          { label: isFinance ? "Transaktionen" : isCharts ? "Diagramme" : "Übersicht" },
         ]}
-        activeTab={currentTab}
-        onTabChange={setCurrentTab}
-        layoutId="active-finanzen-tab-pill"
+        tools={
+          isFinance ? (
+            <>
+              <ToolbarFilterMenu groups={filterGroups} onReset={handleResetFilters} />
+              <ToolbarSortMenu
+                options={SORT_OPTIONS}
+                sortKey={tableSort.key}
+                direction={tableSort.direction}
+                onChange={(key, direction) => handleSortChange(key as FinanceSortKey, direction)}
+              />
+              <ToolbarSearch
+                data-testid="search-input"
+                placeholder="Transaktionen suchen…"
+                value={filters.searchQuery}
+                onChange={(value) => handleFilterChange('searchQuery', value)}
+              />
+            </>
+          ) : undefined
+        }
+        actions={<AddTransactionButton onAdd={handleAddTransaction} canCreate={canCreate} />}
       />
 
-      {currentTab === "finance" ? (
-        <>
-          {/* Fallback Year Notification Banner */}
-          {isUsingFallbackYear && initialYear && (
-            <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50">
-              <Info className="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                  Daten aus {initialYear} werden angezeigt
-                </p>
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Für das aktuelle Jahr ({currentYear}) liegen noch keine Finanzdaten vor.
-                </p>
-              </div>
-            </div>
-          )}
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
+        {/* Hinweis, wenn für das aktuelle Jahr noch keine Daten vorliegen: gilt für Kennzahlen, Tabelle und Diagramme */}
+        {!isOverview && isUsingFallbackYear && initialYear && (
+          <FallbackYearBanner year={initialYear} currentYear={currentYear} />
+        )}
 
-          {/* Summary Cards for Current Year */}
-          <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
-            {isSummaryLoading && hasInitialData ? (
-              <>
-                <SummaryCardSkeleton
-                  title="Ø Monatliche Einnahmen"
-                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
-                />
-                <SummaryCardSkeleton
-                  title="Ø Monatliche Ausgaben"
-                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
-                />
-                <SummaryCardSkeleton
-                  title="Ø Monatlicher Cashflow"
-                  icon={<Wallet className="size-4 text-muted-foreground" />}
-                />
-                <SummaryCardSkeleton
-                  title="Jahresprognose"
-                  icon={<BarChart3 className="size-4 text-muted-foreground" />}
-                />
-              </>
-            ) : (
-              <>
-                <SummaryCard
-                  title="Ø Monatliche Einnahmen"
-                  value={averageMonthlyIncome}
-                  description="Durchschnittliche monatliche Einnahmen"
-                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
-                  isLoading={isSummaryLoading}
-                />
-                <SummaryCard
-                  title="Ø Monatliche Ausgaben"
-                  value={averageMonthlyExpenses}
-                  description="Durchschnittliche monatliche Ausgaben"
-                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
-                  isLoading={isSummaryLoading}
-                />
-                <SummaryCard
-                  title="Ø Monatlicher Cashflow"
-                  value={averageMonthlyCashflow}
-                  description="Durchschnittlicher monatlicher Überschuss"
-                  icon={<Wallet className="size-4 text-muted-foreground" />}
-                  isLoading={isSummaryLoading}
-                />
-                <SummaryCard
-                  title="Jahresprognose"
-                  value={yearlyProjection}
-                  description="Geschätzter Jahresgewinn"
-                  icon={<BarChart3 className="size-4 text-muted-foreground" />}
-                  isLoading={isSummaryLoading}
-                />
-              </>
-            )}
-          </div>
+        {isFinance && (
+          <FinanceTable
+            finances={finData}
+            wohnungen={wohnungen}
+            filter={filters.selectedType}
+            searchQuery={filters.searchQuery}
+            onEdit={handleEdit}
+            onRefresh={refreshFinances}
+            selectedFinances={selectedFinances}
+            onSelectionChange={setSelectedFinances}
+            isFilterLoading={isFilterLoading}
+            hasMore={hasMore}
+            isLoading={isLoading}
+            error={error}
+            loadFinances={() => loadMoreTransactions(false)}
+            sortKey={tableSort.key}
+            sortDirection={tableSort.direction}
+            onSortChange={handleSortChange}
+            canEdit={canEdit}
+            canDelete={canDelete}
+          />
+        )}
 
+        {isCharts && (
           <FinanceVisualization
             finances={finData}
             summaryData={summaryData}
@@ -969,190 +1157,10 @@ export default function FinanzenClientWrapper({
             initialYear={initialYear}
             key={summaryData?.year}
           />
+        )}
 
-          {/* Filtered Summary Cards */}
-          <div className="flex flex-col gap-3 sm:grid sm:grid-cols-3 sm:gap-4">
-            {balanceLoading ? (
-              <>
-                <SummaryCardSkeleton
-                  title="Gefilterte Einnahmen"
-                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
-                />
-                <SummaryCardSkeleton
-                  title="Gefilterte Ausgaben"
-                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
-                />
-                <SummaryCardSkeleton
-                  title="Aktueller Saldo"
-                  icon={<Wallet className="size-4 text-muted-foreground" />}
-                />
-              </>
-            ) : (
-              <>
-                <SummaryCard
-                  title="Gefilterte Einnahmen"
-                  value={filteredIncome}
-                  description="Einnahmen basierend auf aktuellen Filtern"
-                  icon={<ArrowUpCircle className="size-4 text-green-500" />}
-                  isLoading={balanceLoading}
-                />
-                <SummaryCard
-                  title="Gefilterte Ausgaben"
-                  value={filteredExpenses}
-                  description="Ausgaben basierend auf aktuellen Filtern"
-                  icon={<ArrowDownCircle className="size-4 text-red-500" />}
-                  isLoading={balanceLoading}
-                />
-                <SummaryCard
-                  title="Aktueller Saldo"
-                  value={totalBalance}
-                  description="Gesamtsaldo aller Transaktionen"
-                  icon={<Wallet className="size-4 text-muted-foreground" />}
-                  isLoading={balanceLoading}
-                />
-              </>
-            )}
-          </div>
-
-          <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-            <CardHeader>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <CardTitle>Finanzverwaltung</CardTitle>
-                  <p className="text-sm text-muted-foreground mt-1 hidden sm:block">Verwalten Sie hier alle Ihre Einnahmen und Ausgaben</p>
-                </div>
-                <div className="mt-0 sm:mt-1">
-                  <ResponsiveButtonWithTooltip onClick={handleAddTransaction} icon={<PlusCircle className="size-4" />} shortText="Hinzufügen" disabled={!canCreate} tooltip="Keine Berechtigung zum Erstellen" showTooltip={!canCreate}>
-                    Transaktion hinzufügen
-                  </ResponsiveButtonWithTooltip>
-                </div>
-              </div>
-            </CardHeader>
-            <div className="px-4 sm:px-6">
-              <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-            </div>
-            <CardContent className="flex flex-col gap-6">
-              <div className="flex flex-col gap-4 mt-4 sm:mt-6">
-                {/* Filter Controls */}
-                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 w-full md:flex-1">
-                    <CustomCombobox
-                      options={apartmentOptions}
-                      value={filters.selectedApartment}
-                      onChange={(value) => handleFilterChange('selectedApartment', value ?? ALL_APARTMENTS_FILTER)}
-                      placeholder="Wohnung auswählen"
-                      searchPlaceholder="Wohnung suchen..."
-                      emptyText="Keine Wohnung gefunden"
-                      width="w-full"
-                    />
-                    <CustomCombobox
-                      options={yearOptions}
-                      value={filters.selectedYear}
-                      onChange={(value) => handleFilterChange('selectedYear', value ?? ALL_YEARS_FILTER)}
-                      placeholder="Jahr auswählen"
-                      searchPlaceholder="Jahr suchen..."
-                      emptyText="Kein Jahr gefunden"
-                      width="w-full"
-                    />
-                    <CustomCombobox
-                      options={[
-                        { value: "Alle Transaktionen", label: "Alle Transaktionen" },
-                        { value: "Einnahme", label: "Einnahme" },
-                        { value: "Ausgabe", label: "Ausgabe" }
-                      ]}
-                      value={filters.selectedType}
-                      onChange={(value) => handleFilterChange('selectedType', value ?? 'Alle Transaktionen')}
-                      placeholder="Transaktionstyp auswählen"
-                      searchPlaceholder="Typ suchen..."
-                      emptyText="Kein Typ gefunden"
-                      width="w-full"
-                    />
-                    <div className="col-span-1 sm:col-span-2 md:col-span-1">
-                      <TagInput
-                        value={filters.selectedTags}
-                        onChange={(tags) => setFilters({ ...filters, selectedTags: tags })}
-                        placeholder="Tags filtern..."
-                      />
-                    </div>
-                    <SearchInput
-                      placeholder="Transaktion suchen..."
-                      wrapperClassName="col-span-1 sm:col-span-2 md:col-span-1"
-                      value={filters.searchQuery}
-                      onChange={(e) => handleFilterChange('searchQuery', e.target.value)}
-                      onClear={() => handleFilterChange('searchQuery', '')}
-                    />
-                  </div>
-                </div>
-
-                <FinanceBulkActionBar
-                  selectedFinances={selectedFinances}
-                  wohnungsMap={wohnungsMap}
-                  onClearSelection={() => setSelectedFinances(new Set())}
-                  onExport={handleBulkExport}
-                  onDelete={handleBulkDelete}
-                  onUpdate={handleBulkUpdateSuccess}
-                  canEdit={canEdit}
-                  canDelete={canDelete}
-                />
-              </div>
-              <FinanceTable
-                finances={finData}
-                wohnungen={wohnungen}
-                filter={filters.selectedType}
-                searchQuery={filters.searchQuery}
-                onEdit={handleEdit}
-                onRefresh={refreshFinances}
-                selectedFinances={selectedFinances}
-                onSelectionChange={setSelectedFinances}
-                isFilterLoading={isFilterLoading}
-                hasMore={hasMore}
-                isLoading={isLoading}
-                error={error}
-                loadFinances={() => loadMoreTransactions(false)}
-                canEdit={canEdit}
-                canDelete={canDelete}
-              />
-            </CardContent>
-          </Card>
-        </>
-      ) : (
+        {isOverview && (
         <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-300">
-          {/* Stat Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard
-              title="Einnahmen"
-              value={financeStats.totalIncome}
-              unit="€"
-              decimals
-              icon={<ArrowUpCircle className="size-4 text-emerald-500" />}
-              className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-            />
-            <StatCard
-              title="Ausgaben"
-              value={financeStats.totalExpenses}
-              unit="€"
-              decimals
-              icon={<ArrowDownCircle className="size-4 text-red-500" />}
-              className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-            />
-            <StatCard
-              title="Netto-Cashflow"
-              value={financeStats.netCashflow}
-              unit="€"
-              decimals
-              icon={<Wallet className="size-4 text-muted-foreground" />}
-              className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-            />
-            <StatCard
-              title="Ø pro Transaktion"
-              value={financeStats.avgTransaction}
-              unit="€"
-              decimals
-              icon={<Euro className="size-4 text-muted-foreground" />}
-              className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
-            />
-          </div>
-
           {/* Row 1: Flow-Quote and Tag Distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Box: Flow-Quote */}
@@ -1228,7 +1236,7 @@ export default function FinanzenClientWrapper({
                 <div className="w-full max-w-[340px] h-[280px]">
                   <FinanceDonutChart 
                     finanzen={monthlyChartSource} 
-                    isLoading={isChartLoading}
+                    isLoading={effectiveIsChartLoading}
                   />
                 </div>
               </div>
@@ -1246,37 +1254,39 @@ export default function FinanzenClientWrapper({
               </div>
 
               {/* Timeframe selector pill */}
-              <div className="flex items-center bg-zinc-200/50 dark:bg-zinc-800/50 border border-zinc-200/20 dark:border-zinc-800/20 p-1 rounded-full relative w-full sm:w-auto self-start sm:self-center select-none overflow-hidden">
-                {(["1", "2", "5"] as const).map((timeframe) => {
-                  const label = timeframe === "1" ? "1 Jahr" : timeframe === "2" ? "2 Jahre" : "5 Jahre";
-                  const isActive = financeTimeframe === timeframe;
-                  return (
-                    <button
-                      type="button"
-                      key={timeframe}
-                      onClick={() => setFinanceTimeframe(timeframe)}
-                      className={cn(
-                        "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
-                        isActive
-                          ? "text-zinc-900 dark:text-zinc-50 font-semibold"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="finance-timeframe-pill"
-                          className="absolute inset-0 bg-white dark:bg-zinc-700 shadow-xs border border-zinc-200/10 dark:border-zinc-600/30 rounded-full -z-10"
-                          transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                        />
-                      )}
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <LazyMotion features={loadMotionFeatures}>
+                <div className="flex items-center bg-zinc-200/50 dark:bg-zinc-800/50 border border-zinc-200/20 dark:border-zinc-800/20 p-1 rounded-full relative w-full sm:w-auto self-start sm:self-center select-none overflow-hidden">
+                  {(["1", "2", "5"] as const).map((timeframe) => {
+                    const label = timeframe === "1" ? "1 Jahr" : timeframe === "2" ? "2 Jahre" : "5 Jahre";
+                    const isActive = financeTimeframe === timeframe;
+                    return (
+                      <button
+                        type="button"
+                        key={timeframe}
+                        onClick={() => setFinanceTimeframe(timeframe)}
+                        className={cn(
+                          "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
+                          isActive
+                            ? "text-zinc-900 dark:text-zinc-50 font-semibold"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {isActive && (
+                          <m.div
+                            layoutId="finance-timeframe-pill"
+                            className="absolute inset-0 bg-white dark:bg-zinc-700 shadow-xs border border-zinc-200/10 dark:border-zinc-600/30 rounded-full -z-10"
+                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                          />
+                        )}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LazyMotion>
             </CardHeader>
             <CardContent className="px-0 pb-0 mt-4 flex-1 flex flex-col min-h-0 relative">
-              {isChartLoading ? (
+              {effectiveIsChartLoading ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-8 text-center animate-pulse h-full min-h-[280px]">
                   <Activity className="size-6 text-accent/50 animate-bounce mb-2" />
                   <span className="text-xs text-muted-foreground">Lade Transaktionshistorie (5 Jahre)...</span>
@@ -1292,44 +1302,7 @@ export default function FinanzenClientWrapper({
                 </div>
               ) : (
                 <div className="w-full h-[280px] relative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={monthlyChartData}
-                      margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="colorEinnahmen" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--success, 142.1 76.2% 36.3%))" stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor="hsl(var(--success, 142.1 76.2% 36.3%))" stopOpacity={0}/>
-                        </linearGradient>
-                        <linearGradient id="colorAusgaben" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--destructive, 0 84.2% 60.2%))" stopOpacity={0.2}/>
-                          <stop offset="95%" stopColor="hsl(var(--destructive, 0 84.2% 60.2%))" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(228, 228, 231, 0.1)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} width={45} tickFormatter={(val) => `${val} €`} />
-                      <RechartsTooltip
-                        labelFormatter={(label, payload) => {
-                          if (payload && payload[0] && payload[0].payload) {
-                            return payload[0].payload.fullName || label;
-                          }
-                          return label;
-                        }}
-                        formatter={(value: any) => [`${value.toLocaleString('de-DE')} €`]}
-                        contentStyle={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                          border: '1px solid #e4e4e7',
-                          borderRadius: '1rem',
-                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                        }}
-                      />
-                      <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
-                      <Area type="monotone" dataKey="Einnahmen" stroke="hsl(var(--success, 142.1 76.2% 36.3%))" strokeWidth={2} fillOpacity={1} fill="url(#colorEinnahmen)" />
-                      <Area type="monotone" dataKey="Ausgaben" stroke="hsl(var(--destructive, 0 84.2% 60.2%))" strokeWidth={2} fillOpacity={1} fill="url(#colorAusgaben)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <FinanceTrendChart data={monthlyChartData} />
                 </div>
               )}
             </CardContent>
@@ -1362,11 +1335,11 @@ export default function FinanzenClientWrapper({
                 <div className="flex flex-col gap-2.5 overflow-y-auto pr-2 custom-scrollbar h-[250px]">
                   {unitProfitability
                     .filter(u => u.name.toLowerCase().includes(unitSearch.toLowerCase()))
-                    .map((unit, idx) => {
+                    .map((unit) => {
                       const isProfitable = unit.netProfit >= 0;
                       return (
                         <div 
-                          key={idx}
+                          key={unit.id}
                           className="group flex items-center justify-between gap-4 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 hover:shadow-xs transition-all duration-200"
                         >
                           <div className="flex items-center gap-3">
@@ -1417,6 +1390,13 @@ export default function FinanzenClientWrapper({
                   </CardDescription>
                 </div>
               </CardHeader>
+              {tenantPaymentsNoAccess ? (
+              <CardContent className="px-0 pb-0 mt-4 flex-1 flex items-center justify-center text-center">
+                <p className="text-sm text-muted-foreground">
+                  Für den Mieteingang fehlt Ihnen die Berechtigung (Mieter und Finanzen ansehen).
+                </p>
+              </CardContent>
+              ) : (
               <CardContent className="px-0 pb-0 mt-4 flex-1 flex flex-col min-h-0 justify-between gap-6">
                 <div className="flex-1 flex flex-col justify-between gap-5">
                   {/* Centered Donut Chart */}
@@ -1440,7 +1420,12 @@ export default function FinanzenClientWrapper({
                       
                       {/* Interactive Center Label */}
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center mt-0.5 px-3">
-                        {hoveredPieIndex === null ? (
+                        {effectiveIsTenantPaymentsLoading ? (
+                          <div className="flex flex-col items-center justify-center animate-pulse">
+                            <div className="h-5 w-20 bg-zinc-200 dark:bg-zinc-700 rounded-md mb-1.5" />
+                            <div className="h-3 w-14 bg-zinc-200 dark:bg-zinc-700 rounded-md" />
+                          </div>
+                        ) : hoveredPieIndex === null ? (
                           <>
                             <span className={cn(
                               "font-black tracking-tight leading-none transition-all duration-200",
@@ -1485,42 +1470,65 @@ export default function FinanzenClientWrapper({
                   </div>
 
                   {/* Spacious 3-Column Statistics Bar */}
-                  <div className="grid grid-cols-3 gap-1.5 bg-zinc-100/50 dark:bg-zinc-800/10 border border-zinc-200/50 dark:border-zinc-800/30 rounded-2xl p-4 text-center shrink-0">
-                    <div className="flex flex-col items-center justify-center gap-1">
-                      <div className="flex items-center gap-1">
-                        <Coins className="size-3.5 text-muted-foreground" />
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Soll-Ertrag</span>
-                      </div>
-                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {CURRENCY_FORMATTER.format(collectionMetrics.totalCurrentMonthExpected)}
-                      </span>
+                  {effectiveIsTenantPaymentsLoading ? (
+                    <div className="grid grid-cols-3 gap-1.5 bg-zinc-100/50 dark:bg-zinc-800/10 border border-zinc-200/50 dark:border-zinc-800/30 rounded-2xl p-4 text-center shrink-0 animate-pulse">
+                      <div className="h-8 bg-zinc-200 dark:bg-zinc-700/50 rounded-xl" />
+                      <div className="h-8 bg-zinc-200 dark:bg-zinc-700/50 rounded-xl" />
+                      <div className="h-8 bg-zinc-200 dark:bg-zinc-700/50 rounded-xl" />
                     </div>
-                    <div className="flex flex-col items-center justify-center gap-1 border-x border-zinc-200/50 dark:border-zinc-800/30 px-1">
-                      <div className="flex items-center gap-1">
-                        <ArrowUpCircle className="size-3.5 text-emerald-500 animate-pulse" />
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Ist-Miete</span>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1.5 bg-zinc-100/50 dark:bg-zinc-800/10 border border-zinc-200/50 dark:border-zinc-800/30 rounded-2xl p-4 text-center shrink-0">
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <div className="flex items-center gap-1">
+                          <Coins className="size-3.5 text-muted-foreground" />
+                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Soll-Ertrag</span>
+                        </div>
+                        <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                          {CURRENCY_FORMATTER.format(collectionMetrics.totalCurrentMonthExpected)}
+                        </span>
                       </div>
-                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-500">
-                        {CURRENCY_FORMATTER.format(collectionMetrics.totalCurrentMonthCollected)}
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-center justify-center gap-1">
-                      <div className="flex items-center gap-1">
-                        <Activity className="size-3.5 text-accent" />
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status</span>
+                      <div className="flex flex-col items-center justify-center gap-1 border-x border-zinc-200/50 dark:border-zinc-800/30 px-1">
+                        <div className="flex items-center gap-1">
+                          <ArrowUpCircle className="size-3.5 text-emerald-500 animate-pulse" />
+                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Ist-Miete</span>
+                        </div>
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-500">
+                          {CURRENCY_FORMATTER.format(collectionMetrics.totalCurrentMonthCollected)}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 block mt-0.5 truncate">
-                        {collectionMetrics.paidCount} / {collectionMetrics.currentMonthRentStatus.length} Bezahlt
-                      </span>
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <div className="flex items-center gap-1">
+                          <Activity className="size-3.5 text-accent" />
+                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status</span>
+                        </div>
+                        <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 block mt-0.5 truncate">
+                          {collectionMetrics.paidCount} / {collectionMetrics.currentMonthRentStatus.length} Bezahlt
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
 
               </CardContent>
+              )}
             </Card>
           </div>
         </div>
+        )}
+      </div>
+
+      {isFinance && (
+        <FinanceBulkActionBar
+          selectedFinances={selectedFinances}
+          wohnungsMap={wohnungsMap}
+          onClearSelection={() => setSelectedFinances(new Set())}
+          onExport={handleBulkExport}
+          onDelete={handleBulkDelete}
+          onUpdate={handleBulkUpdateSuccess}
+          canEdit={canEdit}
+          canDelete={canDelete}
+        />
       )}
     </div>
   );

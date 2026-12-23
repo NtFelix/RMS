@@ -3,7 +3,11 @@ import { ShieldAlert } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { UnauthorizedButtons } from './unauthorized-buttons';
 
-export const metadata = {
+import type { Metadata } from 'next';
+import { privateNoindexMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  ...privateNoindexMetadata,
   title: "Kein Zugriff",
   description: "Sie haben keine Berechtigung für diese Seite."
 };

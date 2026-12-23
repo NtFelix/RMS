@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TodosClientWrapper from './client-wrapper';
 import { useModalStore } from '@/hooks/use-modal-store';
@@ -26,6 +26,10 @@ jest.mock('@/app/todos-actions', () => ({
 global.fetch = jest.fn();
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
+
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
 
 describe('TodosClientWrapper - Calendar Layout', () => {
   const mockOpenAufgabeModal = jest.fn();
@@ -79,44 +83,51 @@ describe('TodosClientWrapper - Calendar Layout', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openAufgabeModal: mockOpenAufgabeModal,
-    } as unknown as ReturnType<typeof useModalStore>);
+    } as unknown as ReturnType<typeof useModalStore>));
 
     (mockUseModalStore as unknown as { getState: jest.Mock }).getState = jest.fn().mockReturnValue({
       openAufgabeModal: mockOpenAufgabeModal,
     });
   });
 
-  describe('Calendar Layout Structure', () => {
-    it('renders the main header with calendar title', () => {
-      render(<TodosClientWrapper {...defaultProps} />);
-      // Changed to 'Aufgaben Board' to match resolved implementation
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
-    });
-
-    it('renders the add task button', () => {
+  describe('Layout (Rail, Top-Bar, Kalender)', () => {
+    it('shows breadcrumb and the search icon in the top bar instead of a card header', () => {
       render(<TodosClientWrapper {...defaultProps} />);
 
-      expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Aufgaben');
+      expect(screen.getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
+      expect(screen.queryByText('Aufgaben Board')).not.toBeInTheDocument();
+      expect(screen.queryByText('Aufgaben Übersicht')).not.toBeInTheDocument();
     });
 
-    it('renders the sidebar with task list title', () => {
+    it('renders the add task button with its stable id', () => {
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      const addButton = screen.getByRole('button', { name: /Aufgabe hinzufügen/i });
+      expect(addButton).toHaveAttribute('id', 'create-task-btn');
+    });
+
+    it('renders the task list and the calendar', () => {
       render(<TodosClientWrapper {...defaultProps} />);
 
       expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Heute' })).toBeInTheDocument();
     });
 
-    it('renders the calendar section', () => {
+    it('renders the rail stats', () => {
       render(<TodosClientWrapper {...defaultProps} />);
 
-      expect(screen.getByText('Kalender')).toBeInTheDocument();
+      expect(screen.getByText('Kennzahlen')).toBeInTheDocument();
+      expect(screen.getByText('Erfüllungsquote')).toBeInTheDocument();
+      expect(screen.getByRole('progressbar', { name: 'Erfüllungsquote' })).toHaveAttribute('aria-valuenow', '33');
     });
 
-    it('renders search input', () => {
-      render(<TodosClientWrapper {...defaultProps} />);
+    it('fills the main area with a flex column', () => {
+      const { container } = render(<TodosClientWrapper {...defaultProps} />);
 
-      expect(screen.getByPlaceholderText('Aufgaben suchen...')).toBeInTheDocument();
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'h-full');
     });
   });
 
@@ -125,40 +136,18 @@ describe('TodosClientWrapper - Calendar Layout', () => {
       const user = userEvent.setup();
       render(<TodosClientWrapper {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Aufgabe hinzufügen/i });
-      await user.click(addButton);
+      await user.click(screen.getByRole('button', { name: /Aufgabe hinzufügen/i }));
 
       expect(mockOpenAufgabeModal).toHaveBeenCalledWith(
         undefined,
         expect.any(Function)
       );
     });
-  });
 
-  describe('Search Functionality', () => {
-    it('filters tasks based on search query', async () => {
-      const user = userEvent.setup();
-      render(<TodosClientWrapper {...defaultProps} />);
+    it('disables the add button without create permission', () => {
+      render(<TodosClientWrapper {...defaultProps} canCreate={false} />);
 
-      const searchInput = screen.getByPlaceholderText('Aufgaben suchen...');
-      await user.type(searchInput, 'faucet');
-
-      // The search should filter tasks (implementation depends on how components render)
-      expect(searchInput).toHaveValue('faucet');
-    });
-
-    it('clears search when clear button is clicked', async () => {
-      const user = userEvent.setup();
-      render(<TodosClientWrapper {...defaultProps} />);
-
-      const searchInput = screen.getByPlaceholderText('Aufgaben suchen...');
-      await user.type(searchInput, 'faucet');
-      expect(searchInput).toHaveValue('faucet');
-
-      const clearButton = screen.getByRole('button', { name: /Suche löschen/i });
-      await user.click(clearButton);
-
-      expect(searchInput).toHaveValue('');
+      expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeDisabled();
     });
   });
 
@@ -166,21 +155,78 @@ describe('TodosClientWrapper - Calendar Layout', () => {
     it('renders overdue/upcoming/no-date sections', () => {
       render(<TodosClientWrapper {...defaultProps} />);
 
-      // Should render section headers
       expect(screen.getByText('Anstehend')).toBeInTheDocument();
       expect(screen.getByText('Ohne Datum')).toBeInTheDocument();
+    });
+
+    it('lists open tasks with their names in the rail', () => {
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      // "Task without date" steht in der geöffneten Gruppe "Ohne Datum"
+      expect(screen.getByText('Task without date')).toBeInTheDocument();
+    });
+  });
+
+  describe('Status filter', () => {
+    const statusSection = () => screen.getByText('Status', { selector: 'h3' }).closest('section') as HTMLElement;
+
+    it('shows counts per status in the rail', () => {
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      const section = within(statusSection());
+      expect(section.getByRole('button', { name: /Alle/ })).toHaveTextContent('3');
+      expect(section.getByRole('button', { name: /Offen/ })).toHaveTextContent('2');
+      expect(section.getByRole('button', { name: /Erledigt/ })).toHaveTextContent('1');
+    });
+
+    it('filters the list to done tasks', async () => {
+      const user = userEvent.setup();
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      await user.click(within(statusSection()).getByRole('button', { name: /Erledigt/ }));
+
+      expect(within(statusSection()).getByRole('button', { name: /Erledigt/ })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByText('Task without date')).not.toBeInTheDocument();
+    });
+
+    it('treats an undated open task as not overdue', async () => {
+      const user = userEvent.setup();
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      await user.click(within(statusSection()).getByRole('button', { name: /Überfällig/ }));
+
+      expect(screen.queryByText('Task without date')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Search', () => {
+    it('filters the task list by name', async () => {
+      const user = userEvent.setup();
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByTestId('search-input'), 'without');
+
+      expect(screen.getByText('Task without date')).toBeInTheDocument();
+      expect(screen.queryByText('Fix leaky faucet')).not.toBeInTheDocument();
+    });
+
+    it('shows an empty hint when nothing matches', async () => {
+      const user = userEvent.setup();
+      render(<TodosClientWrapper {...defaultProps} />);
+
+      await user.click(screen.getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByTestId('search-input'), 'zzz');
+
+      expect(screen.getByText('Keine Aufgaben gefunden')).toBeInTheDocument();
     });
   });
 
   describe('Empty State', () => {
     it('handles empty task list', () => {
-      const emptyProps = {
-        tasks: [],
-      };
+      render(<TodosClientWrapper tasks={[]} />);
 
-      render(<TodosClientWrapper {...emptyProps} />);
-
-      expect(screen.getByText('Aufgaben Board')).toBeInTheDocument();
+      expect(screen.getByText('Keine Aufgaben vorhanden')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Aufgabe hinzufügen/i })).toBeInTheDocument();
     });
 
@@ -188,9 +234,9 @@ describe('TodosClientWrapper - Calendar Layout', () => {
       const mixedStatusTasks: TaskBoardTask[] = [
         { ...mockTasks[0], ist_erledigt: false, status: 'todo' },
         { ...mockTasks[1], ist_erledigt: false, status: 'in_progress' },
-        { 
-          id: '3', 
-          name: 'Completed task', 
+        {
+          id: '4',
+          name: 'Completed task',
           ist_erledigt: true,
           erstellungsdatum: '2023-01-03',
           aenderungsdatum: '2023-01-03',
@@ -200,31 +246,11 @@ describe('TodosClientWrapper - Calendar Layout', () => {
         }
       ];
 
-      const mixedProps = {
-        tasks: mixedStatusTasks,
-      };
+      render(<TodosClientWrapper tasks={mixedStatusTasks} />);
 
-      render(<TodosClientWrapper {...mixedProps} />);
-
-      // Should handle different task statuses
-      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
-    });
-
-    it('handles task updates through callback', () => {
-      render(<TodosClientWrapper {...defaultProps} />);
-
-      // Should provide callback for task updates
-      expect(screen.getByText('Aufgabenliste')).toBeInTheDocument();
-    });
-  });
-
-  describe('Responsive Design', () => {
-    it('has responsive layout classes for sidebar and calendar grid', () => {
-      const { container } = render(<TodosClientWrapper {...defaultProps} />);
-
-      // Check for lg:grid-cols layout
-      const gridContainer = container.querySelector('.grid.grid-cols-1.lg\\:grid-cols-\\[280px_1fr\\]');
-      expect(gridContainer).toBeInTheDocument();
+      // Die Gruppe "Erledigt" erscheint in der Aufgabenliste erst, wenn es erledigte Aufgaben gibt
+      const list = within(screen.getByText('Aufgabenliste').closest('section') as HTMLElement);
+      expect(list.getByRole('button', { name: /Erledigt/ })).toHaveTextContent('1');
     });
   });
 

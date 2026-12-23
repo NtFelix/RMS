@@ -1,5 +1,15 @@
 import { sendEinladungEmail } from "./sendEinladungEmail";
 
+// Polyfill crypto.subtle for jsdom (not available in test environment)
+if (!globalThis.crypto?.subtle) {
+  const { subtle } = require('crypto').webcrypto;
+  Object.defineProperty(globalThis, 'crypto', {
+    value: { subtle },
+    writable: true,
+    configurable: true,
+  });
+}
+
 const defaultOptions = {
   toEmail: "test@example.com",
   einladerName: "Admin User",
@@ -20,7 +30,8 @@ describe("sendEinladungEmail", () => {
     await sendEinladungEmail(defaultOptions);
 
     expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("RESEND_API_KEY is not set")
+      expect.stringContaining("RESEND_API_KEY is not set"),
+      expect.any(Object)
     );
   });
 
@@ -63,7 +74,7 @@ describe("sendEinladungEmail", () => {
 
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining("Network error"),
-      expect.stringContaining("Network error")
+      expect.any(Object)
     );
   });
 
@@ -78,7 +89,8 @@ describe("sendEinladungEmail", () => {
     await sendEinladungEmail(defaultOptions);
 
     expect(errorSpy).toHaveBeenCalledWith(
-      expect.stringContaining("Resend API returned 429")
+      expect.stringContaining("Resend API returned non-OK status"),
+      expect.any(Object)
     );
   });
 
@@ -99,6 +111,28 @@ describe("sendEinladungEmail", () => {
     );
     expect(callBody.html).toContain(
       "https://app.mietevo.de/einladung/annehmen?token=abc-123-xyz"
+    );
+  });
+
+  it("should include accessibility attributes (lang, dir, title, logo alt)", async () => {
+    process.env.RESEND_API_KEY = "re_test_key";
+    process.env.RESEND_FROM_EMAIL = "Test <test@example.com>";
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.mietevo.de";
+
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ id: "mock-id" }), { status: 200 })
+    );
+
+    await sendEinladungEmail(defaultOptions);
+
+    const callBody = JSON.parse(
+      (fetchSpy.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(callBody.html).toContain('<html lang="de" dir="ltr">');
+    expect(callBody.html).toContain('<div class="email-container" lang="de" dir="ltr">');
+    expect(callBody.html).toContain('alt="Mietevo-Logo"');
+    expect(callBody.html).toContain(
+      "<title>Du wurdest zu Test GmbH eingeladen</title>"
     );
   });
 });

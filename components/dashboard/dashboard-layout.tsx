@@ -1,155 +1,155 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
-import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
-import MobileBottomNavigation from "@/components/common/mobile-bottom-navigation"
+import dynamic from "next/dynamic"
+import {
+  DASHBOARD_CONTAINER_CLASS,
+  DASHBOARD_FRAME_CLASS,
+  DASHBOARD_MAIN_CLASS,
+  DASHBOARD_ROOT_CLASS,
+} from "@/components/dashboard/dashboard-layout-classes"
+import { PrimaryRail } from "@/components/dashboard/shell/primary-rail"
+import { OrganisationSwitch } from "@/components/dashboard/shell/organisation-switch"
+import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
+// Direkt statt über das Barrel: sonst landen Toolbar, Top-Bar und Pille im Layout-Chunk jeder Dashboard-Seite
+import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
+import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
+import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
 import { cn } from "@/lib/utils"
-import { SidebarUserData } from "@/lib/server/user-data"
-import { useSidebarStore } from "@/hooks/use-sidebar-store"
-import { TaskDndProvider } from "@/components/tasks/task-dnd-provider"
+import type { SidebarUserData } from "@/lib/server/user-data"
+import { useAIChatStore } from "@/hooks/use-ai-chat-store"
+import { useHydrated } from "@/hooks/use-hydrated"
+import { useMediaQuery } from "@/hooks/use-media-query"
 
-import { LazyMotion, domAnimation, m } from "framer-motion"
+const SupportLauncher = dynamic(
+  () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
+  { ssr: false },
+)
 
-export function DashboardLayout({ 
+export function DashboardLayout({
   children,
   sidebarData
-}: { 
+}: {
   children: React.ReactNode
   sidebarData: SidebarUserData
 }) {
-  const pathname = usePathname()
-  const [mounted, setMounted] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
-  const { preference } = useSidebarStore()
-
-  // Prevent hydration errors and handle responsive behavior
-  useEffect(() => {
-    setMounted(true)
-
-    // Check initial screen size with proper breakpoint detection
-    const checkScreenSize = () => {
-      const newIsMobile = window.innerWidth < 768
-      setIsMobile(newIsMobile)
-      return newIsMobile
-    }
-
-    // Set initial state
-    checkScreenSize()
-
-    // Add resize listener for responsive behavior with debouncing
-    let resizeTimeout: NodeJS.Timeout
-    const handleResize = () => {
-      clearTimeout(resizeTimeout)
-      resizeTimeout = setTimeout(() => {
-        checkScreenSize()
-      }, 150) // Debounce resize events to prevent excessive re-renders
-    }
-
-    window.addEventListener('resize', handleResize, { passive: true })
-
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      clearTimeout(resizeTimeout)
-    }
-  }, [])
-
-  // Render CSS-only fallback during hydration to prevent mismatches
-  if (!mounted) {
-    return (
-      <div className="flex min-h-screen bg-background">
-        {/* CSS-only fallback layout with enhanced responsive behavior */}
-        <div className="desktop-sidebar-responsive hydration-safe-desktop w-64 prevent-layout-shift h-screen sticky top-0">
-          <div className="flex h-full flex-col">
-            {/* Sidebar placeholder with basic structure */}
-            <div className="flex h-14 items-center border-b px-4">
-              <div className="h-8 w-32 bg-muted rounded animate-pulse" />
-            </div>
-            <div className="flex-1 p-4 space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-10 bg-muted rounded animate-pulse" />
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-1 flex-col">
-
-        <main className="flex flex-1 flex-col min-h-0 p-4 responsive-transition prevent-layout-shift">
-            <div className="flex-1 rounded-2xl border shadow-xs mb-0">
-              <div className="p-6">
-                <div className="flex flex-col gap-4">
-                  <div className="h-8 bg-muted rounded animate-pulse" />
-                  <div className="h-4 bg-muted rounded animate-pulse w-3/4" />
-                  <div className="h-4 bg-muted rounded animate-pulse w-1/2" />
-                </div>
-              </div>
-            </div>
-          </main>
-        </div>
-        {/* Mobile navigation placeholder with enhanced CSS-only responsive behavior */}
-        <nav
-          className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border mobile-nav-responsive hydration-safe-mobile prevent-layout-shift"
-          role="navigation"
-          aria-label="Main mobile navigation"
-        >
-          {/* Main navigation items placeholder */}
-          <div className="flex items-center justify-around px-2 py-2 h-16">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex flex-col items-center justify-center min-h-[44px] min-w-[44px] px-2 py-1">
-                <div className="size-5 mb-1 bg-muted rounded animate-pulse" />
-                <div className="w-8 h-3 bg-muted rounded animate-pulse" />
-              </div>
-            ))}
-          </div>
-        </nav>
-      </div>
-    )
-  }
+  // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
+  const mounted = useHydrated()
+  const isMobile = useMediaQuery("(max-width: 767px)")
+  const { isOpen, displayMode } = useAIChatStore()
+  const isPushMode = mounted && isOpen && displayMode === 'push' && !isMobile
+  // Loaded once here, not per page: the switch in the head of the rail remounts with every page
+  const { organisations, currentOrgId } = useSidebarOrganisations(sidebarData.user?.id)
 
   return (
-    <TaskDndProvider>
-      <div className="flex min-h-screen bg-background w-full max-w-full">
-        {/* Desktop sidebar */}
-        <LazyMotion features={domAnimation}>
-          <m.div 
-            className="desktop-sidebar-responsive hydration-safe-desktop prevent-layout-shift overflow-visible h-screen sticky top-0 shrink-0 relative z-20"
-            animate={{
-              width: preference === 'expanded' ? "16rem" : "3.5rem"
-            }}
-            transition={{
-              type: "spring",
-              stiffness: 400,
-              damping: 38,
-              mass: 0.8
-            }}
-          >
-            <DashboardSidebar sidebarData={sidebarData} />
-          </m.div>
-        </LazyMotion>
+    <SecondaryRailProvider
+        orgSwitch={
+          <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
+        }
+      >
+        <div className={DASHBOARD_ROOT_CLASS}>
+          <PrimaryRail sidebarData={sidebarData} />
 
-        <div className="flex flex-1 flex-col min-w-0">
-          <main className={cn(
-            "flex flex-1 flex-col min-h-0 min-w-0",
-            "responsive-transition",
-            "p-4"
+          <div className={cn(
+            DASHBOARD_FRAME_CLASS,
+            // Push mode: shift content by adding right margin matching sidebar width
+            isPushMode && "md:mr-[450px]"
           )}>
-            <div className={cn(
-              "flex-1 border shadow-xs bg-white dark:bg-[#181818] relative overflow-hidden",
-              "rounded-[2rem] md:rounded-[2.5rem]",
-              "responsive-transition",
-              "prevent-layout-shift",
-              "mobile-smooth-scroll",
-              "mb-0",
-              isMobile && "pb-20"
-            )}>
-              {children}
-            </div>
-          </main>
-        </div>
+            <ShellContainer>{children}</ShellContainer>
+          </div>
 
-        {mounted && isMobile && <MobileBottomNavigation sidebarData={sidebarData} />}
-      </div>
-    </TaskDndProvider>
+          <SupportLauncher />
+        </div>
+      </SecondaryRailProvider>
+  )
+}
+
+// Rounded container with the contextual secondary rail (host of the portals of SecondaryRail) and the main area.
+// Below `lg` the host is a drawer over the main area; it is the same element, so portaled content never remounts.
+function ShellContainer({ children }: { children: React.ReactNode }) {
+  const { setHostNode, hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
+  const pathname = usePathname()
+  // On routes with a rail the column is there from the first render, before the page's rail registers (portal)
+  const showColumn = hasRail || routeHasRail(pathname)
+
+  // Below `lg` the rail is a drawer; at `lg` and up a column, so an open drawer state must not survive the switch
+  const isDrawerViewport = useMediaQuery("(max-width: 1023.98px)")
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [pathname, isDrawerViewport, setDrawerOpen])
+
+  // Fokus-Führung des Drawers (< lg): beim Öffnen in die Rail, beim Schließen zurück zum Toggle in der Top-Bar
+  const asideRef = useRef<HTMLElement | null>(null)
+  // Stabiler Ref-Callback: ein Inline-Callback würde bei jedem Render mit null und neu aufgerufen
+  const setAsideNode = useCallback(
+    (node: HTMLElement | null) => {
+      asideRef.current = node
+      setHostNode(node)
+    },
+    [setHostNode],
+  )
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    const aside = asideRef.current
+    if (!aside || !window.matchMedia("(max-width: 1023.98px)").matches) {
+      wasOpen.current = drawerOpen
+      return
+    }
+    if (drawerOpen) {
+      aside.querySelector<HTMLElement>("a[href], button:not([disabled]), input, [tabindex]:not([tabindex='-1'])")?.focus()
+    } else if (wasOpen.current) {
+      const active = document.activeElement
+      if (!active || active === document.body || aside.contains(active)) {
+        document.querySelector<HTMLElement>(`[aria-controls="${SECONDARY_RAIL_ID}"]`)?.focus()
+      }
+    }
+    wasOpen.current = drawerOpen
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      // An open menu inside the drawer (Radix calls preventDefault when it closes) takes Escape first
+      if (e.key === "Escape" && !e.defaultPrevented) setDrawerOpen(false)
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [drawerOpen, setDrawerOpen])
+
+  return (
+    <div className={DASHBOARD_CONTAINER_CLASS}>
+      <aside
+        ref={setAsideNode}
+        id={SECONDARY_RAIL_ID}
+        aria-label="Kontextnavigation"
+        className={cn(
+          "flex-col border-r border-border-subtle bg-surface-rail",
+          showColumn ? "flex" : "hidden",
+          // >= lg: fixed column next to main
+          "lg:w-[248px] lg:shrink-0",
+          // < lg: drawer over the main area; invisible while closed so it cannot take focus
+          "max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:w-[248px] max-lg:max-w-[85%] max-lg:shadow-xl",
+          "max-lg:transition-[transform,visibility] max-lg:duration-200 max-lg:ease-in-out motion-reduce:transition-none",
+          drawerOpen ? "max-lg:translate-x-0" : "max-lg:invisible max-lg:-translate-x-full",
+        )}
+      />
+
+      {hasRail && drawerOpen && (
+        <button
+          type="button"
+          aria-label="Navigation schließen"
+          tabIndex={-1}
+          className="absolute inset-0 z-20 cursor-default bg-background/60 backdrop-blur-xs lg:hidden"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      {/* Behind the open drawer the page is covered: inert keeps Tab and screen readers inside the drawer */}
+      <main className={DASHBOARD_MAIN_CLASS} inert={drawerOpen && isDrawerViewport}>
+        {children}
+      </main>
+    </div>
   )
 }

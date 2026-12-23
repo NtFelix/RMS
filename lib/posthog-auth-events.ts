@@ -134,11 +134,6 @@ export interface PlanSelectionDetails {
     position?: number;
 }
 
-// Legacy type for backwards compatibility
-export type AuthProvider = AuthMethod;
-export type AuthFlow = 'login' | 'signup';
-export type OnboardingPlan = string;
-
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -269,25 +264,6 @@ export function trackSocialAuthCancelled(method: AuthMethod, flow: 'login' | 'si
     trackAuth({ action: flow, status: 'cancelled', method, flow });
 }
 
-// --- Legacy Google-specific functions (for backwards compatibility) ---
-
-export function trackGoogleAuthInitiated(flow: 'login' | 'signup') {
-    trackSocialAuthInitiated('google', flow);
-}
-
-export function trackGoogleAuthSuccess(flow: 'login' | 'signup', isNewUser: boolean = false) {
-    trackSocialAuthSuccess('google', flow, isNewUser);
-}
-
-export function trackGoogleAuthFailed(flow: 'login' | 'signup', errorType: AuthErrorType = 'oauth_error', errorMessage?: string) {
-    if (!canTrack()) return;
-    trackAuth({ action: flow, status: 'failed', method: 'google', error_type: errorType, error_message: errorMessage, flow });
-}
-
-export function trackGoogleAuthCancelled(flow: 'login' | 'signup') {
-    trackSocialAuthCancelled('google', flow);
-}
-
 // --- Password Reset ---
 
 export function trackPasswordResetRequested() {
@@ -411,14 +387,4 @@ export function trackPasskeyRegisterFailed(errorType: AuthErrorType = 'passkey_e
 
 export function trackPasskeyDeleted() {
     trackAuth({ action: 'passkey_delete', status: 'success', method: 'passkey' });
-}
-
-// --- Legacy page view functions (kept for backwards compatibility) ---
-
-export function trackLoginPageViewed() {
-    // Can be implemented with page view if needed
-}
-
-export function trackRegisterPageViewed() {
-    // Can be implemented with page view if needed
 }

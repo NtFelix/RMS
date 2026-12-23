@@ -87,8 +87,10 @@ describe('Wasserzähler Validation', () => {
     });
 
     it('should reject entry with future date', () => {
+      // +2 days: jest runs in Europe/Berlin while toISOString() is UTC, so +1 day lands on "today" between
+      // 00:00 and 01:00/02:00 Berlin time (= 23:00 UTC), which made this test fail in that hour.
       const futureDate = new Date();
-      futureDate.setDate(futureDate.getDate() + 1);
+      futureDate.setDate(futureDate.getDate() + 2);
       const futureDateString = futureDate.toISOString().split('T')[0];
 
       const entry: MeterReadingFormEntry = {

@@ -1,3 +1,4 @@
+import { RAIL_STAT_STACKED_CLASS } from '@/components/dashboard/dashboard-layout-classes';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { getMieterByHausIdAction } from '@/app/mieter-actions';
 import BetriebskostenClientWrapper from './client-wrapper';
@@ -32,7 +33,7 @@ const mockModalStore = {
 };
 
 jest.mock('@/hooks/use-modal-store', () => ({
-  useModalStore: () => mockModalStore,
+  useModalStore: (selector?: (s: unknown) => unknown) => { const state = mockModalStore; return selector ? selector(state) : state },
 }));
 
 jest.mock('@/hooks/use-toast', () => ({
@@ -41,6 +42,8 @@ jest.mock('@/hooks/use-toast', () => ({
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
 }));
 
 jest.mock('@/app/mieter-actions', () => ({
@@ -111,33 +114,47 @@ describe('BetriebskostenClientWrapper', () => {
 
   it('renders correctly with initial data', () => {
     render(<BetriebskostenClientWrapper {...defaultProps} />);
-    expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-    expect(screen.getByText('Betriebskostenabrechnung erstellen')).toBeInTheDocument();
+    // Rail-Layout: Titel in der Secondary Rail, Breadcrumb und Aktion in der Top-Bar
+    expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Betriebskosten');
+    expect(screen.getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
+    expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
   });
 
-  it('renders the Betriebskosten title and create button', () => {
+  it('renders the views and key figures in the rail', () => {
     render(<BetriebskostenClientWrapper {...defaultProps} />);
-    
-    // Check if the main title and create button are rendered
-    expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-    expect(screen.getByText('Betriebskostenabrechnung erstellen')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Betriebskosten' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Übersicht' })).toHaveAttribute('aria-pressed', 'false');
+    ['Gesamtkosten', 'Abrechnungen', 'Ø Index pro m²', 'Ø je Abrechnung'].forEach((label) =>
+      expect(screen.getByText(label)).toBeInTheDocument()
+    );
   });
 
-  it('renders the Betriebskostenübersicht section', () => {
+  it('shows the key figures stacked: title on its own line, value on the line below', () => {
     render(<BetriebskostenClientWrapper {...defaultProps} />);
-    
-    // Check if the overview section is rendered
-    expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-    expect(screen.getByText('Betriebskostenabrechnung erstellen')).toBeInTheDocument();
+
+    ['Gesamtkosten', 'Abrechnungen', 'Ø Index pro m²', 'Ø je Abrechnung'].forEach((label) => {
+      const titleLine = screen.getByText(label).parentElement as HTMLElement;
+      const row = titleLine.parentElement as HTMLElement;
+      // Gleiche Klassen wie RailStat layout="stacked" und wie der Skeleton (RAIL_STAT_STACKED_CLASS): 16 + 4 + 24 px plus Padding
+      expect(row.className).toBe(RAIL_STAT_STACKED_CLASS);
+      expect(row.children).toHaveLength(2);
+      expect(titleLine).toHaveClass('h-4');
+      expect(row.children[1]).toHaveClass('h-6');
+      // Der Titel konkurriert nicht mit dem Wert um die Breite: der Wert steht nicht in der Titelzeile
+      expect(titleLine).not.toHaveTextContent(/\d/);
+    });
   });
 
-  it('renders the filter buttons', () => {
+  it('renders the quick filters with counts in the rail', () => {
     render(<BetriebskostenClientWrapper {...defaultProps} />);
     
-    // Check if the filter buttons are rendered
+    // Check if the filter entries are rendered
     expect(screen.getByText('Alle Abrechnungen')).toBeInTheDocument();
     expect(screen.getByText('Aktuelles Jahr')).toBeInTheDocument();
     expect(screen.getByText('Vorherige Abrechnungen')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-all')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('renders the table with correct headers', () => {
@@ -159,16 +176,37 @@ describe('BetriebskostenClientWrapper', () => {
     expect(screen.getByText('Keine Betriebskostenabrechnungen gefunden.')).toBeInTheDocument();
   });
 
-  it('calls openBetriebskostenModal when "Betriebskostenabrechnung erstellen" button is clicked', async () => {
+  it('calls openBetriebskostenModal when the "Neue Abrechnung" button is clicked', async () => {
     render(<BetriebskostenClientWrapper {...defaultProps} initialHaeuser={mockHaeuserData} />);
     
-    // Find and click the "Betriebskostenabrechnung erstellen" button
-    const createButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+    // Find and click the create button of the top bar
+    const createButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
     await act(async () => {
       fireEvent.click(createButton);
     });
     
     // Check if the modal store's openBetriebskostenModal was called
     expect(mockModalStore.openBetriebskostenModal).toHaveBeenCalled();
+  });
+
+  describe('Anleitung', () => {
+    it('shows the guide by default and hides it when the server read the dismissed cookie', () => {
+      const { unmount } = render(<BetriebskostenClientWrapper {...defaultProps} />);
+      expect(screen.getByText('Anleitung: Betriebskostenabrechnung')).toBeInTheDocument();
+      unmount();
+
+      render(<BetriebskostenClientWrapper {...defaultProps} initialShowGuide={false} />);
+      expect(screen.queryByText('Anleitung: Betriebskostenabrechnung')).not.toBeInTheDocument();
+    });
+
+    it('follows the value of the server, not document.cookie (server HTML and hydration agree)', () => {
+      document.cookie = 'hideBetriebskostenGuide=true; path=/';
+      try {
+        render(<BetriebskostenClientWrapper {...defaultProps} initialShowGuide />);
+        expect(screen.getByText('Anleitung: Betriebskostenabrechnung')).toBeInTheDocument();
+      } finally {
+        document.cookie = 'hideBetriebskostenGuide=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+      }
+    });
   });
 });

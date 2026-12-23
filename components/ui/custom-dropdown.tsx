@@ -13,6 +13,11 @@ interface CustomDropdownProps {
   trigger: React.ReactNode
   align?: "start" | "center" | "end"
   className?: string
+  /**
+   * `false` für Menüs, deren Einträge einen Dialog öffnen. Ein modales Menü sperrt `body` per `pointer-events: none`;
+   * der Dialog merkt sich diese Sperre und stellt sie beim Schließen wieder her, die Seite ist danach nicht mehr klickbar.
+   */
+  modal?: boolean
 }
 
 interface CustomDropdownItemProps {
@@ -48,9 +53,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-export function CustomDropdown({ children, trigger, align = "end", className }: CustomDropdownProps) {
+export function CustomDropdown({ children, trigger, align = "end", className, modal = true }: CustomDropdownProps) {
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={modal}>
       <DropdownMenuTrigger asChild>
         {trigger}
       </DropdownMenuTrigger>
@@ -75,7 +80,7 @@ export function CustomDropdownItem({ children, onClick, disabled = false, classN
         }
       }}
       className={cn(
-        "rounded-lg px-3 py-2 text-sm transition-all duration-150 active:scale-[0.98]",
+        "rounded-lg px-3 py-2 text-sm transition-colors duration-150",
         className
       )}
       {...props}

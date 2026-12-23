@@ -1,5 +1,7 @@
 import { TemplatePayload } from '@/types/template';
-import { TEMPLATE_CATEGORIES } from '@/lib/template-constants';
+import { MENTION_VARIABLES, TEMPLATE_CATEGORIES } from '@/lib/template-constants';
+import { AUFLOESBARE_VARIABLEN } from '@/lib/vorlagen/variablen';
+import { pruefeBedingungen } from '@/lib/vorlagen/bedingungen';
 import { JSONContent } from '@tiptap/react';
 
 export interface ValidationError {
@@ -19,21 +21,29 @@ export function validateTemplate(templateData: Partial<TemplatePayload>): Valida
   const errors: ValidationError[] = [];
 
   // Validate title
-  if (!templateData.titel) {
+  if (templateData.titel === undefined || templateData.titel === null || templateData.titel === '') {
     errors.push({
       field: 'titel',
       message: 'Titel ist erforderlich'
     });
-  } else if (templateData.titel.length < 3) {
+  } else if (typeof templateData.titel !== 'string') {
     errors.push({
       field: 'titel',
-      message: 'Titel muss mindestens 3 Zeichen lang sein'
+      message: 'Titel muss ein Text sein'
     });
-  } else if (templateData.titel.length > 100) {
-    errors.push({
-      field: 'titel',
-      message: 'Titel darf maximal 100 Zeichen lang sein'
-    });
+  } else {
+    const trimmedTitle = templateData.titel.trim();
+    if (trimmedTitle.length < 3) {
+      errors.push({
+        field: 'titel',
+        message: 'Titel muss mindestens 3 Zeichen lang sein'
+      });
+    } else if (trimmedTitle.length > 100) {
+      errors.push({
+        field: 'titel',
+        message: 'Titel darf maximal 100 Zeichen lang sein'
+      });
+    }
   }
 
   // Validate content
@@ -55,7 +65,17 @@ export function validateTemplate(templateData: Partial<TemplatePayload>): Valida
   }
 
   // Validate category
-  if (!templateData.kategorie) {
+  if (templateData.kategorie === undefined || templateData.kategorie === null) {
+    errors.push({
+      field: 'kategorie',
+      message: 'Kategorie ist erforderlich'
+    });
+  } else if (typeof templateData.kategorie !== 'string') {
+    errors.push({
+      field: 'kategorie',
+      message: 'Kategorie muss ein Text sein'
+    });
+  } else if ((templateData.kategorie as string).length === 0) {
     errors.push({
       field: 'kategorie',
       message: 'Kategorie ist erforderlich'
@@ -68,7 +88,7 @@ export function validateTemplate(templateData: Partial<TemplatePayload>): Valida
   }
 
   // Validate context requirements (optional)
-  if (templateData.kontext_anforderungen) {
+  if (templateData.kontext_anforderungen !== undefined && templateData.kontext_anforderungen !== null) {
     if (!Array.isArray(templateData.kontext_anforderungen)) {
       errors.push({
         field: 'kontext_anforderungen',
@@ -97,12 +117,12 @@ export function validateTemplate(templateData: Partial<TemplatePayload>): Valida
  */
 function isValidTipTapContent(content: JSONContent): boolean {
   try {
-    if (typeof content !== 'object' || content === null) {
+    if (typeof content !== 'object' || content === null || Array.isArray(content)) {
       return false;
     }
     
     // Basic TipTap structure validation
-    if (!content.type) {
+    if (typeof content.type !== 'string' || !content.type) {
       return false;
     }
 
@@ -116,19 +136,20 @@ function isValidTipTapContent(content: JSONContent): boolean {
  * Check if TipTap content is empty
  */
 export function isEmptyTipTapContent(content: JSONContent): boolean {
-  if (!content || !content.content) {
+  if (!content || !Array.isArray(content.content)) {
     return true;
   }
 
-  // Check if content only contains empty paragraphs
-  const hasContent = content.content.some(node => {
-    if (node.type === 'paragraph') {
-      return node.content && node.content.some(textNode => 
-        textNode.type === 'text' && textNode.text && textNode.text.trim().length > 0
-      );
-    }
-    return node.type !== 'paragraph'; // Non-paragraph content is considered non-empty
-  });
+  // Inhalt = Text mit Zeichen, eine Variable oder ein Block, der nicht nur aus leeren Containern besteht
+  // (z. B. ein Bedingungsblock oder eine Liste mit leerem Absatz zaehlt nicht als Inhalt).
+  const hatInhalt = (node: JSONContent): boolean => {
+    if (!node || typeof node !== 'object') return false;
+    if (node.type === 'text') return Boolean(typeof node.text === 'string' && node.text.trim().length > 0);
+    if (node.type === 'mention') return true;
+    if (node.type === 'horizontalRule') return true;
+    return Array.isArray(node.content) && node.content.some(hatInhalt);
+  };
+  const hasContent = content.content.some(hatInhalt);
 
   return !hasContent;
 }
@@ -191,13 +212,8 @@ export function getTemplatePreview(content: JSONContent, maxLength: number = 150
  */
 export function validateMentionVariables(content: JSONContent): ValidationResult {
   const errors: ValidationError[] = [];
-  const validMentionIds = new Set([
-    'mieter.name', 'mieter.vorname', 'mieter.nachname', 'mieter.email', 'mieter.telefon',
-    'wohnung.adresse', 'wohnung.strasse', 'wohnung.hausnummer', 'wohnung.plz', 'wohnung.ort',
-    'wohnung.zimmer', 'wohnung.groesse', 'haus.name', 'haus.adresse',
-    'datum.heute', 'datum.monat', 'datum.jahr',
-    'vermieter.name', 'vermieter.adresse', 'vermieter.telefon', 'vermieter.email'
-  ]);
+  // Gültige IDs ergeben sich aus der Variablen-Registry, nicht aus einer zweiten Liste.
+  const validMentionIds = new Set(MENTION_VARIABLES.map(variable => variable.id));
 
   function validateNode(node: any): void {
     if (node.type === 'mention' && node.attrs?.id) {
@@ -218,6 +234,22 @@ export function validateMentionVariables(content: JSONContent): ValidationResult
     content.content.forEach(validateNode);
   }
 
+  return {
+    isValid: errors.length === 0,
+    errors
+  };
+}
+
+/**
+ * Bedingungsblöcke prüfen: unbekannte Variable, fehlender Operator oder fehlender Vergleichswert.
+ * Nur Variablen, die beim Versand aufgelöst werden (sonst fällt der Block stillschweigend immer weg).
+ * Getrennt von validateMentionVariables, damit die Oberfläche die Meldungen mit eigenem Titel zeigt.
+ */
+export function validateBedingungen(content: JSONContent): ValidationResult {
+  const errors: ValidationError[] = pruefeBedingungen(content, AUFLOESBARE_VARIABLEN).map(message => ({
+    field: 'inhalt',
+    message
+  }));
   return {
     isValid: errors.length === 0,
     errors

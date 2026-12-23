@@ -1,22 +1,37 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BetriebskostenClientView from './client-wrapper';
 import { useModalStore } from '@/hooks/use-modal-store';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { deleteNebenkosten } from '@/app/betriebskosten-actions';
+import { createMockRouter } from '@/__tests__/utils/mock-router';
 
 // Mock dependencies
 jest.mock('@/hooks/use-modal-store');
 jest.mock('@/hooks/use-toast');
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
+  // Wie im Browser aus der URL: useTabParams schreibt den Tab per history.replaceState dorthin
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => '/',
 }));
 jest.mock('@/app/betriebskosten-actions', () => ({
   deleteNebenkosten: jest.fn(),
 }));
+const mockCompleteStep = jest.fn();
+jest.mock('@/hooks/use-onboarding-store', () => ({
+  useOnboardingStore: Object.assign(
+    jest.fn(() => ({ getState: () => ({ completeStep: mockCompleteStep }) })),
+    { getState: jest.fn(() => ({ completeStep: mockCompleteStep })) }
+  ),
+}));
 
 const mockUseModalStore = useModalStore as jest.MockedFunction<typeof useModalStore>;
+
+// Components select single actions from the store (useModalStore((s) => s.openX)): answer selectors from the mocked state
+const selectorAware = (state: unknown) =>
+  ((selector?: (s: unknown) => unknown) => (selector ? selector(state) : state)) as never;
 const mockUseToast = useToast as jest.MockedFunction<typeof useToast>;
 const mockUseRouter = useRouter as jest.MockedFunction<typeof useRouter>;
 const mockDeleteNebenkosten = deleteNebenkosten as jest.MockedFunction<typeof deleteNebenkosten>;
@@ -77,7 +92,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     
-    mockUseModalStore.mockReturnValue({
+    mockUseModalStore.mockImplementation(selectorAware({
       openBetriebskostenModal: mockOpenBetriebskostenModal,
       isOpen: false,
       onOpen: jest.fn(),
@@ -85,7 +100,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       type: null,
       data: null,
       onOpenChange: jest.fn()
-    });
+    }));
 
     mockUseToast.mockReturnValue({
       toast: mockToast,
@@ -93,14 +108,9 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       toasts: []
     });
 
-    mockUseRouter.mockReturnValue({
+    mockUseRouter.mockReturnValue(createMockRouter({
       refresh: mockRouterRefresh,
-      push: jest.fn(),
-      back: jest.fn(),
-      forward: jest.fn(),
-      prefetch: jest.fn(),
-      replace: jest.fn()
-    });
+    }));
 
     mockDeleteNebenkosten.mockResolvedValue({
       success: true,
@@ -113,31 +123,24 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
       // Should NOT have the old page header structure
-      expect(screen.queryByText('Betriebskosten')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 1, name: 'Betriebskosten' })).not.toBeInTheDocument();
       expect(screen.queryByText('Verwalten Sie Ihre Betriebskosten und Abrechnungen')).not.toBeInTheDocument();
     });
 
-    it('renders card with inline header-button layout', () => {
+    it('renders breadcrumb and add action in the top bar instead of a card header', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      // Should have the new card-based layout
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i })).toBeInTheDocument();
+      const topBar = screen.getByRole('banner');
+      expect(topBar).toHaveTextContent('Finanzen');
+      expect(topBar).toHaveTextContent('Betriebskosten');
+      expect(within(topBar).getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
+      expect(screen.queryByText('Betriebskostenübersicht')).not.toBeInTheDocument();
     });
 
-    it('positions add button inline with management title', () => {
-      const { container } = render(<BetriebskostenClientView {...defaultProps} />);
+    it('names the page in the secondary rail', () => {
+      render(<BetriebskostenClientView {...defaultProps} />);
 
-      // Find the header container with flex layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-
-      // Verify the title and button are in the same container
-      const title = screen.getByText('Betriebskostenübersicht');
-      const button = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      
-      expect(headerContainer).toContainElement(title);
-      expect(headerContainer).toContainElement(button);
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
     });
 
     it('removes redundant CardDescription', () => {
@@ -147,12 +150,12 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       expect(screen.queryByText('Hier können Sie Ihre Betriebskosten verwalten und abrechnen')).not.toBeInTheDocument();
     });
 
-    it('maintains proper card structure', () => {
-      const { container } = render(<BetriebskostenClientView {...defaultProps} />);
+    it('shows the table directly without a card wrapper or filter row above it', () => {
+      render(<BetriebskostenClientView {...defaultProps} />);
 
-      // Verify card structure
-      const card = container.querySelector('[class*="rounded-2xl"][class*="shadow-md"]');
-      expect(card).toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText('Abrechnungen suchen...')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Haus auswählen' })).not.toBeInTheDocument();
     });
   });
 
@@ -161,8 +164,12 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       const user = userEvent.setup();
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       await user.click(addButton);
+
+      // Select "Leere Abrechnung" from the dropdown menu
+      const blankOption = await screen.findByText('Leere Abrechnung');
+      await user.click(blankOption);
 
       expect(mockOpenBetriebskostenModal).toHaveBeenCalledWith(
         null,
@@ -205,8 +212,10 @@ describe('BetriebskostenClientView - Layout Changes', () => {
     it('button has proper styling and classes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      // Auf dem Handy nur das Icon
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
+      expect(addButton).toHaveClass('rounded-full', 'max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveAttribute('id', 'create-utility-bill-btn');
     });
   });
 
@@ -214,26 +223,23 @@ describe('BetriebskostenClientView - Layout Changes', () => {
     it('has responsive layout classes', () => {
       const { container } = render(<BetriebskostenClientView {...defaultProps} />);
 
-      // Main container should have responsive padding
+      // Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
     });
 
     it('header layout adapts for different screen sizes', () => {
-      const { container } = render(<BetriebskostenClientView {...defaultProps} />);
-
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-      
-      // Should have responsive flex classes
-      expect(headerContainer).toHaveClass('flex-row', 'items-center', 'justify-between');
-    });
-
-    it('button has responsive width classes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      // Unterhalb von sm gibt die Top-Bar den Platz den Werkzeugen, der Seitenname steht in der Rail (Drawer)
+      expect(screen.getByRole('banner').querySelector('nav')).toHaveClass('max-sm:hidden');
+    });
+
+    it('button collapses to the icon below sm', () => {
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
   });
 
@@ -241,15 +247,15 @@ describe('BetriebskostenClientView - Layout Changes', () => {
     it('maintains proper heading hierarchy', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      // CardTitle should be properly structured
-      const title = screen.getByText('Betriebskostenübersicht');
-      expect(title).toBeInTheDocument();
+      // Seitentitel als Überschrift in der Secondary Rail, Abschnitte darunter eine Ebene tiefer
+      expect(screen.getByRole('heading', { level: 2, name: 'Betriebskosten' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 3, name: 'Ansichten' })).toBeInTheDocument();
     });
 
     it('button has proper accessibility attributes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       // HTML buttons have type="button" by default, so we just check it exists
       expect(addButton).toBeInTheDocument();
     });
@@ -258,21 +264,22 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       const user = userEvent.setup();
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      
-      // Tab to button
-      await user.tab();
+      // Ensure the button of the top bar is focusable and opens the dropdown with the keyboard
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
+      addButton.focus();
       expect(addButton).toHaveFocus();
 
       // Press Enter to activate
       await user.keyboard('{Enter}');
-      expect(mockOpenBetriebskostenModal).toHaveBeenCalled();
+      
+      // Dropdown should open
+      expect(screen.getByText('Leere Abrechnung')).toBeInTheDocument();
     });
 
     it('has proper ARIA labels and roles', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       // Button elements have implicit role="button", so we just check it exists
       expect(addButton).toBeInTheDocument();
     });
@@ -336,7 +343,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
 
       // Simulate opening delete dialog and confirming
       // This would require mocking the table component properly
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
     });
   });
 
@@ -350,8 +357,8 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...emptyProps} />);
 
       // Should still render the layout
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
     });
 
     it('handles empty houses list', () => {
@@ -363,7 +370,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...emptyHousesProps} />);
 
       // Should still render but may affect modal functionality
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
     });
 
     it('filters data correctly by year', () => {
@@ -376,25 +383,20 @@ describe('BetriebskostenClientView - Layout Changes', () => {
 
   describe('Error Handling', () => {
     it('handles modal errors gracefully', async () => {
-      // Test that the component doesn't crash when modal function is called
-      // In a real scenario, the modal store would handle errors internally
       mockOpenBetriebskostenModal.mockImplementation(() => {
-        // Simulate a modal that handles its own errors
         console.warn('Modal encountered an error but handled it gracefully');
       });
 
       const user = userEvent.setup();
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
       
-      // Click should work without throwing
       await user.click(addButton);
+      const blankOption = await screen.findByText('Leere Abrechnung');
+      await user.click(blankOption);
       
-      // Verify the modal function was called
       expect(mockOpenBetriebskostenModal).toHaveBeenCalled();
-      
-      // Verify the component is still functional
       expect(addButton).toBeInTheDocument();
     });
 
@@ -407,16 +409,91 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
       // Should handle delete errors without crashing
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
+    });
+  });
+
+  describe('Rail, toolbar and selection', () => {
+    // useTabParams schreibt den Tab in die URL; jsdom behält sie über Tests hinweg
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('shows the number of settlements per quick filter in the rail', () => {
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      expect(within(screen.getByTestId('filter-all')).getByText('2')).toBeInTheDocument();
+    });
+
+    it('narrows the table with the search in the top bar', async () => {
+      const user = userEvent.setup();
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      expect(screen.getByText('Haus A')).toBeInTheDocument();
+      expect(screen.getByText('Haus B')).toBeInTheDocument();
+
+      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Suchen' }));
+      await user.type(screen.getByPlaceholderText('Abrechnungen suchen…'), 'Haus B');
+
+      expect(screen.queryByText('Haus A')).not.toBeInTheDocument();
+      expect(screen.getByText('Haus B')).toBeInTheDocument();
+    });
+
+    it('keeps the sort menu and the column headers in sync', async () => {
+      const user = userEvent.setup();
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      const zeitraumHeader = screen.getByRole('columnheader', { name: /Zeitraum/ });
+      expect(zeitraumHeader).toHaveAttribute('aria-sort', 'descending');
+
+      // Spaltenkopf anklicken: Sortierung wandert in die Top-Bar
+      await user.click(screen.getByRole('button', { name: /^Haus$/ }));
+      expect(screen.getByRole('columnheader', { name: /Haus/ })).toHaveAttribute('aria-sort', 'ascending');
+      expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Sortiert nach Haus' })).toBeInTheDocument();
+    });
+
+    it('shows the selection pill with the actions for the selected settlements', async () => {
+      const user = userEvent.setup();
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
+
+      await user.click(screen.getAllByLabelText('Abrechnung auswählen')[0]);
+
+      const pill = screen.getByRole('toolbar', { name: 'Aktionen für die Auswahl' });
+      expect(pill).toHaveTextContent('1 Abrechnung ausgewählt');
+      expect(within(pill).getByRole('button', { name: 'Exportieren' })).toBeInTheDocument();
+      expect(within(pill).getByRole('button', { name: 'Löschen (1)' })).toBeInTheDocument();
+
+      await user.click(within(pill).getByRole('button', { name: 'Auswahl aufheben' }));
+      expect(screen.queryByRole('toolbar', { name: 'Aktionen für die Auswahl' })).not.toBeInTheDocument();
+    });
+
+    it('switches to the overview via the rail and drops the table tools', async () => {
+      const user = userEvent.setup();
+      render(<BetriebskostenClientView {...defaultProps} />);
+
+      // Die Tabellenzeilen haben eigene "Übersicht"-Aktionen: der Rail-Eintrag ist der mit aria-pressed
+      const railItem = screen.getAllByRole('button', { name: 'Übersicht' }).find((button) => button.hasAttribute('aria-pressed'));
+      await user.click(railItem!);
+
+      // Der Tab-Wechsel läuft in einer Transition
+      expect(await screen.findByText('Objekt-Abdeckung')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      const topBar = screen.getByRole('banner');
+      expect(topBar).toHaveTextContent('Übersicht');
+      expect(within(topBar).queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument();
+      expect(within(topBar).getByRole('button', { name: /^Neue Abrechnung$/i })).toBeInTheDocument();
     });
   });
 
   describe('Component Integration', () => {
-    it('integrates properly with OperatingCostsFilters', () => {
+    it('integrates properly with the toolbar', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
-      // Should pass correct props to filters
-      expect(screen.getByRole('table')).toBeInTheDocument();
+      // Filter, Sortierung und Suche sitzen als Werkzeuge in der Top-Bar
+      const topBar = screen.getByRole('banner');
+      expect(within(topBar).getByRole('button', { name: 'Filter' })).toBeInTheDocument();
+      expect(within(topBar).getByRole('button', { name: /Sortiert nach Zeitraum/ })).toBeInTheDocument();
+      expect(within(topBar).getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
     });
 
     it('integrates properly with OperatingCostsTable', () => {
@@ -430,7 +507,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
       // Filter and search state should be maintained
-      expect(screen.getByText('Betriebskostenübersicht')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Betriebskosten' })).toBeInTheDocument();
     });
   });
 });

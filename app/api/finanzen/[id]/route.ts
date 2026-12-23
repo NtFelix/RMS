@@ -1,7 +1,7 @@
-export const runtime = 'edge';
-import { createClient } from "@/utils/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from "next/server";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
 
 // GET spezifische Finanztransaktion by ID
 export async function GET(
@@ -10,8 +10,13 @@ export async function GET(
 ): Promise<NextResponse> {
   try {
     const { id } = await params;
-    
-    const supabase = await createClient();
+
+    // Delivers a transaction, so it needs finanzen:ansehen: 403 PERMISSION_DENIED if the right is missing, 503
+    // PERMISSION_CHECK_FAILED if the check itself failed (see the catch). Checked before anything is read.
+    const { requireApiPermission } = await import("@/lib/api-permissions");
+    await requireApiPermission('finanzen', 'ansehen');
+
+    const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from('Finanzen')
       .select('*, Wohnungen(name)')
@@ -19,7 +24,7 @@ export async function GET(
       .single();
       
     if (error) {
-      console.error(`GET /api/finanzen/${id} error:`, error);
+      console.error('GET /api/finanzen/%s error:', id, error);
       return NextResponse.json({ error: error.message }, { status: 500, headers: NO_CACHE_HEADERS });
     }
     
@@ -34,6 +39,9 @@ export async function GET(
     
     return NextResponse.json(data, { status: 200, headers: NO_CACHE_HEADERS });
   } catch (e) {
+    // 403 PERMISSION_DENIED (right missing) or 503 PERMISSION_CHECK_FAILED (the check itself failed)
+    const permissionResponse = apiPermissionErrorResponse(e);
+    if (permissionResponse) return permissionResponse;
     console.error('Server error GET /api/finanzen/[id]:', e);
     return NextResponse.json({ error: 'Serverfehler bei Finanzen-Abfrage.' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
@@ -50,7 +58,7 @@ export async function PATCH(
     await requireApiPermission('finanzen', 'bearbeiten');
 
     const body = await request.json();
-    const supabase = await createClient();
+    const supabase = await createSupabaseServerClient();
 
     // Check scope of existing transaction
     const { data: existing, error: checkError } = await supabase
@@ -76,7 +84,7 @@ export async function PATCH(
         .select();
       
       if (error) {
-        console.error(`PATCH /api/finanzen/${id} error:`, error);
+        console.error('PATCH /api/finanzen/%s error:', id, error);
         return NextResponse.json({ error: error.message }, { status: 400, headers: NO_CACHE_HEADERS });
       }
       
@@ -93,7 +101,7 @@ export async function PATCH(
         .select();
       
       if (error) {
-        console.error(`PATCH /api/finanzen/${id} error:`, error);
+        console.error('PATCH /api/finanzen/%s error:', id, error);
         return NextResponse.json({ error: error.message }, { status: 400, headers: NO_CACHE_HEADERS });
       }
       
@@ -121,7 +129,7 @@ export async function PUT(
     await requireApiPermission('finanzen', 'bearbeiten');
 
     const body = await request.json();
-    const supabase = await createClient();
+    const supabase = await createSupabaseServerClient();
 
     // Check scope of existing transaction
     const { data: existing, error: checkError } = await supabase
@@ -146,7 +154,7 @@ export async function PUT(
       .select();
     
     if (error) {
-      console.error(`PUT /api/finanzen/${id} error:`, error);
+      console.error('PUT /api/finanzen/%s error:', id, error);
       return NextResponse.json({ error: error.message }, { status: 400, headers: NO_CACHE_HEADERS });
     }
     
@@ -172,7 +180,7 @@ export async function DELETE(
     const { requireApiPermission, verifyWohnungInScope } = await import("@/lib/api-permissions");
     await requireApiPermission('finanzen', 'loeschen');
 
-    const supabase = await createClient();
+    const supabase = await createSupabaseServerClient();
 
     // Check scope of existing transaction
     const { data: existing, error: checkError } = await supabase
@@ -191,7 +199,7 @@ export async function DELETE(
     });
     
     if (error) {
-      console.error(`DELETE /api/finanzen/${id} error:`, error);
+      console.error('DELETE /api/finanzen/%s error:', id, error);
       return NextResponse.json({ error: error.message }, { status: 500, headers: NO_CACHE_HEADERS });
     }
     

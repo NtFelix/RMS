@@ -7,6 +7,7 @@ import { MacWindow } from '@/components/ui/mac-window';
 import { MediaContent } from '@/components/ui/media-content';
 import { CTAButton } from '@/components/ui/cta-button';
 import BottomCTA from '@/components/ui/bottom-cta';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -117,7 +118,7 @@ export default function FinanceManagementPage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <CTAButton
               variant="primary"
-              text="14 Tage kostenlos testen"
+              text={PREVIEW_PHASE_COPY.ctaLabel}
               href="/?getStarted=true"
               icon={ArrowRight}
               iconPosition="right"
@@ -962,8 +963,7 @@ export default function FinanceManagementPage() {
         subtitle="Finanzverwaltung"
         description="Entdecken Sie, wie unsere Plattform Ihnen hilft, Ihre Finanzen optimal zu verwalten und fundierte Entscheidungen zu treffen."
         badgeText="Bereit für den Start?"
-        primaryButtonText="14 Tage kostenlos testen"
-        secondaryButtonText="Demo anfordern"
+        primaryButtonText={PREVIEW_PHASE_COPY.ctaLabel}
       />
 
     </div>

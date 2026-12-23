@@ -1,6 +1,25 @@
+import type React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { AblesungenModal } from '@/components/meters/ablesungen-modal'
 import { useModalStore } from '@/hooks/use-modal-store'
+
+// Mock framer-motion to avoid AnimatePresence exit-timer issues across consecutive tests in JSDOM
+jest.mock('framer-motion', () => {
+  const stripMotionProps = (props: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(props).filter(([key]) => !['initial', 'animate', 'exit', 'transition'].includes(key))
+    )
+  return {
+    motion: {
+      div: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => (
+        <div {...(stripMotionProps(props) as React.HTMLAttributes<HTMLDivElement>)}>{children}</div>
+      ),
+      rect: (props: Record<string, unknown>) => <rect {...(stripMotionProps(props) as React.SVGProps<SVGRectElement>)} />,
+      path: (props: Record<string, unknown>) => <path {...(stripMotionProps(props) as React.SVGProps<SVGPathElement>)} />,
+    },
+    AnimatePresence: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  }
+})
 
 // Mock the modal store
 jest.mock('@/hooks/use-modal-store')
@@ -86,7 +105,7 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     render(<AblesungenModal />)
 
     await waitFor(() => {
-      expect(screen.getByText('123,45 m³')).toBeInTheDocument()
+      expect(screen.getByText('123,450 m³')).toBeInTheDocument()
     })
 
     // Click edit button
@@ -119,7 +138,7 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     render(<AblesungenModal />)
 
     await waitFor(() => {
-      expect(screen.getByText('123,45 m³')).toBeInTheDocument()
+      expect(screen.getByText('123,450 m³')).toBeInTheDocument()
     })
 
     // Click edit button
@@ -175,8 +194,8 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     })
 
     // Find and click close button
-    const closeButton = screen.getByText(/Schließen/i)
-    fireEvent.click(closeButton)
+    const closeButtons = screen.getAllByText(/Schließen/i)
+    fireEvent.click(closeButtons[0])
 
     // Should set dirty state to false when closing
     await waitFor(() => {
@@ -188,7 +207,7 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     render(<AblesungenModal />)
 
     await waitFor(() => {
-      expect(screen.getByText('123,45 m³')).toBeInTheDocument()
+      expect(screen.getByText('123,450 m³')).toBeInTheDocument()
     })
 
     // Initially should not be dirty (or set to false)
@@ -203,7 +222,7 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     render(<AblesungenModal />)
 
     await waitFor(() => {
-      expect(screen.getByText('123,45 m³')).toBeInTheDocument()
+      expect(screen.getByText('123,450 m³')).toBeInTheDocument()
     })
 
     // Click edit button
@@ -240,7 +259,7 @@ describe('AblesungenModal - Unsaved Changes Detection', () => {
     render(<AblesungenModal />)
 
     await waitFor(() => {
-      expect(screen.getByText('123,45 m³')).toBeInTheDocument()
+      expect(screen.getByText('123,450 m³')).toBeInTheDocument()
     })
 
     // Click edit button

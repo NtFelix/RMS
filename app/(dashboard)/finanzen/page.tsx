@@ -1,6 +1,3 @@
-export const runtime = 'edge';
-export const dynamic = 'force-dynamic';
-
 import FinanzenClientWrapper from "./client-wrapper";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
 import { fetchWithRpcFallback } from "@/lib/data-fetching";
@@ -101,7 +98,18 @@ function determineInitialYear(
   return fallbackYear ?? currentYear;
 }
 
-export default async function FinanzenPage() {
+import { Suspense } from "react";
+import { FinanzenSkeleton } from "./skeleton";
+
+export default function FinanzenPage() {
+  return (
+    <Suspense fallback={<FinanzenSkeleton />}>
+      <FinanzenContent />
+    </Suspense>
+  );
+}
+
+async function FinanzenContent() {
   const { supabase } = await requireAuthenticatedUser();
 
   const currentYear = new Date().getFullYear();

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { act } from 'react-dom/test-utils';
+import { act } from 'react';
 import WohnungenClientView from '@/app/(dashboard)/wohnungen/client';
 import HaeuserClientView from '@/app/(dashboard)/haeuser/client-wrapper';
 import MieterClientView from '@/app/(dashboard)/mieter/client-wrapper';
@@ -27,6 +27,8 @@ jest.mock('@/hooks/use-toast', () => ({
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/',
 }));
 
 jest.mock('@/hooks/use-debounce', () => ({
@@ -117,28 +119,26 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<WohnungenClientView {...props} />);
 
-      // Main container should have mobile-friendly padding
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
-      // Header should stack vertically on mobile if needed
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-
-      // Button should have responsive width
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Häuser page adapts to mobile layout', () => {
       const props = { enrichedHaeuser: [] };
       const { container } = render(<HaeuserClientView {...props} />);
 
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Mieter page adapts to mobile layout', () => {
@@ -150,11 +150,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<MieterClientView {...props} />);
 
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Mieter hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Finanzen page adapts to mobile layout', () => {
@@ -166,10 +168,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      // Summary cards should stack on mobile
-      const summaryGrid = container.querySelector('.grid.gap-4.md\\:grid-cols-2.lg\\:grid-cols-4');
-      expect(summaryGrid).toBeInTheDocument();
-      expect(summaryGrid).toHaveClass('md:grid-cols-2', 'lg:grid-cols-4');
+      // Rail-Layout: Seite füllt den Hauptbereich, die Kennzahlen stehen in der Rail (Drawer auf dem Handy)
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(container.querySelector('.sm\\:grid-cols-4')).not.toBeInTheDocument();
+
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
+      const addButton = screen.getByRole('button', { name: /Transaktion hinzufügen/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Betriebskosten page adapts to mobile layout', () => {
@@ -181,11 +186,13 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<BetriebskostenClientView {...props} />);
 
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
 
-      const addButton = screen.getByRole('button', { name: /Betriebskostenabrechnung erstellen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      // Auf dem Handy nur das Icon, der Name bleibt als Text für Screenreader erhalten
+      const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
 
     it('Todos page adapts to mobile layout', () => {
@@ -193,10 +200,12 @@ describe('Responsive Layout Tests', () => {
       const { container } = render(<TodosClientWrapper {...props} />);
 
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+      // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'h-full');
 
+      // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Aufgabe hinzufügen/i });
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
     });
   });
 
@@ -216,15 +225,14 @@ describe('Responsive Layout Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container } = render(<WohnungenClientView {...props} />);
+      render(<WohnungenClientView {...props} />);
 
-      // Header should maintain horizontal layout
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
-      expect(headerContainer).toHaveClass('flex-row', 'items-center', 'justify-between');
+      // Top-Bar: Aktion rechts neben den Werkzeugen, ab sm mit Label
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
+      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toHaveClass('px-3.5', 'max-sm:w-8');
     });
 
-    it('Finanzen summary cards use tablet grid layout', () => {
+    it('Finanzen keeps the rail layout on tablet', () => {
       const props = {
         finances: [],
         wohnungen: [],
@@ -244,10 +252,10 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      const summaryGrid = container.querySelector('.grid.gap-4.md\\:grid-cols-2.lg\\:grid-cols-4');
-      expect(summaryGrid).toBeInTheDocument();
-      // On tablet, should use 2 columns
-      expect(summaryGrid).toHaveClass('md:grid-cols-2');
+      // Kennzahlen stehen in der Rail statt in einem Kartenraster über der Tabelle
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(container.querySelector('.md\\:grid-cols-4')).not.toBeInTheDocument();
     });
 
     it('buttons maintain proper spacing on tablet', () => {
@@ -255,8 +263,8 @@ describe('Responsive Layout Tests', () => {
       render(<HaeuserClientView {...props} />);
 
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
-      // Button should have auto width on tablet (sm: breakpoint)
-      expect(addButton).toHaveClass('sm:w-auto');
+      // Ab dem sm-Breakpoint wird die Pill-Breite vom Label bestimmt, nur darunter ist sie auf das Icon begrenzt
+      expect(addButton).toHaveClass('px-3.5', 'max-sm:w-8');
     });
   });
 
@@ -278,16 +286,12 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<WohnungenClientView {...props} />);
 
-      // Should have full desktop spacing
+      // Rail-Layout: Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('gap-8', 'p-8');
-
-      // Header should maintain horizontal layout with proper spacing
-      const headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
     });
 
-    it('Finanzen summary cards use full desktop grid layout', () => {
+    it('Finanzen keeps the rail layout on desktop', () => {
       const props = {
         finances: [],
         wohnungen: [],
@@ -307,27 +311,24 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<FinanzenClientWrapper {...props} />);
 
-      const summaryGrid = container.querySelector('.grid.gap-4.md\\:grid-cols-2.lg\\:grid-cols-4');
-      expect(summaryGrid).toBeInTheDocument();
-      // On desktop, should use 4 columns
-      expect(summaryGrid).toHaveClass('lg:grid-cols-4');
+      expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByText('Ø pro Monat')).toBeInTheDocument();
+      expect(container.querySelector('.md\\:grid-cols-4')).not.toBeInTheDocument();
     });
 
     it('all pages maintain consistent desktop layout', () => {
+      // Rail-Layout: jede Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const components = [
-        { component: WohnungenClientView, props: { initialWohnungenData: [], housesData: [], serverApartmentCount: 0, serverApartmentLimit: 10, serverUserIsEligibleToAdd: true, serverLimitReason: 'none' as const } },
-        { component: HaeuserClientView, props: { enrichedHaeuser: [] } },
         { component: MieterClientView, props: { initialTenants: [], initialWohnungen: [], serverAction: jest.fn() } },
+        { component: WohnungenClientView, props: { initialWohnungenData: [], housesData: [], serverApartmentCount: 0, serverApartmentLimit: 10, serverUserIsEligibleToAdd: true, serverLimitReason: 'none' as const } },
         { component: BetriebskostenClientView, props: { initialNebenkosten: [], initialHaeuser: [], ownerName: 'Test' } },
-        { component: TodosClientWrapper, props: { tasks: [] } },
       ];
 
       components.forEach(({ component: Component, props }) => {
-        const { container } = render(<Component {...(props as any)} />);
-        
-        // All should have consistent main container layout
-        const mainContainer = container.firstChild;
-        expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
+        const { container, unmount } = render(<Component {...(props as any)} />);
+
+        expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+        unmount();
       });
     });
   });
@@ -394,29 +395,15 @@ describe('Responsive Layout Tests', () => {
         <WohnungenClientView {...props} />
       );
 
-      // Check if the main container has the correct classes
+      // Rail-Layout: Seite füllt den Hauptbereich, Titel steht in der Secondary Rail, Breadcrumb in der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'gap-8', 'p-8');
-      
-      // Check if the card is rendered
-      const card = container.querySelector('.border.bg-card');
-      expect(card).toBeInTheDocument();
-      
-      // Check if the header is rendered with the correct title
-      const title = screen.getByText('Wohnungsverwaltung');
-      expect(title).toBeInTheDocument();
-      
-      // Check if the search input is rendered
-      const searchInput = screen.getByPlaceholderText('Wohnung suchen...');
-      expect(searchInput).toBeInTheDocument();
-      
-      // Test desktop layout by updating viewport
-      setViewportSize(1024, 768);
-      
-      // The component should automatically adapt to the new viewport size
-      // We can check if the responsive classes are applied
-      const searchContainer = screen.getByPlaceholderText('Wohnung suchen...').closest('div');
-      expect(searchContainer).toHaveClass('sm:min-w-[300px]');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
+      expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
+
+      // Die Suche ist ein Icon in der Top-Bar
+      expect(screen.getByRole('button', { name: 'Suchen' })).toBeInTheDocument();
     });
   });
 
@@ -431,28 +418,22 @@ describe('Responsive Layout Tests', () => {
         serverLimitReason: 'none' as const,
       };
 
-      const { container, rerender } = render(<WohnungenClientView {...props} />);
+      const { rerender } = render(<WohnungenClientView {...props} />);
 
       // Start with mobile
       setViewportSize(375, 667);
       rerender(<WohnungenClientView {...props} />);
-
-      let headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
 
       // Transition to tablet
       setViewportSize(768, 1024);
       rerender(<WohnungenClientView {...props} />);
-
-      headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
 
       // Transition to desktop
       setViewportSize(1440, 900);
       rerender(<WohnungenClientView {...props} />);
-
-      headerContainer = container.querySelector('.flex.flex-row.items-center.justify-between');
-      expect(headerContainer).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
     });
 
     it('maintains button functionality across all breakpoints', () => {
@@ -463,7 +444,7 @@ describe('Responsive Layout Tests', () => {
       const { rerender } = render(<HaeuserClientView {...props} />);
       let addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
       expect(addButton).toBeInTheDocument();
-      expect(addButton).toHaveClass('sm:w-auto');
+      expect(addButton).toHaveClass('max-sm:w-8');
 
       // Test on tablet
       setViewportSize(768, 1024);
@@ -517,9 +498,9 @@ describe('Responsive Layout Tests', () => {
 
       const { container } = render(<TodosClientWrapper {...props} />);
 
-      // Should maintain proper gap spacing
+      // Should maintain proper layout
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('gap-8');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'h-full');
     });
   });
 });
