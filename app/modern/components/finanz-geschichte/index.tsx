@@ -5,7 +5,8 @@ import { PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
 import { mitfahren } from "../pixel-geschichte/mitfahren"
-import { Aufrufe, FLIESSTEXT, Kopf, UEBERSCHRIFT, begrenzt, type Vars } from "../pixel-geschichte/teile"
+import { FLIESSTEXT, UEBERSCHRIFT, begrenzt, type Vars } from "../pixel-geschichte/stil"
+import { Aufrufe, Kopf } from "../pixel-geschichte/teile"
 import basis from "../pixel-geschichte/welt.module.css"
 import {
   MONATE, WOHNUNGEN, datum, datumMitJahr, euro, euroMitVorzeichen, jahresstand, mietSchluessel, mitMietstand,

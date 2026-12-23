@@ -413,6 +413,13 @@
   }
 }
 
+/* Sonst ragt die Zählertabelle über den Rand der Karte */
+@media (max-width: 339px) {
+  .karte {
+    padding-inline: 6px;
+  }
+}
+
 /* ---------- Helles Design: Bilder bei Tag. Rechnung und Umschlag sind in beiden gleich ---------- */
 
 :global(html:not(.dark)) .halle { background-image: url('./tag/fabrik.png'); }
