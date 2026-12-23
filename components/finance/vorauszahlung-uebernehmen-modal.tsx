@@ -149,7 +149,7 @@ export function VorauszahlungUebernehmenModal() {
                   {!checked && !row?.uebernommen && row?.mailGeoeffnet && (
                     <p className="text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
                       <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
-                      Die Mail mit dieser Erhöhung wurde bereits geöffnet. Ohne Übernahme passen Mail und Vorauszahlung nicht zusammen.
+                      Die Mail mit diesem Betrag wurde bereits geöffnet. Ohne Übernahme passen Mail und Vorauszahlung nicht zusammen.
                     </p>
                   )}
                   {result && !result.success && (

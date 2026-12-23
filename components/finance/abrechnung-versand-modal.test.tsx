@@ -169,6 +169,17 @@ describe('AbrechnungVersandModal', () => {
     expect(await screen.findByText(/erscheinen dann als Rückstand/)).toBeInTheDocument();
   });
 
+  it('labels a lower prepayment as a reduction', async () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Erika Beispiel'));
+    fireEvent.click(await screen.findByRole('switch'));
+    expect(await screen.findByText('Erhöhung')).toBeInTheDocument();
+
+    act(() => useModalStore.getState().updateAbrechnungVersandRow('t1', { erhoehung: { aktiv: true, betrag: 60, abDatum: '2026-06-01' } }));
+    expect(await screen.findByText('Senkung')).toBeInTheDocument();
+    expect(screen.queryByText('Erhöhung')).not.toBeInTheDocument();
+  });
+
   it('offers no increase to a tenant who has moved out', async () => {
     renderModal([tenant({ tenantData: { tenantName: 'Erika Beispiel', auszug: '2026-03-31' } as TenantCostDetails })]);
     fireEvent.click(screen.getByText('Erika Beispiel'));

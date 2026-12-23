@@ -85,7 +85,7 @@ describe('VorauszahlungUebernehmenModal', () => {
   it('warns when deselecting a tenant whose mail was already opened', () => {
     setup();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Erika Beispiel übernehmen' }));
-    expect(screen.getByText(/Die Mail mit dieser Erhöhung wurde bereits geöffnet/)).toBeInTheDocument();
+    expect(screen.getByText(/Die Mail mit diesem Betrag wurde bereits geöffnet/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1 Vorauszahlung übernehmen' })).toBeInTheDocument();
   });
 

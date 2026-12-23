@@ -648,11 +648,11 @@ export function TemplateEditorModal({
                         {stehtOhneBedingung(editorContent, ERHOEHUNG_VARIABLE_IDS) ? (
                           <p role="status" className="text-amber-700 dark:text-amber-400 flex items-start gap-1.5">
                             <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
-                            Neuer Betrag und Datum der Vorauszahlung stehen außerhalb eines bedingten Blocks. Ohne Erhöhung bleibt an dieser Stelle eine Lücke im Text.
+                            Neuer Betrag und Datum der Vorauszahlung stehen außerhalb eines bedingten Blocks. Ändert sich die Vorauszahlung nicht, bleibt dort eine Lücke im Text.
                           </p>
                         ) : (
                           <p className="text-muted-foreground">
-                            Text zur Vorauszahlungserhöhung in einen bedingten Block setzen: „Wenn Vorauszahlung.Neuer_Betrag ist ausgefüllt“. Er erscheint dann nur in Mails mit Erhöhung.
+                            Text zur neuen Vorauszahlung in einen bedingten Block setzen: „Wenn Vorauszahlung.Neuer_Betrag ist ausgefüllt“. Er erscheint dann nur in Mails mit neuer Vorauszahlung.
                           </p>
                         )}
                       </div>

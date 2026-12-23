@@ -18,6 +18,7 @@ import {
   Mail,
   MailX,
   Paperclip,
+  TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -170,7 +171,8 @@ const TenantRow = memo(function TenantRow({
             {hasOverride && <Badge variant="outline" className="text-xs">Andere Vorlage</Badge>}
             {erhoehungAktiv && (
               <Badge variant="secondary" className="text-xs gap-1">
-                <TrendingUp className="h-3 w-3" /> Erhöhung
+                {erhoehung.betrag < tenant.currentMonthlyPrepayment ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
+                {erhoehung.betrag < tenant.currentMonthlyPrepayment ? 'Senkung' : 'Erhöhung'}
               </Badge>
             )}
             {row?.mailGeoeffnet && (
