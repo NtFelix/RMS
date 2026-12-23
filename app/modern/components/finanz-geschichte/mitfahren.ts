@@ -1,5 +1,5 @@
 /** Auf dieser Höhe im Fenster fährt die Kapsel mit. Dieselbe Zahl steht als --fokus-hoehe im CSS. */
-const FOKUS = 0.55
+export const FOKUS = 0.55
 /** Wie weit die Kapsel beim Scrollen höchstens nachhängt, als Anteil der Fensterhöhe */
 const NACHLAUF_MAX = 0.09
 /** Je größer, desto träger folgt die Kapsel (Millisekunden) */

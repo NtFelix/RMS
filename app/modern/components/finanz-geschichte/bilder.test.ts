@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
 import { MONATE } from "./daten"
+import { FOKUS } from "./mitfahren"
 import szene from "./szene.json"
 
 // Die Häuser und Keller sind nach buchungen.json gezeichnet. Wer Zahlen oder Maße ändert, muss
@@ -78,6 +79,11 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
     // Das Rohr im Hausflur ist ab dem Einwurf offen und trifft genau auf den Schacht darunter
     for (let y = 70; y < 96; y++) expect(flur.farbe(193, y)).toBe("#0a0f22")
     expect(liesPng("schacht-1").farbe(317, 36)).toBe("#0a0f22")
+  })
+
+  // dvh, weil window.innerHeight auf Handys mit der Adressleiste schrumpft und vh nicht
+  it("lässt die Kapsel im CSS auf derselben Höhe mitfahren wie in mitfahren.ts", () => {
+    expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(css)?.[1]) / 100).toBeCloseTo(FOKUS)
   })
 
   it("stellt bei reduzierter Bewegung alles ans Ziel und hält Übergänge an", () => {

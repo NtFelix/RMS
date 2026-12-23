@@ -23,7 +23,7 @@ interface MonatswahlProps {
   onWahl: (monat: number) => void
 }
 
-/** Vorzeichen der Beträge an der Straße, sie ersetzen dort die Legende */
+/** Vorzeichen der Beträge an der Straße, sie ersetzen dort die Legende. Bleibt nichts übrig, steht dort nur das Minus. */
 const ZEICHEN: Record<Ansicht, string> = { einnahmen: "+", ausgaben: "−", rest: "=" }
 
 const SZENE_MASSE: Vars = { "--breite": szene.breite, "--hoehe": szene.hoehe, "--grund": szene.grund }
@@ -208,7 +208,7 @@ function Strasse({ monate, gewaehlt, onWahl }: MonatswahlProps) {
               data-ansicht={ansicht}
               style={{ "--y": ansicht === "einnahmen" ? m.bild.schildOben : m.bild.schildUnten } as Vars}
             >
-              {ZEICHEN[ansicht]}{euro(m[ansicht])}
+              {m[ansicht] >= 0 && ZEICHEN[ansicht]}{euro(m[ansicht])}
             </span>
             {m.kurz}
           </button>
@@ -412,7 +412,7 @@ function Maschinenraum({ monate, gewaehlt, onWahl }: MonatswahlProps) {
                 onClick={() => onWahl(i)}
               >
                 <span className={styles.glas}>
-                  <span className={styles.fuellung} data-geschaetzt={geschaetzt} style={{ "--stand": `${((wert / GLAS_VOLL) * 100).toFixed(1)}%` } as Vars} />
+                  <span className={styles.fuellung} data-geschaetzt={geschaetzt} style={{ "--stand": `${(begrenzt(wert / GLAS_VOLL) * 100).toFixed(1)}%` } as Vars} />
                 </span>
                 {m.kurz}
               </button>
@@ -464,7 +464,7 @@ export default function FinanzGeschichte() {
 
       <section className={cn(styles.erde, styles.schicht0)}>
         <div className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
-          <div aria-live="polite" className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-[clamp(20px,4.6vw,60px)] pt-9">
+          <div aria-live="polite" aria-atomic="true" className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-[clamp(20px,4.6vw,60px)] pt-9">
             <strong className="flex-[1_1_240px] text-[clamp(1.75rem,3vw,2.75rem)] leading-[1.1] tracking-[-0.03em]">{monat.titel}</strong>
             <dl className="flex flex-wrap gap-x-6 gap-y-5 md:gap-x-13">
               <Zahl name="Einnahmen" wert={monat.einnahmen} />

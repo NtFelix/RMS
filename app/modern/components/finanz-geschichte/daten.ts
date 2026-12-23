@@ -75,7 +75,7 @@ export function jahresstand(monate: Monat[], bis: number) {
 }
 
 const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 })
-export const euro = (betrag: number) => EURO.format(betrag)
+export const euro = (betrag: number) => EURO.format(betrag).replace("-", "−")
 export const euroMitVorzeichen = (betrag: number) => `${betrag < 0 ? "−" : "+"} ${euro(Math.abs(betrag))}`
 
 const zweistellig = (n: number) => String(n).padStart(2, "0")

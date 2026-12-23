@@ -19,8 +19,8 @@
   --leise: #4e5d74;
   --fokus: #fff;
   --p: 3px;
-  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in mitfahren.ts */
-  --fokus-hoehe: 55vh;
+  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in mitfahren.ts. dvh wie window.innerHeight, also ohne Adressleiste */
+  --fokus-hoehe: 55dvh;
   overflow-x: clip;
   /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
   margin-bottom: -2.5rem;
