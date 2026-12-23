@@ -38,6 +38,7 @@ import { findDuplicateNachRechnungName, normalizeBerechnungsart } from '@/utils/
 import { type Rechenbasis, RECHENBASIS_KALENDERTAGE, RECHENBASIS_360_TAGE, isValid360Period } from '@/utils/rechentage';
 import { BERECHNUNGSART_OPTIONS } from '@/lib/constants';
 import { isValidZaehlerMap } from '@/lib/zaehler-utils';
+import { istNebenkostenVorauszahlung } from '@/utils/finanz-tags';
 import { getPostHogServer } from '@/app/posthog-server.mjs';
 import { posthogLogger } from '@/lib/posthog-logger';
 
@@ -2043,24 +2044,8 @@ async function fetchActualPrepayments(
     return [];
   }
 
-  // Enhanced filter for the fallback logic to mirror RPC logic
-  const filteredFinances = (finances as Finanzen[]).filter(f => {
-    const nameLower = f.name?.toLowerCase() || '';
-    const notizLower = f.notiz?.toLowerCase() || '';
-    const tags = f.tags || [];
-
-    const isPrepayment =
-      tags.includes('Nebenkosten') || tags.includes('Vorauszahlung') ||
-      nameLower.includes('nebenkosten') || nameLower.includes('vorauszahlung') ||
-      notizLower.includes('nebenkosten') || notizLower.includes('vorauszahlung');
-
-    const isBackPayment =
-      tags.includes('Nachzahlung') ||
-      nameLower.includes('nachzahlung') || nameLower.includes('nachtrag') ||
-      notizLower.includes('nachzahlung') || notizLower.includes('nachtrag');
-
-    return isPrepayment && !isBackPayment;
-  });
+  // Same rule as the RPC
+  const filteredFinances = (finances as Finanzen[]).filter(f => istNebenkostenVorauszahlung(f.tags));
 
   logger.info(`Fetched ${filteredFinances.length} actual prepayment entries (total ${finances.length} income) via fallback`, {
     nebenkostenId,

@@ -251,7 +251,7 @@ function FinanceFormFields({
                 icon={Tag}
                 label="Tags"
                 htmlFor="tags"
-                infoText="Optionale Tags zur Kategorisierung, um die spätere Filterung und Auswertung zu erleichtern."
+                infoText="Bei Einnahmen bestimmen die Tags, wofür gezahlt wurde: „Miete“ zählt als Mietzahlung, „Nebenkosten“ oder „Vorauszahlung“ als Vorauszahlung in Dashboard und Abrechnung. „Nachzahlung“ steht für den Ausgleich einer Abrechnung und zählt nicht als Vorauszahlung."
               />
               <TagInput
                 value={formData.tags}

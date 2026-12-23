@@ -1,15 +1,5 @@
 
 import { getLatestNebenkostenAmount, calculateMissedPayments } from '@/utils/tenant-payment-calculations';
-import { PAYMENT_KEYWORDS } from "@/utils/constants"
-
-// Mock constants if needed, but they are imported directly.
-// We can mock the module just to be safe or rely on real constants.
-jest.mock('@/utils/constants', () => ({
-    PAYMENT_KEYWORDS: {
-        RENT: 'miete',
-        NEBENKOSTEN: 'nebenkosten'
-    }
-}));
 
 describe('Tenant Payment Calculations', () => {
     describe('getLatestNebenkostenAmount', () => {
@@ -81,14 +71,14 @@ describe('Tenant Payment Calculations', () => {
         it('should return 0 missed payments if fully paid', () => {
             const finances = [
                 // Jan
-                { wohnung_id: 'w1', betrag: 1000, name: 'Miete Jan', datum: '2023-01-05', notiz: 'Miete von Max Mustermann' },
-                { wohnung_id: 'w1', betrag: 200, name: 'Nebenkosten Jan', datum: '2023-01-05', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 1000, name: 'Buchung Jan', tags: ['Miete'], datum: '2023-01-05', notiz: 'Mietzahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 200, name: 'Buchung Jan', tags: ['Nebenkosten', 'Vorauszahlung'], datum: '2023-01-05', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
                 // Feb
-                { wohnung_id: 'w1', betrag: 1000, name: 'Miete Feb', datum: '2023-02-01', notiz: 'Miete von Max Mustermann' },
-                { wohnung_id: 'w1', betrag: 200, name: 'Nebenkosten Feb', datum: '2023-02-01', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 1000, name: 'Buchung Feb', tags: ['Miete'], datum: '2023-02-01', notiz: 'Mietzahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 200, name: 'Buchung Feb', tags: ['Nebenkosten', 'Vorauszahlung'], datum: '2023-02-01', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
                 // Mar
-                { wohnung_id: 'w1', betrag: 1000, name: 'Miete Mar', datum: '2023-03-01', notiz: 'Miete von Max Mustermann' },
-                { wohnung_id: 'w1', betrag: 200, name: 'Nebenkosten Mar', datum: '2023-03-01', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 1000, name: 'Buchung Mar', tags: ['Miete'], datum: '2023-03-01', notiz: 'Mietzahlung von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 200, name: 'Buchung Mar', tags: ['Nebenkosten', 'Vorauszahlung'], datum: '2023-03-01', notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann' },
             ];
 
             const result = calculateMissedPayments(mockTenant, finances);
@@ -99,9 +89,9 @@ describe('Tenant Payment Calculations', () => {
         it('should handle partial payments', () => {
             const finances = [
                 // Jan partial rent
-                { wohnung_id: 'w1', betrag: 500, name: 'Miete Jan', datum: '2023-01-05', notiz: 'Miete von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 500, name: 'Buchung Jan', tags: ['Miete'], datum: '2023-01-05', notiz: 'Mietzahlung von Max Mustermann' },
                 // Feb full
-                { wohnung_id: 'w1', betrag: 1000, name: 'Miete Feb', datum: '2023-02-01', notiz: 'Miete von Max Mustermann' },
+                { wohnung_id: 'w1', betrag: 1000, name: 'Buchung Feb', tags: ['Miete'], datum: '2023-02-01', notiz: 'Mietzahlung von Max Mustermann' },
             ];
 
             // Jan: missed 500 rent, 200 nk
@@ -140,12 +130,33 @@ describe('Tenant Payment Calculations', () => {
         it('should filter finances correctly by notiz', () => {
             const finances = [
                 // Wrong name
-                { wohnung_id: 'w1', betrag: 1000, name: 'Miete Jan', datum: '2023-01-05', notiz: 'Miete von Other Person' },
+                { wohnung_id: 'w1', betrag: 1000, name: 'Buchung Jan', tags: ['Miete'], datum: '2023-01-05', notiz: 'Mietzahlung von Other Person' },
             ];
 
             const result = calculateMissedPayments(mockTenant, finances);
             // Should treat as not paid because name didn't match
             expect(result.rentMonths).toBe(3);
+        });
+
+        it('entscheidet nach den Tags, nicht nach dem Namen', () => {
+            const month = { wohnung_id: 'w1', datum: '2023-01-05', notiz: null };
+            const finances = [
+                { ...month, betrag: 1000, name: 'Mietzahlung W1', tags: ['Kaution'] },
+                { ...month, betrag: 200, name: 'Nebenkosten-Nachzahlung 2022', tags: ['Nebenkosten', 'Nachzahlung'] },
+                { ...month, betrag: 1200, name: 'Mietzahlung und Nebenkosten', tags: null },
+            ];
+
+            const result = calculateMissedPayments(mockTenant, finances);
+            expect(result.rentMonths).toBe(3);
+            expect(result.nebenkostenMonths).toBe(3);
+        });
+
+        it('zählt eine nachgetragene Monatszahlung für ihren Monat', () => {
+            const finances = [
+                { wohnung_id: 'w1', datum: '2023-01-01', betrag: 200, name: 'Nebenkosten W1', tags: ['Nebenkosten', 'Vorauszahlung'], notiz: 'Nebenkosten-Vorauszahlung von Max Mustermann - Nachtrag' },
+            ];
+
+            expect(calculateMissedPayments(mockTenant, finances).nebenkostenMonths).toBe(2);
         });
 
         it('should handle missing move-in date', () => {
@@ -165,12 +176,13 @@ describe('calculateMissedPayments mit Miethistorie', () => {
         Wohnungen: { id: 'w1', miete: 1000 },
         nebenkosten: [],
     };
-    const rentPaid = (datum: string, betrag: number, name = 'Miete') => ({
+    const rentPaid = (datum: string, betrag: number) => ({
         wohnung_id: 'w1',
         betrag,
-        name,
+        name: 'Dauerauftrag',
+        tags: ['Miete'],
         datum,
-        notiz: 'Miete von Erika Beispiel',
+        notiz: 'Mietzahlung von Erika Beispiel',
     });
 
     beforeEach(() => {

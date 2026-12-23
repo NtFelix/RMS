@@ -5,7 +5,7 @@ import { logger } from "@/utils/logger"
 import { calculateMissedPayments } from "@/utils/tenant-payment-calculations"
 import { ladeMietHistorien, ladeMietverhaeltnisIds } from "@/lib/mietverhaeltnis-mieten-laden"
 import { nutztMietHistorie } from "@/lib/mietverhaeltnis-historie-param"
-import { PAYMENT_KEYWORDS } from "@/utils/constants"
+import { gehoertZuMieter, istMietzahlung, istNebenkostenVorauszahlung } from "@/utils/finanz-tags"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
 import { getCurrentMonthRange } from "@/utils/date-calculations"
 import { MIETER_SPALTEN_OHNE_KAUTION } from "@/lib/mieter-columns"
@@ -57,6 +57,7 @@ interface Finance {
   betrag: number
   ist_einnahmen: boolean
   notiz: string | null
+  tags: string[] | null
   user_id: string
 }
 
@@ -258,15 +259,15 @@ export async function GET(request: Request) {
 
       // Calculate current month payments
       const currentMonthFinances = tenantFinances.filter((f: Finance) =>
-        f.datum && f.datum >= currentMonthStart && f.datum <= currentMonthEnd
+        f.datum && f.datum >= currentMonthStart && f.datum <= currentMonthEnd && gehoertZuMieter(f.notiz, tenant.name)
       )
 
       const actualRent = currentMonthFinances
-        .filter((f: Finance) => f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.RENT))
+        .filter((f: Finance) => istMietzahlung(f.tags))
         .reduce((sum: number, f: Finance) => sum + (f.betrag || 0), 0)
 
       const actualNebenkosten = currentMonthFinances
-        .filter((f: Finance) => f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.NEBENKOSTEN))
+        .filter((f: Finance) => istNebenkostenVorauszahlung(f.tags))
         .reduce((sum: number, f: Finance) => sum + (f.betrag || 0), 0)
 
       // Determine paid status (if any rent or nebenkosten paid this month)
