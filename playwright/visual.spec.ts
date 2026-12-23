@@ -46,12 +46,12 @@ async function freezeLongTimers(page: Page) {
  * Pages whose layout depends on the current day, mapped to the day the screenshots show.
  * /todos marks today in the calendar, so without a fixed day PostHog reports a visual change every day.
  *
- * The day must lie in a past month: only the browser clock is fixed, the server still renders the real date. React
- * keeps differing class names from the server HTML when hydrating (the real today would stay marked) and only
- * renders the page again in the browser if a text differs, here the month name above the calendar.
+ * Only the browser clock is fixed, the server still renders the real date. A page listed here must therefore
+ * determine today in the browser (see useHydrated in task-calendar.tsx): React keeps differing class names from
+ * the server HTML when hydrating.
  */
 const fixedDates: Record<string, string> = {
-  '/todos': '2026-11-18T12:00:00Z',
+  '/todos': '2026-12-18T12:00:00Z',
 };
 
 /**
