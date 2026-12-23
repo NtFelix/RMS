@@ -1,8 +1,13 @@
 import {
+  capHouseScope,
+  capPermissions,
+  getAdditions,
   getColumnState,
   getModuleState,
+  hasAdditions,
   normalizeHouseScope,
   normalizePermissions,
+  parseApprovalLimit,
   resolveExpiry,
   setAction,
   setColumn,
@@ -67,5 +72,53 @@ describe("API-Key-Rechte", () => {
     expect(resolveExpiry("custom", new Date(2026, 2, 23), now)).toEqual(new Date(2026, 2, 23, 23, 59, 59));
     expect(resolveExpiry("custom", undefined, now)).toBeUndefined();
     expect(resolveExpiry("never", undefined, now)).toBeNull();
+  });
+});
+
+describe("Ergänzen bei der Freigabe", () => {
+  const requested = { module: { haeuser: ["ansehen"] }, haeuser: ["haus-1"] };
+
+  it("liest die Obergrenze und lässt ohne ausdrückliche Zusage kein Ergänzen zu", () => {
+    expect(parseApprovalLimit({ erweiterbar: true, berechtigungen: { all: true }, haeuser: null })).toEqual({
+      permissions: null,
+      houses: null,
+    });
+    expect(
+      parseApprovalLimit({ erweiterbar: true, berechtigungen: { module: { mieter: { ansehen: true } } }, haeuser: ["haus-1"] })
+    ).toEqual({ permissions: { mieter: { ansehen: true } }, houses: ["haus-1"] });
+    // Fehlende Rechte sind keine unbegrenzten Rechte.
+    expect(parseApprovalLimit({ erweiterbar: true })?.permissions).toEqual({});
+    expect(parseApprovalLimit({ erweiterbar: false, berechtigungen: { all: true } })).toBeNull();
+    expect(parseApprovalLimit({ success: true })).toBeNull();
+    expect(parseApprovalLimit(null)).toBeNull();
+  });
+
+  it("erkennt ergänzte Aktionen, Module und Häuser", () => {
+    const additions = getAdditions(
+      { haeuser: { ansehen: true, bearbeiten: true }, mieter: { ansehen: true, loeschen: false } },
+      ["haus-1", "haus-2"],
+      requested
+    );
+    expect(additions).toEqual({ permissions: { haeuser: { bearbeiten: true }, mieter: { ansehen: true } }, houses: ["haus-2"] });
+    expect(hasAdditions(additions)).toBe(true);
+    expect(getAdditions({}, null, requested).houses).toBeNull();
+    expect(hasAdditions(getAdditions({}, null, requested))).toBe(true);
+  });
+
+  it("wertet Einschränken nicht als Ergänzen", () => {
+    expect(hasAdditions(getAdditions({ haeuser: { ansehen: true } }, ["haus-1"], requested))).toBe(false);
+    expect(hasAdditions(getAdditions({}, [], requested))).toBe(false);
+    expect(hasAdditions(getAdditions({}, ["haus-2"], { module: {} }))).toBe(false);
+    expect(hasAdditions(getAdditions({ mieter: { ansehen: true } }, null, null))).toBe(false);
+  });
+
+  it("entfernt Rechte und Häuser, die der Antragsteller nicht mehr hat", () => {
+    expect(capPermissions({ haeuser: { ansehen: true, loeschen: true }, mieter: { ansehen: true } }, { haeuser: { ansehen: true } })).toEqual({
+      haeuser: { ansehen: true },
+    });
+    expect(capPermissions({ mieter: { ansehen: true } }, null)).toEqual({ mieter: { ansehen: true } });
+    expect(capHouseScope(null, ["haus-1"])).toEqual(["haus-1"]);
+    expect(capHouseScope(["haus-1", "haus-2"], ["haus-1"])).toEqual(["haus-1"]);
+    expect(capHouseScope(["haus-2"], null)).toEqual(["haus-2"]);
   });
 });

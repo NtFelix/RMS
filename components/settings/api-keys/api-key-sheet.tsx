@@ -13,11 +13,18 @@ import { HouseScopeSection, type HouseItem } from "./house-scope-section";
 import { PermissionMatrix } from "./permission-matrix";
 import {
   EXPIRY_OPTIONS,
+  capHouseScope,
+  capPermissions,
+  getAdditions,
+  hasAdditions,
   hasAnyPermission,
   isActionAllowed,
   normalizeHouseScope,
   normalizePermissions,
   resolveExpiry,
+  summarizePermissions,
+  type Additions,
+  type ApprovalLimit,
   type ExpiryOption,
   type HouseScope,
   type PermissionLimit,
@@ -39,6 +46,8 @@ interface ApiKeySheetProps {
   houses: HouseItem[];
   /** Ausstehender Antrag, der geprüft wird. Ohne Antrag wird ein neuer Schlüssel angelegt. */
   request?: ApiKeyItem | null;
+  /** Prüfen: Rechte des Antragstellers, bis zu denen ergänzt werden darf. Ohne Angabe lässt sich nur einschränken. */
+  approvalLimit?: ApprovalLimit | null;
   /** Anlegen: eigene Rechte als Obergrenze. */
   ownPermissions: PermissionLimit;
   /** Anlegen: eigener Haus-Zugriff als Obergrenze. */
@@ -107,7 +116,7 @@ interface ApiKeyFormProps extends Omit<ApiKeySheetProps, "open" | "onOpenChange"
 }
 
 function getInitialPermissions(request: ApiKeyItem | null | undefined, limit: PermissionLimit): PermissionMap {
-  if (request) return normalizePermissions(request.angefragte_berechtigungen);
+  if (request) return capPermissions(normalizePermissions(request.angefragte_berechtigungen), limit);
   // Vorauswahl nur aus Rechten, die der Nutzer selbst hat, sonst lehnt die Datenbank den Antrag ab.
   return Object.fromEntries(
     ["haeuser", "wohnungen"].filter((m) => isActionAllowed(limit, m, "ansehen")).map((m) => [m, { ansehen: true }])
@@ -116,6 +125,7 @@ function getInitialPermissions(request: ApiKeyItem | null | undefined, limit: Pe
 
 function ApiKeyForm({
   request,
+  approvalLimit,
   houses,
   ownPermissions,
   ownHouseIds,
@@ -125,24 +135,30 @@ function ApiKeyForm({
   onDirty,
   onClose,
 }: ApiKeyFormProps) {
-  // Beim Prüfen lässt sich ein Antrag nur einschränken, nicht erweitern.
-  // Anträge ohne Rechteangabe geben keine Grenze vor.
-  const [permissionLimit] = useState<PermissionLimit>(() =>
-    request ? (request.angefragte_berechtigungen ? normalizePermissions(request.angefragte_berechtigungen) : null) : ownPermissions
-  );
-  const [houseLimit] = useState<HouseScope>(() =>
-    request ? normalizeHouseScope(request.angefragte_berechtigungen) : ownHouseIds
-  );
+  // Beim Prüfen begrenzen die Rechte des Antragstellers die Auswahl. Sind sie nicht bekannt oder darf der Nutzer nicht
+  // ergänzen, ist es der Antrag selbst. Anträge ohne Rechteangabe geben keine Grenze vor.
+  const [permissionLimit] = useState<PermissionLimit>(() => {
+    if (!request) return ownPermissions;
+    if (approvalLimit) return approvalLimit.permissions;
+    return request.angefragte_berechtigungen ? normalizePermissions(request.angefragte_berechtigungen) : null;
+  });
+  const [houseLimit] = useState<HouseScope>(() => {
+    if (!request) return ownHouseIds;
+    return approvalLimit ? approvalLimit.houses : normalizeHouseScope(request.angefragte_berechtigungen);
+  });
 
   const [name, setName] = useState(request?.name ?? "");
   const [environment, setEnvironment] = useState<"live" | "test">(request?.environment ?? "live");
   const [expiry, setExpiry] = useState<ExpiryOption>("365");
   const [customDate, setCustomDate] = useState<Date | undefined>(undefined);
-  const [permissions, setPermissions] = useState<PermissionMap>(() => getInitialPermissions(request, ownPermissions));
-  const [houseScope, setHouseScope] = useState<HouseScope>(houseLimit);
+  const [permissions, setPermissions] = useState<PermissionMap>(() => getInitialPermissions(request, permissionLimit));
+  const [houseScope, setHouseScope] = useState<HouseScope>(() =>
+    request ? capHouseScope(normalizeHouseScope(request.angefragte_berechtigungen), houseLimit) : houseLimit
+  );
   const [submitting, setSubmitting] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
+  const additions = request ? getAdditions(permissions, houseScope, request.angefragte_berechtigungen) : null;
   const expiresAt = resolveExpiry(expiry, customDate);
   const errors = {
     name: !name.trim() ? "Bitte geben Sie einen Namen ein." : null,
@@ -210,7 +226,11 @@ function ApiKeyForm({
               )}
               <SheetDescription className="text-sm text-muted-foreground/80 sm:text-base">
                 {request
-                  ? `Beantragt von ${formatUserName(request.ersteller_first_name, request.ersteller_last_name, request.ersteller_email)}. Sie können Rechte entziehen, aber keine ergänzen.`
+                  ? `Beantragt von ${formatUserName(request.ersteller_first_name, request.ersteller_last_name, request.ersteller_email)}. ${
+                      approvalLimit
+                        ? "Sie können Rechte entziehen oder ergänzen, höchstens bis zu den Rechten des Antragstellers."
+                        : "Sie können Rechte entziehen, aber keine ergänzen."
+                    }`
                   : canApprove
                     ? "Der Schlüssel ist sofort aktiv und wird einmalig angezeigt."
                     : "Ihr Antrag geht an die Administratoren Ihrer Organisation."}
@@ -225,6 +245,7 @@ function ApiKeyForm({
               permissions={permissions}
               onChange={change(setPermissions)}
               limit={permissionLimit}
+              added={additions?.permissions}
               disabled={submitting}
             />
             {showErrors && <FieldError message={errors.permissions} />}
@@ -320,23 +341,41 @@ function ApiKeyForm({
       </ScrollArea>
 
       <SheetFooter className="border-t border-border/40 px-4 py-4 sm:px-8 sm:py-6">
-        <div className="mx-auto flex w-full gap-3 sm:max-w-[90%]">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onClose}
-            disabled={submitting}
-            className="h-11 flex-1 text-muted-foreground hover:shadow-none"
-          >
-            Abbrechen
-          </Button>
-          <Button type="submit" disabled={submitting} className="h-11 flex-1 font-semibold">
-            {submitting && <Loader2 className="animate-spin" />}
-            {submitLabel}
-          </Button>
+        <div className="mx-auto w-full space-y-3 sm:max-w-[90%]">
+          {additions && hasAdditions(additions) && <AdditionsNote additions={additions} houses={houses} />}
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onClose}
+              disabled={submitting}
+              className="h-11 flex-1 text-muted-foreground hover:shadow-none"
+            >
+              Abbrechen
+            </Button>
+            <Button type="submit" disabled={submitting} className="h-11 flex-1 font-semibold">
+              {submitting && <Loader2 className="animate-spin" />}
+              {submitLabel}
+            </Button>
+          </div>
         </div>
       </SheetFooter>
     </form>
+  );
+}
+
+/** Steht neben der Schaltfläche, damit niemand unbemerkt mehr freigibt als beantragt. */
+function AdditionsNote({ additions, houses }: { additions: Additions; houses: HouseItem[] }) {
+  const parts = [
+    ...summarizePermissions(additions.permissions).map((m) => `${m.label} (${m.actions})`),
+    ...(additions.houses === null
+      ? ["Alle Häuser"]
+      : additions.houses.map((id) => houses.find((h) => h.id === id)?.name ?? "Unbekanntes Haus")),
+  ];
+  return (
+    <p role="status" className="max-h-20 overflow-y-auto text-sm text-amber-700 dark:text-amber-400">
+      <span className="font-medium">Zusätzlich zum Antrag:</span> {parts.join(", ")}
+    </p>
   );
 }
 

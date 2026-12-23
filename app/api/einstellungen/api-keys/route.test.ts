@@ -3,6 +3,7 @@
  */
 import { NextRequest } from 'next/server';
 import { POST } from './route';
+import { GET as FREIGABE_GRENZE } from './[id]/freigabe-grenze/route';
 import { POST as GENEHMIGEN } from './[id]/genehmigen/route';
 
 /**
@@ -176,5 +177,49 @@ describe('POST /api/einstellungen/api-keys/[id]/genehmigen (Schlüssel genehmige
     );
     const json = await res.json();
     expect(json.plaintext).toBe('fake-plaintext-for-test');
+  });
+});
+
+describe('Antrag bei der Freigabe ergänzen', () => {
+  const url = 'http://localhost/api/einstellungen/api-keys/key-1';
+  const params = { params: Promise.resolve({ id: 'key-1' }) };
+  const berechtigungen = { module: { mieter: { ansehen: true } }, haeuser: null };
+
+  it.each([
+    ['true', { erweitern: true }, true],
+    ['fehlt', {}, false],
+    ['nur wahr-ähnlich', { erweitern: 'false' }, false],
+  ])('gibt p_erweitern nur bei ausdrücklichem true weiter (%s)', async (_name, extra, expected) => {
+    mockRpc.mockResolvedValueOnce({ data: {}, error: null });
+    const res = await GENEHMIGEN(createRequest(`${url}/genehmigen`, { berechtigungen, ...extra }), params);
+    expect(res.status).toBe(200);
+    const args = mockRpc.mock.calls[0][1];
+    if (expected) expect(args.p_erweitern).toBe(true);
+    else expect(args).not.toHaveProperty('p_erweitern');
+  });
+
+  it('lehnt "kautionen" auch beim Ergänzen ab', async () => {
+    const body = { berechtigungen: { module: { kautionen: { ansehen: true } } }, erweitern: true };
+    const res = await GENEHMIGEN(createRequest(`${url}/genehmigen`, body), params);
+    expect(res.status).toBe(400);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('liefert die Obergrenze aus der Datenbank und meldet deren Ablehnung', async () => {
+    const grenze = { erweiterbar: true, berechtigungen: { all: true }, haeuser: null };
+    mockRpc.mockResolvedValueOnce({ data: grenze, error: null });
+    const res = await FREIGABE_GRENZE(new NextRequest(`${url}/freigabe-grenze`), params);
+    expect(await res.json()).toEqual(grenze);
+    expect(mockRpc).toHaveBeenCalledWith('api_key_freigabe_grenze', { p_key_id: 'key-1' });
+
+    jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'Keine Berechtigung' } });
+    expect((await FREIGABE_GRENZE(new NextRequest(`${url}/freigabe-grenze`), params)).status).toBe(400);
+  });
+
+  it('verlangt eine Anmeldung', async () => {
+    mockGetUser.mockResolvedValueOnce({ data: { user: null }, error: null });
+    expect((await FREIGABE_GRENZE(new NextRequest(`${url}/freigabe-grenze`), params)).status).toBe(401);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });

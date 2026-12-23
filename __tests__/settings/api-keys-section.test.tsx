@@ -101,6 +101,71 @@ describe("Antrag genehmigen", () => {
     expect(sentBody("POST", `${URL_BASE}/key-1/genehmigen`).berechtigungen).toEqual(REQUESTED);
   });
 
+  describe("mit bekannten Rechten des Antragstellers", () => {
+    const openReview = async () => {
+      responses[`GET ${URL_BASE}/key-1/freigabe-grenze`] = {
+        status: 200,
+        body: {
+          erweiterbar: true,
+          berechtigungen: { module: { haeuser: { ansehen: true, bearbeiten: true }, mieter: { ansehen: true }, aufgaben: { ansehen: true, erstellen: true } } },
+          haeuser: ["haus-1", "haus-2"],
+        },
+      };
+      renderSection();
+      fireEvent.click(await screen.findByRole("button", { name: "Anpassen" }));
+      return screen.findByRole("dialog");
+    };
+    const approve = async (sheet: HTMLElement) => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Genehmigen" }));
+      await screen.findByDisplayValue("platzhalter-klartext");
+      return sentBody("POST", `${URL_BASE}/key-1/genehmigen`);
+    };
+
+    it("ergänzt Module und Häuser, zeigt das vor der Freigabe an und sendet es ausdrücklich mit", async () => {
+      const sheet = await openReview();
+      expect(within(sheet).queryByText("Zusätzlich zum Antrag:")).not.toBeInTheDocument();
+
+      fireEvent.click(within(sheet).getByRole("checkbox", { name: "Alle Rechte für Aufgaben" }));
+      fireEvent.click(within(sheet).getByRole("checkbox", { name: "Musterhaus B" }));
+
+      expect(within(sheet).getByRole("status")).toHaveTextContent("Zusätzlich zum Antrag: Aufgaben (Ansehen, Erstellen), Musterhaus B");
+      expect(within(sheet).getByRole("checkbox", { name: "Aufgaben: Ansehen (ergänzt)" })).toBeChecked();
+      expect(await approve(sheet)).toEqual({
+        berechtigungen: {
+          module: { ...REQUESTED.module, aufgaben: { ansehen: true, erstellen: true } },
+          haeuser: ["haus-1", "haus-2"],
+        },
+        environment: "live",
+        erweitern: true,
+      });
+    });
+
+    it("bietet nichts an, was der Antragsteller selbst nicht darf", async () => {
+      const sheet = await openReview();
+      expect(within(sheet).queryByRole("checkbox", { name: "Alle Rechte für Finanzen" })).not.toBeInTheDocument();
+      expect(within(sheet).getByRole("checkbox", { name: "Mieter: Löschen" })).toBeDisabled();
+      expect(within(sheet).queryByText("Alle Häuser")).not.toBeInTheDocument();
+    });
+
+    it("sendet ohne Ergänzung kein erweitern", async () => {
+      const sheet = await openReview();
+      fireEvent.click(within(sheet).getByRole("checkbox", { name: "Alle Rechte für Mieter" }));
+      expect(await approve(sheet)).toEqual({
+        berechtigungen: { module: { haeuser: REQUESTED.module.haeuser }, haeuser: ["haus-1"] },
+        environment: "live",
+      });
+    });
+  });
+
+  it("lässt sich auch prüfen, wenn die Rechte des Antragstellers nicht ladbar sind, dann nur einschränkend", async () => {
+    responses[`GET ${URL_BASE}/key-1/freigabe-grenze`] = { status: 400, body: { error: "Fehler" } };
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Anpassen" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(/keine ergänzen/)).toBeInTheDocument();
+    expect(within(sheet).queryByRole("checkbox", { name: "Alle Rechte für Aufgaben" })).not.toBeInTheDocument();
+  });
+
   it("bietet bei inaktivem Antragsteller nur die Ablehnung an", async () => {
     renderSection({}, [{ ...REQUEST, ersteller_status: "inaktiv" }]);
     expect(await screen.findByRole("button", { name: "Genehmigen" })).toBeDisabled();

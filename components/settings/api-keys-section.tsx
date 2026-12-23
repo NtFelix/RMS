@@ -15,8 +15,12 @@ import { ApiKeySheet, type ApiKeyDraft } from "./api-keys/api-key-sheet";
 import ApiKeyUsageSection from "./api-keys/api-key-usage-section";
 import type { HouseItem } from "./api-keys/house-scope-section";
 import {
+  getAdditions,
+  hasAdditions,
   normalizeHouseScope,
   normalizePermissions,
+  parseApprovalLimit,
+  type ApprovalLimit,
   type HouseScope,
   type PermissionLimit,
   type PermissionMap,
@@ -64,6 +68,7 @@ export default function ApiKeysSection({
   const [sheetOpen, setSheetOpen] = useState(false);
   // Bleibt beim Schließen stehen, damit das Sheet während der Animation nicht den Inhalt wechselt.
   const [sheetRequest, setSheetRequest] = useState<ApiKeyItem | null>(null);
+  const [approvalLimit, setApprovalLimit] = useState<ApprovalLimit | null>(null);
   const [secret, setSecret] = useState<RevealedSecret | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
@@ -92,9 +97,22 @@ export default function ApiKeysSection({
     fetchKeys();
   }, [fetchKeys]);
 
-  const openSheet = (request: ApiKeyItem | null) => {
+  const openSheet = (request: ApiKeyItem | null, limit: ApprovalLimit | null = null) => {
     setSheetRequest(request);
+    setApprovalLimit(limit);
     setSheetOpen(true);
+  };
+
+  const reviewRequest = async (key: ApiKeyItem) => {
+    setBusyId(key.id);
+    try {
+      openSheet(key, parseApprovalLimit(await callApi(`${API_URL}/${key.id}/freigabe-grenze`, "GET")));
+    } catch {
+      // Ohne die Rechte des Antragstellers bleibt der Antrag die Obergrenze. Prüfen und Einschränken gehen weiterhin.
+      openSheet(key);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const createKey = async (draft: ApiKeyDraft): Promise<boolean> => {
@@ -131,6 +149,7 @@ export default function ApiKeysSection({
       const result = await callApi(`${API_URL}/${key.id}/genehmigen`, "POST", {
         berechtigungen: { module: permissions, haeuser: scope },
         environment: key.environment,
+        ...(hasAdditions(getAdditions(permissions, scope, key.angefragte_berechtigungen)) && { erweitern: true }),
       });
       setSecret({
         plaintext: result.plaintext,
@@ -219,7 +238,7 @@ export default function ApiKeysSection({
                     normalizeHouseScope(key.angefragte_berechtigungen)
                   )
                 }
-                onReview={openSheet}
+                onReview={reviewRequest}
                 onReject={(key) => runAction(key, "/ablehnen", "POST", "Antrag abgelehnt")}
                 onWithdraw={(key) => runAction(key, "", "DELETE", "Antrag zurückgezogen")}
               />
@@ -286,6 +305,7 @@ export default function ApiKeysSection({
         onOpenChange={setSheetOpen}
         houses={houses}
         request={sheetRequest}
+        approvalLimit={approvalLimit}
         ownPermissions={ownPermissions}
         ownHouseIds={ownHouseIds}
         canApprove={canApprove}

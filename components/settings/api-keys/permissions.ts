@@ -68,6 +68,66 @@ export function setAction(
   return next;
 }
 
+/** Was sich bei der Freigabe höchstens vergeben lässt: die Rechte des Antragstellers. */
+export interface ApprovalLimit {
+  permissions: PermissionLimit;
+  houses: HouseScope;
+}
+
+/** Antwort von `freigabe-grenze`. `null` = der Antrag selbst ist die Obergrenze, Ergänzen ist nicht möglich. */
+export function parseApprovalLimit(data: Record<string, unknown> | null | undefined): ApprovalLimit | null {
+  if (data?.erweiterbar !== true) return null;
+  const berechtigungen = data.berechtigungen as Record<string, unknown> | null | undefined;
+  return {
+    permissions: berechtigungen?.all === true ? null : normalizePermissions(berechtigungen),
+    houses: normalizeHouseScope(data),
+  };
+}
+
+/** Entfernt Rechte außerhalb der Obergrenze, z. B. solche, die der Antragsteller seit dem Antrag verloren hat. */
+export function capPermissions(permissions: PermissionMap, limit: PermissionLimit): PermissionMap {
+  return filterActions(permissions, (modul, aktion) => isActionAllowed(limit, modul, aktion));
+}
+
+export function capHouseScope(scope: HouseScope, limit: HouseScope): HouseScope {
+  if (limit === null) return scope;
+  return scope === null ? limit : scope.filter((id) => limit.includes(id));
+}
+
+function filterActions(permissions: PermissionMap, keep: (modul: string, aktion: string) => boolean): PermissionMap {
+  const result: PermissionMap = {};
+  for (const [modul, actions] of Object.entries(permissions)) {
+    const kept = Object.keys(actions).filter((a) => actions[a] && keep(modul, a));
+    if (kept.length > 0) result[modul] = Object.fromEntries(kept.map((a) => [a, true]));
+  }
+  return result;
+}
+
+export interface Additions {
+  permissions: PermissionMap;
+  /** Nicht beantragte Häuser, `null` = auf alle Häuser ausgeweitet. */
+  houses: HouseScope;
+}
+
+/** Was eine Freigabe über den Antrag hinaus vergibt. Anträge ohne Rechteangabe geben keine Grenze vor. */
+export function getAdditions(
+  permissions: PermissionMap,
+  houses: HouseScope,
+  requested: Record<string, unknown> | null
+): Additions {
+  if (!requested) return { permissions: {}, houses: [] };
+  const requestedPermissions = normalizePermissions(requested);
+  const requestedHouses = normalizeHouseScope(requested);
+  return {
+    permissions: filterActions(permissions, (modul, aktion) => !isActionAllowed(requestedPermissions, modul, aktion)),
+    houses: requestedHouses === null ? [] : houses === null ? null : houses.filter((id) => !requestedHouses.includes(id)),
+  };
+}
+
+export function hasAdditions({ permissions, houses }: Additions): boolean {
+  return hasAnyPermission(permissions) || houses === null || houses.length > 0;
+}
+
 type CheckState = boolean | "indeterminate";
 
 function toCheckState(active: number, total: number): CheckState {

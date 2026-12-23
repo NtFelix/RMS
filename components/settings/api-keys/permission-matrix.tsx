@@ -42,6 +42,8 @@ interface PermissionMatrixProps {
   onChange: (next: PermissionMap) => void;
   /** Nur diese Rechte sind wählbar; Module ohne wählbares Recht werden ausgeblendet. */
   limit: PermissionLimit;
+  /** Bei der Freigabe: Rechte, die nicht beantragt waren. Sie werden hervorgehoben. */
+  added?: PermissionMap;
   disabled?: boolean;
 }
 
@@ -50,7 +52,7 @@ interface PermissionMatrixProps {
  * und Aktionen, die Schlüssel nie erhalten, und kennt keine Obergrenze. Anders als dort ist die Auswahl aller Rechte
  * eines Moduls immer sichtbar und nicht nur beim Überfahren mit der Maus, sonst fehlte sie auf Touch-Geräten.
  */
-export function PermissionMatrix({ permissions, onChange, limit, disabled = false }: PermissionMatrixProps) {
+export function PermissionMatrix({ permissions, onChange, limit, added, disabled = false }: PermissionMatrixProps) {
   const modules = AVAILABLE_MODULES.filter((m) => AVAILABLE_ACTIONS.some((a) => isActionAllowed(limit, m.id, a.id)));
 
   if (modules.length === 0) {
@@ -111,6 +113,7 @@ export function PermissionMatrix({ permissions, onChange, limit, disabled = fals
                 </th>
                 {AVAILABLE_ACTIONS.map((action) => {
                   const allowed = isActionAllowed(limit, mod.id, action.id);
+                  const isAdded = !!added?.[mod.id]?.[action.id];
                   return (
                     <td key={action.id} className="p-0 text-center">
                       <label
@@ -123,8 +126,11 @@ export function PermissionMatrix({ permissions, onChange, limit, disabled = fals
                           checked={!!permissions[mod.id]?.[action.id]}
                           onCheckedChange={(on) => onChange(setAction(permissions, mod.id, action.id, on === true, limit))}
                           disabled={disabled || !allowed}
-                          className={cn(!allowed && "opacity-20 disabled:opacity-20")}
-                          aria-label={`${mod.label}: ${action.label}`}
+                          className={cn(
+                            !allowed && "opacity-20 disabled:opacity-20",
+                            isAdded && "ring-2 ring-amber-500 ring-offset-2 ring-offset-background"
+                          )}
+                          aria-label={`${mod.label}: ${action.label}${isAdded ? " (ergänzt)" : ""}`}
                         />
                       </label>
                     </td>
