@@ -43,6 +43,18 @@ async function freezeLongTimers(page: Page) {
 }
 
 /**
+ * Pages whose layout depends on the current day, mapped to the day the screenshots show.
+ * /todos marks today in the calendar, so without a fixed day PostHog reports a visual change every day.
+ *
+ * Only the browser clock is fixed, the server still renders the real date. A page listed here must therefore
+ * determine today in the browser (see useHydrated in task-calendar.tsx): React keeps differing class names from
+ * the server HTML when hydrating.
+ */
+const fixedDates: Record<string, string> = {
+  '/todos': '2026-12-18T12:00:00Z',
+};
+
+/**
  * Scrolls the page from top to bottom incrementally to trigger lazy-loaded images
  * and scroll-based animations (like Intersection Observers).
  */
@@ -239,6 +251,10 @@ for (const theme of themes) {
         : `Dashboard Page: ${pathStr}`;
 
       test(testTitle, async ({ page }, testInfo) => {
+        const fixedDate = fixedDates[pathStr];
+        // Only fixes Date, timers keep running. Must be set before page.goto.
+        if (fixedDate) await page.clock.setFixedTime(new Date(fixedDate));
+
         await page.goto(pathStr);
         // Dashboard pages keep background requests open (e.g. slow external APIs); a request that never
         // settles must not fail the test, the waits for main content below decide when the page is ready
