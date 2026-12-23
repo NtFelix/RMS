@@ -12,7 +12,8 @@ test.describe('Organisation Switcher E2E', () => {
     await page.goto('/dashboard');
 
     console.log("Locating organisation menu trigger...");
-    const userMenuTrigger = page.locator('[aria-label="Organisation menu"], [data-org-switcher-trigger], [aria-label="User menu"]').first();
+    // Der Wechsler sitzt oben in der Secondary Rail (das Logo der Icon-Rail führt nur zum Dashboard)
+    const userMenuTrigger = page.locator('[data-org-switcher-trigger]').first();
     await expect(userMenuTrigger).toBeVisible({ timeout: 15000 });
 
     console.log("Opening user menu...");

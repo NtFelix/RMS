@@ -58,8 +58,9 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover-desktop data-[state=selected]:bg-muted touch-feedback",
-      
+      "border-b transition-colors data-[state=selected]:bg-muted",
+      // Wie zuvor über touch-feedback (ohne dessen transform: scale bei :active): kein Textmarkieren per Tippen/Shift-Klick
+      "select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]",
       className
     )}
     {...props}
