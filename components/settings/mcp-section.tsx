@@ -104,10 +104,10 @@ export default function McpSection({
         title="Model Context Protocol (MCP)"
         description="Steuern Sie den Zugriff von externen KI-Assistenten (z. B. Claude, Cursor, ChatGPT) auf die Daten dieser Organisation."
       >
-        <SettingsCard>
+        <SettingsCard className="@container">
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
+              <div className="flex items-start gap-3.5 @max-xs:flex-col">
                 <div className="p-2.5 rounded-2xl bg-primary/10 text-primary mt-0.5 border border-primary/20 shrink-0">
                   <Bot className="size-5" />
                 </div>

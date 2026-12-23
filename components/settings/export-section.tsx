@@ -14,13 +14,13 @@ const ExportSection = () => {
         title="Daten exportieren"
         description="Laden Sie alle Ihre Daten als CSV-Dateien herunter, verpackt in einem ZIP-Archiv."
       >
-        <SettingsCard>
+        <SettingsCard className="@container">
           <div className="space-y-4">
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3 @max-xs:flex-col">
               <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/20">
                 <DownloadCloud className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
-              <div className="min-w-0 flex-1 space-y-3">
+              <div className="min-w-0 flex-1 space-y-3 @max-xs:w-full">
                 <div>
                   <h4 className="text-sm font-medium">Vollständiger Datenexport</h4>
                   <p className="text-sm text-muted-foreground mt-1 max-md:hyphens-auto max-md:wrap-break-word">
@@ -32,7 +32,7 @@ const ExportSection = () => {
                 <Button
                   onClick={performDataExport}
                   disabled={isExporting}
-                  className="h-auto min-h-9 w-full whitespace-normal sm:w-auto"
+                  className="h-auto min-h-9 w-full py-2 whitespace-normal sm:w-auto"
                   size="sm"
                 >
                   {isExporting ? (
