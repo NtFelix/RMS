@@ -8,7 +8,7 @@ jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn() })
 /** Text mit normalen statt geschützten Leerzeichen */
 const text = (element: HTMLElement) => element.textContent?.replace(/\u00a0/g, " ")
 const klick = (element: HTMLElement) => fireEvent.click(element)
-const haus = (name: RegExp) => within(screen.getByRole("group", { name: "Haus wählen" })).getByRole("button", { name })
+const haus = (name: string) => within(screen.getByRole("group", { name: "Haus wählen" })).getByRole("button", { name: (label) => label.includes(name) })
 const karte = (container: HTMLElement) => text(container.querySelector<HTMLElement>("[aria-atomic]")!)
 const wohnung = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("article")!
 const lichter = (element: HTMLElement) => element.querySelectorAll('span[data-an="true"]').length
@@ -57,21 +57,21 @@ describe("WohnungsGeschichte", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Jede Wohnung an ihrem Platz.")
     expect(karte(container)).toBe("Haus LindenhofHeidelbergWohnungen6Vermietet5Belegung83 %")
-    expect(haus(/Lindenhof/)).toHaveAttribute("aria-pressed", "true")
+    expect(haus("Lindenhof")).toHaveAttribute("aria-pressed", "true")
     expect(screen.getAllByRole("article")).toHaveLength(WOHNUNGEN.length)
     expect(text(wohnung("3. OG links"))).toBe("3. OG linksGröße65 m²Miete850 €Quadratmeterpreis13,08 €/m²vermietet")
-    expect(text(wohnung("2. OG rechts"))).toContain("12,78 €/m²freiMieter eintragen")
+    expect(text(wohnung("2. OG rechts"))).toBe("2. OG rechtsfreiGröße72 m²Miete920 €Quadratmeterpreis12,78 €/m²Mieter eintragen")
   })
 
   it("zeigt je Haus Ort und Belegung und lässt für jede vermietete Wohnung Licht brennen", () => {
     const { container } = render(<WohnungsGeschichte />)
 
-    klick(haus(/Marktblick/))
+    klick(haus("Marktblick"))
     expect(karte(container)).toBe("Haus MarktblickKarlsruheWohnungen8Vermietet8Belegung100 %")
-    expect(haus(/Lindenhof/)).toHaveAttribute("aria-pressed", "false")
-    klick(haus(/Rosengarten/))
+    expect(haus("Lindenhof")).toHaveAttribute("aria-pressed", "false")
+    klick(haus("Rosengarten"))
     expect(karte(container)).toBe("Haus RosengartenUlmWohnungen3Vermietet2Belegung67 %")
-    HAEUSER.slice(1).forEach(({ name, fenster, leer }) => expect(lichter(haus(new RegExp(name)))).toBe(fenster.length - leer.length))
+    HAEUSER.slice(1).forEach(({ name, fenster, leer }) => expect(lichter(haus(name))).toBe(fenster.length - leer.length))
   })
 
   it("macht mit einem neuen Mieter in Wohnung, Modellhaus und Mieterliste Licht, und mit dem Auszug wieder aus", () => {
@@ -80,18 +80,18 @@ describe("WohnungsGeschichte", () => {
     const dunkel = () => wohnung("2. OG rechts").querySelector<HTMLElement>("div[data-an]")!.dataset.an
     jest.spyOn(Math, "random").mockReturnValue(0)
 
-    expect([lichter(haus(/Lindenhof/)), dunkel()]).toEqual([5, "true"])
+    expect([lichter(haus("Lindenhof")), dunkel()]).toEqual([5, "true"])
     expect(zeile()).toBe("2. OG rechtsNoch kein MieterWohnung ist frei")
     expect(screen.getByText(/Im 2\. OG rechts ist es dunkel/)).toBeInTheDocument()
 
     klick(screen.getByRole("button", { name: "Mieter eintragen, 2. OG rechts" }))
-    expect([lichter(haus(/Lindenhof/)), dunkel()]).toEqual([6, "false"])
+    expect([lichter(haus("Lindenhof")), dunkel()]).toEqual([6, "false"])
     expect(karte(container)).toContain("Vermietet6Belegung100 %")
     expect(zeile()).toBe("2. OG rechtsLea Hofmannhofmann@example.org")
     expect(screen.getByText(/Jetzt brennt überall Licht/)).toBeInTheDocument()
 
     klick(screen.getByRole("button", { name: "2. OG rechts vermietet, Auszug eintragen" }))
-    expect([lichter(haus(/Lindenhof/)), dunkel()]).toEqual([5, "true"])
+    expect([lichter(haus("Lindenhof")), dunkel()]).toEqual([5, "true"])
     expect(zeile()).toContain("Noch kein Mieter")
   })
 
@@ -130,6 +130,36 @@ describe("WohnungsGeschichte", () => {
     expect(weg()).toBeCloseTo(0.5)
     scrolle(5000)
     expect(weg()).toBe(1)
+  })
+
+  it("lässt die Modellbahn dem Scrollen nachlaufen und danach nicht zurückrollen", () => {
+    jest.useFakeTimers()
+    // jest.setup.js meldet überall reduzierte Bewegung, dann gäbe es keinen Nachlauf
+    jest.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList)
+    try {
+      jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+        () => ({ bottom: window.innerHeight - window.scrollY, height: 400 }) as DOMRect,
+      )
+      const { container } = render(<WohnungsGeschichte />)
+      const weg = () => Number(container.querySelector<HTMLElement>('[style*="--weg"]')!.style.getPropertyValue("--weg"))
+      const stellen: number[] = []
+      for (let bild = 0; bild < 120; bild++) {
+        act(() => {
+          if (bild < 20) {
+            window.scrollY += 8
+            window.dispatchEvent(new Event("scroll"))
+          }
+          jest.advanceTimersByTime(16)
+        })
+        stellen.push(weg())
+      }
+      const ziel = 160 / (window.innerHeight - 400)
+      expect(stellen[19]).toBeLessThan(ziel)
+      expect(Math.max(...stellen)).toBeCloseTo(ziel, 3)
+      expect(stellen.at(-1)).toBeCloseTo(ziel, 3)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it("nennt im Keller alle Zähler mit Einheit", () => {

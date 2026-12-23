@@ -5,7 +5,8 @@ import { PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
 import { mitfahren } from "../pixel-geschichte/mitfahren"
-import { Aufrufe, FLIESSTEXT, Kopf, UEBERSCHRIFT, begrenzt, type Vars } from "../pixel-geschichte/teile"
+import { FLIESSTEXT, UEBERSCHRIFT, begrenzt, type Vars } from "../pixel-geschichte/stil"
+import { Aufrufe, Kopf } from "../pixel-geschichte/teile"
 import basis from "../pixel-geschichte/welt.module.css"
 import { EIGENES_HAUS, HAEUSER, WOHNUNGEN, ZAEHLER, belegung, euro, leerstand, quadratmeterpreis, wechsle, type Haus, type Umzug, type Wohnung } from "./daten"
 import styles from "./wohnungs-geschichte.module.css"
@@ -46,7 +47,7 @@ function Modellbahn() {
         const tisch = bahn.current?.parentElement
         if (!bahn.current || !tisch) return
         const { bottom, height } = tisch.getBoundingClientRect()
-        const weg = (window.innerHeight - bottom - nachlauf) / Math.max(1, window.innerHeight - height)
+        const weg = (window.innerHeight - bottom + nachlauf) / Math.max(1, window.innerHeight - height)
         bahn.current.style.setProperty("--weg", begrenzt(weg).toFixed(4))
       }),
     [],
@@ -137,7 +138,15 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
       </div>
       <div className={cn(styles.schild, "flex flex-1 flex-wrap items-center justify-between gap-3")}>
         <div className="flex flex-col gap-1.5">
-          <h3 className="text-lg font-semibold leading-tight">{wohnung.name}</h3>
+          <div className="flex items-center gap-3.5">
+            <h3 className="text-lg font-semibold leading-tight">{wohnung.name}</h3>
+            {!vermietet && (
+              <span className="flex items-center gap-2.25 leading-tight">
+                <span aria-hidden="true" className={styles.lampe} />
+                frei
+              </span>
+            )}
+          </div>
           <dl className="flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums text-(--angabe)">
             <div>
               <dt className="sr-only">Größe</dt>
@@ -153,26 +162,19 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
             </div>
           </dl>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {!vermietet && (
-            <span className="flex items-center gap-2.25">
-              <span aria-hidden="true" className={styles.lampe} />
-              frei
-            </span>
+        {/* Feste Breite: Mit beiden Beschriftungen bricht die Zeile gleich um, sonst rutscht der Knopf beim Tippen weg */}
+        <button
+          type="button"
+          onClick={onWechsel}
+          aria-label={vermietet ? `${wohnung.name} vermietet, Auszug eintragen` : `Mieter eintragen, ${wohnung.name}`}
+          className={cn(
+            "flex min-h-11 w-40 cursor-pointer items-center justify-center gap-2.25 rounded-[14px] text-[15px] font-semibold hover:brightness-110",
+            vermietet ? "bg-(--auszug) text-(--schrift)" : "bg-(--knopf) text-(--licht-text)",
           )}
-          <button
-            type="button"
-            onClick={onWechsel}
-            aria-label={vermietet ? `${wohnung.name} vermietet, Auszug eintragen` : `Mieter eintragen, ${wohnung.name}`}
-            className={cn(
-              "flex min-h-11 cursor-pointer items-center gap-2.25 rounded-[14px] px-3.5 text-[15px] font-semibold hover:brightness-110",
-              vermietet ? "bg-(--auszug) text-(--schrift)" : "bg-(--knopf) text-(--licht-text)",
-            )}
-          >
-            {vermietet && <span aria-hidden="true" className={styles.lampe} data-an="true" />}
-            {vermietet ? "vermietet" : "Mieter eintragen"}
-          </button>
-        </div>
+        >
+          {vermietet && <span aria-hidden="true" className={styles.lampe} data-an="true" />}
+          {vermietet ? "vermietet" : "Mieter eintragen"}
+        </button>
       </div>
     </article>
   )
@@ -188,8 +190,8 @@ function Wohnungen({ wohnungen, onWechsel }: { wohnungen: Wohnung[]; onWechsel: 
             <p className={cn(FLIESSTEXT, "text-pretty")}>
               Größe, Miete, Quadratmeterpreis und Status, für jede Wohnung einzeln. Tippen Sie auf „vermietet“, zieht jemand aus.
             </p>
-            {/* Eigener Absatz: Jeder Satz braucht gleich viele Zeilen, sonst rutscht der Knopf beim Tippen weg */}
-            <p aria-live="polite" className={FLIESSTEXT}>{leerstand(wohnungen)}</p>
+            {/* Mindesthöhe für den längsten Satz, sonst rutschen die Wohnungen darunter beim Tippen weg */}
+            <p aria-live="polite" className={cn(FLIESSTEXT, "max-[560px]:min-h-[2lh] max-[345px]:min-h-[3lh]")}>{leerstand(wohnungen)}</p>
           </div>
         </div>
       </div>
@@ -291,7 +293,7 @@ export default function WohnungsGeschichte() {
     <div className={cn(basis.welt, styles.welt)}>
       <section className="bg-(--himmel) text-(--schrift)">
         <Kopf titel="Jede Wohnung an ihrem Platz.">
-          Häuser, Wohnungen und Mieter unter einem Dach. Steigen Sie oben ein, der Aufzug fährt mit Ihnen bis zu den Zählern im Keller.
+          Wohnungsverwaltung für Vermieter: Häuser, Wohnungen und Mieter unter einem Dach. Der Aufzug fährt mit Ihnen bis zu den Zählern im Keller.
         </Kopf>
         <div aria-hidden="true" className={cn(styles.bild, styles.dach)} />
       </section>

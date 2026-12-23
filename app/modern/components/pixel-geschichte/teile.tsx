@@ -4,14 +4,6 @@ import { ROUTES } from "@/lib/constants"
 import { PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
 import { cn } from "@/lib/utils"
 
-/** Inline-Styles, die eigene CSS-Variablen setzen */
-export type Vars = React.CSSProperties & Record<`--${string}`, string | number>
-
-export const UEBERSCHRIFT = "text-[clamp(2rem,3.8vw,3.375rem)] font-bold leading-[1.05] tracking-[-0.035em] text-balance"
-export const FLIESSTEXT = "max-w-[32em] text-lg leading-relaxed"
-
-export const begrenzt = (wert: number) => Math.min(1, Math.max(0, wert))
-
 export function Aufrufe({ onKlick, className }: { onKlick?: (text: string) => void; className?: string }) {
   return (
     <div className={cn("flex flex-wrap gap-2.5 md:gap-3", className)}>
