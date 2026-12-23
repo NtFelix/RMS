@@ -1,6 +1,6 @@
 /**
- * Gemeinsames Zeichenwerkzeug der Pixel-Geschichten (Finanzverwaltung, Wohnungsverwaltung): Farben, Palettenbild als PNG
- * und Motive, die in beiden Häusern vorkommen. Ohne Abhängigkeiten und ohne echten Zufall: gleicher Code, gleiche Dateien.
+ * Gemeinsames Zeichenwerkzeug der Pixel-Geschichten auf den Funktionsseiten: Farben, Palettenbild als PNG
+ * und Motive, die auf mehreren Seiten vorkommen. Ohne Abhängigkeiten und ohne echten Zufall: gleicher Code, gleiche Dateien.
  */
 import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';

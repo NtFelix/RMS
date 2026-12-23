@@ -1,0 +1,438 @@
+/*
+  Abrechnungsfabrik der Betriebskosten. Maße der Bilder sind Kunstpixel mal --px (Fabrik, immer so breit wie das Fenster)
+  oder mal --p (alles darunter). Die Bilder kommen aus scripts/generate-betriebskosten-geschichte.mjs (Tagfassung in tag/).
+  Farben und Fokusrahmen stehen in ../pixel-geschichte/welt.module.css.
+*/
+.welt {
+  --px: calc(100vw / 640);
+  --p: 3px;
+  --boden: #161e36;
+  --raum: #22314a;
+  --raumrand: var(--stahl);
+  --raumkante: var(--schiefer-hell);
+  --karte: var(--kreide);
+  --linie: #d5dde4;
+  --taste: #33445c;
+  --taste-hover: var(--schiefer-hell);
+  --saeule: var(--stahl);
+  --saeule-vorjahr: var(--stein);
+}
+
+:global(html:not(.dark)) .welt {
+  --boden: #a5b3c1;
+  --raum: var(--kreide);
+  --raumrand: #5f7287;
+  --karte: #fff;
+  --linie: #dfe6eb;
+  --taste: #fff;
+  --taste-hover: #e6ecf0;
+  --saeule: #b4c0cc;
+  --saeule-vorjahr: #7d8fa2;
+}
+
+/* ---------- Fabrik ---------- */
+
+/* clip statt hidden: Bei hidden verschiebt der Browser die Szene, sobald eine Station den Fokus bekommt */
+.szene {
+  position: relative;
+  height: calc(270 * var(--px));
+  overflow: clip;
+}
+
+.halle {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(640 * var(--px));
+  height: calc(270 * var(--px));
+  background: url('./fabrik.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  transition: transform 0.6s steps(16);
+}
+
+.rechnung,
+.brief {
+  position: absolute;
+  background: 0 0 / 100% 100% no-repeat;
+}
+
+.rechnung {
+  left: calc(80 * var(--px));
+  top: calc(171 * var(--px));
+  width: calc(11 * var(--px));
+  height: calc(13 * var(--px));
+  background-image: url('./blatt.png');
+  animation: band 14s linear infinite;
+}
+
+/* Hinter dem Druckwerk liegt der fertige Umschlag */
+.brief {
+  left: calc(476 * var(--px));
+  top: calc(173 * var(--px));
+  width: calc(15 * var(--px));
+  height: calc(11 * var(--px));
+  background-image: url('./brief.png');
+  animation: ausgabe 3.5s linear infinite;
+}
+
+@keyframes band {
+  to { transform: translateX(calc(336 * var(--px))); }
+}
+
+@keyframes ausgabe {
+  to { transform: translateX(calc(30 * var(--px))); }
+}
+
+.stationen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.station {
+  position: absolute;
+  left: calc(var(--x) * var(--px));
+  top: calc(201 * var(--px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 3px solid var(--nacht-hell);
+  color: var(--nacht-hell);
+  background: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.station:hover {
+  background: #e6ecf0;
+}
+
+.station[aria-pressed='true'] {
+  color: var(--licht-text);
+  background: #f7c062;
+}
+
+/* Der Knopf liegt nachts auf der hellen Hallenwand */
+.welt .station:focus-visible {
+  outline-color: var(--nacht-hell);
+}
+
+/* ---------- Untergrund, Rohre, Räume ---------- */
+
+.untergrund {
+  /* Unten Luft bis zum Footer */
+  padding-bottom: 11rem;
+  background: var(--boden);
+}
+
+/* clip statt hidden, sonst klebt die Rechnung am Rohr statt am Fenster */
+.rohr {
+  position: relative;
+  width: calc(13 * var(--p));
+  height: calc(48 * var(--p));
+  margin-inline: auto;
+  overflow: clip;
+  background: url('./rohr.png') 0 0 / calc(13 * var(--p)) calc(24 * var(--p)) repeat-y;
+  image-rendering: pixelated;
+}
+
+/* Ragt oben und unten hinaus: Dort wartet die Rechnung, bis das Rohr auf ihrer Höhe ist */
+.bahn {
+  position: absolute;
+  inset: calc(-14 * var(--p)) calc(1 * var(--p));
+}
+
+.blatt {
+  position: sticky;
+  top: calc(var(--fokus-hoehe) + var(--nachlauf, 0px) - 6.5 * var(--p));
+  display: block;
+  width: calc(11 * var(--p));
+  height: calc(13 * var(--p));
+  background: url('./blatt.png') 0 0 / 100% 100% no-repeat;
+}
+
+.raum {
+  width: min(100% - 32px, 1240px);
+  margin-inline: auto;
+  border: calc(4 * var(--p)) solid var(--raumrand);
+  outline: var(--p) solid var(--raumkante);
+  background: var(--raum);
+}
+
+.innen {
+  padding: 60px clamp(20px, 4.6vw, 64px);
+}
+
+.karte {
+  --fokus: var(--nacht-hell);
+  padding: 16px clamp(18px, 2.6vw, 36px);
+  border: calc(2 * var(--p)) solid var(--raumrand);
+  color: var(--nacht-hell);
+  background: var(--karte);
+}
+
+.bild {
+  position: relative;
+  background-position: 50% 100%;
+  background-repeat: no-repeat;
+  background-size: calc(408 * var(--p)) auto;
+  image-rendering: pixelated;
+}
+
+/* ---------- Schlüsselwerk ---------- */
+
+.hebel {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 3px solid var(--raumkante);
+  background: var(--taste);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hebel:hover {
+  background: var(--taste-hover);
+}
+
+.hebel[aria-pressed='true'] {
+  border-color: var(--nacht-hell);
+  color: var(--licht-text);
+  background: #f7c062;
+}
+
+/* Auf der hellen Karte sieht der Knopf in beiden Designs gleich aus */
+.aufKarte {
+  border-color: var(--schiefer-hell);
+  background: #fff;
+}
+
+.aufKarte:hover {
+  background: #e6ecf0;
+}
+
+.roehren {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+  padding: 30px 28px 24px;
+  border: calc(3 * var(--p)) solid var(--schiefer-hell);
+  color: #fff;
+  background: #1a2439;
+}
+
+.glas {
+  position: relative;
+  width: 54px;
+  height: 210px;
+  border: 3px solid var(--stein);
+  background: var(--nacht);
+}
+
+.fuellung {
+  position: absolute;
+  inset: auto 0 0;
+  border-top: 6px solid #ffdc93;
+  background: #f7c062;
+  transition: height 0.5s steps(14);
+}
+
+/* ---------- Prüfstand ---------- */
+
+.balken {
+  display: block;
+  height: 15px;
+  background: var(--linie);
+}
+
+.balken span {
+  display: block;
+  height: 100%;
+  background: #5f7287;
+  transition: width 0.5s steps(12);
+}
+
+.balken [data-auffaellig='true'] {
+  background: #f7c062;
+}
+
+.pruefstand {
+  height: calc(92 * var(--p));
+  background-image: url('./pruefstand.png');
+}
+
+/* Über dem fünften Zähler im Bild, x = 250 von 408 Kunstpixeln */
+.warnlampe {
+  position: absolute;
+  left: calc(50% + (248 - 204) * var(--p));
+  bottom: calc(61 * var(--p));
+  width: calc(5 * var(--p));
+  height: calc(5 * var(--p));
+  background: #ffdc93;
+  box-shadow: 0 0 0 calc(2 * var(--p)) #f7c062;
+}
+
+.warnlampe[data-an='false'] {
+  visibility: hidden;
+}
+
+/* ---------- Häuser im Vergleich ---------- */
+
+.saeulen {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  /* Höchste Säule samt Betrag und Jahr, damit die Häuser nebeneinander auf einer Linie stehen */
+  min-height: 192px;
+  gap: 12px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.saeulen li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saeule {
+  background: var(--saeule);
+}
+
+/* Boden unter den Säulen, die Jahre stehen darunter */
+.saeulen::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 24px;
+  height: 6px;
+  background: var(--raumkante);
+}
+
+.jahr {
+  order: 3;
+  height: 24px;
+  padding-top: 4px;
+}
+
+.saeulen li:nth-child(2) .saeule {
+  background: var(--saeule-vorjahr);
+}
+
+.saeulen li:last-child .saeule {
+  background: #f7c062;
+}
+
+/* ---------- Briefkästen ---------- */
+
+.briefkaesten {
+  height: calc(96 * var(--p));
+  background-image: url('./briefkaesten.png');
+}
+
+/* ---------- Bildschirmgrößen ---------- */
+
+@media (max-width: 960px) {
+  .station {
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+
+/* Die Fabrik ist breiter als das Fenster und fährt zur gewählten Station, die Knöpfe stehen als Leiste darunter */
+@media (max-width: 767px) {
+  .welt {
+    --px: calc(100vw / 250);
+    --p: 2px;
+  }
+
+  .szene {
+    height: calc(262 * var(--px) + 60px);
+    background: var(--boden);
+  }
+
+  .halle {
+    transform: translateX(min(0px, (125 - var(--x)) * var(--px)));
+  }
+
+  .stationen {
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 60px;
+    background: #fff;
+  }
+
+  .station {
+    position: static;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 2px;
+    border: 0;
+    transform: none;
+  }
+
+  .welt .station:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .raum {
+    width: calc(100% - 20px);
+  }
+
+  .innen {
+    padding: 44px 14px;
+  }
+
+  .karte {
+    padding: 12px;
+  }
+
+  .roehren {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 6px;
+    padding: 20px 8px;
+  }
+
+  .glas {
+    height: 120px;
+  }
+
+  /* Der auffällige Zähler und die Briefkästen bleiben im Bild */
+  .pruefstand {
+    --mitte: 245;
+    background-position-x: calc(50% + (204 - var(--mitte)) * var(--p));
+  }
+
+  .warnlampe {
+    left: calc(50% + (248 - var(--mitte)) * var(--p));
+  }
+}
+
+/* ---------- Helles Design: Bilder bei Tag. Rechnung und Umschlag sind in beiden gleich ---------- */
+
+:global(html:not(.dark)) .halle { background-image: url('./tag/fabrik.png'); }
+:global(html:not(.dark)) .rohr { background-image: url('./tag/rohr.png'); }
+:global(html:not(.dark)) .pruefstand { background-image: url('./tag/pruefstand.png'); }
+:global(html:not(.dark)) .briefkaesten { background-image: url('./tag/briefkaesten.png'); }
+
+@media (prefers-reduced-motion: reduce) {
+  .halle,
+  .fuellung,
+  .balken span {
+    transition: none;
+  }
+
+  .rechnung,
+  .brief {
+    animation: none;
+  }
+
+  /* Stehende Rechnungen verteilen sich auf dem Band, statt übereinander zu liegen */
+  .rechnung:nth-child(2) { left: calc(218 * var(--px)); }
+  .rechnung:nth-child(3) { left: calc(384 * var(--px)); }
+}
