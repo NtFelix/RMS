@@ -319,7 +319,7 @@ jobs:
 
       - name: Cache node_modules
         id: cache-node-modules
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ steps.deps-hash.outputs.hash }}
@@ -1272,7 +1272,7 @@ jobs:
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-node-modules-${{ needs.install-deps.outputs.deps-hash }}
 
       - name: Cache Jest
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         id: cache-jest
         with:
           path: .jest/cache
@@ -1532,7 +1532,7 @@ jobs:
 
       - name: Restore LHCI tools cache
         id: lhci-cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: .github/lhci/node_modules
           key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
@@ -1611,7 +1611,7 @@ jobs:
         run: npm ci --prefer-offline
 
       - name: Restore LHCI tools cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: .github/lhci/node_modules
           key: lhci-tools-${{ runner.os }}-${{ hashFiles('.github/lhci/package-lock.json') }}
