@@ -38,7 +38,7 @@ export const AVAILABLE_MODULES = [
 ] as const;
 
 export const AVAILABLE_ACTIONS = [
-  { id: "ansehen", label: "Lesen" },
+  { id: "ansehen", label: "Ansehen" },
   { id: "erstellen", label: "Erstellen" },
   { id: "bearbeiten", label: "Bearbeiten" },
   { id: "loeschen", label: "Löschen" },
