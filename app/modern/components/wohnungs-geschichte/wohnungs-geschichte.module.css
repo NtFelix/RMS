@@ -1,11 +1,40 @@
 /*
   Aufgeschnittenes Haus der Wohnungsverwaltung. Maße der Bilder sind Kunstpixel mal --p, im Aufzugschacht mal --s: Auf
-  Handys wird der Schacht schmaler als die Räume. Die Bilder kommen aus scripts/generate-wohnungs-geschichte.mjs, Maße und
-  Fenster der Modellhäuser aus haeuser.json. Farben und Fokusrahmen stehen in ../pixel-geschichte/welt.module.css.
+  Handys wird der Schacht schmaler als die Räume. Die Bilder kommen aus scripts/generate-wohnungs-geschichte.mjs
+  (Tagfassung in tag/), Maße und Fenster der Modellhäuser aus haeuser.json. Gemeinsame Farben und Fokusrahmen stehen in ../pixel-geschichte/welt.module.css.
 */
 .welt {
   --p: 3px;
   --s: var(--p);
+  --raum: #22314a;
+  --keller: var(--nacht-hell);
+  --mauer: #141b30;
+  --erde: #22314a;
+  --karte: var(--kreide);
+  --schild: #22314a;
+  --tafel: var(--schiefer);
+  --tafel-linie: var(--schiefer-hell);
+  --angabe: var(--nebel);
+  --anzeige: var(--nacht);
+  --auszug: var(--schiefer-hell);
+  --stockwerk: var(--nacht);
+  --stockwerk-rand: var(--stahl);
+}
+
+:global(html:not(.dark)) .welt {
+  --raum: #cfd8e0;
+  --keller: #b4c0cb;
+  --mauer: #a3b1bf;
+  --erde: #93a3b3;
+  --karte: #fff;
+  --schild: #f8f9f9;
+  --tafel: #fff;
+  --tafel-linie: #dfe6eb;
+  --angabe: #43566a;
+  --anzeige: var(--nacht-hell);
+  --auszug: #dfe6eb;
+  --stockwerk: #fff;
+  --stockwerk-rand: #7d8fa2;
 }
 
 .bild {
@@ -24,7 +53,7 @@
 
 .querschnitt {
   position: relative;
-  background: url('./fassade.png') 50% 0 / calc(640 * var(--p)) auto repeat-y #141b30;
+  background: url('./fassade.png') 50% 0 / calc(640 * var(--p)) auto repeat-y var(--mauer);
   image-rendering: pixelated;
 }
 
@@ -37,7 +66,7 @@
 }
 
 .erdreich {
-  background: url('./erde.png') 50% 0 / calc(640 * var(--p)) auto repeat #22314a;
+  background: url('./erde.png') 50% 0 / calc(640 * var(--p)) auto repeat var(--erde);
 }
 
 /* ---------- Haus: links der Schacht, rechts die Räume ---------- */
@@ -96,9 +125,9 @@
 
 .stockwerk span {
   padding: 8px 9px;
-  border: 2px solid var(--stahl);
-  background: var(--nacht);
-  color: var(--licht);
+  border: 2px solid var(--stockwerk-rand);
+  background: var(--stockwerk);
+  color: var(--schrift-wahl);
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
@@ -183,9 +212,9 @@
   width: calc(7 * var(--p));
   height: calc(6 * var(--p));
   background:
-    linear-gradient(var(--licht) 0 0) 0 0 / 100% calc(2 * var(--p)),
-    linear-gradient(var(--licht) 0 0) 50% calc(2 * var(--p)) / calc(3 * var(--p)) calc(2 * var(--p)),
-    linear-gradient(var(--licht) 0 0) 50% calc(4 * var(--p)) / var(--p) calc(2 * var(--p));
+    linear-gradient(var(--schrift-wahl) 0 0) 0 0 / 100% calc(2 * var(--p)),
+    linear-gradient(var(--schrift-wahl) 0 0) 50% calc(2 * var(--p)) / calc(3 * var(--p)) calc(2 * var(--p)),
+    linear-gradient(var(--schrift-wahl) 0 0) 50% calc(4 * var(--p)) / var(--p) calc(2 * var(--p));
   background-repeat: no-repeat;
 }
 
@@ -195,7 +224,7 @@
   top: calc(var(--y) * var(--p));
   width: calc(7 * var(--p));
   height: calc(8 * var(--p));
-  background: linear-gradient(var(--licht) 50%, #f7c062 50%);
+  background: linear-gradient(#ffdc93 50%, #f7c062 50%);
   opacity: 0;
   transition: opacity 0.3s steps(3);
 }
@@ -255,6 +284,27 @@
 
 .schild {
   padding: 18px 22px 20px;
+}
+
+.lampe {
+  width: 12px;
+  height: 12px;
+  background: var(--stahl);
+}
+
+.lampe[data-an='true'] {
+  background: var(--licht);
+}
+
+/* Auf hellem Grund braucht das Gelb einen Rand, die leere Lampe ist dann nur noch der Rand */
+:global(html:not(.dark)) .lampe {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--schiefer);
+}
+
+:global(html:not(.dark)) .lampe:not([data-an='true']) {
+  background: none;
 }
 
 /* ---------- Eingang ---------- */
@@ -319,13 +369,40 @@
   min-height: calc(300 * var(--p));
   /* Unten viel Luft, damit der Aufruf nicht wie ein Teil des Footers wirkt */
   padding: calc(142 * var(--p)) max(24px, calc(50% - 552px)) 13rem;
-  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
+  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--draussen);
   image-rendering: pixelated;
 }
 
 .abschluss {
   max-width: min(520px, 45%);
 }
+
+/* ---------- Bilder im hellen Design ---------- */
+
+:global(html:not(.dark)) .dach { background-image: url('./tag/dach.png'); }
+:global(html:not(.dark)) .querschnitt { background-image: url('./tag/fassade.png'); }
+:global(html:not(.dark)) .gehweg { background-image: url('./tag/gehweg.png'); }
+:global(html:not(.dark)) .erdreich { background-image: url('./tag/erde.png'); }
+:global(html:not(.dark)) .decke { background-image: url('./tag/decke.png'); }
+:global(html:not(.dark)) .schachtwand { background-image: url('./tag/aufzugschacht.png'); }
+:global(html:not(.dark)) .kabine { background-image: url('./tag/kabine.png'); }
+:global(html:not(.dark)) .dachboden { background-image: url('./tag/dachboden.png'); }
+:global(html:not(.dark)) .haus0 { background-image: url('./tag/haus-0.png'); }
+:global(html:not(.dark)) .haus1 { background-image: url('./tag/haus-1.png'); }
+:global(html:not(.dark)) .haus2 { background-image: url('./tag/haus-2.png'); }
+:global(html:not(.dark)) .haus3 { background-image: url('./tag/haus-3.png'); }
+:global(html:not(.dark)) .bahn { background-image: url('./tag/bahn.png'); }
+:global(html:not(.dark)) .wohnung0 { background-image: url('./tag/wohnung-0.png'); }
+:global(html:not(.dark)) .wohnung1 { background-image: url('./tag/wohnung-1.png'); }
+:global(html:not(.dark)) .wohnung2 { background-image: url('./tag/wohnung-2.png'); }
+:global(html:not(.dark)) .wohnung3 { background-image: url('./tag/wohnung-3.png'); }
+:global(html:not(.dark)) .wohnung4 { background-image: url('./tag/wohnung-4.png'); }
+:global(html:not(.dark)) .wohnung5 { background-image: url('./tag/wohnung-5.png'); }
+:global(html:not(.dark)) .dunkel { background-image: url('./tag/wohnung-leer.png'); }
+:global(html:not(.dark)) .brett { background-image: url('./tag/brett.png'); }
+:global(html:not(.dark)) .eingang { background-image: url('./tag/eingang.png'); }
+:global(html:not(.dark)) .keller { background-image: url('./tag/keller.png'); }
+:global(html:not(.dark)) .unterseite { background-image: url('./tag/unterseite.png'); }
 
 /* ---------- Bildschirmgrößen ---------- */
 
@@ -367,6 +444,10 @@
   .unterseite {
     padding: calc(256 * var(--p)) 24px 11rem;
     background-image: url('./unterseite-schmal.png');
+  }
+
+  :global(html:not(.dark)) .unterseite {
+    background-image: url('./tag/unterseite-schmal.png');
   }
 
   .abschluss {
@@ -426,7 +507,7 @@
 
   .klingeln th,
   .klingeln td {
-    padding: 11px 12px;
+    padding: 11px 8px 11px 12px;
   }
 
   .zaehler {

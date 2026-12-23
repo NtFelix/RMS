@@ -46,7 +46,7 @@ export function wuerfel(saat) {
 export class Bild {
   /** Ordner, in dem speichere() die Bilder ablegt. Setzt jedes Skript einmal selbst. */
   static ziel = '';
-  /** Je Bild (ohne Nummer): Nachtfarbe zu Tagfarbe. Gilt nur mit --tag. */
+  /** Je Bild, auch für eine ganze Reihe ohne Nummer: Nachtfarbe zu Tagfarbe. Gilt nur mit --tag. */
   static tagfarben = {};
 
   constructor(w, h) {
@@ -125,7 +125,7 @@ export class Bild {
   }
 
   speichere(name) {
-    const tagfarben = (TAG && Bild.tagfarben[name.replace(/-\d$/, '')]) || {};
+    const tagfarben = (TAG && (Bild.tagfarben[name] ?? Bild.tagfarben[name.replace(/-\d$/, '')])) || {};
     this.farben = this.farben.map((farbe) => tagfarben[farbe] ?? farbe);
     writeFileSync(`${Bild.ziel}${je('', 'tag/')}${name}.png`, this.png());
   }

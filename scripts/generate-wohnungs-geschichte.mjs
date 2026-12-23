@@ -3,19 +3,62 @@
  *
  *   node scripts/generate-wohnungs-geschichte.mjs
  *
+ * Ein Lauf zeichnet beide Fassungen: die Nacht für das dunkle Design, den Tag für das helle nach tag/.
+ *
  * Ein Pixel im Bild ist ein Kunstpixel; vergrößert wird erst im Browser. Das Haus ist 400 Kunstpixel breit: links der
  * Aufzugschacht, rechts daneben die Räume (359 breit). Straße und Erdreich sind 640 breit und laufen hinter dem Haus durch.
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   NACHT, NACHT_HELL, SCHIEFER, SCHIEFER_HELL, STAHL, STAHL_HELL, STEIN, STEIN_HELL, NEBEL, KREIDE, WEISS, LICHT,
   LICHT_TIEF, HAUT, SCHICHT, KRUME_HELL, KRUME_DUNKEL, mod, raster, wuerfel, Bild, verlauf, KATZE_LIEGT, KATZE_SITZT,
-  KATZE_DRINNEN, mensch, pflanze, kiste, boden, wolke, krume,
+  KATZE_DRINNEN, mensch, pflanze, kiste, boden, wolke, krume, TAG, je,
 } from './pixel-kern.mjs';
 
 const ZIEL = fileURLToPath(new URL('../app/modern/components/wohnungs-geschichte/', import.meta.url));
 Bild.ziel = ZIEL;
+
+const HIMMEL_TAG = '#bcd0e0';
+/** Aufzugschacht und dunkle Kanten in der leeren Wohnung */
+const SCHACHT_TAG = '#4f6277';
+const FASSADE_TAG = {
+  '#354258': '#b4c0cc', '#3b4a60': '#bdc8d3', '#2b374d': '#9fadbb', '#334157': '#b1bdc9', '#2e3a50': '#a8b5c2',
+  '#4c5b72': '#eef2f5', '#1b2640': '#7f93a8', '#5b6b82': '#8c9cac', '#141b30': '#a3b1bf',
+};
+const ERDE_TAG = { [SCHICHT[3]]: '#93a3b3', [KRUME_HELL[3]]: '#a5b3c1', [KRUME_DUNKEL[3]]: '#8292a3' };
+const FENSTER_TAG = { '#1e2a45': HIMMEL_TAG, '#38465e': '#8fa3b6' };
+const UNTERSEITE_TAG = {
+  ...ERDE_TAG, '#1b2740': '#8394a5', [NACHT_HELL]: '#74869a', [SCHIEFER_HELL]: STAHL, [SCHIEFER]: '#8394a5', [NEBEL]: STAHL, [STEIN]: STAHL,
+  '#26334f': WEISS, '#1a2540': '#c9d6e1', '#0a0f22': '#dbe6ee',
+};
+Bild.tagfarben = {
+  fassade: FASSADE_TAG,
+  dach: {
+    ...FASSADE_TAG, '#5d687e': '#b9c6d2', '#566378': '#8c9cac', '#7b8598': NEBEL, '#28344b': '#8797a8', '#3a475e': '#7a8b9d', '#6c7489': '#a9b6c3',
+    '#4c5467': '#a3b1bf', '#353e50': '#8797a8', '#53627a': '#a3b1bf', '#43526a': '#8c9cac', '#8b93a3': WEISS, '#747d90': '#d5dfe7',
+    // unser Dach
+    [SCHIEFER]: '#5f7287', '#22314a': '#4c5f74', '#263649': '#54677c', '#38495c': '#6d8095',
+  },
+  wohnung: FENSTER_TAG,
+  eingang: FENSTER_TAG,
+  dachboden: { [STEIN]: STAHL_HELL, [STAHL_HELL]: STAHL, [STAHL]: SCHIEFER_HELL },
+  keller: { [STEIN_HELL]: NEBEL, [STEIN]: '#8797a8', [LICHT]: '#ffe9b8' },
+  'haus-0': { [NEBEL]: '#7d8fa2', [STAHL_HELL]: '#66798d', [SCHIEFER_HELL]: SCHIEFER },
+  'haus-1': { [STEIN]: STAHL, [STAHL_HELL]: '#4c5f74', [SCHIEFER_HELL]: SCHIEFER },
+  'haus-2': { [STEIN_HELL]: '#6d8095', [STAHL_HELL]: STAHL, [SCHIEFER_HELL]: SCHIEFER },
+  'haus-3': { [KREIDE]: '#8c9cac', [STAHL_HELL]: '#748699', [SCHIEFER_HELL]: SCHIEFER },
+  bahn: { [LICHT]: LICHT_TIEF, [LICHT_TIEF]: '#d99a33' },
+  gehweg: {
+    '#5b6b7c': '#a3b1bf', '#43526a': '#8c9cac', '#3f5268': '#7d8fa2', '#2f4056': '#6d8095', '#4c6078': '#94a5b6',
+    [LICHT]: KREIDE, [STEIN]: STAHL, [NACHT_HELL]: HIMMEL_TAG,
+  },
+  aufzugschacht: { [NACHT]: SCHACHT_TAG, '#151d33': STAHL, [SCHIEFER_HELL]: STEIN, [STAHL]: NEBEL, [STAHL_HELL]: STEIN_HELL },
+  erde: { ...ERDE_TAG, [NEBEL]: KREIDE, [STAHL]: '#6d8095', [STAHL_HELL]: STEIN_HELL },
+  unterseite: UNTERSEITE_TAG,
+  'unterseite-schmal': UNTERSEITE_TAG,
+};
 
 // Maße und Fenster der Modellhäuser, die Seite legt darüber das Licht
 const HAEUSER = JSON.parse(readFileSync(`${ZIEL}haeuser.json`, 'utf8'));
@@ -36,7 +79,7 @@ function fassadeZeile(b, y0, hoehe, saat) {
       b.punkt(x + i, Y, c);
     }
     for (let y = y0 + 12; y + 24 <= y0 + hoehe; y += 40) for (let k = 0; k < 4; k++) {
-      const X = x + 8 + k * 27, an = z() < 0.42, halb = z() < 0.35;
+      const X = x + 8 + k * 27, an = z() < je(0.42, 0.12), halb = z() < 0.35;
       b.flaeche(X - 2, y - 2, 18, 25, '#4c5b72');
       b.flaeche(X, y, 14, 20, an ? LICHT : '#1b2640');
       if (an) b.flaeche(X, y + 11, 14, 9, LICHT_TIEF);
@@ -60,16 +103,26 @@ function zeichneFassade() {
   b.speichere('fassade');
 }
 
-/* Dach mit Abendhimmel. Die Unterkante sitzt auf der obersten Etage. */
+const VOGEL = ['.#...#.', '#.#.#.#', '...#...'];
+
+/* Dach mit Abendhimmel oder Tageshimmel. Die Unterkante sitzt auf der obersten Etage. */
 function zeichneDach() {
   const H = 190;
   const b = new Bild(640, H);
   const z = wuerfel(21);
-  for (let y = 0; y < H; y++) for (let x = 0; x < 640; x++) b.punkt(x, y, verlauf(['#1e2a45', '#26344e', '#38465e', '#535e75', '#7a808f', '#a3a7af', '#c3c6c7'], y / (H - 34), x, y));
-  for (let i = 0; i < 40; i++) b.punkt(z() * 640, z() * 46, ['#7c8ca2', '#c8d2dd', '#55657e'][Math.floor(z() * 3)]);
-  for (let j = -16; j <= 16; j++) for (let i = -16; i <= 16; i++) if (Math.hypot(i, j) <= 16) b.punkt(520 + i, 32 + j, Math.hypot(i + 5, j - 5) < 4 || Math.hypot(i - 6, j + 4) < 3 ? '#f0cf8c' : '#ffe3a6');
-  wolke(b, 54, 40, 48, '#4c586f', '#424f66');
-  wolke(b, 426, 50, 34, '#5b667c', '#4c586f');
+  const himmel = je(
+    ['#1e2a45', '#26344e', '#38465e', '#535e75', '#7a808f', '#a3a7af', '#c3c6c7'],
+    ['#bfd2e2', '#c6d7e5', '#cedde9', '#d7e3ec', '#e1eaf0', '#eaf0f3', '#f1f3f3'],
+  );
+  for (let y = 0; y < H; y++) for (let x = 0; x < 640; x++) b.punkt(x, y, verlauf(himmel, y / (H - 34), x, y));
+  if (TAG) for (const [x, y] of [[180, 24], [192, 18], [203, 26], [470, 22], [480, 28]]) b.motiv(x - 3, y - 2, VOGEL, { '#': STAHL });
+  else for (let i = 0; i < 40; i++) b.punkt(z() * 640, z() * 46, ['#7c8ca2', '#c8d2dd', '#55657e'][Math.floor(z() * 3)]);
+  // Mond mit Kratern oder Sonne
+  const mond = (i, j) => (Math.hypot(i + 5, j - 5) < 4 || Math.hypot(i - 6, j + 4) < 3 ? '#f0cf8c' : '#ffe3a6');
+  const sonne = (i, j) => ((i + j) / 32 + (raster(i, j) - 0.5) * 0.4 > 0.3 ? LICHT_TIEF : LICHT);
+  for (let j = -16; j <= 16; j++) for (let i = -16; i <= 16; i++) if (Math.hypot(i, j) <= 16) b.punkt(520 + i, 32 + j, je(mond, sonne)(i, j));
+  wolke(b, 54, 40, 48, je('#4c586f', WEISS), je('#424f66', '#dbe4ec'));
+  wolke(b, 426, 50, 34, je('#5b667c', WEISS), je('#4c586f', '#dbe4ec'));
   // ferne Dächer
   for (const [x, o, w, h] of [[112, 128, 34, 1], [140, 118, 26, 0], [498, 122, 34, 1], [470, 130, 30, 0], [200, 112, 40, 1], [330, 108, 46, 0], [420, 114, 30, 1]]) {
     for (let i = 0; i < w; i++) b.flaeche(x + i, o + (h ? Math.abs(i - w / 2) * 0.7 : 0), 1, H - o, '#5d687e');
@@ -153,15 +206,15 @@ function zeichneDach() {
   for (let y = 109; y < H - 10; y += 5) for (let x = 123 + (y % 2 ? 0 : 5); x < 155; x += 10) b.flaeche(x, y, 6, 1, '#43526a');
   b.flaeche(117, 99, 44, 6, STEIN);
   b.flaeche(117, 99, 44, 1, NEBEL);
-  b.kasten(127, 114, 24, 24, NACHT, STAHL_HELL);
+  b.kasten(127, 114, 24, 24, je(NACHT, SCHACHT_TAG), STAHL_HELL);
   b.kreis(139, 126, 9, STAHL_HELL);
-  b.kreis(139, 126, 7, NACHT_HELL);
+  b.kreis(139, 126, 7, je(NACHT_HELL, SCHACHT_TAG));
   b.flaeche(132, 125, 15, 2, STAHL_HELL);
   b.flaeche(138, 119, 2, 15, STAHL_HELL);
   b.kreis(139, 126, 2, LICHT);
   b.flaeche(130, 126, 1, 60, STEIN);
   b.flaeche(148, 126, 1, 12, STEIN);
-  b.kasten(127, 146, 24, 40, NACHT, STAHL_HELL);
+  b.kasten(127, 146, 24, 40, je(NACHT, SCHACHT_TAG), STAHL_HELL);
   b.flaeche(139, 146, 1, 40, STEIN);
   b.speichere('dach');
 }
@@ -295,7 +348,7 @@ function zeichneBahn() {
   b.speichere('bahn');
 }
 
-/** Modellhaus für den Tisch. Die Fenster stehen in haeuser.json und sind hier dunkel, das Licht legt die Seite darüber. */
+/** Modellhaus für den Tisch. Die Fenster stehen in haeuser.json und sind hier ohne Licht, das Licht legt die Seite darüber. */
 function zeichneHaeuser() {
   HAEUSER.forEach(({ breite: w, hoehe: h, fenster }, art) => {
     const b = new Bild(w, h);
@@ -314,7 +367,8 @@ function zeichneHaeuser() {
     }
     for (const [x, y] of fenster) {
       b.flaeche(x - 1, y - 1, 9, 10, WEISS);
-      b.flaeche(x, y, 7, 8, SCHIEFER);
+      // Leer steht: nachts ist die Scheibe dunkel, tags der Rollladen unten. '#43566b' statt SCHIEFER_HELL, das färben die tagfarben um
+      for (let q = 0; q < 8; q++) b.flaeche(x, y + q, 7, 1, je(SCHIEFER, q % 2 ? '#43566b' : '#8b9aab'));
     }
     b.flaeche(w / 2 - 2, h - 6, 5, 6, SCHIEFER);
     b.speichere(`haus-${art}`);
@@ -356,6 +410,21 @@ function haengelampe(b, x, l) {
   b.flaeche(x, 0, 1, l, STAHL);
   for (let i = 0; i < 5; i++) b.flaeche(x - 2 - i, l + i, 5 + i * 2, 1, SCHIEFER);
   b.flaeche(x - 2, l + 5, 5, 2, LICHT_TIEF);
+}
+
+/** Am Tag leuchtet die Hängelampe sichtbar: warmer Schein, nur auf der Wand und nicht auf Möbeln */
+function lampenschein(b, lampe, l, gestreift = false) {
+  if (!TAG) return;
+  const oben = l + 7;
+  for (let y = oben; y < 49; y++) {
+    const halb = 5 + (y - oben) * 0.95;
+    for (let x = Math.ceil(lampe - halb); x <= lampe + halb; x++) {
+      if (1.05 - (y - oben) / 60 - (Math.abs(x - lampe) / halb) * 0.35 <= raster(x, y)) continue;
+      const farbe = b.farben[b.daten[y * b.w + x]];
+      if ([KREIDE, '#dfe6eb', '#e7ecef'].includes(farbe)) b.punkt(x, y, '#ffeec9');
+      else if (gestreift && x % 8 < 3 && farbe === NEBEL) b.punkt(x, y, '#f6dca6');
+    }
+  }
 }
 
 function tuer(b, x) {
@@ -410,6 +479,7 @@ function zeichneWohnzimmer() {
   b.flaeche(62, F - 6, 6, 6, STEIN);
   b.kasten(104, 8, 16, 12, WEISS, STAHL);
   for (let i = 0; i < 7; i++) b.flaeche(106 + i, 17 - i, 12 - i * 1.6, 1, STAHL_HELL);
+  lampenschein(b, 90, 6, true);
   b.speichere('wohnung-0');
 }
 // 3. OG rechts: Klavier
@@ -437,6 +507,7 @@ function zeichneKlavierzimmer() {
   pflanze(b, 150, F);
   tuer(b, 158);
   katze(b, 94, F - 32);
+  lampenschein(b, 112, 5);
   b.speichere('wohnung-1');
 }
 // 2. OG links: Küche
@@ -471,6 +542,7 @@ function zeichneKueche() {
   b.flaeche(140, F - 19, 8, 2, WEISS);
   b.flaeche(131, F - 23, 5, 6, NEBEL);
   b.kreis(133, F - 24, 2, LICHT_TIEF);
+  lampenschein(b, 134, 6);
   b.speichere('wohnung-2');
 }
 // 2. OG rechts nach dem Einzug: Kisten
@@ -485,6 +557,7 @@ function zeichneEinzug() {
   mensch(b, 142, F, LICHT_TIEF, SCHIEFER_HELL, { arm: 'links' });
   katze(b, 122, F - 18);
   pflanze(b, 62, F);
+  lampenschein(b, 90, 6);
   b.speichere('wohnung-3');
 }
 // 1. OG links: Werkstatt und Schreibtisch
@@ -517,6 +590,7 @@ function zeichneArbeitszimmer() {
   b.flaeche(108, 14, 6, 2, SCHIEFER);
   b.flaeche(119, 13, 5, 1, SCHIEFER);
   katze(b, 146, F - 35);
+  lampenschein(b, 64, 6, true);
   b.speichere('wohnung-4');
 }
 // 1. OG rechts: Bad und Bett
@@ -553,6 +627,7 @@ function zeichneBadUndSchlafzimmer() {
   b.motiv(124, F - 24, KATZE_LIEGT, KATZE_DRINNEN);
   b.kasten(159, F - 40, 17, 40, STAHL_HELL, STAHL);
   b.flaeche(167, F - 40, 1, 40, STAHL);
+  lampenschein(b, 128, 6);
   b.speichere('wohnung-5');
 }
 // leere Wohnung, Licht aus
@@ -585,6 +660,38 @@ function zeichneLeereWohnung() {
   b.flaeche(156, F - 37, 20, 37, STAHL);
   b.flaeche(158, F - 35, 16, 35, SCHIEFER_HELL);
   b.flaeche(170, F - 18, 2, 2, STEIN);
+  b.speichere('wohnung-leer');
+}
+
+// leere Wohnung am Tag: Rollladen unten, nur schmale Lichtstreifen fallen auf den Boden
+function zeichneLeereWohnungAmTag() {
+  const b = new Bild(W, WH);
+  b.flaeche(0, 0, W, F, '#7d8ea0');
+  for (let x = 0; x < W; x++) for (let y = 0; y < F; y++) if (raster(x, y) < 0.3 - (y / F) * 0.3) b.punkt(x, y, '#738597');
+  b.flaeche(0, F - 3, W, 3, STEIN);
+  b.flaeche(0, F, W, 6, '#5f7287');
+  b.flaeche(0, F, W, 1, SCHACHT_TAG);
+  for (let x = 5; x < W; x += 22) b.flaeche(x, F + 1, 1, 5, SCHACHT_TAG);
+  b.flaeche(18, 3, 34, 5, STEIN);
+  b.flaeche(20, 8, 30, 28, NEBEL);
+  for (let q = 0; q < 24; q++) b.flaeche(22, 10 + q, 26, 1, q % 3 === 2 ? '#cfdce6' : STAHL);
+  b.flaeche(17, 35, 36, 2, STEIN);
+  b.flaeche(54, 8, 1, 22, STEIN);
+  for (let q = 0; q < 5; q++) for (let x = 0; x < 24; x++) if ((x + q) % 2) b.punkt(34 + q * 3 + x, F - 13 + q * 2, '#a9b7c4');
+  b.flaeche(89, 0, 1, 12, SCHIEFER_HELL);
+  b.kreis(89, 14, 2, NEBEL);
+  for (let i = 0; i < 38; i++) {
+    b.flaeche(104 + i * 0.25, F - 38 + i, 2, 1, SCHIEFER_HELL);
+    b.flaeche(116 + i * 0.25, F - 38 + i, 2, 1, SCHIEFER_HELL);
+  }
+  for (let i = 5; i < 38; i += 7) b.flaeche(105 + i * 0.25, F - 38 + i, 12, 1, SCHIEFER_HELL);
+  b.kasten(132, F - 10, 11, 10, STEIN_HELL, SCHIEFER_HELL);
+  b.flaeche(131, F - 11, 13, 2, NEBEL);
+  b.flaeche(74, F - 28, 2, 26, SCHIEFER_HELL);
+  b.flaeche(70, F - 6, 10, 6, STEIN_HELL);
+  b.flaeche(156, F - 37, 20, 37, STAHL);
+  b.flaeche(158, F - 35, 16, 35, STEIN);
+  b.flaeche(170, F - 18, 2, 2, SCHIEFER);
   b.speichere('wohnung-leer');
 }
 
@@ -735,10 +842,22 @@ function zeichneKeller() {
   b.speichere('keller');
 }
 
+const KONTUR_TAG = '#2d3f51';
+
+/** Dunkle Kontur um alles Gelbe im Ausschnitt, sonst verschwindet der Schlüssel im hellen Himmel */
+function umrande(b, x0, y0, w, h) {
+  const gelb = (x, y) => [LICHT, LICHT_TIEF, '#fff4d8'].includes(b.farben[b.daten[y * b.w + x]]);
+  const rand = [];
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    if (!gelb(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => gelb(x + i, y + j))) rand.push([x, y]);
+  }
+  for (const [x, y] of rand) b.punkt(x, y, KONTUR_TAG);
+}
+
 /* Unterseite der Insel, daran der Schlüssel */
 function zeichneUnterseite(name, knick) {
   const H = knick ? 300 : 250, b = new Bild(640, H), z = wuerfel(17), m = knick ? 462 : 320;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; !TAG && i < 120; i++) {
     const y = z() * H, x = z() * 640;
     if (!(knick && x > 124 && x < 330 && y > 140)) b.punkt(x, y, [STAHL_HELL, STEIN, SCHIEFER_HELL][Math.floor(z() * 3)]);
   }
@@ -790,7 +909,7 @@ function zeichneUnterseite(name, knick) {
   }
   for (let i = 0; i < 14; i++) b.flaeche(m - 7 - i, y0 + 10 + i, 2, 1, STEIN);
   b.kasten(m - 36, y0 + 22, 22, 28, KREIDE, STEIN);
-  b.flaeche(m - 27, y0 + 25, 4, 3, NACHT);
+  b.flaeche(m - 27, y0 + 25, 4, 3, je(NACHT, KONTUR_TAG));
   b.flaeche(m - 32, y0 + 32, 14, 2, STEIN_HELL);
   b.flaeche(m - 32, y0 + 37, 14, 2, STEIN_HELL);
   b.flaeche(m - 32, y0 + 42, 9, 2, STEIN_HELL);
@@ -800,9 +919,10 @@ function zeichneUnterseite(name, knick) {
     const t = Math.round((1 - Math.pow(Math.abs(dx) / 30, 1.5)) * 16 + z() * 3);
     for (let y = 0; y < t + 4; y++) b.punkt(n + dx, g + y, y < 1 ? STEIN : y < 3 ? STAHL : t + 4 - y < 3 ? SCHIEFER_HELL : SCHIEFER);
   }
-  b.motiv(n - 12, g - 10, KATZE_SITZT.map((q) => q.padEnd(7, '.').split('').reverse().join('')), { '#': STAHL, o: LICHT });
+  b.motiv(n - 12, g - 10, KATZE_SITZT.map((q) => q.padEnd(7, '.').split('').reverse().join('')), { '#': je(STAHL, '#0b1023'), o: LICHT });
   b.flaeche(n + 14, g - 20, 1, 20, STEIN);
   b.flaeche(n + 12, g - 24, 5, 5, LICHT);
+  if (TAG) umrande(b, m - 20, y0, 44, y1 + 90 - y0);
   b.speichere(name);
 }
 
@@ -860,7 +980,8 @@ zeichneKueche();
 zeichneEinzug();
 zeichneArbeitszimmer();
 zeichneBadUndSchlafzimmer();
-zeichneLeereWohnung();
+if (TAG) zeichneLeereWohnungAmTag();
+else zeichneLeereWohnung();
 zeichneEingang();
 zeichneGehweg();
 zeichneKeller();
@@ -868,3 +989,5 @@ zeichneErde();
 zeichneSchwarzesBrett();
 zeichneUnterseite('unterseite', true);
 zeichneUnterseite('unterseite-schmal', false);
+
+if (!TAG) execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--tag'], { stdio: 'inherit' });

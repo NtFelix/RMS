@@ -58,16 +58,16 @@ function Dachboden({ haeuser }: { haeuser: Haus[] }) {
   const [gewaehlt, setGewaehlt] = useState(EIGENES_HAUS)
   const { wohnungen, vermietet, quote } = belegung(haeuser[gewaehlt])
   return (
-    <section className={cn(styles.raum, "bg-[#22314a] text-white")}>
+    <section className={cn(styles.raum, "bg-(--raum) text-(--schrift)")}>
       <Stockwerk name="DG" />
       <div className={cn(styles.text, "items-end")}>
         <div className={styles.kopf}>
           <h2 className={UEBERSCHRIFT}>Alle Häuser auf einem Tisch</h2>
-          <p className={cn(FLIESSTEXT, "text-pretty text-(--nebel)")}>
+          <p className={cn(FLIESSTEXT, "text-pretty text-(--schrift-leise)")}>
             Zu jedem Haus sehen Sie den Ort, die Zahl der Wohnungen und die Belegung. Wo Licht brennt, wohnt jemand. Tippen Sie ein Haus an.
           </p>
         </div>
-        <div aria-live="polite" aria-atomic="true" className={cn(styles.karte, "bg-(--kreide) px-5 py-5.5 md:px-6 text-(--schiefer)")}>
+        <div aria-live="polite" aria-atomic="true" className={cn(styles.karte, "bg-(--karte) px-5 py-5.5 md:px-6 text-(--schiefer)")}>
           <p className="text-[21px] font-bold tracking-[-0.02em]">{haeuser[gewaehlt].name}</p>
           <p className="text-(--schiefer-hell)">{haeuser[gewaehlt].ort}</p>
           <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-2 md:gap-x-6.5 [&_dd]:text-2xl [&_dd]:font-bold [&_dd]:tabular-nums [&_dd]:tracking-[-0.02em] [&_dt]:text-sm [&_dt]:text-(--schiefer-hell)">
@@ -118,14 +118,14 @@ interface WohnungskarteProps {
 function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
   const vermietet = !!wohnung.mieter
   return (
-    <article className="flex flex-col bg-[#22314a] text-white">
+    <article className="flex flex-col bg-(--schild) text-(--schrift)">
       <div aria-hidden="true" className={cn(styles.zimmer, styles[`wohnung${nr}`])}>
         {onWechsel && <div className={styles.dunkel} data-an={!vermietet} />}
       </div>
       <div className={cn(styles.schild, "flex flex-1 flex-wrap items-center justify-between gap-3")}>
         <div className="flex flex-col gap-1.5">
           <h3 className="text-lg font-semibold leading-tight">{wohnung.name}</h3>
-          <dl className="flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums text-(--nebel)">
+          <dl className="flex flex-wrap gap-x-3.5 gap-y-1 tabular-nums text-(--angabe)">
             <div>
               <dt className="sr-only">Größe</dt>
               <dd>{wohnung.groesse} m²</dd>
@@ -142,7 +142,7 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2.25">
-            <span aria-hidden="true" className={cn("size-3", vermietet ? "bg-(--licht)" : "bg-(--stahl)")} />
+            <span aria-hidden="true" className={styles.lampe} data-an={vermietet} />
             {vermietet ? "vermietet" : "frei"}
           </span>
           {onWechsel && (
@@ -151,7 +151,7 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
               onClick={onWechsel}
               className={cn(
                 "min-h-11 cursor-pointer rounded-[14px] px-3.5 text-[15px] font-semibold",
-                vermietet ? "bg-(--schiefer-hell) text-white" : "bg-(--licht) text-(--licht-text)",
+                vermietet ? "bg-(--auszug) text-(--schrift)" : "bg-(--knopf) text-(--licht-text)",
               )}
             >
               {vermietet ? "Auszug eintragen" : "Mieter eintragen"}
@@ -207,9 +207,9 @@ function Eingang({ wohnungen }: { wohnungen: Wohnung[] }) {
           </p>
           <div aria-hidden="true" className={cn(styles.bild, styles.brett)} />
         </div>
-        <table className={cn(styles.klingeln, "bg-(--schiefer) text-left text-white")}>
+        <table className={cn(styles.klingeln, "bg-(--tafel) text-left text-(--schrift)")}>
           <caption className="sr-only">Mieter je Wohnung</caption>
-          <thead className="text-sm text-(--nebel)">
+          <thead className="text-sm text-(--angabe)">
             <tr>
               <th scope="col" className="w-[36%]">Wohnung</th>
               <th scope="col">Mieter</th>
@@ -217,11 +217,11 @@ function Eingang({ wohnungen }: { wohnungen: Wohnung[] }) {
           </thead>
           <tbody>
             {wohnungen.map(({ name, mieter }) => (
-              <tr key={name} className="border-t-2 border-(--schiefer-hell)">
-                <th scope="row" className="whitespace-nowrap text-(--nebel)">{name}</th>
+              <tr key={name} className="border-t-2 border-(--tafel-linie)">
+                <th scope="row" className="whitespace-nowrap text-(--angabe)">{name}</th>
                 <td className="leading-snug wrap-anywhere">
                   {mieter?.name ?? "Noch kein Mieter"}
-                  <span className="block text-[15px] font-normal text-(--nebel)">{mieter?.email ?? "Wohnung ist frei"}</span>
+                  <span className="block text-[15px] font-normal text-(--angabe)">{mieter?.email ?? "Wohnung ist frei"}</span>
                 </td>
               </tr>
             ))}
@@ -235,21 +235,21 @@ function Eingang({ wohnungen }: { wohnungen: Wohnung[] }) {
 
 function Keller() {
   return (
-    <section className={cn(styles.raum, "bg-(--nacht-hell) text-white")}>
+    <section className={cn(styles.raum, "bg-(--keller) text-(--schrift)")}>
       <Stockwerk name="KG" />
       <div className={styles.text}>
         <div className={styles.kopf}>
           <h2 className={UEBERSCHRIFT}>Unten wird gezählt</h2>
-          <p className={cn(FLIESSTEXT, "text-pretty text-(--nebel)")}>
+          <p className={cn(FLIESSTEXT, "text-pretty text-(--schrift-leise)")}>
             Wasser, Strom, Gas und Wärme: Jeder Zähler gehört zu einer Wohnung, jede Ablesung bekommt ihr Datum. Hier die Stände aus dem 2. OG links vom 1. Dezember 2026.
           </p>
         </div>
       </div>
       <ul className={styles.zaehler}>
         {ZAEHLER.map(({ name, stand, nachkomma, einheit }) => (
-          <li key={name} className={cn(styles.uhr, "flex flex-col gap-2.5 bg-(--kreide) px-3.5 pb-4.5 pt-4 text-(--schiefer)")}>
+          <li key={name} className={cn(styles.uhr, "flex flex-col gap-2.5 bg-(--karte) px-3.5 pb-4.5 pt-4 text-(--schiefer)")}>
             <span className="font-semibold">{name}</span>
-            <span className={cn(styles.zaehlwerk, "bg-(--nacht) px-2.5 py-2 font-bold tabular-nums text-white")}>
+            <span className={cn(styles.zaehlwerk, "bg-(--anzeige) px-2.5 py-2 font-bold tabular-nums text-white")}>
               {stand}
               <span className="text-(--licht)">,{nachkomma}</span>
             </span>
@@ -275,7 +275,7 @@ export default function WohnungsGeschichte() {
 
   return (
     <div className={cn(basis.welt, styles.welt)}>
-      <section className="bg-(--himmel) text-white">
+      <section className="bg-(--himmel) text-(--schrift)">
         <Kopf titel="Jede Wohnung an ihrem Platz.">
           Häuser, Wohnungen und Mieter unter einem Dach. Steigen Sie oben ein, der Aufzug fährt mit Ihnen bis zu den Zählern im Keller.
         </Kopf>
@@ -303,10 +303,10 @@ export default function WohnungsGeschichte() {
         </div>
       </div>
 
-      <section className={cn(styles.unterseite, "text-white")}>
+      <section className={cn(styles.unterseite, "text-(--schrift)")}>
         <div className={cn(styles.abschluss, "flex flex-col gap-5")}>
           <h2 className={UEBERSCHRIFT}>Ihr Haus ist als Nächstes dran</h2>
-          <p className={cn(FLIESSTEXT, "text-pretty text-(--nebel)")}>{PREVIEW_PHASE_COPY.unitsNote}</p>
+          <p className={cn(FLIESSTEXT, "text-pretty text-(--schrift-leise)")}>{PREVIEW_PHASE_COPY.unitsNote}</p>
           <Aufrufe className="mt-2 max-[1100px]:justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
         </div>
       </section>
