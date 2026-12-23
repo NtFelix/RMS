@@ -75,7 +75,7 @@ export function ThemeSwitcherCards({ className }: ThemeSwitcherCardsProps) {
             >
               {isActive && (
                 <CheckCircle2
-                  className="absolute right-4 top-1/2 -translate-y-1/2 @sm:right-3 @sm:top-3 @sm:translate-y-0 h-5 w-5 text-primary"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 @sm:right-3 @sm:top-3 @sm:translate-y-0 h-5 w-5 text-primary dark:text-foreground"
                   aria-hidden="true"
                   strokeWidth={2.5}
                 />
@@ -84,7 +84,7 @@ export function ThemeSwitcherCards({ className }: ThemeSwitcherCardsProps) {
               <Icon
                 className={cn(
                   "size-5 shrink-0 @sm:size-8 transition-colors duration-200",
-                  isActive ? "text-primary" : "text-muted-foreground",
+                  isActive ? "text-primary dark:text-foreground" : "text-muted-foreground",
                 )}
                 aria-hidden="true"
                 strokeWidth={isActive ? 2.5 : 2}
@@ -94,7 +94,7 @@ export function ThemeSwitcherCards({ className }: ThemeSwitcherCardsProps) {
                 <span
                   className={cn(
                     "text-sm font-semibold transition-colors duration-200",
-                    isActive ? "text-primary" : "text-foreground",
+                    isActive ? "text-primary dark:text-foreground" : "text-foreground",
                   )}
                 >
                   {option.label}
@@ -102,7 +102,7 @@ export function ThemeSwitcherCards({ className }: ThemeSwitcherCardsProps) {
                 <span
                   className={cn(
                     "text-xs transition-colors duration-200",
-                    isActive ? "text-primary/70" : "text-muted-foreground",
+                    isActive ? "text-primary/70 dark:text-foreground/70" : "text-muted-foreground",
                   )}
                 >
                   {option.subtitle}

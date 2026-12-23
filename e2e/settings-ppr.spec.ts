@@ -82,6 +82,13 @@ test.describe('Settings Pages PPR & Navigation', () => {
       const box = (await guide.boundingBox())!;
       await page.mouse.click(box.x + box.width / 2, box.y + box.height + 8);
       await expect(guide).not.toHaveAttribute('aria-checked', before!);
+
+      // Nebeneinander wären die Optionen auf dem Handy zu schmal
+      const [expanded, collapsed] = await Promise.all(
+        ['Ausgeklappt', 'Eingeklappt'].map((label) => content.getByRole('button').filter({ hasText: label }).boundingBox()),
+      );
+      // Halbe Höhe als Grenze: Die Karte unter dem Mauszeiger ist leicht vergrößert
+      expect(collapsed!.y).toBeGreaterThan(expanded!.y + expanded!.height / 2);
     });
   });
 });
