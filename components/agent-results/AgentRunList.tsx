@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { AgentRunStatusBadge } from './AgentRunStatusBadge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface RunSummary {
   id: string;
@@ -21,8 +20,6 @@ interface AgentRunListProps {
   runs: RunSummary[];
   selectedRunId?: string | null;
   onSelectRun: (id: string) => void;
-  statusFilter: string | null;
-  onStatusFilterChange: (status: string | null) => void;
   isLoading?: boolean;
 }
 
@@ -33,48 +30,31 @@ const calculateDuration = (start?: string, end?: string) => {
   return `${(durationMs / 1000).toFixed(1)}s`;
 };
 
+const dateTimeFormatter = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return '-';
-  return new Date(dateStr).toLocaleString('de-DE', {
-    timeZone: 'Europe/Berlin',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
+  const date = new Date(dateStr);
+  return Number.isNaN(date.getTime()) ? '-' : dateTimeFormatter.format(date);
 };
 
 export function AgentRunList({
   runs = [],
   selectedRunId,
   onSelectRun,
-  statusFilter,
-  onStatusFilterChange,
   isLoading,
 }: AgentRunListProps) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold text-sm text-foreground">Ausführungshistorie</h3>
-        <Select
-          value={statusFilter || 'all'}
-          onValueChange={(val) => onStatusFilterChange(val === 'all' ? null : val)}
-        >
-          <SelectTrigger className="w-[140px] text-xs h-8">
-            <SelectValue placeholder="Alle Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Alle Status</SelectItem>
-            <SelectItem value="abgeschlossen">Abgeschlossen</SelectItem>
-            <SelectItem value="laufend">Laufend</SelectItem>
-            <SelectItem value="in_warteschlange">Warteschlange</SelectItem>
-            <SelectItem value="fehler">Fehler</SelectItem>
-            <SelectItem value="zeitueberschreitung">Timeouts</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <h3 className="font-semibold text-sm text-foreground">Ausführungshistorie</h3>
 
       {isLoading ? (
         <div className="space-y-2">
@@ -95,7 +75,7 @@ export function AgentRunList({
                 type="button"
                 key={run.id}
                 onClick={() => onSelectRun(run.id)}
-                className={`w-full text-left p-3 border rounded-lg cursor-pointer transition-all ${
+                className={`w-full text-left p-3 border rounded-lg cursor-pointer transition-colors ${
                   isSelected ? 'bg-accent/60 border-primary ring-1 ring-primary' : 'bg-card hover:bg-muted/40'
                 }`}
               >

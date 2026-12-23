@@ -44,11 +44,32 @@ describe('ApartmentContextMenu', () => {
   const mockOnEdit = jest.fn();
   const mockOnRefresh = jest.fn();
 
+  const mockOpenZaehlerModal = jest.fn();
+
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseModalStore.mockReturnValue({
-      openZaehlerModal: jest.fn(),
-    } as any);
+    // Das Menü wählt nur die eine Aktion aus dem Store (useModalStore((s) => s.openZaehlerModal)): Selektoren aus dem Zustand beantworten
+    mockUseModalStore.mockImplementation(
+      ((selector?: (s: unknown) => unknown) => {
+        const state = { openZaehlerModal: mockOpenZaehlerModal };
+        return selector ? selector(state) : state;
+      }) as never
+    );
+  });
+
+  it('selects only the meter action from the store instead of subscribing to the whole store (one menu per table row)', async () => {
+    render(
+      <ApartmentContextMenu apartment={mockApartment} onEdit={mockOnEdit} onRefresh={mockOnRefresh}>
+        <div>Test Child</div>
+      </ApartmentContextMenu>
+    );
+
+    expect(mockUseModalStore).toHaveBeenCalled();
+    mockUseModalStore.mock.calls.forEach(([selector]) => expect(selector).toEqual(expect.any(Function)));
+
+    fireEvent.contextMenu(screen.getByText('Test Child'));
+    fireEvent.click(screen.getByText('Zähler verwalten'));
+    await waitFor(() => expect(mockOpenZaehlerModal).toHaveBeenCalledWith('test-apartment-id', 'Test Apartment'));
   });
 
   it('should render the context menu with correct items', () => {

@@ -2,6 +2,7 @@
 import React, { useEffect, useReducer } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from "recharts";
+import { useAnimateOnce } from "./use-animate-once";
 import { getAggregatedMaintenanceData } from "@/app/finanzen-actions";
 
 type FinanzDaten = {
@@ -89,6 +90,7 @@ export function MaintenanceDonutChart() {
     data: initialData,
     loading: true,
   });
+  const pieAnimation = useAnimateOnce(!state.loading);
 
   useEffect(() => {
     const fetchMaintenanceData = async () => {
@@ -141,6 +143,7 @@ export function MaintenanceDonutChart() {
                   outerRadius="70%"
                   fill="#8884d8"
                   paddingAngle={2}
+                  {...pieAnimation}
                 >
                   {state.data.map((entry, idx) => (
                     <Cell key={`cell-${entry.name}`} fill={COLORS[idx % COLORS.length]} />
