@@ -59,9 +59,12 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_REF: ${{ github.ref }}
           GITHUB_SHA: ${{ github.sha }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+          # main always runs in full: a newer push replaces the pending run of the same concurrency group, so scoping
+          # by this push's own diff would silently drop the tests and the deployment of the replaced commit
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$GITHUB_REF" == "refs/heads/main" ]]; then
             echo "should-run-frontend=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
