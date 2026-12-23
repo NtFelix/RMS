@@ -4,13 +4,29 @@ import { fetchHaeuser as fetchHaeuserServer, fetchWithRpcFallback } from "../../
 import { fetchNebenkostenListOptimized } from "@/app/betriebskosten-actions";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
 import BetriebskostenClientView from "./client-wrapper"; // Import the default export
+import { BETRIEBSKOSTEN_GUIDE_COOKIE } from "@/constants/guide";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { BetriebskostenSkeleton } from "./skeleton";
 // Types are still needed for data fetching
 import { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
 import { hasPermission } from "@/lib/permissions";
 import { redirect } from "next/navigation";
 
-export default async function BetriebskostenPage() {
+// The shell (rail column, top bar) and the skeleton stream first, the data follows: same pattern as /haeuser.
+export default function BetriebskostenPage() {
+  return (
+    <Suspense fallback={<BetriebskostenSkeleton />}>
+      <BetriebskostenContent />
+    </Suspense>
+  );
+}
+
+async function BetriebskostenContent() {
   const { supabase, user } = await requireAuthenticatedUser();
+  // The "Anleitung" card is hidden by a cookie the server can read: the first render (server and hydration) already
+  // knows whether it is shown, instead of showing it on the server and removing it again on the client.
+  const showGuide = (await cookies()).get(BETRIEBSKOSTEN_GUIDE_COOKIE)?.value !== 'true';
 
   // Permission check.
   const [canView, canCreate, canEdit, canDelete, canViewMeters] = await Promise.all([
@@ -83,6 +99,7 @@ export default async function BetriebskostenPage() {
       initialTenants={tenants}
       initialFinances={finances}
       ownerName={ownerName}
+      initialShowGuide={showGuide}
       canCreate={canCreate}
       canEdit={canEdit}
       canDelete={canDelete}

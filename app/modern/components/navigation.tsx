@@ -60,6 +60,10 @@ const hilfeItems: NavItem[] = [
   { name: "Kontakt", href: `mailto:${INFO_EMAIL}`, icon: Mail, description: "Schreiben Sie uns" },
 ]
 
+// Am Seitenende liegt die Navigation über dem dunklen Footer. Mit den 30 % Deckkraft von `glass` wäre die dunkle
+// Schrift dort nicht lesbar. Im Dark Mode gilt weiter der dunkle Hintergrund aus `glass`.
+const LESBARE_KAPSEL = "bg-white/85"
+
 interface NavigationProps {
   onLogin?: () => void;
 }
@@ -215,7 +219,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
         {/* Mobile Header with Menu Button and Logo */}
         {(isMobile || isOverflowing) && (
           <div className="flex items-center gap-2">
-            <PillContainer>
+            <PillContainer className={LESBARE_KAPSEL}>
               <button
                 type="button"
                 onClick={() => {
@@ -228,21 +232,23 @@ export default function Navigation({ onLogin }: NavigationProps) {
                 <span className="text-sm font-medium">Menü</span>
               </button>
             </PillContainer>
-            <Link href="/" className="flex items-center gap-1 group">
-              <div className="relative size-6 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
-                <Image
-                  src={LOGO_URL}
-                  alt="Mietevo Logo"
-                  fill
-                  sizes="24px"
-                  className="object-cover"
-                  unoptimized // Supabase images are stored as pre-optimized .avif
-                />
-              </div>
-              <span className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors">
-                <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
-              </span>
-            </Link>
+            <PillContainer className={LESBARE_KAPSEL}>
+              <Link href="/" className="flex items-center gap-1 px-3 py-2 group">
+                <div className="relative size-6 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
+                  <Image
+                    src={LOGO_URL}
+                    alt="Mietevo Logo"
+                    fill
+                    sizes="24px"
+                    className="object-cover"
+                    unoptimized // Supabase images are stored as pre-optimized .avif
+                  />
+                </div>
+                <span className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors">
+                  <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                </span>
+              </Link>
+            </PillContainer>
           </div>
         )}
 
@@ -250,7 +256,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
         {!isMobile && !isOverflowing && (
           <div className="flex justify-center">
             <div className="inline-flex w-auto max-w-full" ref={navRef}>
-              <PillContainer className="flex items-center gap-2 w-full">
+              <PillContainer className={`${LESBARE_KAPSEL} flex items-center gap-2 w-full`}>
                 {/* Logo Section */}
                 <Link href="/" className="flex items-center gap-2 group px-2">
                   <div className="relative size-8 rounded-full group-hover:scale-110 transition-transform overflow-hidden">

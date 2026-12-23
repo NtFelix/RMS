@@ -155,6 +155,20 @@ export function getFAQSchema(faqs: Array<{ question: string; answer: string }>) 
     }
 }
 
+function resolveAbsoluteUrl(url: string): string {
+    const trimmed = url.trim()
+    if (!trimmed) return ''
+    try {
+        const parsed = new URL(trimmed, BASE_URL)
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+            return ''
+        }
+        return parsed.toString()
+    } catch {
+        return ''
+    }
+}
+
 /**
  * Breadcrumb Schema
  * Shows breadcrumb trail in search results
@@ -165,12 +179,15 @@ export function getBreadcrumbSchema(
     return {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
-        itemListElement: items.map((item, index) => ({
-            '@type': 'ListItem',
-            position: index + 1,
-            name: item.name,
-            item: item.url,
-        })),
+        itemListElement: items.map((item, index) => {
+            const absoluteUrl = resolveAbsoluteUrl(item.url)
+            return {
+                '@type': 'ListItem',
+                position: index + 1,
+                name: item.name,
+                ...(absoluteUrl ? { item: absoluteUrl } : {}),
+            }
+        }),
     }
 }
 
