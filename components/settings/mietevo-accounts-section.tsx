@@ -75,7 +75,7 @@ function MailAccountRow({ account, isLastRow, onToggleActive, onDelete }: MailAc
                     size="sm"
                     onClick={() => onDelete(account)}
                     aria-label={`${account.mailadresse} löschen`}
-                    className="h-9 w-9 p-0 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600"
+                    className="h-9 w-9 shrink-0 p-0 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600"
                 >
                     <Trash2 className="h-4 w-4" />
                 </Button>
