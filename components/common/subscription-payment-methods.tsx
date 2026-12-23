@@ -317,6 +317,7 @@ export default function SubscriptionPaymentMethods({ profile }: SubscriptionPaym
           <Button
             onClick={createCustomerPortalSession}
             disabled={isCreatingPortalSession}
+            className="h-auto min-h-10 max-w-full whitespace-normal"
           >
             Zahlungsmethode hinzufügen
           </Button>

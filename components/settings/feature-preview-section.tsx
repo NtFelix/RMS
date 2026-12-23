@@ -306,7 +306,7 @@ const FeaturePreviewSection = () => {
                 <div className="p-2 rounded-full bg-yellow-100 dark:bg-yellow-900/40">
                   <Info className="size-4 text-yellow-600 dark:text-yellow-400" />
                 </div>
-                <div className="flex-1 flex flex-col gap-3">
+                <div className="min-w-0 flex-1 flex flex-col gap-3">
                   <div>
                     <h4 className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
                       Early-Access-Funktionen können nicht geladen werden
@@ -329,7 +329,7 @@ const FeaturePreviewSection = () => {
                 <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/40">
                   <Info className="size-4 text-blue-600 dark:text-blue-400" />
                 </div>
-                <div className="flex-1 flex flex-col gap-3">
+                <div className="min-w-0 flex-1 flex flex-col gap-3">
                   <div>
                     <h4 className="text-sm font-medium text-blue-800 dark:text-blue-200">
                       So können Sie das Problem beheben:
@@ -338,7 +338,7 @@ const FeaturePreviewSection = () => {
                   <ol className="text-sm text-blue-700 dark:text-blue-300 flex flex-col gap-1 ml-4 list-decimal">
                     <li>Stellen Sie sicher, dass Sie alle Cookies akzeptiert haben</li>
                     <li>Deaktivieren Sie temporär Ihren Werbeblocker für diese Seite</li>
-                    <li>Erlauben Sie Anfragen an <code className="bg-blue-100 dark:bg-blue-800 px-1 rounded text-xs">{proxyHelpHost}{POSTHOG_PROXY_PATH}</code> in Ihren Browser-Einstellungen</li>
+                    <li>Erlauben Sie Anfragen an <code className="wrap-anywhere bg-blue-100 dark:bg-blue-800 px-1 rounded text-xs">{proxyHelpHost}{POSTHOG_PROXY_PATH}</code> in Ihren Browser-Einstellungen</li>
                     <li>Laden Sie die Seite neu, nachdem Sie die Einstellungen geändert haben</li>
                   </ol>
                   <div className="pt-2">
@@ -371,7 +371,7 @@ const FeaturePreviewSection = () => {
                   {features.map((f) => (
                     <SettingsCard key={f.flagKey}>
                       <div className="flex items-center justify-between gap-4">
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <span className="font-medium text-sm">{f.name}</span>
                             {f.documentationUrl && (
@@ -424,7 +424,7 @@ const FeaturePreviewSection = () => {
                 <div className="p-2 rounded-full bg-amber-100 dark:bg-amber-900/40">
                   <Info className="size-4 text-amber-600 dark:text-amber-400" />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <h4 className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-1">
                     Wichtiger Hinweis
                   </h4>

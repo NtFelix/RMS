@@ -537,7 +537,7 @@ const SubscriptionSection = () => {
                   <Button
                     onClick={handleManageSubscription}
                     disabled={isManagingSubscription}
-                    className="w-full"
+                    className="h-auto min-h-10 w-full whitespace-normal"
                     variant="default"
                   >
                     {isManagingSubscription ? 'Wird geladen...' : 'Abonnement verwalten (Stripe Portal)'}

@@ -66,8 +66,8 @@ const DisplaySection = () => {
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-start justify-between gap-6">
-            <div className="flex flex-col gap-1 flex-1">
+          <div className="flex items-start justify-between gap-3 sm:gap-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center gap-2">
                 <PanelLeftDashed className="size-4 text-muted-foreground" />
                 <span className="text-sm font-medium leading-none">
@@ -90,8 +90,8 @@ const DisplaySection = () => {
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-start justify-between gap-6">
-            <div className="flex flex-col gap-1 flex-1">
+          <div className="flex items-start justify-between gap-3 sm:gap-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center gap-2">
                 <Info className="size-4 text-muted-foreground" />
                 <span className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">

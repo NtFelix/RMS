@@ -23,7 +23,7 @@ const ExportSection = () => {
               <div className="min-w-0 flex-1 space-y-3">
                 <div>
                   <h4 className="text-sm font-medium">Vollständiger Datenexport</h4>
-                  <p className="text-sm text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-1 max-md:hyphens-auto max-md:wrap-break-word">
                     Dies beinhaltet Daten zu Häusern, Wohnungen, Mietern, Finanzen und mehr.
                     Fremdschlüsselbeziehungen (Verknüpfungen zwischen Tabellen) werden nicht exportiert.
                   </p>

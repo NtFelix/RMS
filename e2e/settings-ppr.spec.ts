@@ -43,4 +43,34 @@ test.describe('Settings Pages PPR & Navigation', () => {
     await expect(page.locator('nav').first()).toBeVisible();
   });
 
+  test.describe('auf dem Handy', () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test('Inhalt hat Platz, scrollt nicht seitlich und das Menü wechselt die Seite', async ({ page }) => {
+      const menu = page.getByRole('navigation', { name: 'Einstellungen', exact: true });
+      // Der Inhalt ist das Element direkt nach der Navigation (SettingsLayoutClient)
+      const content = menu.locator('xpath=following-sibling::*[1]');
+      const expectContentFits = async (heading: string) => {
+        await expect(content.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+        // Vorher blieben neben der festen Seitenleiste nur 5 px
+        expect(await content.evaluate((el) => el.clientWidth)).toBeGreaterThan(250);
+        await expect.poll(() => content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      };
+
+      await page.goto('/einstellungen/profil', { waitUntil: 'domcontentloaded' });
+      await expectContentFits('Persönliche Informationen');
+      await expect(menu.getByRole('link', { name: 'Darstellung' })).toBeHidden();
+
+      // toPass: Vor der Hydrierung hat der Klick noch keine Wirkung
+      await expect(async () => {
+        await menu.getByRole('button', { name: 'Profil', expanded: false }).click({ timeout: 1000 });
+        await expect(menu.getByRole('link', { name: 'Darstellung' })).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await menu.getByRole('link', { name: 'Darstellung' }).click();
+
+      await expect(page).toHaveURL(/\/einstellungen\/darstellung/);
+      await expect(menu.getByRole('button', { name: 'Darstellung', expanded: false })).toBeVisible();
+      await expectContentFits('Darstellung');
+    });
+  });
 });
