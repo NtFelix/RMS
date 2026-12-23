@@ -251,7 +251,7 @@ jobs:
 
           E2E_CHANGED=$(printf '%s\n' "$DIFF_FILES" \
             | grep -vE '(^|/)__tests__/|\.test\.(ts|tsx|js|jsx)$' \
-            | grep -E '^(app|components|constants|e2e|hooks|lib|playwright|public|styles|supabase|types|utils)/|^package.*\.json$|^next\.config\.|^playwright\.config\.ts$|^tailwind\.config\.|^postcss\.config\.|^proxy\.ts$|^instrumentation\.js$|^Dockerfile$|^\.github/workflows/ci\.yml$' \
+            | grep -E '^(app|components|constants|e2e|hooks|lib|playwright|public|styles|supabase|types|utils)/|^scripts/(generate-llms-txt|e2e-summary)\.mjs$|^package.*\.json$|^next\.config\.|^playwright\.config\.ts$|^tailwind\.config\.|^postcss\.config\.|^proxy\.ts$|^instrumentation\.js$|^Dockerfile$|^\.github/workflows/ci\.yml$' \
             || true)
 
           if [ -n "$E2E_CHANGED" ]; then
@@ -349,8 +349,8 @@ jobs:
           if [[ "$IS_PR" == "true" ]]; then
             PR_CHANGED_FILES=$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" 2>/dev/null || true)
             APP_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
-              | grep -vE '^(docs|e2e|playwright|workers|scripts|__tests__|tests)/|(^|/)__tests__/|\.test\.(ts|tsx|js|jsx)$|^playwright\.config\.ts$' \
-              | grep -E '^(app|components|constants|lib|hooks|public|styles|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|\.github/workflows' || true)
+              | grep -vE '^(docs|e2e|playwright|workers|__tests__|tests)/|(^|/)__tests__/|\.test\.(ts|tsx|js|jsx)$|^playwright\.config\.ts$' \
+              | grep -E '^(app|components|constants|lib|hooks|public|scripts|styles|types|utils|supabase)/|\.css$|\.js$|\.tsx?$|package.*\.json|next\.config.*|tailwind\.config.*|\.github/workflows' || true)
             DOCKER_CHANGED=$(printf '%s\n' "$PR_CHANGED_FILES" \
               | grep -E '^(Dockerfile|\.dockerignore)$' || true)
           else
