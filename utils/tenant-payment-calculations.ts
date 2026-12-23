@@ -201,6 +201,33 @@ export const ersterDesFolgemonats = (isoDate: string): string => {
 export const vorauszahlungWirksamAb = (isoDate: string): string =>
     isoDate.endsWith('-01') ? isoDate : ersterDesFolgemonats(isoDate)
 
+type VorauszahlungEintrag = { id?: string; amount?: string | number | null; date?: string | null }
+
+const eintragsTag = (entry: VorauszahlungEintrag): string => (entry.date ? toIsoDateOnly(entry.date) : '')
+const hatBetrag = (entry: VorauszahlungEintrag): boolean => String(entry.amount ?? '').trim() !== ''
+
+/**
+ * Whether an entry of a tenant's schedule counts later than its picked day (see `vorauszahlungWirksamAb`), or null.
+ * Kept as picked: the first entry and entries up to the move-in day (the initial amount, not a change), and entries
+ * already saved with that day (moving them would change existing settlements).
+ * `belegt`: another entry lies between the picked day and the first of the month. Moving past it would swap their order.
+ */
+export const vorauszahlungVerschiebung = (
+    entry: VorauszahlungEintrag,
+    entries: VorauszahlungEintrag[],
+    { gespeichert, einzug }: { gespeichert?: VorauszahlungEintrag[] | null; einzug?: string | null }
+): { abDatum: string; belegt: boolean } | null => {
+    const tag = eintragsTag(entry)
+    if (!tag) return null
+    const abDatum = vorauszahlungWirksamAb(tag)
+    if (abDatum === tag || (einzug && tag <= toIsoDateOnly(einzug))) return null
+    if (gespeichert?.some(alt => alt.id === entry.id && eintragsTag(alt) === tag)) return null
+
+    const andereTage = entries.filter(andere => andere.id !== entry.id && hatBetrag(andere)).map(eintragsTag).filter(Boolean)
+    if (!andereTage.some(andererTag => andererTag < tag)) return null
+    return { abDatum, belegt: andereTage.some(andererTag => andererTag >= tag && andererTag <= abDatum) }
+}
+
 type NebenkostenScheduleEntry = { id: string; amount: string; date: string }
 
 /**

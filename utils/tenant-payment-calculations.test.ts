@@ -1,5 +1,5 @@
 
-import { getLatestNebenkostenAmount, getNebenkostenAmountAt, calculateMissedPayments, upsertNebenkostenScheduleEntry, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
+import { getLatestNebenkostenAmount, getNebenkostenAmountAt, calculateMissedPayments, upsertNebenkostenScheduleEntry, vorauszahlungVerschiebung, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
 import { calculatePrepayments } from "@/utils/abrechnung-calculations"
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 
@@ -298,6 +298,39 @@ describe('vorauszahlungWirksamAb', () => {
         for (const { month, amount } of monthlyPayments) {
             expect(getNebenkostenAmountAt(nebenkosten, `${month}-01`)).toBe(amount)
         }
+    })
+})
+
+describe('vorauszahlungVerschiebung', () => {
+    const erster = { id: 'a', amount: '100', date: '2026-01-15' }
+    const neu = (date: string, amount = '120') => ({ id: 'b', amount, date })
+    const pruefe = (entry: { id: string; amount: string; date: string }, weitere: object[] = [], optionen = {}) =>
+        vorauszahlungVerschiebung(entry, [erster, entry, ...weitere], { einzug: '2026-01-15', gespeichert: [erster], ...optionen })
+
+    it('moves a change within a month to the next first, also before an amount is typed', () => {
+        expect(pruefe(neu('2026-03-15'))).toEqual({ abDatum: '2026-04-01', belegt: false })
+        expect(pruefe(neu('2026-12-31', ''))).toEqual({ abDatum: '2027-01-01', belegt: false })
+    })
+
+    it('keeps the first of a month, an empty date, the first entry and entries up to the move-in day', () => {
+        expect(pruefe(neu('2026-04-01'))).toBeNull()
+        expect(pruefe(neu(''))).toBeNull()
+        expect(vorauszahlungVerschiebung(erster, [erster, neu('2026-04-01')], { einzug: null })).toBeNull()
+        expect(pruefe(neu('2026-02-15'), [], { einzug: '2026-02-15' })).toBeNull()
+    })
+
+    it('keeps an entry already saved with that day, but moves it once its day changes', () => {
+        const gespeichert = [erster, { id: 'b', amount: 120, date: '2026-03-15T00:00:00Z' }]
+        expect(pruefe(neu('2026-03-15', '130'), [], { gespeichert })).toBeNull()
+        expect(pruefe(neu('2026-03-16'), [], { gespeichert })).toEqual({ abDatum: '2026-04-01', belegt: false })
+    })
+
+    it('reports another entry up to the first it would move to', () => {
+        const mit = (date: string, amount = '130') => pruefe(neu('2026-03-15'), [{ id: 'c', amount, date }])
+        for (const date of ['2026-03-15', '2026-03-20', '2026-04-01']) expect(mit(date)?.belegt).toBe(true)
+        expect(mit('2026-04-02')?.belegt).toBe(false)
+        expect(mit('2026-03-10')?.belegt).toBe(false)
+        expect(mit('2026-04-01', '')?.belegt).toBe(false)
     })
 })
 
