@@ -14,7 +14,8 @@ import { useModalStore } from '@/hooks/use-modal-store';
 import { useToast } from '@/hooks/use-toast';
 import { planNebenkostenVorauszahlungenAction, type VorauszahlungPlanResult } from '@/app/mieter-actions';
 import { formatCurrency } from '@/utils/format';
-import { isoToGermanDate } from '@/utils/date-calculations';
+import { getTodayISOString, isoToGermanDate } from '@/utils/date-calculations';
+import { istGemeinsamesMietverhaeltnis } from '@/lib/abrechnung/versand';
 
 export function VorauszahlungUebernehmenModal() {
   const {
@@ -27,15 +28,20 @@ export function VorauszahlungUebernehmenModal() {
   } = useModalStore();
   const { toast } = useToast();
 
-  // Every tenant with an increase set; saved ones stay listed so the result remains visible
+  // Every tenant with an increase set (shared tenancies are entered by hand, see the note below); saved ones stay listed so the result remains visible
   const candidates = useMemo(
     () =>
       (abrechnungVersandData?.tenants ?? []).flatMap(tenant => {
         const row = abrechnungVersandRows[tenant.tenantId];
-        return row?.erhoehung?.aktiv ? [{ tenant, row, erhoehung: row.erhoehung }] : [];
+        return row?.erhoehung?.aktiv && !istGemeinsamesMietverhaeltnis(tenant) ? [{ tenant, row, erhoehung: row.erhoehung }] : [];
       }),
     [abrechnungVersandData?.tenants, abrechnungVersandRows]
   );
+
+  const vonHand = (abrechnungVersandData?.tenants ?? []).filter(
+    tenant => istGemeinsamesMietverhaeltnis(tenant) && abrechnungVersandRows[tenant.tenantId]?.erhoehung?.aktiv
+  );
+  const heute = getTodayISOString();
 
   const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
   const [results, setResults] = useState<Record<string, VorauszahlungPlanResult>>({});
@@ -134,6 +140,12 @@ export function VorauszahlungUebernehmenModal() {
                     {formatCurrency(tenant.currentMonthlyPrepayment)} → <span className="text-foreground font-medium">{formatCurrency(erhoehung.betrag)}</span>
                     {' '}monatlich ab {isoToGermanDate(erhoehung.abDatum)}
                   </div>
+                  {checked && !row?.uebernommen && erhoehung.abDatum <= heute && (
+                    <p className="text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
+                      <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
+                      Rückwirkend: Bereits bezahlte Monate ab diesem Datum erscheinen als Rückstand.
+                    </p>
+                  )}
                   {!checked && !row?.uebernommen && row?.mailGeoeffnet && (
                     <p className="text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
                       <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -150,6 +162,13 @@ export function VorauszahlungUebernehmenModal() {
             );
           })}
         </ul>
+
+        {vonHand.length > 0 && (
+          <p className="shrink-0 px-4 sm:px-6 py-3 border-t text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
+            <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
+            Von Hand eintragen (gemeinsames Mietverhältnis): {vonHand.map(tenant => tenant.name).join('; ')}
+          </p>
+        )}
 
         <DialogFooter className="shrink-0 px-4 sm:px-6 py-4 border-t gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={handleClose} disabled={isSaving}>

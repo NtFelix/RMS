@@ -70,6 +70,12 @@ describe('buildMailtoUrl', () => {
     expect(parsed.searchParams.get('subject')).toBe('Test');
   });
 
+  it('separates several recipients with a plain comma', () => {
+    expect(buildMailtoUrl({ to: ['a@example.test', 'b@example.test'], subject: 'S', body: 'B' }, windowsChrome))
+      .toBe('mailto:a%40example.test,b%40example.test?subject=S&body=B');
+    expect(buildMailtoUrl({ to: [], subject: 'S', body: 'B' }, windowsChrome)).toBe('mailto:?subject=S&body=B');
+  });
+
   it('allows a mail without recipient', () => {
     expect(buildMailtoUrl({ to: null, subject: 'S', body: 'B' }, windowsChrome)).toBe('mailto:?subject=S&body=B');
   });

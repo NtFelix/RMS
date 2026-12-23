@@ -58,6 +58,8 @@ export const POSTHOG_FEATURE_FLAGS = {
   // Navigation
   DOCUMENTS_TAB_ACCESS: 'documents_tab_access',
   MAILS_TAB: 'mails-tab',
+  // Kontakte (GH-30): Personenverzeichnis. UX only, Rechte prüfen Server und Datenbank.
+  KONTAKTE_SEITE: 'kontakte-seite',
   // Features
   TEMPLATE_MODAL_ENABLED: 'template-modal-enabled',
   // Abrechnung per Mail versenden (Versand-Modal, Vorlagen-Typ Betriebskostenabrechnung)
@@ -66,6 +68,12 @@ export const POSTHOG_FEATURE_FLAGS = {
   DARK_MODE: 'dark-mode',
   AI_DOCUMENTATION_MODE: 'ai-documentation-mode',
   MIETEVO_AI_AGENT: 'mietevo-ai-agent',
+  // Kautionsmanagement (GH-6): boolesches Flag mit JSON-Payload, siehe lib/kautionen-flag.ts
+  ADVANCED_KAUTIONSMANAGEMENT: 'advanced-kautionsmanagment',
+  // Mietverhältnis und Miethistorie (GH-17): nur UX, Rechte bleiben in der Datenbank, siehe hooks/use-mietverhaeltnis-flag.ts
+  MIETVERHAELTNIS_MIETHISTORIE: 'mietverhaeltnis-miethistorie',
+  // Bedingte Blöcke in Vorlagen: steuert nur die Toolbar-Schaltfläche; Laden, Versand und Auswertung gespeicherter Blöcke laufen immer, siehe hooks/use-vorlagen-bedingungen-flag.ts
+  VORLAGEN_BEDINGUNGEN: 'vorlagen-bedingungen',
   // Sidebar features
   SUPPORT_BUTTON: 'support-button',
   NOTIFICATION_CENTER: 'notification-center',

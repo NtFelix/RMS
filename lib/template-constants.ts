@@ -1,5 +1,6 @@
 import { Mail, FileText, MoreHorizontal, Receipt } from 'lucide-react';
 import React from 'react';
+import { AUFLOESBARE_ABRECHNUNG_VARIABLEN, AUFLOESBARE_VARIABLEN } from '@/lib/vorlagen/variablen';
 
 // Template categories for German property management
 export const TEMPLATE_CATEGORIES = [
@@ -176,6 +177,22 @@ export const MENTION_VARIABLES: MentionVariable[] = [
     category: 'mieter',
     keywords: ['telefon', 'phone', 'nummer', 'kontakt', 'handy', 'mobil'],
     icon: 'Phone'
+  },
+  {
+    id: 'mieter.anrede',
+    label: 'Mieter.Anrede',
+    description: 'Frau oder Herr',
+    category: 'mieter',
+    keywords: ['anrede', 'frau', 'herr', 'titel', 'anredeform', 'salutation', 'mr', 'mrs'],
+    icon: 'User'
+  },
+  {
+    id: 'mieter.anrede_voll',
+    label: 'Mieter.AnredeVoll',
+    description: 'Komplette Briefanrede, z. B. „Sehr geehrte Frau Muster“ oder „Guten Tag Max Muster“',
+    category: 'mieter',
+    keywords: ['anrede', 'anrede voll', 'briefanrede', 'anrede komplett', 'begrüßung', 'sehr geehrte', 'guten tag', 'brief', 'anfang'],
+    icon: 'User'
   },
 
   // Wohnung (Apartment) variables
@@ -366,14 +383,6 @@ export const MENTION_VARIABLES: MentionVariable[] = [
 
   // Vorauszahlung variables, only in Betriebskostenabrechnung templates
   {
-    id: 'vorauszahlung.satz',
-    label: 'Vorauszahlung.Satz',
-    description: 'Der Satz zur Vorauszahlungserhöhung aus der Vorlage; entfällt ohne Erhöhung',
-    category: 'vorauszahlung',
-    keywords: ['satz', 'erhöhung', 'vorauszahlung', 'anpassung', 'absatz'],
-    icon: 'TrendingUp'
-  },
-  {
     id: 'vorauszahlung.alter_betrag',
     label: 'Vorauszahlung.Alter_Betrag',
     description: 'Bisherige monatliche Nebenkosten-Vorauszahlung',
@@ -402,17 +411,21 @@ export const MENTION_VARIABLES: MentionVariable[] = [
 /** Variable categories that only Betriebskostenabrechnung templates know */
 const ABRECHNUNG_ONLY_VARIABLE_CATEGORIES: ReadonlyArray<MentionVariable['category']> = ['abrechnung', 'vorauszahlung'];
 
-/** The Vorauszahlung sentence itself; it may use these variables, but never itself */
-export const VORAUSZAHLUNG_SATZ_VARIABLE_ID = 'vorauszahlung.satz';
-export const VORAUSZAHLUNG_SATZ_VARIABLES: MentionVariable[] = MENTION_VARIABLES.filter(
-  variable => variable.category === 'vorauszahlung' && variable.id !== VORAUSZAHLUNG_SATZ_VARIABLE_ID
-);
+/** Empty unless an increase is announced; a template should only use them inside a conditional block */
+export const ERHOEHUNG_VARIABLE_IDS: ReadonlySet<string> = new Set(['vorauszahlung.neuer_betrag', 'vorauszahlung.ab_datum']);
 
 /** Variables the editor offers and validation accepts for a template category */
 export const getMentionVariablesForTemplateCategory = (category?: string | null): MentionVariable[] =>
   category === BETRIEBSKOSTENABRECHNUNG_CATEGORY
     ? MENTION_VARIABLES
     : MENTION_VARIABLES.filter(variable => !ABRECHNUNG_ONLY_VARIABLE_CATEGORIES.includes(variable.category));
+
+/** Variables a conditional block may test in this template category: only those the mail actually resolves */
+export const getBedingungVariablesForTemplateCategory = (category?: string | null): MentionVariable[] => {
+  const aufloesbar =
+    category === BETRIEBSKOSTENABRECHNUNG_CATEGORY ? AUFLOESBARE_ABRECHNUNG_VARIABLEN : AUFLOESBARE_VARIABLEN;
+  return MENTION_VARIABLES.filter(variable => aufloesbar.has(variable.id));
+};
 
 // Helper function to get variables by category
 export const getMentionVariablesByCategory = (category?: string) => {

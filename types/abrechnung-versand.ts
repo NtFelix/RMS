@@ -44,15 +44,25 @@ export interface TenantCostDetails {
   rechentage?: RechentageDetails;
 }
 
+/** A person the Abrechnung mail is addressed to */
+export interface AbrechnungVersandPerson {
+  name: string;
+  anrede?: string | null;
+  vorname?: string | null;
+  nachname?: string | null;
+  email: string | null;
+}
+
 /** A tenant row of the Versand-Modal */
 export interface AbrechnungVersandTenant {
   tenantId: string;
   name: string;
-  email: string | null;
+  /** Usually one person; all persons of the contract when a shared tenancy is settled together */
+  personen: AbrechnungVersandPerson[];
   apartmentName: string;
   /** Positive = Nachzahlung, negative = Guthaben */
   finalSettlement: number;
-  /** Soll prepayment per month at the end of the billing period */
+  /** Soll prepayment per month that applies today */
   currentMonthlyPrepayment: number;
   /** Recommended prepayment per month (already rounded to 5 €), if the Abrechnung computed one */
   recommendedMonthlyPrepayment: number | null;

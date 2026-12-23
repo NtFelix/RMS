@@ -15,7 +15,11 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { useTemplates } from '@/hooks/use-templates';
 import { Template } from '@/types/template';
 import { buildMailtoUrl, openMailto } from '@/lib/mail/mailto';
-import { renderTemplateText } from '@/lib/mail/template-variables';
+import type { TenantMailTemplatesMieter } from '@/hooks/use-modal-store';
+import { vorlageZuText } from '@/lib/vorlagen/rendern';
+import type { VorlagenKontext } from '@/lib/vorlagen/variablen';
+import { MENTION_VARIABLES } from '@/lib/template-constants';
+import { BEDINGUNG_NODE_NAME, formatBedingungPraefix, type BedingungAttrs } from '@/lib/vorlagen/bedingungen';
 import {
   FileText,
   Search,
@@ -28,17 +32,15 @@ import {
 interface TenantMailTemplatesModalProps {
   isOpen: boolean;
   onClose: () => void;
-  tenantName?: string;
-  tenantEmail?: string;
+  mieter?: TenantMailTemplatesMieter | null;
 }
 
 interface TemplateCardProps {
   template: Template;
-  tenantName?: string;
-  tenantEmail?: string;
+  mieter?: TenantMailTemplatesMieter | null;
 }
 
-function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) {
+function TemplateCard({ template, mieter }: TemplateCardProps) {
   const { user } = useAuth();
   // Extract text with mention/variable highlighting from TipTap JSON content
   const getPreviewWithHighlights = (content: any): { text: string; hasVariables: boolean } => {
@@ -62,6 +64,13 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
       if (node.type === 'hardBreak' || node.type === 'lineBreak') {
         return ' ';
       }
+      if (node.type === BEDINGUNG_NODE_NAME) {
+        // Bedingter Block: Bedingung voranstellen, sonst wirkt der Text in der Karte unbedingt.
+        const attrs = (node.attrs ?? {}) as Partial<BedingungAttrs>;
+        const label = MENTION_VARIABLES.find(variable => variable.id === attrs.variable)?.label ?? attrs.variable ?? '';
+        const inhalt = node.content ? node.content.map(extractTextWithHighlights).join('') : '';
+        return formatBedingungPraefix(attrs, label) + inhalt;
+      }
       if (node.content && Array.isArray(node.content)) {
         return node.content.map(extractTextWithHighlights).join('');
       }
@@ -76,20 +85,40 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
 
   const { text: preview, hasVariables } = getPreviewWithHighlights(template.inhalt);
 
-  // Open the mail app with the template filled for this tenant
-  const handleTemplateClick = () => {
-    const firstName = user?.user_metadata?.first_name;
-    const lastName = user?.user_metadata?.last_name;
-    const body = renderTemplateText(template.inhalt, {
-      mieter: { name: tenantName, email: tenantEmail },
-      vermieter: {
-        vorname: firstName,
-        nachname: lastName,
-        name: (firstName && lastName ? `${firstName} ${lastName}` : user?.email) || null,
-      },
-    });
+  // Vollständiger Mailtext: Variablen per ID aufgelöst, Bedingungsblöcke ausgewertet
+  const getFullEmailContent = (content: any): string => {
+    const vermieterName =
+      (user?.user_metadata?.first_name && user?.user_metadata?.last_name
+        ? `${user.user_metadata.first_name} ${user.user_metadata.last_name}`
+        : user?.email) || null;
 
-    openMailto(buildMailtoUrl({ to: tenantEmail, subject: template.titel, body }));
+    const kontext: VorlagenKontext = {
+      mieter: mieter
+        ? {
+            anrede: mieter.anrede,
+            vorname: mieter.vorname,
+            nachname: mieter.nachname,
+            name: mieter.name,
+            email: mieter.email,
+            telefonnummer: mieter.telefonnummer,
+          }
+        : null,
+      // Ohne Namen kein Kontext: dann erscheint [Vermieter Name] statt einer leeren Signatur.
+      vermieter: vermieterName
+        ? {
+            name: vermieterName,
+            vorname: user?.user_metadata?.first_name || undefined,
+            nachname: user?.user_metadata?.last_name || undefined,
+          }
+        : null,
+      heute: new Date(),
+    };
+
+    return content ? vorlageZuText(content, kontext) : '';
+  };
+
+  const handleTemplateClick = () => {
+    openMailto(buildMailtoUrl({ to: mieter?.email, subject: template.titel, body: getFullEmailContent(template.inhalt) }));
   };
 
   // Highlight mentions/variables in the preview text
@@ -176,9 +205,10 @@ function TemplateCard({ template, tenantName, tenantEmail }: TemplateCardProps) 
 export function TenantMailTemplatesModal({
   isOpen,
   onClose,
-  tenantName,
-  tenantEmail
+  mieter
 }: TenantMailTemplatesModalProps) {
+  const mieterName = mieter?.name;
+  const mieterEmail = mieter?.email;
   const [searchQuery, setSearchQuery] = useState('');
 
   const {
@@ -273,12 +303,12 @@ export function TenantMailTemplatesModal({
               <Mail className="h-4 w-4 text-primary" />
             </div>
             Mail-Vorlagen
-            {tenantName && (
+            {mieterName && (
               <span className="text-muted-foreground font-normal">
-                für {tenantName}
-                {tenantEmail && (
+                für {mieterName}
+                {mieterEmail && (
                   <span className="text-xs text-green-600 dark:text-green-400 ml-2">
-                    ({tenantEmail})
+                    ({mieterEmail})
                   </span>
                 )}
               </span>
@@ -286,9 +316,9 @@ export function TenantMailTemplatesModal({
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             Verfügbare Mail-Vorlagen für die Kommunikation mit Mietern. Klicken Sie auf eine Vorlage, um Ihre Mail-App zu öffnen.
-            {tenantEmail && (
+            {mieterEmail && (
               <span className="block text-xs text-green-600 dark:text-green-400 mt-1">
-                E-Mails werden automatisch an {tenantEmail} adressiert.
+                E-Mails werden automatisch an {mieterEmail} adressiert.
               </span>
             )}
           </DialogDescription>
@@ -343,8 +373,7 @@ export function TenantMailTemplatesModal({
                   <TemplateCard
                     key={template.id}
                     template={template}
-                    tenantName={tenantName}
-                    tenantEmail={tenantEmail}
+                    mieter={mieter}
                   />
                 ))}
               </div>

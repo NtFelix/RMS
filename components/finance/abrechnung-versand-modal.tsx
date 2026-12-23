@@ -8,10 +8,10 @@
  * attachments). Announced increases are saved in a second step (VorauszahlungUebernehmenModal).
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { JSONContent } from '@tiptap/react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Copy,
   FileText,
   Loader2,
@@ -21,7 +21,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -37,7 +37,16 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { BETRIEBSKOSTENABRECHNUNG_CATEGORY, MAIL_TEMPLATE_CATEGORIES } from '@/lib/template-constants';
 import { buildMailtoUrl, isMailtoTooLong, openMailto } from '@/lib/mail/mailto';
-import { renderTemplateText, type MailTemplateContext } from '@/lib/mail/template-variables';
+import type { VorlagenKontext } from '@/lib/vorlagen/variablen';
+import {
+  buildTenantMailContext,
+  defaultErhoehungAbDatum,
+  defaultErhoehungBetrag,
+  empfaengerAdressen,
+  istAusgezogen,
+  istGemeinsamesMietverhaeltnis,
+  renderTenantMail,
+} from '@/lib/abrechnung/versand';
 import {
   downloadBlob,
   fetchCustomerBillingAddress,
@@ -46,46 +55,11 @@ import {
   type BillingAddress,
 } from '@/lib/abrechnung/pdf-export';
 import { formatCurrency } from '@/utils/format';
-import { formatLocalDateToIso, isoToGermanDate } from '@/utils/date-calculations';
+import { formatLocalDateToIso, getTodayISOString, isoToGermanDate } from '@/utils/date-calculations';
 import type { Template } from '@/types/template';
 import type { AbrechnungVersandRowState, AbrechnungVersandTenant } from '@/types/abrechnung-versand';
 
-/** Default date of an increase: 1 January of the year after the billing period */
-export function defaultErhoehungAbDatum(enddatum: string | null | undefined): string {
-  const year = Number((enddatum || '').slice(0, 4));
-  return `${(Number.isFinite(year) && year > 0 ? year : new Date().getFullYear()) + 1}-01-01`;
-}
-
-/** Default amount of an increase: the Abrechnung's recommendation, else the current prepayment */
-export function defaultErhoehungBetrag(tenant: AbrechnungVersandTenant): number {
-  return tenant.recommendedMonthlyPrepayment ?? tenant.currentMonthlyPrepayment;
-}
-
-type VermieterContext = NonNullable<MailTemplateContext['vermieter']>;
-
-/** The context for one tenant's mail; the increase only when it is switched on */
-export function buildTenantMailContext(
-  tenant: AbrechnungVersandTenant,
-  row: AbrechnungVersandRowState | undefined,
-  abrechnung: { startdatum: string; enddatum: string },
-  vermieter: VermieterContext
-): MailTemplateContext {
-  const erhoehung = row?.erhoehung?.aktiv ? { neuerBetrag: row.erhoehung.betrag, abDatum: row.erhoehung.abDatum } : null;
-  return {
-    mieter: { name: tenant.name, email: tenant.email },
-    wohnung: { bezeichnung: tenant.apartmentName },
-    vermieter,
-    abrechnung: { startdatum: abrechnung.startdatum, enddatum: abrechnung.enddatum, ergebnis: tenant.finalSettlement },
-    vorauszahlung: { alterBetrag: tenant.currentMonthlyPrepayment, erhoehung },
-  };
-}
-
-export function renderTenantMail(template: Template, context: MailTemplateContext) {
-  return {
-    subject: template.titel,
-    body: renderTemplateText(template.inhalt, context, { vorauszahlungSatz: template.vorauszahlung_satz as JSONContent | null | undefined }),
-  };
-}
+type VermieterContext = NonNullable<VorlagenKontext['vermieter']>;
 
 function SettlementAmount({ value }: { value: number }) {
   const isNachzahlung = value >= 0;
@@ -169,20 +143,23 @@ const TenantRow = memo(function TenantRow({
   const erhoehung = row?.erhoehung;
   const erhoehungAktiv = !!erhoehung?.aktiv;
   const switchId = `erhoehung-${tenant.tenantId}`;
+  const heute = getTodayISOString();
+  const adressen = empfaengerAdressen(tenant);
+  const fehlendeAdressen = tenant.personen.filter(person => !person.email).length;
 
   const setErhoehung = (patch: Partial<NonNullable<AbrechnungVersandRowState['erhoehung']>>) => {
     const base = erhoehung ?? {
       aktiv: false,
       betrag: defaultErhoehungBetrag(tenant),
-      abDatum: defaultErhoehungAbDatum(abrechnung.enddatum),
+      abDatum: defaultErhoehungAbDatum(abrechnung.enddatum, heute),
     };
     // A changed increase has not been saved yet
     onUpdateRow(tenant.tenantId, { erhoehung: { ...base, ...patch }, uebernommen: false });
   };
 
   return (
-    <AccordionItem value={tenant.tenantId} className="border rounded-xl px-3 sm:px-4 bg-card">
-      <AccordionTrigger className="py-3 hover:no-underline gap-3">
+    <Collapsible className="border rounded-xl px-3 sm:px-4 bg-card">
+      <CollapsibleTrigger className="group flex w-full items-center gap-3 py-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-left min-w-0">
           <div className="min-w-0 flex-1">
             <div className="font-medium truncate">{tenant.name}</div>
@@ -201,15 +178,17 @@ const TenantRow = memo(function TenantRow({
                 <CheckCircle2 className="h-3 w-3" /> Mail geöffnet
               </Badge>
             )}
-            {!tenant.email && (
+            {fehlendeAdressen > 0 && (
               <Badge variant="outline" className="text-xs gap-1 text-amber-700 dark:text-amber-400">
-                <MailX className="h-3 w-3" /> Keine E-Mail
+                <MailX className="h-3 w-3" />
+                {adressen.length === 0 ? 'Keine E-Mail' : `${fehlendeAdressen} von ${tenant.personen.length} ohne E-Mail`}
               </Badge>
             )}
           </div>
         </div>
-      </AccordionTrigger>
-      <AccordionContent className="pb-4 space-y-4">
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pb-4 space-y-4 text-sm">
         <div className="space-y-1.5">
           <Label htmlFor={`vorlage-${tenant.tenantId}`}>Vorlage</Label>
           <TemplateSelect
@@ -221,48 +200,63 @@ const TenantRow = memo(function TenantRow({
           />
         </div>
 
-        <div className="rounded-lg border bg-muted/20 p-3 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor={switchId} className="flex items-center gap-2 cursor-pointer">
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              Vorauszahlung anpassen
-            </Label>
-            <Switch id={switchId} checked={erhoehungAktiv} onCheckedChange={checked => setErhoehung({ aktiv: checked })} />
-          </div>
-          {erhoehung?.aktiv && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor={`betrag-${tenant.tenantId}`}>Neue monatliche Vorauszahlung (€)</Label>
-                <NumberInput
-                  id={`betrag-${tenant.tenantId}`}
-                  inputMode="decimal"
-                  value={erhoehung.betrag}
-                  onChange={e => {
-                    const value = Number(e.target.value);
-                    setErhoehung({ betrag: Number.isFinite(value) ? value : 0 });
-                  }}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`ab-${tenant.tenantId}`}>Gültig ab</Label>
-                <DatePicker
-                  id={`ab-${tenant.tenantId}`}
-                  value={erhoehung.abDatum}
-                  showClearButton={false}
-                  onChange={date => date && setErhoehung({ abDatum: formatLocalDateToIso(date) })}
-                />
-              </div>
-              <p className="sm:col-span-2 text-sm text-muted-foreground">
-                Bisher <span className="tabular-nums">{formatCurrency(tenant.currentMonthlyPrepayment)}</span>
-                {' → '}neu <span className="tabular-nums font-medium text-foreground">{formatCurrency(erhoehung.betrag)}</span> monatlich
-                {' '}ab {isoToGermanDate(erhoehung.abDatum)}
-                {tenant.recommendedMonthlyPrepayment != null && (
-                  <span className="block text-xs">Empfehlung der Abrechnung: {formatCurrency(tenant.recommendedMonthlyPrepayment)}</span>
-                )}
-              </p>
+        {/* No further prepayments after the move-out; an increase already switched on stays visible */}
+        {(erhoehungAktiv || !istAusgezogen(tenant, heute)) && (
+          <div className="rounded-lg border bg-muted/20 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={switchId} className="flex items-center gap-2 cursor-pointer">
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                Vorauszahlung anpassen
+              </Label>
+              <Switch id={switchId} checked={erhoehungAktiv} onCheckedChange={checked => setErhoehung({ aktiv: checked })} />
             </div>
-          )}
-        </div>
+            {erhoehung?.aktiv && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`betrag-${tenant.tenantId}`}>Neue monatliche Vorauszahlung (€)</Label>
+                  <NumberInput
+                    id={`betrag-${tenant.tenantId}`}
+                    inputMode="decimal"
+                    value={erhoehung.betrag}
+                    onChange={e => {
+                      const value = Number(e.target.value);
+                      setErhoehung({ betrag: Number.isFinite(value) ? value : 0 });
+                    }}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`ab-${tenant.tenantId}`}>Gültig ab</Label>
+                  <DatePicker
+                    id={`ab-${tenant.tenantId}`}
+                    value={erhoehung.abDatum}
+                    showClearButton={false}
+                    onChange={date => date && setErhoehung({ abDatum: formatLocalDateToIso(date) })}
+                  />
+                </div>
+                <p className="sm:col-span-2 text-sm text-muted-foreground">
+                  Bisher <span className="tabular-nums">{formatCurrency(tenant.currentMonthlyPrepayment)}</span>
+                  {' → '}neu <span className="tabular-nums font-medium text-foreground">{formatCurrency(erhoehung.betrag)}</span> monatlich
+                  {' '}ab {isoToGermanDate(erhoehung.abDatum)}
+                  {tenant.recommendedMonthlyPrepayment != null && (
+                    <span className="block text-xs">Empfehlung der Abrechnung: {formatCurrency(tenant.recommendedMonthlyPrepayment)}</span>
+                  )}
+                </p>
+                {erhoehung.abDatum <= heute && (
+                  <p role="status" className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
+                    <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
+                    Das Datum liegt nicht in der Zukunft. Bereits bezahlte Monate ab diesem Datum erscheinen dann als Rückstand.
+                  </p>
+                )}
+                {istGemeinsamesMietverhaeltnis(tenant) && (
+                  <p role="status" className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
+                    <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />
+                    Gemeinsames Mietverhältnis: Der Betrag steht in der Mail, muss aber von Hand auf die Mieter aufgeteilt und dort eingetragen werden.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {template ? (
           <TenantMailPreview
@@ -278,8 +272,8 @@ const TenantRow = memo(function TenantRow({
         ) : (
           <p className="text-sm text-muted-foreground">Bitte eine Vorlage wählen.</p>
         )}
-      </AccordionContent>
-    </AccordionItem>
+      </CollapsibleContent>
+    </Collapsible>
   );
 });
 
@@ -293,6 +287,7 @@ function TenantMailPreview({
   onOpenMail,
   onCopyText,
 }: Pick<TenantRowProps, 'tenant' | 'row' | 'abrechnung' | 'vermieter' | 'isOpening' | 'onOpenMail' | 'onCopyText'> & { template: Template }) {
+  const adressen = empfaengerAdressen(tenant);
   // Same function as the mail itself, so the preview shows exactly what arrives in the mail program
   const mail = useMemo(
     () => renderTenantMail(template, buildTenantMailContext(tenant, row, abrechnung, vermieter)),
@@ -305,7 +300,7 @@ function TenantMailPreview({
         <div className="text-sm font-medium">Vorschau</div>
         <div className="rounded-lg border bg-background">
           <div className="border-b px-3 py-2 text-xs text-muted-foreground space-y-0.5">
-            <div className="truncate">An: {tenant.email || '—'}</div>
+            <div className="[overflow-wrap:anywhere]">An: {adressen.join(', ') || '—'}</div>
             <div className="truncate">Betreff: {mail.subject}</div>
           </div>
           <pre className="px-3 py-2 max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-sans text-sm text-foreground">
@@ -315,7 +310,7 @@ function TenantMailPreview({
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
-        {tenant.email ? (
+        {adressen.length > 0 ? (
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Paperclip className="h-3 w-3 shrink-0" /> Das PDF wird heruntergeladen und muss in der Mail angehängt werden.
           </p>
@@ -328,7 +323,7 @@ function TenantMailPreview({
           <Button type="button" variant="outline" size="sm" onClick={() => onCopyText(mail.body)}>
             <Copy className="h-4 w-4 mr-1.5" /> Text kopieren
           </Button>
-          <Button type="button" size="sm" disabled={!tenant.email || isOpening} onClick={() => onOpenMail(tenant, template)}>
+          <Button type="button" size="sm" disabled={adressen.length === 0 || isOpening} onClick={() => onOpenMail(tenant, template)}>
             {isOpening ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Mail className="h-4 w-4 mr-1.5" />}
             Mail öffnen
           </Button>
@@ -357,7 +352,6 @@ export function AbrechnungVersandModal() {
   const [openingTenantId, setOpeningTenantId] = useState<string | null>(null);
   // The modal is only mounted while open, so these choices start fresh with every Versand
   const [selectedHeaderTemplateId, setSelectedHeaderTemplateId] = useState<string>();
-  const [expandedTenantIds, setExpandedTenantIds] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -400,12 +394,13 @@ export function AbrechnungVersandModal() {
     [nebenkostenItem?.startdatum, nebenkostenItem?.enddatum]
   );
 
-  const firstName: string | null = user?.user_metadata?.first_name || null;
-  const lastName: string | null = user?.user_metadata?.last_name || null;
-  const ownerName = abrechnungVersandData?.ownerName || null;
-  const ownerAddress = abrechnungVersandData?.ownerAddress || null;
+  const firstName: string | undefined = user?.user_metadata?.first_name || undefined;
+  const lastName: string | undefined = user?.user_metadata?.last_name || undefined;
+  const ownerName = abrechnungVersandData?.ownerName || undefined;
+  const ownerAddress = abrechnungVersandData?.ownerAddress || undefined;
   const vermieter = useMemo<VermieterContext>(
     () => ({
+      // Unknown values stay undefined, so the preview shows a visible [placeholder] instead of a gap
       vorname: firstName,
       nachname: lastName,
       name: [firstName, lastName].filter(Boolean).join(' ') || ownerName,
@@ -416,7 +411,10 @@ export function AbrechnungVersandModal() {
   );
 
   const tenants = abrechnungVersandData?.tenants ?? [];
-  const hasActiveErhoehung = Object.values(abrechnungVersandRows).some(row => row.erhoehung?.aktiv);
+  // A shared tenancy is entered by hand, so it alone offers nothing to take over
+  const hasActiveErhoehung = tenants.some(
+    tenant => !istGemeinsamesMietverhaeltnis(tenant) && abrechnungVersandRows[tenant.tenantId]?.erhoehung?.aktiv
+  );
 
   const handleCopyText = useCallback(
     async (text: string) => {
@@ -432,7 +430,8 @@ export function AbrechnungVersandModal() {
 
   const handleOpenMail = useCallback(
     async (tenant: AbrechnungVersandTenant, template: Template) => {
-      if (!tenant.email || !abrechnungVersandData) return;
+      const adressen = empfaengerAdressen(tenant);
+      if (adressen.length === 0 || !abrechnungVersandData) return;
       setOpeningTenantId(tenant.tenantId);
       try {
         const { blob, filename } = await generateTenantSettlementPdf({
@@ -457,7 +456,7 @@ export function AbrechnungVersandModal() {
       // Read the row at click time, so the mail matches the increase shown right now
       const row = useModalStore.getState().abrechnungVersandRows[tenant.tenantId];
       const mail = renderTenantMail(template, buildTenantMailContext(tenant, row, abrechnung, vermieter));
-      const url = buildMailtoUrl({ to: tenant.email, subject: mail.subject, body: mail.body });
+      const url = buildMailtoUrl({ to: adressen, subject: mail.subject, body: mail.body });
       openMailto(url);
       updateAbrechnungVersandRow(tenant.tenantId, { mailGeoeffnet: true });
       setOpeningTenantId(null);
@@ -526,12 +525,7 @@ export function AbrechnungVersandModal() {
           ) : tenants.length === 0 ? (
             <p className="text-sm text-muted-foreground">Für diese Abrechnung gibt es keine Mieter.</p>
           ) : (
-            <Accordion
-              type="multiple"
-              value={expandedTenantIds}
-              onValueChange={setExpandedTenantIds}
-              className="space-y-2"
-            >
+            <div className="space-y-2">
               {tenants.map(tenant => (
                 <TenantRow
                   key={tenant.tenantId}
@@ -547,7 +541,7 @@ export function AbrechnungVersandModal() {
                   onCopyText={handleCopyText}
                 />
               ))}
-            </Accordion>
+            </div>
           )}
         </div>
 

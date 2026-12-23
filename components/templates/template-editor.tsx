@@ -5,9 +5,12 @@ import StarterKit from '@tiptap/starter-kit';
 import Mention from '@tiptap/extension-mention';
 import tippy, { Instance as TippyInstance } from 'tippy.js';
 import { useCallback, useEffect, useRef, useMemo } from 'react';
-import { MENTION_VARIABLES, MentionVariable } from '@/lib/template-constants';
+import { getBedingungVariablesForTemplateCategory, getMentionVariablesForTemplateCategory } from '@/lib/template-constants';
 import { filterMentionVariables } from '@/lib/mention-utils';
 import { MentionList } from './mention-list';
+import { BedingungNode } from './extensions/bedingung-node';
+import { useVorlagenBedingungenFlag } from '@/hooks/use-vorlagen-bedingungen-flag';
+import { BEDINGUNG_NODE_NAME } from '@/lib/vorlagen/bedingungen';
 import { Button } from '@/components/ui/button';
 import {
   Bold,
@@ -21,7 +24,8 @@ import {
   Heading1,
   Heading2,
   Code,
-  AtSign
+  AtSign,
+  GitBranch
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TemplateEditorProps } from '@/types/template';
@@ -47,6 +51,7 @@ function ToolbarButton({ onClick, isActive, disabled, title, icon }: ToolbarButt
         <TooltipTrigger asChild>
           <button
             type="button"
+            aria-label={title}
             onClick={onClick}
             disabled={disabled}
             className={cn(
@@ -79,10 +84,8 @@ function debounce<T extends (...args: any[]) => any>(
 }
 
 interface TemplateEditorComponentProps extends TemplateEditorProps {
-  /** Variables offered after @ (defaults to all); may change while the editor is open */
-  variables?: MentionVariable[];
-  /** Small inline field without toolbar, e.g. for a single sentence */
-  compact?: boolean;
+  /** Template category: decides which variables are offered; may change while the editor is open */
+  category?: string | null;
 }
 
 export function TemplateEditor({
@@ -91,20 +94,20 @@ export function TemplateEditor({
   placeholder = 'Beginnen Sie mit der Eingabe... Verwenden Sie @ für Variablen',
   className,
   readOnly = false,
-  variables = MENTION_VARIABLES,
-  compact = false,
+  category,
 }: TemplateEditorComponentProps) {
   const lastContentRef = useRef<string>('');
+  const bedingungenAktiv = useVorlagenBedingungenFlag();
   const containerRef = useRef<HTMLDivElement>(null);
-  // The suggestion is configured once with the editor, so it reads the current variables through a ref
-  const variablesRef = useRef(variables);
+  // The extensions are configured once with the editor, so they read the current category through a ref
+  const categoryRef = useRef(category);
   useEffect(() => {
-    variablesRef.current = variables;
-  }, [variables]);
+    categoryRef.current = category;
+  }, [category]);
 
   const debouncedFilter = useMemo(() => 
     debounce((query: string, resolve: (val: any) => void) => {
-      const result = filterMentionVariables(variablesRef.current, query).slice(0, 10);
+      const result = filterMentionVariables(getMentionVariablesForTemplateCategory(categoryRef.current), query).slice(0, 10);
       resolve(result);
     }, 150), 
   []);
@@ -206,6 +209,10 @@ export function TemplateEditor({
           },
         },
       }),
+      // Immer registriert: gespeicherte Vorlagen mit bedingtem Block öffnen auch bei ausgeschaltetem Flag.
+      BedingungNode.configure({
+        getVariablen: () => getBedingungVariablesForTemplateCategory(categoryRef.current),
+      }),
     ],
     content: content || '',
     editable: !readOnly,
@@ -239,7 +246,7 @@ export function TemplateEditor({
       ref={containerRef}
       className={cn('flex flex-col h-full bg-background relative', className)}
     >
-      {!readOnly && !compact && (
+      {!readOnly && (
         <div className="shrink-0 flex items-center justify-between px-4 py-2 border-b bg-muted/20 backdrop-blur-md overflow-x-auto no-scrollbar sticky top-0 z-10">
           <div className="flex items-center gap-1">
             <ToolbarButton
@@ -290,6 +297,18 @@ export function TemplateEditor({
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
               isActive={editor.isActive('blockquote')}
             />
+
+            {bedingungenAktiv && (
+              <>
+                <div className="w-px h-6 bg-border mx-2" />
+                <ToolbarButton
+                  title="Bedingter Block"
+                  icon={<GitBranch size={18} />}
+                  onClick={() => editor.chain().focus().insertBedingung().run()}
+                  isActive={editor.isActive(BEDINGUNG_NODE_NAME)}
+                />
+              </>
+            )}
             
             <div className="w-px h-6 bg-border mx-2" />
 
@@ -318,18 +337,14 @@ export function TemplateEditor({
         <EditorContent
           editor={editor}
           className={cn(
-            'prose prose-slate dark:prose-invert max-w-none focus:outline-hidden min-h-full text-foreground/80 leading-relaxed',
-            compact ? 'px-3 py-2 text-sm' : 'p-10 lg:p-14',
+            'prose prose-slate dark:prose-invert max-w-none focus:outline-hidden min-h-full p-10 lg:p-14 text-foreground/80 leading-relaxed',
             'transition-all duration-300 ease-in-out',
             readOnly && 'cursor-default'
           )}
         />
 
         {editor.isEmpty && !readOnly && (
-          <div className={cn(
-            'absolute text-muted-foreground/30 pointer-events-none font-medium select-none italic',
-            compact ? 'top-2 left-3 text-sm' : 'top-10 lg:top-14 left-10 lg:left-14 text-xl'
-          )}>
+          <div className="absolute top-10 lg:top-14 left-10 lg:left-14 text-muted-foreground/30 pointer-events-none text-xl font-medium select-none italic">
             {placeholder}
           </div>
         )}

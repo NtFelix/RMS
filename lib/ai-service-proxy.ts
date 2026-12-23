@@ -12,6 +12,98 @@ function getAiServiceSecret(): string | undefined {
   return process.env.AI_SERVICE_AUTH_SECRET;
 }
 
+const USER_ALLOWED_PREFIXES = ['/api/conversations', '/api/agents', '/api/chat'] as const;
+const INTERNAL_CRON_PREFIX = '/api/cron/cleanup-runs';
+const FORBIDDEN_ENCODED_PATTERN = /%(?:2f|5c|3f|23|2e|00|0a|0d)/i;
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
+
+function matchesPathPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function resolveValidatedTargetUrl(
+  baseUrl: string,
+  path: string,
+  isInternalSystemCaller: boolean
+): { url: string; errorResponse: null } | { url: null; errorResponse: Response } {
+  if (
+    typeof path !== 'string' ||
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.includes('..') ||
+    path.includes('\\') ||
+    path.includes('?') ||
+    path.includes('#') ||
+    FORBIDDEN_ENCODED_PATTERN.test(path) ||
+    CONTROL_CHAR_PATTERN.test(path)
+  ) {
+    return {
+      url: null,
+      errorResponse: NextResponse.json({ error: 'Invalid proxy path' }, { status: 400 }),
+    };
+  }
+
+  let baseUrlObj: URL;
+  try {
+    baseUrlObj = new URL(baseUrl);
+  } catch {
+    return {
+      url: null,
+      errorResponse: NextResponse.json({ error: 'Invalid AI service configuration' }, { status: 500 }),
+    };
+  }
+
+  let resolvedUrl: URL;
+  try {
+    resolvedUrl = new URL(path, baseUrlObj);
+  } catch {
+    return {
+      url: null,
+      errorResponse: NextResponse.json({ error: 'Invalid proxy path' }, { status: 400 }),
+    };
+  }
+
+  if (
+    resolvedUrl.origin !== baseUrlObj.origin ||
+    resolvedUrl.search !== '' ||
+    resolvedUrl.hash !== ''
+  ) {
+    return {
+      url: null,
+      errorResponse: NextResponse.json({ error: 'Invalid proxy path' }, { status: 400 }),
+    };
+  }
+
+  const { pathname } = resolvedUrl;
+  if (pathname.startsWith('/api/cron/')) {
+    if (!isInternalSystemCaller) {
+      return {
+        url: null,
+        errorResponse: NextResponse.json({ error: 'Forbidden proxy path' }, { status: 403 }),
+      };
+    }
+    if (!matchesPathPrefix(pathname, INTERNAL_CRON_PREFIX)) {
+      return {
+        url: null,
+        errorResponse: NextResponse.json({ error: 'Invalid proxy path' }, { status: 400 }),
+      };
+    }
+    return { url: resolvedUrl.toString(), errorResponse: null };
+  }
+
+  const isAllowedUserPrefix = USER_ALLOWED_PREFIXES.some((prefix) =>
+    matchesPathPrefix(pathname, prefix)
+  );
+  if (!isAllowedUserPrefix) {
+    return {
+      url: null,
+      errorResponse: NextResponse.json({ error: 'Invalid proxy path' }, { status: 400 }),
+    };
+  }
+
+  return { url: resolvedUrl.toString(), errorResponse: null };
+}
+
 export async function proxyToAiService(
   path: string,
   request: Request,
@@ -22,7 +114,17 @@ export async function proxyToAiService(
   timeoutMs: number = 120000
 ): Promise<Response> {
   const baseUrl = getAiServiceUrl();
-  console.log(`[AI Proxy] Proxying ${request.method} ${path} to ${baseUrl}${path} (user: ${userId}, org: ${orgId})`);
+  const isInternalSystemCaller = userId === 'system' && orgId === 'system' && !userJwt;
+  const { url: targetUrl, errorResponse } = resolveValidatedTargetUrl(
+    baseUrl,
+    path,
+    isInternalSystemCaller
+  );
+  if (errorResponse || !targetUrl) {
+    return errorResponse!;
+  }
+
+  console.log(`[AI Proxy] Proxying ${request.method} ${path} to ${targetUrl} (user: ${userId}, org: ${orgId})`);
   const headers = new Headers(request.headers);
 
   const secret = getAiServiceSecret();
@@ -60,7 +162,6 @@ export async function proxyToAiService(
     }
   }
 
-  const targetUrl = `${baseUrl}${path}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   fetchOptions.signal = controller.signal;
@@ -139,13 +240,13 @@ export async function proxyToAiService(
     });
   } catch (err: any) {
     if (err.name === 'AbortError') {
-      console.error(`[AI Proxy] Request timed out for ${targetUrl}`);
+      console.error('[AI Proxy] Request timed out for %s', targetUrl);
       return NextResponse.json(
         { error: 'AI Service request timed out' },
         { status: 504 }
       );
     }
-    console.error(`[AI Proxy] Failed to proxy request to ${targetUrl}:`, err);
+    console.error('[AI Proxy] Failed to proxy request to %s:', targetUrl, err);
     return NextResponse.json(
       { error: 'AI Service unavailable' },
       { status: 502 }

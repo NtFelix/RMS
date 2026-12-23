@@ -17,6 +17,8 @@ type Row = { id: string; wohnung_id: string | null; nebenkosten: any };
 let rows: Row[] = [];
 const updates: Array<{ id: string; nebenkosten: any }> = [];
 let failUpdateFor: string | null = null;
+/** The update matches no row, as when RLS blocks it */
+let blockedFor: string | null = null;
 
 const mockSupabase = {
   from: jest.fn(() => ({
@@ -24,11 +26,16 @@ const mockSupabase = {
       in: jest.fn(async (_column: string, ids: string[]) => ({ data: rows.filter(row => ids.includes(row.id)), error: null })),
     })),
     update: jest.fn((payload: { nebenkosten: any }) => ({
-      eq: jest.fn(async (_column: string, id: string) => {
-        if (id === failUpdateFor) return { error: { message: 'db down' } };
-        updates.push({ id, nebenkosten: payload.nebenkosten });
-        return { error: null };
-      }),
+      eq: jest.fn((_column: string, id: string) => ({
+        select: jest.fn(() => ({
+          maybeSingle: jest.fn(async () => {
+            if (id === failUpdateFor) return { data: null, error: { message: 'db down' } };
+            if (id === blockedFor) return { data: null, error: null };
+            updates.push({ id, nebenkosten: payload.nebenkosten });
+            return { data: { id }, error: null };
+          }),
+        })),
+      })),
     })),
   })),
   auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'test-user-id' } }, error: null }) },
@@ -45,6 +52,7 @@ describe('planNebenkostenVorauszahlungenAction', () => {
     ];
     updates.length = 0;
     failUpdateFor = null;
+    blockedFor = null;
     (hasPermission as jest.Mock).mockResolvedValue(true);
     (getAccessibleWohnungIds as jest.Mock).mockResolvedValue(null);
   });
@@ -124,6 +132,13 @@ describe('planNebenkostenVorauszahlungenAction', () => {
       { tenantId: 't1', success: false, error: 'Speichern fehlgeschlagen.' },
       { tenantId: 't2', success: true },
     ]);
+  });
+
+  it('reports a tenant whose update matched no row as failed', async () => {
+    blockedFor = 't1';
+    const result = await planNebenkostenVorauszahlungenAction([{ tenantId: 't1', amount: 95, date: '2026-01-01' }]);
+    expect(result).toEqual({ success: false, results: [{ tenantId: 't1', success: false, error: 'Speichern fehlgeschlagen.' }] });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('rejects an empty request and logs no tenant data', async () => {

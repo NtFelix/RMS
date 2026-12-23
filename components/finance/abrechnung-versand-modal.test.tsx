@@ -2,18 +2,19 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Template } from '@/types/template';
 import type { AbrechnungVersandModalData, AbrechnungVersandTenant, TenantCostDetails } from '@/types/abrechnung-versand';
-import {
-  AbrechnungVersandModal,
-  buildTenantMailContext,
-  defaultErhoehungAbDatum,
-  defaultErhoehungBetrag,
-} from '@/components/finance/abrechnung-versand-modal';
+import { AbrechnungVersandModal } from '@/components/finance/abrechnung-versand-modal';
 import { generateTenantSettlementPdf, downloadBlob } from '@/lib/abrechnung/pdf-export';
 import { openMailto } from '@/lib/mail/mailto';
 
 // The real store: rows, header template and open rows live there
 jest.mock('@/hooks/use-modal-store', () => jest.requireActual('@/hooks/use-modal-store'));
 const { useModalStore } = jest.requireActual<typeof import('@/hooks/use-modal-store')>('@/hooks/use-modal-store');
+
+// Fixed day, so the default date of an increase is predictable
+jest.mock('@/utils/date-calculations', () => ({
+  ...jest.requireActual('@/utils/date-calculations'),
+  getTodayISOString: () => '2026-05-10',
+}));
 
 const mockToast = jest.fn();
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mockToast }), toast: jest.fn() }));
@@ -31,13 +32,13 @@ const templates: Template[] = [
       type: 'doc',
       content: [
         { type: 'paragraph', content: [{ type: 'text', text: 'Hallo ' }, mention('mieter.name'), { type: 'text', text: ',' }] },
-        { type: 'paragraph', content: [mention('vorauszahlung.satz')] },
+        {
+          type: 'bedingung',
+          attrs: { variable: 'vorauszahlung.neuer_betrag', operator: 'ausgefuellt', wert: null },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Neu ab ' }, mention('vorauszahlung.ab_datum'), { type: 'text', text: ': ' }, mention('vorauszahlung.neuer_betrag')] }],
+        },
         { type: 'paragraph', content: [{ type: 'text', text: 'Grüße ' }, mention('vermieter.vorname')] },
       ],
-    },
-    vorauszahlung_satz: {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Neu ab ' }, mention('vorauszahlung.ab_datum'), { type: 'text', text: ': ' }, mention('vorauszahlung.neuer_betrag')] }],
     },
     kontext_anforderungen: [],
     erstellt_von: 'u',
@@ -70,12 +71,12 @@ jest.mock('@/lib/mail/mailto', () => ({ ...jest.requireActual('@/lib/mail/mailto
 const tenant = (overrides: Partial<AbrechnungVersandTenant>): AbrechnungVersandTenant => ({
   tenantId: 't1',
   name: 'Erika Beispiel',
-  email: 'erika@example.test',
+  personen: [{ name: 'Erika Beispiel', email: 'erika@example.test' }],
   apartmentName: 'EG links',
   finalSettlement: 120,
   currentMonthlyPrepayment: 80,
   recommendedMonthlyPrepayment: 95,
-  tenantData: { tenantName: 'Erika Beispiel' } as TenantCostDetails,
+  tenantData: { tenantName: 'Erika Beispiel', auszug: null } as TenantCostDetails,
   ...overrides,
 });
 
@@ -83,11 +84,11 @@ const data: AbrechnungVersandModalData = {
   nebenkostenItem: { id: 'nk', startdatum: '2025-01-01', enddatum: '2025-12-31' } as AbrechnungVersandModalData['nebenkostenItem'],
   ownerName: 'Max Muster',
   ownerAddress: 'Hausstraße 1, 12345 Teststadt',
-  tenants: [tenant({}), tenant({ tenantId: 't2', name: 'Otto Ohnemail', email: null, finalSettlement: -40 })],
+  tenants: [tenant({}), tenant({ tenantId: 't2', name: 'Otto Ohnemail', personen: [{ name: 'Otto Ohnemail', email: null }], finalSettlement: -40 })],
 };
 
-const renderModal = () => {
-  act(() => useModalStore.getState().openAbrechnungVersandModal(data));
+const renderModal = (tenants = data.tenants) => {
+  act(() => useModalStore.getState().openAbrechnungVersandModal({ ...data, tenants }));
   return render(<AbrechnungVersandModal />);
 };
 
@@ -113,7 +114,7 @@ describe('AbrechnungVersandModal', () => {
     expect(preview.textContent).toBe('Hallo Erika Beispiel,\n\nGrüße Max');
 
     fireEvent.click(screen.getByRole('switch'));
-    await waitFor(() => expect(screen.getByText(/Hallo Erika Beispiel,/).textContent).toBe('Hallo Erika Beispiel,\n\nNeu ab 1.1.2026: 95,00 €\n\nGrüße Max'));
+    await waitFor(() => expect(screen.getByText(/Hallo Erika Beispiel,/).textContent).toBe('Hallo Erika Beispiel,\n\nNeu ab 1.6.2026: 95,00 €\n\nGrüße Max'));
     expect(screen.getByRole('button', { name: 'Fertig und Werte übernehmen' })).toBeInTheDocument();
     expect(useModalStore.getState().isAbrechnungVersandModalDirty).toBe(true);
   });
@@ -157,23 +158,43 @@ describe('AbrechnungVersandModal', () => {
     expect(screen.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fertig und Werte übernehmen' })).not.toBeInTheDocument();
   });
-});
 
-describe('Versand defaults and context', () => {
-  it('defaults the increase to the recommendation and to 1 January of the following year', () => {
-    expect(defaultErhoehungAbDatum('2025-12-31')).toBe('2026-01-01');
-    expect(defaultErhoehungAbDatum('2025-06-30')).toBe('2026-01-01');
-    expect(defaultErhoehungBetrag(tenant({}))).toBe(95);
-    expect(defaultErhoehungBetrag(tenant({ recommendedMonthlyPrepayment: null }))).toBe(80);
+  it('warns when the increase does not start in the future', async () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Erika Beispiel'));
+    fireEvent.click(await screen.findByRole('switch'));
+    expect(screen.queryByText(/erscheinen dann als Rückstand/)).not.toBeInTheDocument();
+
+    act(() => useModalStore.getState().updateAbrechnungVersandRow('t1', { erhoehung: { aktiv: true, betrag: 95, abDatum: '2026-01-01' } }));
+    expect(await screen.findByText(/erscheinen dann als Rückstand/)).toBeInTheDocument();
   });
 
-  it('passes the increase only when it is switched on', () => {
-    const vermieter = { name: 'Max Muster', vorname: 'Max', nachname: 'Muster', adresse: null };
-    const abrechnung = { startdatum: '2025-01-01', enddatum: '2025-12-31' };
-    const off = buildTenantMailContext(tenant({}), { erhoehung: { aktiv: false, betrag: 95, abDatum: '2026-01-01' } }, abrechnung, vermieter);
-    const on = buildTenantMailContext(tenant({}), { erhoehung: { aktiv: true, betrag: 95, abDatum: '2026-01-01' } }, abrechnung, vermieter);
-    expect(off.vorauszahlung).toEqual({ alterBetrag: 80, erhoehung: null });
-    expect(on.vorauszahlung).toEqual({ alterBetrag: 80, erhoehung: { neuerBetrag: 95, abDatum: '2026-01-01' } });
-    expect(on.abrechnung).toEqual({ startdatum: '2025-01-01', enddatum: '2025-12-31', ergebnis: 120 });
+  it('offers no increase to a tenant who has moved out', async () => {
+    renderModal([tenant({ tenantData: { tenantName: 'Erika Beispiel', auszug: '2026-03-31' } as TenantCostDetails })]);
+    fireEvent.click(screen.getByText('Erika Beispiel'));
+    await screen.findByText('Vorschau');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('mails every person of a shared tenancy and never offers to take over their increase', async () => {
+    renderModal([
+      tenant({
+        name: 'Erika Beispiel, Otto Beispiel',
+        personen: [
+          { name: 'Erika Beispiel', email: 'erika@example.test' },
+          { name: 'Otto Beispiel', email: 'otto@example.test' },
+          { name: 'Kim Beispiel', email: null },
+        ],
+      }),
+    ]);
+    expect(screen.getByText('1 von 3 ohne E-Mail')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Erika Beispiel, Otto Beispiel'));
+    fireEvent.click(await screen.findByRole('switch'));
+    expect(await screen.findByText(/von Hand auf die Mieter aufgeteilt/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fertig und Werte übernehmen' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mail öffnen/ }));
+    await waitFor(() => expect(openMailto).toHaveBeenCalledTimes(1));
+    expect((openMailto as jest.Mock).mock.calls[0][0]).toMatch(/^mailto:erika%40example\.test,otto%40example\.test\?/);
   });
 });

@@ -2,83 +2,66 @@
 
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useTabParams } from "@/hooks/use-tab-params";
-import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ResponsiveButtonWithTooltip } from "@/components/ui/responsive-button";
-import { ButtonWithTooltip } from "@/components/ui/button-with-tooltip";
-import { ResponsiveFilterButton } from "@/components/ui/responsive-filter-button";
 import { useModalStore } from "@/hooks/use-modal-store";
-import { PlusCircle, Users, BadgeCheck, Euro, Search, Building2, BarChart3 } from "lucide-react";
+import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen";
+import { Plus, Users, BadgeCheck, Euro, Building2, BarChart3, ChevronDown, UserPlus, Mail, LogIn, LogOut, Clock, TrendingUp, Coins, Trash2 } from "lucide-react";
 import { StatCard } from "@/components/common/stat-card";
-import { TenantTable } from "@/components/tables/tenant-table";
+import { TenantTable, type TenantSortKey, type SortDirection } from "@/components/tables/tenant-table";
 import { TenantBulkActionBar } from "@/components/tenants/tenant-bulk-action-bar";
-import { SearchInput } from "@/components/ui/search-input";
+import {
+  SecondaryRail,
+  RailSection,
+  RailNavItem,
+  RailStats,
+  RailStat,
+  PageTopBar,
+  ToolbarFilterMenu,
+  ToolbarSortMenu,
+  ToolbarSearch,
+  ToolbarPrimaryButton,
+} from "@/components/dashboard/shell";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
-import { deleteTenantAction, deleteAllApplicantsAction } from "@/app/mieter-actions";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { bewerberLadenAction, bewerberAlleLoeschenAction, type BewerberListenEintrag } from "@/app/bewerber-actions";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ApplicantImportModal } from "@/components/tenants/applicant-import-modal";
 import { ApplicantScoreModal } from "@/components/tenants/applicant-score-modal";
 import { MailPreviewModal } from "@/components/mail-preview-modal";
-import { ChevronDown, UserPlus, Mail, LogIn, LogOut, Clock, ArrowUpRight, TrendingUp, Coins, Percent } from "lucide-react";
-import { TenantsDonutChart } from "@/components/dashboard/dashboard-charts";
 import { TenantFluctuationChart } from "@/components/dashboard/dashboard-charts-wrapper";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 
-
-import { Trash2 } from "lucide-react";
-import type { Tenant, TenantStatus } from "@/types/Tenant";
+import type { Tenant } from "@/types/Tenant";
 import type { Wohnung } from "@/types/Wohnung";
+import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
+import { buildCsvContent, downloadCsv } from "@/lib/csv-export";
+import { TENANT_CSV_HEADERS, mapTenantToCsvRow } from "@/lib/csv-export-mappers";
 
 const currencyFormatter = new Intl.NumberFormat("de-DE", {
   style: "currency",
   currency: "EUR",
 });
 
-// Custom tooltip showing total monthly prepayments
-const CustomNebenkostenTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload;
-    return (
-      <div className="bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 p-4 rounded-2xl shadow-xl backdrop-blur-xs text-xs flex flex-col gap-3 min-w-[220px] animate-in fade-in duration-150 z-50">
-        <div className="border-b border-zinc-100 dark:border-zinc-800 pb-2">
-          <span className="text-muted-foreground block text-[10px] uppercase font-semibold tracking-wider">Nebenkosten-Trend</span>
-          <span className="font-bold text-sm text-zinc-900 dark:text-zinc-50">{data.name}</span>
-        </div>
-        
-        <div className="flex items-center justify-between font-bold text-zinc-950 dark:text-zinc-50">
-          <span>Gesamt:</span>
-          <span className="text-accent font-bold text-sm">
-            {currencyFormatter.format(data.amount)}
-          </span>
-        </div>
+// Expliziter Zeitraum und Locale: Server und Browser rendern denselben Text (die Daten sind reine Kalendertage).
+const dateFormatter = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin" });
+const longDateFormatter = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 
-        {data.distribution && data.distribution.length > 0 && (
-          <div className="flex flex-col gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
-            <span className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider block mb-1">Aufteilung nach Mieter</span>
-            <div className="flex flex-col gap-1 max-h-40 overflow-y-auto pr-1">
-              {data.distribution.map((dist: any, idx: number) => (
-                <div key={dist.tenantId || dist.tenantName || idx} className="flex justify-between items-center text-zinc-700 dark:text-zinc-300 gap-4">
-                  <span className="truncate max-w-[120px] font-medium">{dist.tenantName}</span>
-                  <span className="font-semibold shrink-0">{currencyFormatter.format(dist.amount)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-  return null;
-};
+// recharts + framer-motion (Layout-Features) nur laden, wenn die Übersicht geöffnet wird. Der Platzhalter hält die Höhe der Karte.
+const NebenkostenTrendCard = dynamic(() => import("./overview-charts"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="h-[26rem] w-full animate-pulse rounded-[2rem] border border-gray-200 bg-gray-50 dark:border-[#3C4251] dark:bg-[#22272e]"
+      aria-hidden="true"
+    />
+  ),
+});
 
 interface MieterClientViewProps {
   initialTenants: Tenant[];
@@ -94,11 +77,95 @@ interface MieterClientViewProps {
   canViewKautionen?: boolean;
 }
 
-// Internal AddTenantButton (could be kept from previous step if preferred)
+type Tab = "mieter" | "bewerber" | "overview";
+type TenantFilter = "current" | "previous" | "all";
 
+const TENANT_FILTERS: { value: TenantFilter; label: string }[] = [
+  { value: "current", label: "Aktuelle Mieter" },
+  { value: "previous", label: "Vorherige Mieter" },
+  { value: "all", label: "Alle Mieter" },
+];
+
+const TENANT_SORT_OPTIONS: { value: TenantSortKey; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "email", label: "E-Mail" },
+  { value: "telefonnummer", label: "Telefon" },
+  { value: "wohnung", label: "Wohnung" },
+  { value: "nebenkosten", label: "Nebenkosten" },
+];
+
+// Disabled Buttons feuern keine Pointer-Events: Tooltip hängt am umgebenden span
+function NoCreatePermissionTooltip({ children }: { children: React.ReactNode }) {
+  return (
+    <TooltipProvider delayDuration={100}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-block cursor-not-allowed">{children}</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="center" sideOffset={5}>
+          Keine Berechtigung zum Erstellen
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function AddTenantButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
+  const button = (
+    <ToolbarPrimaryButton icon={Plus} aria-label="Mieter hinzufügen" disabled={!canCreate} onClick={onAdd}>
+      Neuer Mieter
+    </ToolbarPrimaryButton>
+  );
+
+  return canCreate ? button : <NoCreatePermissionTooltip>{button}</NoCreatePermissionTooltip>;
+}
+
+// Bewerber lassen sich per Hand anlegen oder (hinter dem Feature Flag) aus E-Mails importieren: daher ein Menü
+function AddApplicantMenu({ onAdd, onImport, canCreate }: { onAdd: () => void; onImport?: () => void; canCreate: boolean }) {
+  const button = (
+    <ToolbarPrimaryButton icon={Plus} aria-label="Bewerber hinzufügen" disabled={!canCreate}>
+      <span className="inline-flex items-center gap-1.5">
+        Neuer Bewerber
+        <ChevronDown className="size-4 opacity-70" aria-hidden="true" />
+      </span>
+    </ToolbarPrimaryButton>
+  );
+
+  if (!canCreate) return <NoCreatePermissionTooltip>{button}</NoCreatePermissionTooltip>;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuItem onSelect={() => setTimeout(onAdd, 0)} className="flex flex-col items-start gap-1 p-3 cursor-pointer">
+          <div className="flex items-center font-medium">
+            <UserPlus className="mr-2 size-4" />
+            Bewerber hinzufügen
+          </div>
+          <span className="text-xs text-muted-foreground ml-6">
+            Erstellen Sie einen neuen Bewerber per Hand.
+          </span>
+        </DropdownMenuItem>
+        {onImport && (
+          <DropdownMenuItem onSelect={() => setTimeout(onImport, 0)} className="flex flex-col items-start gap-1 p-3 cursor-pointer">
+            <div className="flex items-center font-medium">
+              <Mail className="mr-2 size-4" />
+              Aus E-Mails importieren
+            </div>
+            <span className="text-xs text-muted-foreground ml-6">
+              Die KI analysiert E-Mails und erstellt automatisch Bewerber-Profile.
+            </span>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 // This is the new main client component, previously MieterPageClientComponent in page.tsx
 import { useFeatureFlagEnabled } from "posthog-js/react";
+import { useKautionFlagGeladen, useKautionenSichtbar } from "@/hooks/use-kaution-flag";
+import { KautionKarteSkeleton } from "@/components/kaution/kaution-karte-skeleton";
 
 const VALID_MIETER_TABS_DEFAULT = ["mieter", "overview"] as const;
 const VALID_MIETER_TABS_WITH_BEWERBER = ["mieter", "overview", "bewerber"] as const;
@@ -106,37 +173,66 @@ const VALID_MIETER_TABS_WITH_BEWERBER = ["mieter", "overview", "bewerber"] as co
 export default function MieterClientView({
   initialTenants,
   initialWohnungen,
-  serverAction,
   canCreate = true,
   canEdit = true,
   canDelete = true,
-  canViewKautionen = false,
+  canViewKautionen: kautionsrecht = false,
 }: MieterClientViewProps) {
   const router = useRouter()
+  // Kaution (GH-6): Modulrecht UND Feature Flag `advanced-kautionsmanagment` (siehe lib/kautionen-flag.ts).
+  const canViewKautionen = useKautionenSichtbar(kautionsrecht);
+  // Solange das Flag lädt, hält ein Skeleton den Platz der Kautionskarte frei (kein Layout-Sprung).
+  const kautionFlagGeladen = useKautionFlagGeladen();
+  const kautionKarteLaedt = kautionsrecht && !kautionFlagGeladen && !canViewKautionen;
   const rawFlag = useFeatureFlagEnabled('applicants-tab');
   const showApplicantsTab = !!rawFlag;
   const validTabs = showApplicantsTab ? VALID_MIETER_TABS_WITH_BEWERBER : VALID_MIETER_TABS_DEFAULT;
-  const [filter, setFilter] = useState<"current" | "previous" | "all">("current");
-  const [currentTab, setCurrentTab] = useTabParams<"mieter" | "bewerber" | "overview">("mieter", validTabs);
+  const [filter, setFilter] = useState<TenantFilter>("current");
+  const [currentTab, setCurrentTab] = useTabParams<Tab>("mieter", validTabs);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sortKey, setSortKey] = useState<TenantSortKey>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [selectedTenants, setSelectedTenants] = useState<Set<string>>(new Set());
   const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
-  const { openTenantModal, openKautionModal } = useModalStore();
+  const openTenantModal = useModalStore((s) => s.openTenantModal);
+  // Mehrere Kautionen eines Mieters: zuerst die Auswahl (hooks/use-kaution-oeffnen.ts).
+  const oeffneKaution = useKautionOeffnen();
   const [depositSearch, setDepositSearch] = useState<string>("");
   const [depositFilter, setDepositFilter] = useState<"all" | "Erhalten" | "Zurückgezahlt" | "Ausstehend">("all");
   const [applicantSearch, setApplicantSearch] = useState<string>("");
   const [applicantFilter, setApplicantFilter] = useState<"all" | "A-Fit" | "B-Fit" | "C-Fit">("all");
   const applicantsMailImportFlag = useFeatureFlagEnabled('applicants-mail-import');
   const [nebenkostenTimeframe, setNebenkostenTimeframe] = useState<"1" | "2" | "5">("1");
+  // Bewerber liegen in der Tabelle "Bewerber" und kommen über bewerberLadenAction, nicht in initialTenants (Mieter).
+  const [bewerber, setBewerber] = useState<BewerberListenEintrag[]>([]);
+
+  const ladeBewerber = useCallback(async () => {
+    const result = await bewerberLadenAction();
+    if (result.success) {
+      setBewerber(result.data);
+    } else {
+      toast({
+        title: "Fehler",
+        description: result.error || "Die Bewerber konnten nicht geladen werden.",
+        variant: "destructive",
+      });
+    }
+  }, []);
+
+  // Neu laden, wenn die Seite neue Daten bekommt (router.refresh) oder der Bewerber-Tab verfügbar wird.
+  useEffect(() => {
+    if (!showApplicantsTab) return;
+    void ladeBewerber();
+  }, [showApplicantsTab, initialTenants, ladeBewerber]);
 
   // Fallback to "mieter" if applicants tab is disabled and user is on "bewerber"
   useEffect(() => {
     if (rawFlag === false && currentTab === "bewerber") {
       setCurrentTab("mieter");
     }
-  }, [rawFlag, currentTab]);
+  }, [rawFlag, currentTab, setCurrentTab]);
 
   // Compute tenant stats for overview subpage
   const tenantStats = useMemo(() => {
@@ -144,7 +240,8 @@ export default function MieterClientView({
       return {
         total: 0,
         activeCount: 0,
-        applicantCount: 0,
+        // Bewerber kommen aus eigener Quelle und zählen auch ohne Mieter.
+        applicantCount: bewerber.length,
         pastCount: 0,
         totalDeposit: 0,
         depositReceived: 0,
@@ -153,9 +250,10 @@ export default function MieterClientView({
       }
     }
 
-    let activeCount = 0
-    let applicantCount = 0
-    let pastCount = 0
+    // initialTenants enthält nur Mieter; Bewerber kommen aus bewerber.
+    const activeCount = initialTenants.length
+    const applicantCount = bewerber.length
+    const pastCount = 0
 
     let totalDeposit = 0
     let depositReceived = 0
@@ -163,15 +261,6 @@ export default function MieterClientView({
     const depositStatusCount: Record<string, number> = {}
 
     initialTenants.forEach(t => {
-      const status = t.status || 'mieter'
-      if (status === 'mieter') {
-        activeCount++
-      } else if (status === 'bewerber') {
-        applicantCount++
-      } else {
-        pastCount++
-      }
-
       if (t.kaution) {
         const amount = typeof t.kaution.amount === 'string'
           ? parseFloat(t.kaution.amount)
@@ -203,14 +292,14 @@ export default function MieterClientView({
       depositOutstanding,
       depositStatusCount,
     }
-  }, [initialTenants])
+  }, [initialTenants, bewerber])
 
   // Compute occupancy rate
   const occupancyRate = useMemo(() => {
     if (!initialWohnungen || initialWohnungen.length === 0) return 0;
     const today = new Date();
     const activeTenantWohnungIds = initialTenants.reduce((acc, t) => {
-      if ((t.status || 'mieter') === 'mieter' && (!t.auszug || new Date(t.auszug) > today) && t.wohnung_id) {
+      if ((!t.auszug || new Date(t.auszug) > today) && t.wohnung_id) {
         acc.add(t.wohnung_id);
       }
       return acc;
@@ -232,7 +321,6 @@ export default function MieterClientView({
     const today = new Date();
 
     initialTenants.forEach(t => {
-      if ((t.status || 'mieter') !== 'mieter') return;
       if (!t.einzug) return;
 
       const startDate = new Date(t.einzug);
@@ -275,8 +363,6 @@ export default function MieterClientView({
     }> = [];
 
     initialTenants.forEach(t => {
-      if ((t.status || 'mieter') !== 'mieter') return;
-      
       const wohnungName = t.wohnung_id ? wohnungsMap[t.wohnung_id] : undefined;
 
       if (t.einzug) {
@@ -325,18 +411,16 @@ export default function MieterClientView({
     let low = 0;  // < 60
     let totalWithScore = 0;
 
-    initialTenants.forEach(t => {
-      if (t.status === 'bewerber') {
-        const score = t.bewerbung_score ?? 0;
-        if (score >= 80) high++;
-        else if (score >= 60) good++;
-        else low++;
-        totalWithScore++;
-      }
+    bewerber.forEach(t => {
+      const score = t.bewerbung_score ?? 0;
+      if (score >= 80) high++;
+      else if (score >= 60) good++;
+      else low++;
+      totalWithScore++;
     });
 
     return { high, good, low, totalWithScore };
-  }, [initialTenants]);
+  }, [bewerber]);
 
   // Compute tenant fluctuation data (monthly einzüge vs auszüge) - last 12 months
   const tenantFluctuationData = useMemo(() => {
@@ -438,11 +522,9 @@ export default function MieterClientView({
       const formattedName = `${monthNamesGerman[monthIdx]} ${year}`;
 
       let monthlyTotal = 0;
-      const distribution: Array<{ tenantName: string; amount: number }> = [];
+      const distribution: Array<{ tenantId: string; tenantName: string; amount: number }> = [];
 
       initialTenants.forEach(t => {
-        if (t.status === 'bewerber') return;
-
         // Parse move-in date
         let einzugKey = "";
         if (t.einzug) {
@@ -500,6 +582,7 @@ export default function MieterClientView({
         if (activeRate > 0) {
           monthlyTotal += activeRate;
           distribution.push({
+            tenantId: t.id,
             tenantName: t.name,
             amount: parseFloat(activeRate.toFixed(2)),
           });
@@ -543,16 +626,10 @@ export default function MieterClientView({
   }, [initialTenants]);
 
   // Filter tenants based on tab
+  // Mieter-Liste: jede Zeile in initialTenants ist ein Mieter. Bewerber-Liste: bewerber (Tabelle "Bewerber").
   const filteredTenantsByTab = useMemo(() => {
-    return initialTenants.filter(t => {
-      // Default to "mieter" if status is missing (migration fallback)
-      const status = t.status || 'mieter';
-      // If current tab is overview, we don't strictly filter list records since overview shows stats,
-      // but let's fall back to mieter to prevent errors in list bindings
-      const activeFilterTab = currentTab === 'overview' ? 'mieter' : currentTab;
-      return status === activeFilterTab;
-    });
-  }, [initialTenants, currentTab]);
+    return currentTab === 'bewerber' ? bewerber : initialTenants;
+  }, [initialTenants, bewerber, currentTab]);
 
   // Calculate stats based on the CURRENT TAB
   const summary = useMemo(() => {
@@ -601,8 +678,8 @@ export default function MieterClientView({
     try {
       // Pass initialWohnungen. The serverAction is passed to TenantEditModal in layout.tsx
       // We want to pass the current tab as the default status for the new tenant
-      // We do this by passing a partial object with just the status
-      const defaultStatus = { status: currentTab };
+      // We do this by passing a partial object with just the status. Die Übersicht legt Mieter an.
+      const defaultStatus = { status: currentTab === "bewerber" ? "bewerber" : "mieter" };
       openTenantModal(defaultStatus, initialWohnungen);
     } catch (error) {
       console.error('Error opening tenant modal:', error);
@@ -611,13 +688,19 @@ export default function MieterClientView({
 
   const handleEditTenantInTable = useCallback((tenant: Tenant) => {
     // Find the full tenant data if only partial data is passed by the table event
-    const tenantToEdit = initialTenants.find(t => t.id === tenant.id);
+    const tenantToEdit = tenant.status === 'bewerber'
+      ? bewerber.find(t => t.id === tenant.id)
+      : initialTenants.find(t => t.id === tenant.id);
     if (tenantToEdit) {
       // Format data as expected by TenantEditModal's useEffect for parsing Nebenkosten
       const formattedInitialData = {
         id: tenantToEdit.id,
         wohnung_id: tenantToEdit.wohnung_id || "",
         name: tenantToEdit.name,
+        // GH-30: Personenfelder mitgeben, sonst setzt der Dialog beim Speichern Anrede/Vorname/Nachname zurueck
+        anrede: tenantToEdit.anrede,
+        vorname: tenantToEdit.vorname,
+        nachname: tenantToEdit.nachname,
         einzug: tenantToEdit.einzug || "",
         auszug: tenantToEdit.auszug || "",
         email: tenantToEdit.email || "",
@@ -635,61 +718,53 @@ export default function MieterClientView({
       console.error("Tenant not found for editing:", tenant.id);
       // Optionally, show a toast message
     }
-  }, [initialTenants, initialWohnungen, openTenantModal]);
+  }, [initialTenants, bewerber, initialWohnungen, openTenantModal]);
 
 
-
-  // Helper function to properly escape CSV values
-  const escapeCsvValue = useCallback((value: string | null | undefined): string => {
-    if (!value) return ''
-    const stringValue = String(value)
-    // If the value contains comma, quote, or newline, wrap it in quotes and escape internal quotes
-    if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
-      return `"${stringValue.replace(/"/g, '""')}"`
-    }
-    return stringValue
-  }, [])
 
   const handleBulkExport = useCallback(() => {
-    const selectedTenantsData = initialTenants.filter(t => selectedTenants.has(t.id))
-
-    // Create CSV header
-    const headers = ['Name', 'Email', 'Telefon', 'Wohnung', 'Einzug', 'Auszug', 'Status']
-    const csvHeader = headers.map(h => escapeCsvValue(h)).join(',')
-
-    // Create CSV rows with proper escaping
-    const csvRows = selectedTenantsData.map(t => {
-      const row = [
-        t.name,
-        t.email || '',
-        t.telefonnummer || '',
-        t.wohnung_id ? wohnungsMap[t.wohnung_id] || '' : '',
-        t.einzug || '',
-        t.auszug || '',
-        t.status || 'mieter'
-      ]
-      return row.map(value => escapeCsvValue(value)).join(',')
-    })
-
-    const csvContent = [csvHeader, ...csvRows].join('\n')
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `mieter_export_${new Date().toISOString().split('T')[0]}.csv`
-    link.click()
+    const selectedTenantsData = [...initialTenants, ...bewerber].filter(t => selectedTenants.has(t.id))
+    const csvContent = buildCsvContent(
+      TENANT_CSV_HEADERS,
+      selectedTenantsData.map(t => mapTenantToCsvRow(t, wohnungsMap))
+    )
+    downloadCsv(csvContent, `mieter_export_${new Date().toISOString().split('T')[0]}.csv`)
 
     toast({
       title: "Export erfolgreich",
       description: `${selectedTenants.size} Einträge exportiert.`,
       variant: "success",
     })
-  }, [selectedTenants, initialTenants, wohnungsMap, escapeCsvValue])
+  }, [selectedTenants, initialTenants, bewerber, wohnungsMap])
+
+  const handleTabChange = (tab: Tab) => {
+    setCurrentTab(tab);
+    setSelectedTenants(new Set());
+    if (tab !== "overview") setFilter("current");
+    // Die Tabelle wird pro Tab neu aufgebaut und begann bisher immer bei "Name, aufsteigend"
+    setSortKey("name");
+    setSortDirection("asc");
+  };
+
+  const handleSortChange = (key: TenantSortKey, direction: SortDirection) => {
+    setSortKey(key);
+    setSortDirection(direction);
+  };
+
+  // Zähler der Filter-Einträge: dasselbe Prädikat wie in TenantTable
+  const filterCounts = useMemo(() => {
+    const todayStr = getTodayISOString();
+    return {
+      current: initialTenants.filter((t) => isTenantActive(t.auszug, todayStr)).length,
+      previous: initialTenants.filter((t) => !isTenantActive(t.auszug, todayStr)).length,
+      all: initialTenants.length,
+    };
+  }, [initialTenants]);
 
   const handleDeleteAllApplicants = async () => {
     setIsDeletingAll(true);
     try {
-      const result = await deleteAllApplicantsAction();
+      const result = await bewerberAlleLoeschenAction();
       if (!result.success) {
         throw new Error(result.error?.message || "Fehler beim Löschen aller Bewerber");
       }
@@ -699,6 +774,7 @@ export default function MieterClientView({
         description: "Alle Bewerber wurden gelöscht.",
         variant: "success",
       });
+      await ladeBewerber();
       router.refresh();
     } catch (error) {
       console.error(error);
@@ -712,179 +788,166 @@ export default function MieterClientView({
     }
   };
 
+  const isOverview = currentTab === "overview";
+  const isApplicants = currentTab === "bewerber";
+  const toolbarSortOptions = TENANT_SORT_OPTIONS.map((o) =>
+    o.value === "nebenkosten" && isApplicants ? { ...o, label: "Score" } : o
+  );
+
   return (
-    <div className="flex flex-col gap-6 sm:gap-8 p-4 sm:p-8">
+    <div className="flex flex-col min-h-full">
+      <SecondaryRail title="Mieter">
+        <RailSection label="Ansichten">
+          <RailNavItem
+            icon={Users}
+            label="Mieter"
+            active={currentTab === "mieter"}
+            onClick={() => handleTabChange("mieter")}
+          />
+          {showApplicantsTab && (
+            <RailNavItem
+              icon={UserPlus}
+              label="Bewerber"
+              active={isApplicants}
+              onClick={() => handleTabChange("bewerber")}
+            />
+          )}
+          <RailNavItem
+            icon={BarChart3}
+            label="Übersicht"
+            active={isOverview}
+            onClick={() => handleTabChange("overview")}
+          />
+        </RailSection>
 
-      <div className="flex flex-col gap-6">
-        <AnimatedPillToggle
-          tabs={[
-            { value: "mieter", label: "Mieter", icon: Users },
-            ...(showApplicantsTab ? [{ value: "bewerber" as const, label: "Bewerber", icon: UserPlus }] : []),
-            { value: "overview", label: "Übersicht", icon: BarChart3 },
-          ]}
-          activeTab={currentTab}
-          onTabChange={(tab) => {
-            setCurrentTab(tab);
-            setSelectedTenants(new Set());
-            if (tab !== "overview") setFilter("current");
-          }}
-          layoutId="active-tenant-tab-pill"
-          className={showApplicantsTab ? "sm:w-[380px]" : "sm:w-[260px]"}
-        />
-
-        {currentTab !== "overview" ? (
-          <>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4 animate-in fade-in duration-300">
-              <StatCard
-                title={currentTab === 'mieter' ? "Mieter gesamt" : "Bewerber gesamt"}
+        {!isOverview && (
+          <RailSection label="Kennzahlen">
+            <RailStats>
+              <RailStat
+                label={isApplicants ? "Bewerber gesamt" : "Mieter gesamt"}
                 value={summary.total}
                 icon={<Users className="size-4 text-muted-foreground" />}
-                className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
               />
-              {currentTab === 'mieter' && (
+              {currentTab === "mieter" && (
                 <>
-                  <StatCard
-                    title="Aktiv / Ehemalig"
+                  <RailStat
+                    label="Aktiv / Ehemalig"
                     value={`${summary.activeCount} / ${summary.formerCount}`}
                     icon={<BadgeCheck className="size-4 text-muted-foreground" />}
-                    className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
                   />
-                  <StatCard
-                    title="Ø Nebenkosten"
-                    value={summary.avgUtilities}
-                    unit="€"
-                    decimals
+                  <RailStat
+                    label="Ø Nebenkosten"
+                    value={currencyFormatter.format(summary.avgUtilities)}
                     icon={<Euro className="size-4 text-muted-foreground" />}
-                    className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl"
                   />
                 </>
               )}
-            </div>
+            </RailStats>
+          </RailSection>
+        )}
 
-            <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] animate-in fade-in duration-300">
-              <CardHeader>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <CardTitle>{currentTab === 'mieter' ? 'Mieterverwaltung' : 'Bewerberverwaltung'}</CardTitle>
-                    <p className="text-sm text-muted-foreground mt-1 hidden sm:block">
-                      {currentTab === 'mieter' ? 'Verwalten Sie hier alle Ihre Mieter' : 'Verwalten Sie hier potenzielle Mieter und Interessenten'}
-                    </p>
-                  </div>
-                  <div className="mt-0 sm:mt-1">
-                    {currentTab === 'bewerber' ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <ButtonWithTooltip className="w-full sm:w-auto gap-2" disabled={!canCreate} tooltip="Keine Berechtigung zum Erstellen" showTooltip={!canCreate}>
-                            <PlusCircle className="size-4" />
-                            Hinzufügen
-                            <ChevronDown className="size-4 opacity-50" />
-                          </ButtonWithTooltip>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64">
-                          <DropdownMenuItem onSelect={() => setTimeout(handleAddTenant, 0)} className="flex flex-col items-start gap-1 p-3 cursor-pointer">
-                            <div className="flex items-center font-medium">
-                              <UserPlus className="mr-2 size-4" />
-                              Bewerber hinzufügen
-                            </div>
-                            <span className="text-xs text-muted-foreground ml-6">
-                              Erstellen Sie einen neuen Bewerber per Hand.
-                            </span>
-                          </DropdownMenuItem>
-                          {applicantsMailImportFlag && (
-                            <DropdownMenuItem onSelect={() => setTimeout(() => setShowImportModal(true), 0)} className="flex flex-col items-start gap-1 p-3 cursor-pointer">
-                              <div className="flex items-center font-medium">
-                                <Mail className="mr-2 size-4" />
-                                Aus E-Mails importieren
-                              </div>
-                              <span className="text-xs text-muted-foreground ml-6">
-                                Die KI analysiert E-Mails und erstellt automatisch Bewerber-Profile.
-                              </span>
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : (
-                      <ButtonWithTooltip onClick={handleAddTenant} className="w-full sm:w-auto gap-2" disabled={!canCreate} tooltip="Keine Berechtigung zum Erstellen" showTooltip={!canCreate}>
-                        <PlusCircle className="size-4" />
-                        Mieter hinzufügen
-                      </ButtonWithTooltip>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <div className="px-6">
-                <div className="h-px bg-gray-200 dark:bg-gray-700 w-full"></div>
-              </div>
+        {currentTab === "mieter" && (
+          <RailSection label="Filter">
+            {TENANT_FILTERS.map(({ value, label }) => (
+              <RailNavItem
+                key={value}
+                data-testid={`filter-${value}`}
+                label={label}
+                active={filter === value}
+                count={filterCounts[value]}
+                onClick={() => setFilter(value)}
+              />
+            ))}
+          </RailSection>
+        )}
 
-              <CardContent className="flex flex-col gap-6">
-                <div className="flex flex-col gap-4 mt-4 sm:mt-6">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    {currentTab === "mieter" ? (
-                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        {[
-                          { value: "current" as const, shortLabel: "Aktuelle", fullLabel: "Aktuelle Mieter" },
-                          { value: "previous" as const, shortLabel: "Vorherige", fullLabel: "Vorherige Mieter" },
-                          { value: "all" as const, shortLabel: "Alle", fullLabel: "Alle Mieter" },
-                        ].map(({ value, shortLabel, fullLabel }) => (
-                          <ResponsiveFilterButton
-                            key={value}
-                            shortLabel={shortLabel}
-                            fullLabel={fullLabel}
-                            isActive={filter === value}
-                            onClick={() => setFilter(value)}
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setShowDeleteAllConfirm(true)}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="mr-2 size-4" />
-                          Alle Bewerber löschen
-                        </Button>
-                      </div>
-                    )}
-                    <SearchInput
-                      placeholder={currentTab === "mieter" ? "Mieter suchen..." : "Bewerber suchen..."}
-                      className="rounded-full"
-                      mode="table"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onClear={() => setSearchQuery("")}
-                    />
-                  </div>
-                  <TenantBulkActionBar
-                    selectedTenants={selectedTenants}
-                    tenants={filteredTenantsByTab}
-                    wohnungsMap={wohnungsMap}
-                    onClearSelection={() => setSelectedTenants(new Set())}
-                    onExport={handleBulkExport}
-                    onUpdate={() => router.refresh()}
-                    canEdit={canEdit}
-                    canDelete={canDelete}
-                  />
-                </div>
-                <TenantTable
-                  key={currentTab}
-                  tenants={filteredTenantsByTab}
-                  wohnungen={initialWohnungen}
-                  filter={currentTab === "mieter" ? filter : "all"}
-                  searchQuery={searchQuery}
-                  onEdit={handleEditTenantInTable}
-                  selectedTenants={selectedTenants}
-                  onSelectionChange={setSelectedTenants}
-                  mode={currentTab === "mieter" ? "tenants" : "applicants"}
-                  canEdit={canEdit}
-                  canDelete={canDelete}
-                  canViewKautionen={canViewKautionen}
+        {isApplicants && (
+          <RailSection label="Verwalten">
+            <RailNavItem
+              icon={Trash2}
+              label="Alle Bewerber löschen"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setShowDeleteAllConfirm(true)}
+            />
+          </RailSection>
+        )}
+      </SecondaryRail>
+
+      <PageTopBar
+        breadcrumbs={[
+          { label: "Objekte" },
+          { label: "Mieter" },
+          ...(isApplicants ? [{ label: "Bewerber" }] : isOverview ? [{ label: "Übersicht" }] : []),
+        ]}
+        tools={
+          isOverview ? undefined : (
+            <>
+              {currentTab === "mieter" && (
+                <ToolbarFilterMenu
+                  groups={[
+                    {
+                      id: "status",
+                      label: "Status",
+                      options: [
+                        { value: "current", label: "Aktuelle Mieter", count: filterCounts.current },
+                        { value: "previous", label: "Vorherige Mieter", count: filterCounts.previous },
+                      ],
+                      selected: filter === "all" ? [] : [filter],
+                      // Standardansicht sind die aktuellen Mieter: erst eine Abweichung davon zählt als Filter
+                      defaultSelected: ["current"],
+                      onChange: (selected) => setFilter((selected[0] as "current" | "previous" | undefined) ?? "all"),
+                    },
+                  ]}
+                  onReset={() => setFilter("current")}
                 />
-              </CardContent>
-            </Card>
-          </>
+              )}
+              <ToolbarSortMenu
+                options={toolbarSortOptions}
+                sortKey={sortKey}
+                direction={sortDirection}
+                onChange={(key, direction) => handleSortChange(key as TenantSortKey, direction)}
+              />
+              <ToolbarSearch
+                data-testid="search-input"
+                placeholder={isApplicants ? "Bewerber suchen…" : "Mieter suchen…"}
+                value={searchQuery}
+                onChange={setSearchQuery}
+              />
+            </>
+          )
+        }
+        actions={
+          isApplicants ? (
+            <AddApplicantMenu
+              canCreate={canCreate}
+              onAdd={handleAddTenant}
+              onImport={applicantsMailImportFlag ? () => setShowImportModal(true) : undefined}
+            />
+          ) : (
+            <AddTenantButton canCreate={canCreate} onAdd={handleAddTenant} />
+          )
+        }
+      />
+
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
+        {!isOverview ? (
+          <TenantTable
+            key={currentTab}
+            tenants={filteredTenantsByTab}
+            wohnungen={initialWohnungen}
+            filter={currentTab === "mieter" ? filter : "all"}
+            searchQuery={searchQuery}
+            onEdit={handleEditTenantInTable}
+            selectedTenants={selectedTenants}
+            onSelectionChange={setSelectedTenants}
+            mode={currentTab === "mieter" ? "tenants" : "applicants"}
+            sortKey={sortKey}
+            sortDirection={sortDirection}
+            onSortChange={handleSortChange}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            canViewKautionen={canViewKautionen}
+          />
         ) : (
           <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-300">
             {/* Stats cards for Overview */}
@@ -970,7 +1033,7 @@ export default function MieterClientView({
                             {upcomingTransitions[0].tenantName}
                           </span>
                           <span className="text-[10px] text-muted-foreground block mt-0.5">
-                            {new Date(upcomingTransitions[0].dateString).toLocaleDateString('de-DE')}
+                            {dateFormatter.format(new Date(upcomingTransitions[0].dateString))}
                           </span>
                         </div>
                       </div>
@@ -979,13 +1042,24 @@ export default function MieterClientView({
                       <div className="flex flex-col gap-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
                         <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">Wechsel-Timeline</h4>
                         <div className="flex flex-col gap-2.5">
-                          {upcomingTransitions.map((t, idx) => {
+                          {upcomingTransitions.map((t) => {
                             const isEinzug = t.type === 'einzug';
                             return (
-                              <div 
-                                key={idx} 
+                              <div
+                                key={`${t.tenant.id}-${t.type}`}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${t.tenantName} bearbeiten`}
                                 onClick={() => handleEditTenantInTable(t.tenant)}
-                                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-all duration-200 cursor-pointer select-none"
+                                onKeyDown={(event) => {
+                                  // Nur Tastendrücke der Zeile selbst (nicht von Elementen darin); Leertaste ohne Seitenscroll.
+                                  if (event.target !== event.currentTarget) return;
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    handleEditTenantInTable(t.tenant);
+                                  }
+                                }}
+                                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
                               >
                                 {/* Left section: Icon and basic info */}
                                 <div className="flex items-center gap-3">
@@ -1018,7 +1092,7 @@ export default function MieterClientView({
                                   <div className="flex items-center gap-1.5 min-w-[120px]">
                                     <Clock className="size-3.5 text-muted-foreground shrink-0" />
                                     <span className="text-zinc-700 dark:text-zinc-300 font-medium">
-                                      {new Date(t.dateString).toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' })}
+                                      {longDateFormatter.format(new Date(t.dateString))}
                                     </span>
                                   </div>
 
@@ -1053,6 +1127,7 @@ export default function MieterClientView({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Enhanced Deposits Details Card: nur mit Modulrecht `kautionen: ansehen` (ohne Recht ist `kaution` ohnehin
                   leer, die Karte würde "Keine Kautionsdaten erfasst" melden, was irreführend wäre) */}
+              {kautionKarteLaedt && <KautionKarteSkeleton />}
               {canViewKautionen && (
               <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
                 <div>
@@ -1100,7 +1175,7 @@ export default function MieterClientView({
                           
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-all duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
+                              <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
                                 <TrendingUp className="size-3.5 opacity-60 text-muted-foreground" />
                                 <span>
                                   {depositFilter === "all" ? "Alle" : depositFilter === "Erhalten" ? "Bezahlt" : depositFilter === "Zurückgezahlt" ? "Erstattet" : "Ausstehend"}
@@ -1119,7 +1194,7 @@ export default function MieterClientView({
                         {/* Scrollable list */}
                         <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
                           {initialTenants
-                            .filter((t) => t.status === "mieter" && t.kaution && t.kaution.amount !== undefined)
+                            .filter((t) => t.kaution && t.kaution.amount !== undefined)
                             .map((t) => {
                               const amount = typeof t.kaution?.amount === 'string'
                                 ? parseFloat(t.kaution.amount)
@@ -1140,7 +1215,7 @@ export default function MieterClientView({
                               return matchesSearch && matchesStatus;
                             })
                             .sort((a, b) => b.amount - a.amount)
-                            .map(({ tenant: t, amount: kautionAmount }, idx) => {
+                            .map(({ tenant: t, amount: kautionAmount }) => {
                               const status = t.kaution?.status || 'Ausstehend';
                               const wohnungName = t.wohnung_id ? wohnungsMap[t.wohnung_id] : undefined;
 
@@ -1159,17 +1234,17 @@ export default function MieterClientView({
 
                               return (
                                 <div
-                                  key={t.id || idx}
+                                  key={t.id}
                                   role="button"
                                   tabIndex={0}
                                   aria-label={`Kaution von ${t.name} öffnen`}
-                                  onClick={() => openKautionModal(t)}
+                                  onClick={() => void oeffneKaution(t)}
                                   onKeyDown={(event) => {
                                     // Nur Tastendrücke der Zeile selbst (nicht von Elementen darin); Leertaste ohne Seitenscroll.
                                     if (event.target !== event.currentTarget) return;
                                     if (event.key === 'Enter' || event.key === ' ') {
                                       event.preventDefault();
-                                      openKautionModal(t);
+                                      void oeffneKaution(t);
                                     }
                                   }}
                                   className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
@@ -1207,7 +1282,7 @@ export default function MieterClientView({
                                 </div>
                               );
                             })}
-                          {initialTenants.filter((t) => t.status === "mieter" && t.kaution && t.kaution.amount !== undefined).length === 0 && (
+                          {initialTenants.filter((t) => t.kaution && t.kaution.amount !== undefined).length === 0 && (
                             <div className="flex flex-col items-center justify-center py-6 text-center bg-zinc-100/50 dark:bg-zinc-800/10 rounded-2xl border border-zinc-200/20 dark:border-zinc-800/40">
                               <span className="text-xs text-muted-foreground">Keine Kautionsdaten erfasst</span>
                             </div>
@@ -1228,7 +1303,7 @@ export default function MieterClientView({
                       </div>
                       <div className="h-2 w-full bg-zinc-200/80 dark:bg-zinc-800/80 rounded-full overflow-hidden">
                         <div 
-                          className="h-full bg-accent rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(59,130,246,0.2)]" 
+                          className="h-full bg-accent rounded-full transition-[width] duration-500 shadow-[0_0_8px_rgba(59,130,246,0.2)]" 
                           style={{ 
                             width: `${tenantStats.totalDeposit > 0 
                               ? (depositRefundStats.returnedAmount / tenantStats.totalDeposit) * 100 
@@ -1248,7 +1323,7 @@ export default function MieterClientView({
               )}
 
               {/* Applicant Fit Distribution / Score Funnel Card */}
-              <Card className={cn(canViewKautionen ? "lg:col-span-5" : "lg:col-span-12", "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between")}>
+              <Card className={cn(canViewKautionen || kautionKarteLaedt ? "lg:col-span-5" : "lg:col-span-12", "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between")}>
                 <div>
                   <CardHeader className="px-0 pt-0">
                     <CardTitle className="text-base font-semibold">
@@ -1322,7 +1397,7 @@ export default function MieterClientView({
                             
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-all duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
+                                <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
                                   <Users className="size-3.5 opacity-60 text-muted-foreground" />
                                   <span>
                                     {applicantFilter === "all" ? "Alle Fits" : applicantFilter}
@@ -1340,8 +1415,7 @@ export default function MieterClientView({
 
                           {/* Scrollable list */}
                           <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
-                            {initialTenants
-                              .filter((t) => t.status === 'bewerber')
+                            {bewerber
                               .filter((t) => {
                                 // Search filter
                                 const matchesSearch = t.name.toLowerCase().includes(applicantSearch.toLowerCase());
@@ -1354,7 +1428,7 @@ export default function MieterClientView({
                                 return matchesSearch && matchesFit;
                               })
                               .sort((a, b) => (b.bewerbung_score ?? 0) - (a.bewerbung_score ?? 0))
-                              .map((t, idx) => {
+                              .map((t) => {
                                 const score = t.bewerbung_score ?? 0;
                                 const fitClass = score >= 80 
                                   ? 'A-Fit' 
@@ -1377,9 +1451,20 @@ export default function MieterClientView({
 
                                 return (
                                   <div
-                                    key={t.id || idx}
+                                    key={t.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={`${t.name} bearbeiten`}
                                     onClick={() => handleEditTenantInTable(t)}
-                                    className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-all duration-200 cursor-pointer select-none"
+                                    onKeyDown={(event) => {
+                                      // Nur Tastendrücke der Zeile selbst (nicht von Elementen darin); Leertaste ohne Seitenscroll.
+                                      if (event.target !== event.currentTarget) return;
+                                      if (event.key === 'Enter' || event.key === ' ') {
+                                        event.preventDefault();
+                                        handleEditTenantInTable(t);
+                                      }
+                                    }}
+                                    className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
                                   >
                                     <div className="flex items-center gap-3">
                                       <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
@@ -1426,7 +1511,7 @@ export default function MieterClientView({
                           </div>
                           <div className="h-2 w-full bg-zinc-200/80 dark:bg-zinc-800/80 rounded-full overflow-hidden">
                             <div 
-                              className="h-full bg-accent rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(59,130,246,0.2)]" 
+                              className="h-full bg-accent rounded-full transition-[width] duration-500 shadow-[0_0_8px_rgba(59,130,246,0.2)]" 
                               style={{ 
                                 width: `${applicantScoreDistribution.totalWithScore > 0 
                                   ? ((applicantScoreDistribution.high + applicantScoreDistribution.good) / applicantScoreDistribution.totalWithScore) * 100 
@@ -1445,102 +1530,12 @@ export default function MieterClientView({
               </Card>
             </div>
 
-            {/* Row 3: Nebenkosten-Entwicklung Trend AreaChart */}
-            <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6">
-              <CardHeader className="px-0 pt-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                  <CardTitle className="text-base font-semibold">
-                    Nebenkosten-Vorauszahlungs-Trends (€)
-                  </CardTitle>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Verteilungsvergleich der monatlichen Vorauszahlungspauschalen nach Mieter
-                  </p>
-                </div>
-
-                {/* Timeframe selector pill */}
-                <div className="flex items-center bg-zinc-200/50 dark:bg-zinc-800/50 border border-zinc-200/20 dark:border-zinc-800/20 p-1 rounded-full relative w-full sm:w-auto self-start sm:self-center select-none overflow-hidden">
-                  {(["1", "2", "5"] as const).map((timeframe) => {
-                    const label = timeframe === "1" ? "1 Jahr" : timeframe === "2" ? "2 Jahre" : "5 Jahre";
-                    const isActive = nebenkostenTimeframe === timeframe;
-                    return (
-                      <button
-                        key={timeframe}
-                        type="button"
-                        onClick={() => setNebenkostenTimeframe(timeframe)}
-                        className={cn(
-                          "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
-                          isActive
-                            ? "text-zinc-900 dark:text-zinc-50 font-semibold"
-                            : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {isActive && (
-                          <motion.div
-                            layoutId="nebenkosten-timeframe-pill"
-                            className="absolute inset-0 bg-white dark:bg-zinc-700 shadow-xs border border-zinc-200/10 dark:border-zinc-600/30 rounded-full -z-10"
-                            transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                          />
-                        )}
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </CardHeader>
-              <CardContent className="px-0 pb-0 mt-6">
-                {nebenkostenTrend.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-10 text-center bg-zinc-100/50 dark:bg-zinc-800/20 rounded-2xl border border-zinc-200/20">
-                    <TrendingUp className="size-8 text-muted-foreground/30 mb-2" />
-                    <span className="text-sm font-medium text-muted-foreground">
-                      Keine erfassten Nebenkostenwerte vorhanden
-                    </span>
-                    <span className="text-xs text-muted-foreground/60 max-w-[240px] mt-1">
-                      Fügen Sie Nebenkosteneinträge bei Ihren Mietern hinzu, um Trends und Preisanomalien zu visualisieren.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="h-72 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart
-                        data={nebenkostenTrend}
-                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                      >
-                        <defs>
-                          <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.2}/>
-                            <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" className="dark:stroke-zinc-800" />
-                        <XAxis 
-                          dataKey="name" 
-                          stroke="#888888" 
-                          fontSize={11} 
-                          tickLine={false} 
-                          axisLine={false} 
-                        />
-                        <YAxis 
-                          stroke="#888888" 
-                          fontSize={11} 
-                          tickLine={false} 
-                          axisLine={false} 
-                          tickFormatter={(value) => `${value} €`} 
-                        />
-                        <RechartsTooltip content={<CustomNebenkostenTooltip />} />
-                        <Area 
-                          type="monotone" 
-                          dataKey="amount" 
-                          stroke="hsl(var(--accent))" 
-                          strokeWidth={2}
-                          fillOpacity={1} 
-                          fill="url(#colorAmount)" 
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            {/* Row 3: Nebenkosten-Entwicklung Trend AreaChart (recharts wird erst hier nachgeladen) */}
+            <NebenkostenTrendCard
+              trend={nebenkostenTrend}
+              selectedTimeframe={nebenkostenTimeframe}
+              onTimeframeChange={setNebenkostenTimeframe}
+            />
           </div>
         )}
       </div>
@@ -1563,10 +1558,28 @@ export default function MieterClientView({
       </AlertDialog>
       <ApplicantImportModal
         open={showImportModal}
-        onOpenChange={setShowImportModal}
+        onOpenChange={(offen) => {
+          setShowImportModal(offen);
+          // Nach dem Import (Fenster schließen) die Bewerberliste neu laden.
+          if (!offen) void ladeBewerber();
+        }}
       />
       <ApplicantScoreModal />
       <MailPreviewModal />
+
+      {!isOverview && (
+        <TenantBulkActionBar
+          selectedTenants={selectedTenants}
+          tenants={filteredTenantsByTab}
+          wohnungsMap={wohnungsMap}
+          onClearSelection={() => setSelectedTenants(new Set())}
+          onExport={handleBulkExport}
+          onUpdate={() => router.refresh()}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          modus={isApplicants ? "bewerber" : "mieter"}
+        />
+      )}
     </div>
   );
 }

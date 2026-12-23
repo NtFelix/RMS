@@ -42,20 +42,13 @@ import {
   TEMPLATE_TYPE_CONFIGS,
   TEMPLATE_ICON_MAP,
   BETRIEBSKOSTENABRECHNUNG_CATEGORY,
-  VORAUSZAHLUNG_SATZ_VARIABLES,
-  getMentionVariablesForTemplateCategory,
+  ERHOEHUNG_VARIABLE_IDS,
 } from '@/lib/template-constants';
 import { POSTHOG_FEATURE_FLAGS } from '@/lib/constants';
-import { templateUsesVorauszahlungSatz } from '@/lib/mail/template-variables';
+import { stehtOhneBedingung } from '@/lib/vorlagen/bedingungen';
 import { ARIA_LABELS, KEYBOARD_SHORTCUTS } from '@/lib/accessibility-constants';
 import { TemplateEditorModalProps } from '@/types/template';
-import {
-  validateTemplate,
-  validateMentionVariables,
-  validateVorauszahlungSatz,
-  isEmptyTipTapContent,
-  hasTipTapContent,
-} from '@/lib/template-validation';
+import { validateTemplate, validateMentionVariables, validateBedingungen, isEmptyTipTapContent } from '@/lib/template-validation';
 import { toast } from '@/hooks/use-toast';
 import {
   ArrowLeft,
@@ -76,16 +69,14 @@ import { Badge } from '@/components/ui/badge';
 // Enhanced form validation schemas
 const categorySchema = z.object({
   kategorie: z.enum(TEMPLATE_CATEGORIES, {
-    required_error: 'Bitte wählen Sie eine Kategorie aus.',
-    invalid_type_error: 'Ungültige Kategorie ausgewählt.',
+    message: 'Bitte wählen Sie eine Kategorie aus.',
   }),
 });
 
 const templateSchema = z.object({
   titel: z
     .string({
-      required_error: 'Der Titel ist erforderlich.',
-      invalid_type_error: 'Der Titel muss ein Text sein.',
+        error: (issue) => issue.input === undefined ? 'Der Titel ist erforderlich.' : 'Der Titel muss ein Text sein.'
     })
     .min(3, 'Der Titel muss mindestens 3 Zeichen lang sein.')
     .max(100, 'Der Titel darf maximal 100 Zeichen lang sein.')
@@ -109,8 +100,7 @@ const templateSchema = z.object({
     }
   ),
   kategorie: z.enum(TEMPLATE_CATEGORIES, {
-    required_error: 'Bitte wählen Sie eine Kategorie aus.',
-    invalid_type_error: 'Ungültige Kategorie ausgewählt.',
+    message: 'Bitte wählen Sie eine Kategorie aus.',
   }),
 });
 
@@ -128,7 +118,6 @@ export function TemplateEditorModal({
   const [step, setStep] = useState<Step>('category');
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | null>(null);
   const [editorContent, setEditorContent] = useState<JSONContent | undefined>(undefined);
-  const [satzContent, setSatzContent] = useState<JSONContent | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
@@ -145,7 +134,6 @@ export function TemplateEditorModal({
     [abrechnungVersandEnabled, template?.kategorie]
   );
   const isBetriebskostenabrechnung = selectedCategory === BETRIEBSKOSTENABRECHNUNG_CATEGORY;
-  const editorVariables = useMemo(() => getMentionVariablesForTemplateCategory(selectedCategory), [selectedCategory]);
 
   const {
     setTemplateEditorModalDirty,
@@ -208,7 +196,6 @@ export function TemplateEditorModal({
           kategorie: template.kategorie,
         });
         setEditorContent(template.inhalt);
-        setSatzContent(template.vorauszahlung_satz ?? undefined);
       } else {
         // Creating new template - start with category selection
         setStep('category');
@@ -220,7 +207,6 @@ export function TemplateEditorModal({
           kategorie: undefined,
         });
         setEditorContent(undefined);
-        setSatzContent(undefined);
       }
       setTemplateEditorModalDirty(false);
     }
@@ -249,7 +235,7 @@ export function TemplateEditorModal({
       if (!editorContent) {
         templateForm.setError('inhalt', {
           type: 'required',
-          message: 'Der Inhalt darf nicht leer sein.',
+          message: 'Der Inhalt darf nicht leer sein.'
         });
         return;
       }
@@ -260,10 +246,6 @@ export function TemplateEditorModal({
         inhalt: editorContent,
         kategorie: data.kategorie,
         kontext_anforderungen: [], // Will be populated based on mentions in content
-        // Only Betriebskostenabrechnung templates carry the sentence; other types leave the column untouched
-        ...(data.kategorie === BETRIEBSKOSTENABRECHNUNG_CATEGORY && {
-          vorauszahlung_satz: hasTipTapContent(satzContent) ? satzContent! : null,
-        }),
       };
 
       const validation = validateTemplate(templatePayload);
@@ -292,27 +274,32 @@ export function TemplateEditorModal({
 
       // Validate mention variables (the Abrechnung variables only exist in Betriebskostenabrechnung templates)
       const mentionValidation = validateMentionVariables(editorContent, data.kategorie);
-      const satzValidation = validateVorauszahlungSatz(templatePayload.vorauszahlung_satz);
-      if (!satzValidation.isValid) {
-        setValidationErrors(satzValidation.errors.map(error => error.message));
-        toast({
-          title: 'Ungültige Variablen',
-          description: 'Der Satz zur Vorauszahlungserhöhung darf nur den alten und neuen Betrag und das Datum verwenden.',
-          variant: 'destructive',
-        });
-        return;
-      }
       if (!mentionValidation.isValid) {
         const mentionErrors = mentionValidation.errors.map(error => error.message);
         setValidationErrors(mentionErrors);
 
         templateForm.setError('inhalt', {
-          message: 'Der Inhalt enthält ungültige Variablen.',
+          message: 'Der Inhalt enthält ungültige Variablen.'
         });
 
         toast({
           title: 'Ungültige Variablen',
           description: 'Bitte überprüfen Sie die verwendeten @-Variablen.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Bedingungsblöcke getrennt prüfen, damit die genaue Meldung (z. B. "Bitte eine Variable auswählen") ankommt.
+      const bedingungsValidation = validateBedingungen(editorContent, data.kategorie);
+      if (!bedingungsValidation.isValid) {
+        setValidationErrors(bedingungsValidation.errors.map(error => error.message));
+        templateForm.setError('inhalt', {
+          message: 'Mindestens ein Bedingungsblock ist unvollständig.',
+        });
+        toast({
+          title: 'Unvollständige Bedingung',
+          description: 'Bitte prüfen Sie die Bedingungsblöcke (Variable, Operator, Vergleichswert).',
           variant: 'destructive',
         });
         return;
@@ -352,15 +339,6 @@ export function TemplateEditorModal({
     // Clear form errors for content
     if (templateForm.formState.errors.inhalt) {
       templateForm.clearErrors('inhalt');
-    }
-  };
-
-  // Handle Vorauszahlung sentence change
-  const handleSatzChange = (html: string, json: JSONContent) => {
-    setSatzContent(json);
-    setTemplateEditorModalDirty(true);
-    if (validationErrors.length > 0) {
-      setValidationErrors([]);
     }
   };
 
@@ -648,7 +626,7 @@ export function TemplateEditorModal({
                           <TemplateEditor
                             content={editorContent}
                             onChange={handleEditorChange}
-                            variables={editorVariables}
+                            category={selectedCategory}
                             placeholder="Beginnen Sie mit der Eingabe... Verwenden Sie @ für Variablen wie @Mieter.Name"
                             className="flex-1 border-0 focus-within:ring-0 rounded-none h-full"
                           />
@@ -664,33 +642,20 @@ export function TemplateEditorModal({
                       )}
                     />
 
-                    {/* Betriebskostenabrechnung: sentence announcing a Vorauszahlungserhöhung */}
+                    {/* Betriebskostenabrechnung: the increase is optional, so its variables belong in a conditional block */}
                     {isBetriebskostenabrechnung && (
-                      <section className="shrink-0 border-t bg-muted/10 px-6 py-3 space-y-2" aria-labelledby={`${editorId}-satz-label`}>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                          <h3 id={`${editorId}-satz-label`} className="text-sm font-semibold text-foreground">
-                            Satz zur Vorauszahlungserhöhung
-                          </h3>
-                          <p className="text-xs text-muted-foreground">
-                            Erscheint an der Stelle von @Vorauszahlung.Satz, nur wenn eine Erhöhung gesetzt ist. Variablen: @Vorauszahlung.Alter_Betrag, .Neuer_Betrag, .Ab_Datum
+                      <div className="shrink-0 border-t bg-muted/10 px-6 py-3 text-xs">
+                        {stehtOhneBedingung(editorContent, ERHOEHUNG_VARIABLE_IDS) ? (
+                          <p role="status" className="text-amber-700 dark:text-amber-400 flex items-start gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
+                            Neuer Betrag und Datum der Vorauszahlung stehen außerhalb eines bedingten Blocks. Ohne Erhöhung bleibt an dieser Stelle eine Lücke im Text.
                           </p>
-                        </div>
-                        <div className="h-24 rounded-xl border bg-background overflow-hidden">
-                          <TemplateEditor
-                            content={satzContent}
-                            onChange={handleSatzChange}
-                            variables={VORAUSZAHLUNG_SATZ_VARIABLES}
-                            placeholder="z.B. Ab dem @Vorauszahlung.Ab_Datum beträgt Ihre monatliche Vorauszahlung @Vorauszahlung.Neuer_Betrag."
-                            compact
-                          />
-                        </div>
-                        {hasTipTapContent(satzContent) && !templateUsesVorauszahlungSatz(editorContent) && (
-                          <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3 shrink-0" />
-                            Der Text enthält @Vorauszahlung.Satz noch nicht, deshalb wird der Satz nirgends eingefügt.
+                        ) : (
+                          <p className="text-muted-foreground">
+                            Text zur Vorauszahlungserhöhung in einen bedingten Block setzen: „Wenn Vorauszahlung.Neuer_Betrag ist ausgefüllt“. Er erscheint dann nur in Mails mit Erhöhung.
                           </p>
                         )}
-                      </section>
+                      </div>
                     )}
 
                     {/* Row 2: Footer with Save & Abort */}

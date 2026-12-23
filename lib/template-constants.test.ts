@@ -13,7 +13,7 @@ import {
   getVariableIcon,
   isValidMentionVariable,
   getMentionVariablesForTemplateCategory,
-  VORAUSZAHLUNG_SATZ_VARIABLES,
+  getBedingungVariablesForTemplateCategory,
   TEMPLATE_TYPE_CONFIGS
 } from './template-constants';
 
@@ -333,7 +333,7 @@ describe('Template Constants', () => {
 
     it('offers the Abrechnung and Vorauszahlung variables only in Betriebskostenabrechnung templates', () => {
       const abrechnung = ids(getMentionVariablesForTemplateCategory('Betriebskostenabrechnung'));
-      expect(abrechnung).toEqual(expect.arrayContaining(['abrechnung.zeitraum', 'abrechnung.nachzahlung', 'vorauszahlung.satz', 'mieter.name']));
+      expect(abrechnung).toEqual(expect.arrayContaining(['abrechnung.zeitraum', 'abrechnung.nachzahlung', 'vorauszahlung.neuer_betrag', 'mieter.name']));
 
       for (const category of ['Mail', 'Dokumente', 'Sonstiges', null, undefined]) {
         const other = ids(getMentionVariablesForTemplateCategory(category));
@@ -342,12 +342,14 @@ describe('Template Constants', () => {
       }
     });
 
-    it('lets the Vorauszahlung sentence use the amounts and the date, but not itself', () => {
-      expect(ids(VORAUSZAHLUNG_SATZ_VARIABLES).sort()).toEqual([
-        'vorauszahlung.ab_datum',
-        'vorauszahlung.alter_betrag',
-        'vorauszahlung.neuer_betrag',
-      ]);
+    it('offers conditions only on variables the mail of that category resolves', () => {
+      const mail = ids(getBedingungVariablesForTemplateCategory('Mail'));
+      const abrechnung = ids(getBedingungVariablesForTemplateCategory('Betriebskostenabrechnung'));
+      expect(mail).toContain('mieter.anrede');
+      expect(mail).not.toContain('vorauszahlung.neuer_betrag');
+      expect(mail).not.toContain('wohnung.bezeichnung');
+      expect(abrechnung).toEqual(expect.arrayContaining([...mail, 'vorauszahlung.neuer_betrag', 'abrechnung.guthaben', 'wohnung.bezeichnung']));
+      expect(abrechnung).not.toContain('wohnung.adresse');
     });
 
     it('has a type config for every category', () => {

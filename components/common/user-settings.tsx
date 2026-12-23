@@ -1,41 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { LogOut, Settings, FileText, Trash2 } from "lucide-react"
+import { LogOut, Settings, FileText, Trash2, MessageCircle } from "lucide-react"
 import { createClient } from "@/utils/supabase/client"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { m } from "framer-motion"
 import { trackLogout } from "@/lib/posthog-auth-events"
-
-const layoutTransition = {
-  duration: 0
-} as const;
-
-const triggerVariants = {
-  expanded: {
-    width: "100%",
-    height: "auto",
-    borderRadius: "24px", // rounded-2xl
-    paddingLeft: "12px",
-    paddingRight: "12px",
-    paddingTop: "10px",
-    paddingBottom: "10px",
-    transition: { duration: 0 }
-  },
-  collapsed: {
-    width: "40px",
-    height: "40px",
-    borderRadius: "9999px", // rounded-full
-    paddingLeft: "0px",
-    paddingRight: "0px",
-    paddingTop: "0px",
-    paddingBottom: "0px",
-    transition: { duration: 0 }
-  }
-} as const;
-
+import { POSTHOG_FEATURE_FLAGS } from "@/lib/constants"
+import { useSupportStore } from "@/hooks/use-support-store"
 
 import { useUserProfile } from "@/hooks/use-user-profile"
 import { useApartmentUsage } from "@/hooks/use-apartment-usage"
@@ -58,10 +31,12 @@ export interface OrganisationItem {
   name: string;
 }
 
+const DEFAULT_ORGANISATIONS: OrganisationItem[] = [];
+
 export function UserSettings({ 
   collapsed,
   initialData,
-  organisations = [],
+  organisations = DEFAULT_ORGANISATIONS,
   currentOrgId = null
 }: { 
   collapsed?: boolean;
@@ -72,8 +47,12 @@ export function UserSettings({
   const router = useRouter()
   const [isLoadingLogout, setIsLoadingLogout] = useState(false)
   const supabase = createClient()
-  const { openTemplatesModal, openTrashBinModal } = useModalStore()
+  const openTemplatesModal = useModalStore((s) => s.openTemplatesModal)
+  const openTrashBinModal = useModalStore((s) => s.openTrashBinModal)
   const templateModalEnabled = useFeatureFlagEnabled('template-modal-enabled')
+  const supportButtonEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SUPPORT_BUTTON)
+  const openSupport = useSupportStore((state) => state.openSupport)
+  const supportUnreadCount = useSupportStore((state) => state.unreadCount)
 
 
   // Use custom hooks for data fetching
@@ -146,31 +125,31 @@ export function UserSettings({
         align={collapsed ? "start" : "end"}
         className="w-56"
         trigger={
-          <m.div
-            variants={triggerVariants}
-            animate={collapsed ? "collapsed" : "expanded"}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
+          <div
+            // Plain div: `m` without LazyMotion applied none of its variants (no inline styles, measured), so the
+            // classes alone always set the geometry; framer-motion stays out of the rail
             className={cn(
-              "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg rounded-xl",
+              "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg focus-visible:ring-2 focus-visible:ring-ring rounded-xl",
               collapsed ? "justify-center p-0" : "pl-1 pr-2 p-1 w-full justify-start"
             )}
+            // div (not button) keeps the geometry above; role and tabIndex make it reachable by keyboard,
+            // Radix' trigger handles Enter, Space and ArrowDown
+            role="button"
+            tabIndex={0}
             aria-label="User menu"
           >
-            <m.div 
-              layout
-              transition={layoutTransition}
-              className="relative shrink-0"
-            >
+            <div className="relative shrink-0">
               <Avatar className="size-10 border border-zinc-200/40 dark:border-zinc-800/40 shadow-xs">
                 <AvatarFallback className="bg-accent text-accent-foreground font-semibold">
                   {isLoadingUser ? "" : userInitials}
                 </AvatarFallback>
               </Avatar>
-            </m.div>
+              {supportButtonEnabled && supportUnreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-white dark:ring-[#181818]" />
+              )}
+            </div>
             {!collapsed && (
-              <m.div
-                initial={false}
-                animate="expanded"
+              <div
                 className="flex flex-col flex-1 text-left min-w-0 overflow-hidden shrink-0 ml-3"
               >
                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
@@ -197,9 +176,9 @@ export function UserSettings({
                     <div className="h-full bg-gray-300 dark:bg-gray-600 rounded-full animate-pulse w-1/2"></div>
                   </div>
                 )}
-              </m.div>
+              </div>
             )}
-          </m.div>
+          </div>
         }
       >
         <CustomDropdownLabel>Mein Konto</CustomDropdownLabel>
@@ -221,6 +200,18 @@ export function UserSettings({
           <CustomDropdownItem onClick={() => openTrashBinModal()}>
             <Trash2 className="mr-2 size-4" />
             <span>Papierkorb</span>
+          </CustomDropdownItem>
+        )}
+        {supportButtonEnabled && (
+          // Defer so the dropdown finishes dismissing before the support sheet mounts (avoids conflicting DismissableLayers).
+          <CustomDropdownItem onClick={() => setTimeout(openSupport, 0)}>
+            <MessageCircle className="mr-2 size-4" />
+            <span>Support</span>
+            {supportUnreadCount > 0 && (
+              <span className="ml-auto text-[10px] font-semibold bg-accent text-accent-foreground px-1.5 py-0.5 rounded-full">
+                {supportUnreadCount > 99 ? '99+' : supportUnreadCount} neu
+              </span>
+            )}
           </CustomDropdownItem>
         )}
         <CustomDropdownSeparator />

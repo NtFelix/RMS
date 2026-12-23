@@ -13,7 +13,8 @@ export interface MailPlatform {
 }
 
 export interface MailtoMessage {
-  to?: string | null;
+  /** One address or several (all in the To line) */
+  to?: string | readonly string[] | null;
   subject: string;
   body: string;
 }
@@ -47,7 +48,8 @@ export function formatMailBody(text: string, platform: MailPlatform): string {
 
 /** Always fully encoded, so `&`, `#`, `%`, `?` and umlauts in the text never cut the body short */
 export function buildMailtoUrl({ to, subject, body }: MailtoMessage, platform: MailPlatform = detectMailPlatform()): string {
-  const recipient = encodeURIComponent(to || '');
+  // Each address on its own: the comma between them must stay unencoded (RFC 6068)
+  const recipient = (typeof to === 'string' ? [to] : (to ?? [])).map(encodeURIComponent).join(',');
   return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(formatMailBody(body, platform))}`;
 }
 

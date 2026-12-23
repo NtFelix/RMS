@@ -1,14 +1,16 @@
 "use client"
 
-import React, { useState, useMemo, useRef, useCallback } from "react"
+import React, { useState, useMemo, useRef, useCallback, useEffect } from "react"
 import { CheckedState } from "@radix-ui/react-checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { ChevronsUpDown, ArrowUp, ArrowDown, Mail, User, Calendar, FileText, Paperclip, Star, Eye, EyeOff, FileEdit, Send, Archive, MailOpen, Loader2, CheckCircle2, Inbox, Trash2 } from "lucide-react"
+import { ChevronsUpDown, ArrowUp, ArrowDown, Mail, User, Calendar, FileText, Paperclip, Star, Eye, EyeOff, FileEdit, Send, Archive, MailOpen, Loader2, CheckCircle2, Inbox, Trash2, MoreVertical } from "lucide-react"
 import { MailContextMenu } from "@/components/mail-context-menu"
 import { ActionMenu } from "@/components/ui/action-menu"
+import { LazyOnFirstOpen } from "@/components/common/lazy-on-first-open"
+import { MAILS_TABLE_COLUMNS, MAILS_TABLE_MIN_WIDTH, MAILS_TABLE_SENDER_SHARE } from "@/components/mails-table-columns"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,6 +76,105 @@ const getInitials = (sender: string) => {
   return sender.substring(0, 2).toUpperCase();
 };
 
+const SOURCE_BADGE_VARIANTS: Record<Mail['source'], string> = {
+  'Mietevo': 'bg-primary/10 text-primary border-primary/20',
+  'Outlook': 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800',
+  'Gmail': 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
+  'SMTP': 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
+}
+
+function SourceBadge({ source }: { source: Mail['source'] }) {
+  return (
+    <Badge variant="outline" className={`text-xs ${SOURCE_BADGE_VARIANTS[source]}`}>
+      {source}
+    </Badge>
+  )
+}
+
+function StatusIcon({ mail }: { mail: Mail }) {
+  if (mail.type === 'inbox') {
+    return !mail.read ? (
+      <div className="rounded-full bg-blue-100 p-1.5 dark:bg-blue-900/30">
+        <MailOpen className="size-4 stroke-2 text-blue-600 dark:text-blue-400" />
+      </div>
+    ) : (
+      <div className="rounded-full bg-gray-100 p-1.5 dark:bg-gray-800">
+        <Mail className="size-4 text-gray-500 dark:text-gray-400" />
+      </div>
+    )
+  }
+
+  if (mail.status === 'draft') {
+    return (
+      <div className="rounded-full bg-yellow-100 p-1.5 dark:bg-yellow-900/30">
+        <FileEdit className="size-4 text-yellow-600 dark:text-yellow-400" />
+      </div>
+    )
+  }
+  if (mail.status === 'sent') {
+    return (
+      <div className="rounded-full bg-green-100 p-1.5 dark:bg-green-900/30">
+        <Send className="size-4 text-green-600 dark:text-green-400" />
+      </div>
+    )
+  }
+  if (mail.status === 'archiv') {
+    return (
+      <div className="rounded-full bg-gray-100 p-1.5 dark:bg-gray-800">
+        <Archive className="size-4 text-gray-600 dark:text-gray-400" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-full bg-gray-100 p-1.5 dark:bg-gray-800">
+      <Mail className="size-4" />
+    </div>
+  )
+}
+
+function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: string; sortKey: MailSortKey; sortDirection: SortDirection }) {
+  // Inaktive Spalten zeigen den Sortier-Hinweis nur beim Hover, die aktive Sortierung bleibt sichtbar
+  if (currentSortKey !== sortKey) {
+    return <ChevronsUpDown className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100" />
+  }
+  return sortDirection === "asc" ? (
+    <ArrowUp className="size-3.5 text-foreground" />
+  ) : (
+    <ArrowDown className="size-3.5 text-foreground" />
+  )
+}
+
+function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, className = '', icon: Icon, sortable = true, onSort }: {
+  sortKey: MailSortKey
+  currentSortKey: string
+  sortDirection: SortDirection
+  children?: React.ReactNode
+  className?: string
+  icon: React.ElementType
+  sortable?: boolean
+  onSort: (key: MailSortKey) => void
+}) {
+  return (
+    <TableHead
+      className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
+      aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+    >
+      <div
+        onClick={() => sortable && onSort(sortKey)}
+        onKeyUp={(e) => { if (sortable && (e.key === 'Enter' || e.key === ' ')) onSort(sortKey) }}
+        role={sortable ? 'button' : undefined}
+        tabIndex={sortable ? 0 : undefined}
+        className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring ${sortable ? 'cursor-pointer transition-colors hover:bg-muted' : ''}`}
+      >
+        <Icon className="size-3.5 text-muted-foreground" />
+        {children}
+        {sortable && <SortIcon currentSortKey={currentSortKey} sortKey={sortKey} sortDirection={sortDirection} />}
+      </div>
+    </TableHead>
+  )
+}
+
 export function MailsTable({
   mails,
   selectedMails: externalSelectedMails,
@@ -115,6 +216,9 @@ export function MailsTable({
 
     if (node) observer.current.observe(node)
   }, [isLoading, hasMore, loadMails])
+
+  // Beim Entfernen der Tabelle den Beobachter lösen
+  useEffect(() => () => observer.current?.disconnect(), [])
 
   const selectedMails = externalSelectedMails ?? internalSelectedMails
   const setSelectedMails = onSelectionChange ?? setInternalSelectedMails
@@ -166,109 +270,44 @@ export function MailsTable({
     }
   }
 
-  const renderSortIcon = (key: MailSortKey) => {
-    if (externalSortKey !== key) {
-      return <ChevronsUpDown className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-    }
-    return externalSortDirection === "asc" ? (
-      <ArrowUp className="h-4 w-4 dark:text-[#f3f4f6]" />
-    ) : (
-      <ArrowDown className="h-4 w-4 dark:text-[#f3f4f6]" />
-    )
-  }
-
-  const TableHeaderCell = ({ sortKey, children, className = '', icon: Icon, sortable = true }: { sortKey: MailSortKey, children: React.ReactNode, className?: string, icon: React.ElementType, sortable?: boolean }) => (
-    <TableHead className={`${className} dark:text-[#f3f4f6] group/header`}>
-      <div
-        onClick={() => sortable && handleSort(sortKey)}
-        className={`flex items-center gap-2 p-2 -ml-2 dark:text-[#f3f4f6] ${sortable ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors' : ''}`}
-      >
-        <Icon className="h-4 w-4 text-muted-foreground dark:text-[#BFC8D9]" />
-        {children}
-        {sortable && renderSortIcon(sortKey)}
-      </div>
-    </TableHead>
-  )
-
-  const getStatusIcon = (mail: Mail) => {
-    if (mail.type === 'inbox') {
-      return !mail.read ? (
-        <div className="p-1.5 rounded-full bg-blue-100 dark:bg-blue-900/30">
-          <MailOpen className="h-4 w-4 stroke-2 text-blue-600 dark:text-blue-400" />
-        </div>
-      ) : (
-        <div className="p-1.5 rounded-full bg-gray-100 dark:bg-gray-800">
-          <Mail className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-        </div>
-      );
-    }
-
-    if (mail.status === 'draft') {
-      return (
-        <div className="p-1.5 rounded-full bg-yellow-100 dark:bg-yellow-900/30">
-          <FileEdit className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-        </div>
-      );
-    }
-    if (mail.status === 'sent') {
-      return (
-        <div className="p-1.5 rounded-full bg-green-100 dark:bg-green-900/30">
-          <Send className="h-4 w-4 text-green-600 dark:text-green-400" />
-        </div>
-      );
-    }
-    if (mail.status === 'archiv') {
-      return (
-        <div className="p-1.5 rounded-full bg-gray-100 dark:bg-gray-800">
-          <Archive className="h-4 w-4 text-gray-600 dark:text-gray-400" />
-        </div>
-      );
-    }
-
-    return (
-      <div className="p-1.5 rounded-full bg-gray-100 dark:bg-gray-800">
-        <Mail className="h-4 w-4" />
-      </div>
-    );
-  }
-
-  const getSourceBadge = (source: Mail['source']) => {
-    const variants = {
-      'Mietevo': 'bg-primary/10 text-primary border-primary/20',
-      'Outlook': 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800',
-      'Gmail': 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
-      'SMTP': 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
-    };
-    return (
-      <Badge variant="outline" className={`text-xs ${variants[source]}`}>
-        {source}
-      </Badge>
-    );
-  };
+  const headerProps = { currentSortKey: externalSortKey, sortDirection: externalSortDirection, onSort: handleSort }
 
   return (
     <div className="rounded-lg">
       <div className="overflow-x-auto -mx-4 sm:mx-0">
-        <div className="inline-block min-w-full align-middle">
-          <Table className="min-w-full">
+        <div className="min-w-full align-middle">
+          {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite gleich, nur Absender (Anteil) und Betreff
+              (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
+          <Table className="table-fixed" style={{ minWidth: MAILS_TABLE_MIN_WIDTH }}>
+            <colgroup>
+              <col style={{ width: MAILS_TABLE_COLUMNS.select }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.status }} />
+              <col style={{ width: `${MAILS_TABLE_SENDER_SHARE}%` }} />
+              <col />
+              <col style={{ width: MAILS_TABLE_COLUMNS.datum }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.quelle }} />
+              <col style={{ width: MAILS_TABLE_COLUMNS.aktionen }} />
+            </colgroup>
             <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-[#22272e] dark:text-[#f3f4f6] hover:bg-gray-50 dark:hover:bg-[#22272e]">
-                <TableHead className="w-12 pl-0 pr-0">
+              {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
+              <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle E-Mails auswählen"
                       checked={allSelected ? true : partiallySelected ? "indeterminate" : false}
                       onCheckedChange={handleSelectAll}
-                      className="transition-transform duration-100 hover:scale-105"
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell sortKey="status" className="w-[60px] dark:text-[#f3f4f6]" icon={Mail} sortable={false}>{null}</TableHeaderCell>
-                <TableHeaderCell sortKey="sender" className="min-w-[200px] dark:text-[#f3f4f6]" icon={User}>Absender</TableHeaderCell>
-                <TableHeaderCell sortKey="subject" className="min-w-[250px] dark:text-[#f3f4f6]" icon={FileText}>Betreff</TableHeaderCell>
-                <TableHeaderCell sortKey="date" className="w-[160px] dark:text-[#f3f4f6]" icon={Calendar}>Datum</TableHeaderCell>
-                <TableHead className="w-[100px] dark:text-[#f3f4f6]">Quelle</TableHead>
-                <TableHead className="w-[160px] dark:text-[#f3f4f6] text-right pr-4">Aktionen</TableHead>
+                <TableHeaderCell {...headerProps} sortKey="status" icon={Mail} sortable={false}>
+                  <span className="sr-only">Status</span>
+                </TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="sender" icon={User}>Absender</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="subject" icon={FileText}>Betreff</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="date" icon={Calendar}>Datum</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="source" icon={Inbox} sortable={false}>Quelle</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="" className="text-right md:pr-2" icon={MoreVertical} sortable={false}>Aktionen</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -277,9 +316,9 @@ export function MailsTable({
                   <TableCell colSpan={7} className="text-center py-16">
                     <div className="flex flex-col items-center gap-4">
                       <div className="relative">
-                        <Inbox className="h-12 w-12 text-muted-foreground/40" />
-                        <div className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-muted flex items-center justify-center">
-                          <Mail className="h-2.5 w-2.5 text-muted-foreground" />
+                        <Inbox className="size-12 text-muted-foreground/40" />
+                        <div className="absolute -top-1 -right-1 size-4 rounded-full bg-muted flex items-center justify-center">
+                          <Mail className="size-2.5 text-muted-foreground" />
                         </div>
                       </div>
                       <div className="flex flex-col items-center gap-2">
@@ -311,66 +350,87 @@ export function MailsTable({
                             lastMailElementRef(node)
                           }
                         }}
-                        className={`relative cursor-pointer transition-all duration-200 ease-out transform hover:scale-[1.002] active:scale-[0.998] ${!mail.read ? 'font-medium' : ''
+                        tabIndex={0}
+                        className={`relative h-[65px] cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${!mail.read ? 'font-medium' : ''
                           } ${isSelected
                             ? 'bg-primary/10 dark:bg-primary/20'
                             : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                           }`}
                         onClick={() => onMailClick?.(mail)}
+                        onKeyDown={(event) => {
+                          // Nur Tasten der Zeile selbst: Checkbox und Aktionen behalten ihre Tastaturbedienung
+                          if (event.target !== event.currentTarget) return
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            onMailClick?.(mail)
+                          }
+                        }}
                       >
                         <TableCell
                           className="py-4"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          <Checkbox
-                            aria-label={`E-Mail ${mail.subject} auswählen`}
-                            checked={selectedMails.has(mail.id)}
-                            onCheckedChange={(checked) => handleSelectMail(mail.id, checked)}
-                          />
+                          {/* Flex statt inline-block: sonst sitzt die Checkbox auf der Textgrundlinie, ein paar Pixel über der Zeilenmitte */}
+                          <div className="flex items-center">
+                            <Checkbox
+                              aria-label={`E-Mail ${mail.subject} auswählen`}
+                              checked={selectedMails.has(mail.id)}
+                              onCheckedChange={(checked) => handleSelectMail(mail.id, checked)}
+                            />
+                          </div>
                         </TableCell>
 
-                        <TableCell className="py-4">
-                          {getStatusIcon(mail)}
+                        <TableCell className="py-4 px-3 md:px-3">
+                          <StatusIcon mail={mail} />
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6]">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9 shrink-0">
-                              <AvatarImage src="" alt={mail.sender} />
-                              <AvatarFallback className="bg-primary text-primary-foreground">
+                        {/* Alle Textzellen einzeilig mit Ellipsis (truncate mit min-w-0 im Flex-Element): bei table-fixed
+                            bestimmen allein die <col>-Breiten das Raster; der volle Text steht im title. */}
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Avatar className="size-8 shrink-0">
+                              <AvatarImage src="" alt="" />
+                              <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                                 {getInitials(mail.sender)}
                               </AvatarFallback>
                             </Avatar>
-                            <span className={`truncate max-w-[150px] ${!mail.read ? 'font-semibold' : ''}`}>
+                            <span title={mail.sender} className={`min-w-0 truncate ${!mail.read ? 'font-semibold' : ''}`}>
                               {mail.sender}
                             </span>
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6]">
-                          <div className="flex items-center gap-2">
-                            <span className={`truncate max-w-[280px] ${!mail.read ? 'font-semibold' : ''}`}>
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span title={mail.subject} className={`min-w-0 truncate ${!mail.read ? 'font-semibold' : ''}`}>
                               {mail.subject}
                             </span>
                             {mail.hasAttachment && (
-                              <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span className="shrink-0">
+                                <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
+                                <span className="sr-only">Mit Anhang</span>
+                              </span>
                             )}
                             {mail.favorite && (
-                              <Star className="h-4 w-4 text-yellow-400 fill-yellow-400 shrink-0" />
+                              <span className="shrink-0">
+                                <Star className="size-4 text-yellow-400 fill-yellow-400" aria-hidden="true" />
+                                <span className="sr-only">Favorit</span>
+                              </span>
                             )}
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 dark:text-[#f3f4f6] text-sm text-muted-foreground">
+                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6] text-sm text-muted-foreground whitespace-nowrap">
                           {formatDate(mail.date)}
                         </TableCell>
 
-                        <TableCell className="py-4">
-                          {getSourceBadge(mail.source)}
+                        <TableCell className="py-4 px-3 md:px-3">
+                          <SourceBadge source={mail.source} />
                         </TableCell>
 
                         <TableCell
-                          className="py-2 pr-4 text-right"
+                          // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt
+                          className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <ActionMenu
@@ -419,11 +479,8 @@ export function MailsTable({
               {isLoading && (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8">
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="relative">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                        <div className="absolute inset-0 h-6 w-6 rounded-full border border-primary/20 animate-ping"></div>
-                      </div>
+                    <div className="flex flex-col items-center gap-3" role="status">
+                      <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
                       <div className="text-sm text-muted-foreground">
                         Weitere E-Mails werden geladen...
                       </div>
@@ -436,10 +493,7 @@ export function MailsTable({
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8">
                     <div className="flex flex-col items-center gap-3">
-                      <div className="relative">
-                        <CheckCircle2 className="h-6 w-6 text-green-500" />
-                        <div className="absolute inset-0 h-6 w-6 rounded-full bg-green-500/10 animate-pulse"></div>
-                      </div>
+                      <CheckCircle2 className="size-6 text-green-500" aria-hidden="true" />
                       <div className="flex flex-col items-center gap-1">
                         <div className="text-sm font-medium text-foreground">
                           Alle E-Mails geladen
@@ -457,26 +511,28 @@ export function MailsTable({
         </div>
       </div>
 
-      {/* Delete confirmation dialog */}
-      <AlertDialog open={!!mailToDelete} onOpenChange={(open) => !open && setMailToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>E-Mail löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Diese Aktion kann nicht rückgängig gemacht werden. Die E-Mail und alle Anhänge werden permanent gelöscht.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-            >
-              Löschen
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Delete confirmation dialog: erst beim ersten Öffnen gemountet, nicht mit jeder Tabelle */}
+      <LazyOnFirstOpen open={!!mailToDelete}>
+        <AlertDialog open={!!mailToDelete} onOpenChange={(open) => !open && setMailToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>E-Mail löschen?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Diese Aktion kann nicht rückgängig gemacht werden. Die E-Mail und alle Anhänge werden permanent gelöscht.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteConfirm}
+                className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              >
+                Löschen
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </LazyOnFirstOpen>
     </div>
   )
 }

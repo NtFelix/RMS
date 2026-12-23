@@ -1,5 +1,7 @@
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 import { getCurrentMonthRange, getMonthDateRange, getTodayISOString, toIsoDateOnly } from "@/utils/date-calculations"
+import { mieteImMonat, mieteZumDatum } from "@/utils/miete-zum-datum"
+import type { MietEintragKurz } from "@/types/Mietverhaeltnis"
 
 /**
  * Monthly Nebenkosten prepayment (Soll) that applies on the given date: the newest entry dated on or before it.
@@ -37,9 +39,17 @@ export const getNebenkostenAmountAt = (entries: any[] | null | undefined, isoDat
 export const getLatestNebenkostenAmount = (entries?: any[] | null): number =>
     getNebenkostenAmountAt(entries, getTodayISOString())
 
-export const calculateMissedPayments = (tenant: any, finances: any[], includeDetails: boolean = false) => {
+/**
+ * @param mietHistorie Rent history of the tenancy. Without history (undefined, null, []) the apartment rent
+ *   `Wohnungen.miete` applies to every month, as before. With history, each month uses the rent of its first day.
+ */
+export const calculateMissedPayments = (
+    tenant: any,
+    finances: any[],
+    includeDetails: boolean = false,
+    mietHistorie?: MietEintragKurz[] | null
+) => {
     const mieteRaw = Number(tenant.Wohnungen?.miete) || 0
-    const nebenkostenRaw = getLatestNebenkostenAmount(tenant.nebenkosten)
 
     // Filter finances for this tenant's apartment and ensure they belong to this tenant
     const tenantFinances = finances.filter((finance: any) => {
@@ -90,11 +100,19 @@ export const calculateMissedPayments = (tenant: any, finances: any[], includeDet
             const { startIso: monthStart, endIso: monthEnd, daysInMonth } = getMonthDateRange(year, month + 1)
 
             // Calculate expected amounts (pro-rated for move-in month)
-            let expectedRent = mieteRaw
-            let expectedNebenkosten = nebenkostenRaw
-            let paymentDate = monthStart
-
             const isMoveInMonth = year === moveInDate.getFullYear() && month === moveInDate.getMonth()
+
+            // Rent of this month (history-aware; equals mieteRaw without history). The move-in month uses the rent
+            // of the move-in day, because the first history entry usually starts on that day, not on the 1st.
+            const mieteMonat = isMoveInMonth
+                ? mieteZumDatum(mietHistorie, moveInDate, mieteRaw)
+                : mieteImMonat(mietHistorie, year, month, mieteRaw)
+            // Prepayment that applied at the start of this month (move-in month: on the move-in day), so a later increase
+            // never turns fully paid earlier months into arrears
+            const nebenkostenMonat = getNebenkostenAmountAt(tenant.nebenkosten, isMoveInMonth ? einzugStr : monthStart)
+            let expectedRent = mieteMonat
+            let expectedNebenkosten = nebenkostenMonat
+            let paymentDate = monthStart
 
             if (isMoveInMonth) {
                 const moveInDay = moveInDate.getDate()
@@ -103,8 +121,8 @@ export const calculateMissedPayments = (tenant: any, finances: any[], includeDet
                     const occupiedDays = daysInMonth - moveInDay + 1
                     const factor = occupiedDays / daysInMonth
 
-                    expectedRent = Math.round(mieteRaw * factor * 100) / 100
-                    expectedNebenkosten = Math.round(nebenkostenRaw * factor * 100) / 100
+                    expectedRent = Math.round(mieteMonat * factor * 100) / 100
+                    expectedNebenkosten = Math.round(nebenkostenMonat * factor * 100) / 100
 
                     // Set payment date to move-in date for the first month
                     paymentDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(moveInDay).padStart(2, '0')}`

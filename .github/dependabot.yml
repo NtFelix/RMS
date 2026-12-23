@@ -6,6 +6,8 @@ updates:
   # Enable version updates for npm dependencies
   - package-ecosystem: "npm"
     directory: "/"
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -21,10 +23,14 @@ updates:
     # Group patch updates, plus group related ecosystem packages together for minor updates
     # Unmatched minor updates will receive individual PRs
     groups:
-      posthog-ecosystem:
+      posthog-client:
         patterns:
-          - "posthog*"
-          - "@posthog/*"
+          - "posthog-js"
+          - "@posthog/react"
+      posthog-server:
+        patterns:
+          - "posthog-node"
+          - "@posthog/nextjs-config"
       nextjs-ecosystem:
         patterns:
           - "next"
@@ -51,6 +57,8 @@ updates:
   # Enable version updates for Docker images
   - package-ecosystem: "docker"
     directory: "/"
+    cooldown:
+      default-days: 7
     schedule:
       interval: "weekly"
       day: "monday"
@@ -63,3 +71,93 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
+
+  # Enable version updates for GitHub Actions workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "gh actions"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    # Group minor and patch action updates together; keep major updates in separate PRs
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Enable version updates for Cloudflare Worker backend npm dependencies
+  - package-ecosystem: "npm"
+    directory: "/workers/mietevo-backend"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Berlin"
+    versioning-strategy: increase
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "backend"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      cloudflare:
+        patterns:
+          - "wrangler"
+          - "@cloudflare/*"
+      vitest:
+        patterns:
+          - "vitest"
+          - "vite"
+      eslint:
+        patterns:
+          - "eslint"
+          - "@typescript-eslint/*"
+      production-patch-updates:
+        dependency-type: "production"
+        update-types:
+          - "patch"
+      development-patch-updates:
+        dependency-type: "development"
+        update-types:
+          - "patch"
+
+  # Enable version updates for Lighthouse CI tooling dependencies
+  - package-ecosystem: "npm"
+    directory: "/.github/lhci"
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Berlin"
+    versioning-strategy: increase
+    open-pull-requests-limit: 2
+    labels:
+      - "dependencies"
+      - "gh actions"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      lhci-tools:
+        patterns:
+          - "@lhci/cli"
+          - "wait-on"

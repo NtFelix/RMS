@@ -1,12 +1,11 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
-import { motion } from "framer-motion"
 import { Brain, ArrowDownToLine, ArrowUpFromLine, MessageSquare, DollarSign, Users, BarChart3, Cpu } from "lucide-react"
 import dynamic from "next/dynamic"
 import { SettingsCard, SettingsSection } from "@/components/settings/shared"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+import { AnimatedPillToggle } from "@/components/ui/animated-pill-toggle"
 
 const AIAnalyticsChart = dynamic(
   () => import("./ai-analytics-chart").then((mod) => mod.AIAnalyticsChart),
@@ -292,31 +291,14 @@ const AISection = () => {
             : 'Ihr persönlicher KI-Nutzungsverlauf.'
         }
       >
-        <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full sm:w-fit select-none z-0 mb-4">
-          {datePresets.map(({ value, label }) => (
-            <motion.button
-              key={value}
-              layout
-              onClick={() => setDatePreset(value)}
-              type="button"
-              className={cn(
-                "flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full h-9 px-6 relative outline-none cursor-pointer text-sm font-medium transition-colors duration-300",
-                datePreset === value
-                  ? "text-gray-900 dark:text-gray-100 font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {datePreset === value && (
-                <motion.div
-                  layoutId="active-ai-analytics-tab-pill"
-                  className="absolute inset-0 bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200/10 dark:border-zinc-700/30 rounded-full -z-10"
-                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                />
-              )}
-              <span>{label}</span>
-            </motion.button>
-          ))}
-        </div>
+        <AnimatedPillToggle
+          tabs={datePresets}
+          activeTab={datePreset}
+          onTabChange={setDatePreset}
+          layoutId="active-ai-analytics-tab-pill"
+          className="mb-4"
+          ariaLabel="Zeitraum"
+        />
 
         {loading ? (
           <div className="flex flex-col gap-3">

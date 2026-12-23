@@ -38,6 +38,8 @@ export interface TenantSearchResult {
   status: 'active' | 'moved_out';
   move_in_date?: string;
   move_out_date?: string;
+  /** true für einen Bewerber (Tabelle "Bewerber"), false oder fehlend für einen Mieter. */
+  is_applicant?: boolean;
 }
 
 export interface HouseSearchResult {
@@ -60,6 +62,8 @@ export interface ApartmentSearchResult {
     name: string;
     move_in_date: string;
   };
+  /** `false` (only then present): the user may not see tenants (mieter:ansehen); `current_tenant` is absent. */
+  tenant_access?: false;
 }
 
 export interface FinanceSearchResult {
