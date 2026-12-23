@@ -23,6 +23,8 @@ import { useModalStore } from "@/hooks/use-modal-store"
 import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { cn } from "@/lib/utils"
+import { isoToGermanDate } from "@/utils/date-calculations"
+import { vorauszahlungVerschiebung } from "@/utils/tenant-payment-calculations"
 import { Tenant, NebenkostenEntry, TenantStatus } from "@/types/Tenant"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useKautionenSichtbar } from "@/hooks/use-kaution-flag"
@@ -37,6 +39,7 @@ import {
   Phone,
   FileText,
   GripVertical,
+  Info,
   Trash2,
   MoreHorizontal,
   Calendar,
@@ -155,6 +158,20 @@ function DeleteTenantDialog({
   )
 }
 
+/** Says from when a changed prepayment counts, if that is not the picked day */
+function VorauszahlungHinweis({ verschiebung }: { verschiebung: ReturnType<typeof vorauszahlungVerschiebung> }) {
+  if (!verschiebung) return null
+  const abDatum = isoToGermanDate(verschiebung.abDatum)
+  return (
+    <p role="status" className={cn('col-span-full text-xs flex items-start gap-1', verschiebung.belegt ? 'text-red-500' : 'text-muted-foreground')}>
+      <Info className="h-3 w-3 mt-0.5 shrink-0" />
+      {verschiebung.belegt
+        ? `Eine neue Vorauszahlung zählt immer ab einem Monatsersten, hier ab ${abDatum}. Bis dahin gibt es schon einen weiteren Eintrag. Bitte ein anderes Datum wählen oder einen der Einträge entfernen.`
+        : `Eine neue Vorauszahlung zählt immer ab einem Monatsersten. Gespeichert wird sie ab ${abDatum}.`}
+    </p>
+  )
+}
+
 function NebenkostenSection({
   isApplicant,
   nebenkostenEntries,
@@ -162,6 +179,7 @@ function NebenkostenSection({
   addNebenkostenEntry,
   removeNebenkostenEntry,
   nebenkostenValidationErrors,
+  getVerschiebung,
   isSubmitting,
 }: {
   isApplicant: boolean
@@ -170,6 +188,7 @@ function NebenkostenSection({
   addNebenkostenEntry: () => void
   removeNebenkostenEntry: (id: string) => void
   nebenkostenValidationErrors: Record<string, { amount?: string; date?: string }>
+  getVerschiebung: (entry: NebenkostenEntry) => ReturnType<typeof vorauszahlungVerschiebung>
   isSubmitting: boolean
 }) {
   if (isApplicant) return null
@@ -226,6 +245,7 @@ function NebenkostenSection({
                   >
                     <Trash2 className="size-4" />
                   </Button>
+                  <VorauszahlungHinweis verschiebung={getVerschiebung(entry)} />
                 </div>
               ))}
             </div>
@@ -389,6 +409,7 @@ function FormFields({
   addNebenkostenEntry,
   removeNebenkostenEntry,
   nebenkostenValidationErrors,
+  getVerschiebung,
   textareaRef,
   initResize,
 }: {
@@ -406,6 +427,7 @@ function FormFields({
   addNebenkostenEntry: () => void
   removeNebenkostenEntry: (id: string) => void
   nebenkostenValidationErrors: Record<string, { amount?: string; date?: string }>
+  getVerschiebung: (entry: NebenkostenEntry) => ReturnType<typeof vorauszahlungVerschiebung>
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
   initResize: (e: React.MouseEvent) => void
 }) {
@@ -544,6 +566,7 @@ function FormFields({
           addNebenkostenEntry={addNebenkostenEntry}
           removeNebenkostenEntry={removeNebenkostenEntry}
           nebenkostenValidationErrors={nebenkostenValidationErrors}
+          getVerschiebung={getVerschiebung}
           isSubmitting={isSubmitting}
         />
 
@@ -829,6 +852,9 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
     if (!isTenantModalDirty) setTenantModalDirty(true)
   }
 
+  const getVerschiebung = (entry: NebenkostenEntry) =>
+    vorauszahlungVerschiebung(entry, nebenkostenEntries, { gespeichert: tenantInitialData?.nebenkosten, einzug: formData.einzug })
+
   const validateNebenkostenEntry = (entry: NebenkostenEntry): { amount?: string; date?: string } => {
     const errors: { amount?: string; date?: string } = {}
     const amountStr = entry.amount !== null && entry.amount !== undefined ? String(entry.amount) : ""
@@ -1000,6 +1026,8 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
         if (Object.keys(entryErrors).length > 0) {
           currentNkErrors[entry.id] = entryErrors; hasValidationErrors = true
         }
+        // The reason is already shown at the entry
+        if (amountStr.trim() !== "" && getVerschiebung(entry)?.belegt) hasValidationErrors = true
       }
       setNebenkostenValidationErrors(currentNkErrors)
 
@@ -1018,6 +1046,9 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
         const finalNebenkostenEntries = nebenkostenEntries.filter(entry => {
           const amountStr = entry.amount !== null && entry.amount !== undefined ? String(entry.amount) : ""
           return amountStr.trim() !== ""
+        }).map(entry => {
+          const verschiebung = getVerschiebung(entry)
+          return verschiebung ? { ...entry, date: verschiebung.abDatum } : entry
         })
         currentFormData.set('nebenkosten', JSON.stringify(finalNebenkostenEntries))
       } else {
@@ -1151,6 +1182,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
               addNebenkostenEntry={addNebenkostenEntry}
               removeNebenkostenEntry={removeNebenkostenEntry}
               nebenkostenValidationErrors={nebenkostenValidationErrors}
+              getVerschiebung={getVerschiebung}
               textareaRef={textareaRef}
               initResize={initResize}
             />
