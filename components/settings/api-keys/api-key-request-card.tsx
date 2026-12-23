@@ -7,11 +7,16 @@ import { PermissionsSummary } from "./helpers";
 import { hasAnyPermission, normalizePermissions } from "./permissions";
 import { formatDateDeterministic, formatUserName, type ApiKeyItem } from "./types";
 
+export type RequestAction = "genehmigen" | "pruefen" | "ablehnen" | "zurueckziehen";
+
 interface ApiKeyRequestCardProps {
   apiKey: ApiKeyItem;
   houses: HouseItem[];
   canApprove: boolean;
-  busy: boolean;
+  /** Laufende Aktion dieses Antrags. Nur deren Schaltfläche zeigt den Fortschritt. */
+  runningAction: string | null;
+  /** Sperrt die Karte, auch während die Aktion eines anderen Antrags läuft. */
+  disabled: boolean;
   onApprove: (key: ApiKeyItem) => void;
   onReview: (key: ApiKeyItem) => void;
   onReject: (key: ApiKeyItem) => void;
@@ -23,12 +28,14 @@ export function ApiKeyRequestCard({
   apiKey: k,
   houses,
   canApprove,
-  busy,
+  runningAction,
+  disabled,
   onApprove,
   onReview,
   onReject,
   onWithdraw,
 }: ApiKeyRequestCardProps) {
+  const spinner = (action: RequestAction) => runningAction === action && <Loader2 className="animate-spin" />;
   const creatorInactive = !!k.ersteller_status && k.ersteller_status !== "aktiv";
   const hasPermissions = hasAnyPermission(normalizePermissions(k.angefragte_berechtigungen));
 
@@ -56,28 +63,31 @@ export function ApiKeyRequestCard({
         {canApprove ? (
           <>
             {hasPermissions && (
-              <Button size="sm" onClick={() => onApprove(k)} disabled={busy || creatorInactive}>
-                {busy && <Loader2 className="animate-spin" />}
+              <Button size="sm" onClick={() => onApprove(k)} disabled={disabled || creatorInactive}>
+                {spinner("genehmigen")}
                 Genehmigen
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => onReview(k)} disabled={busy || creatorInactive}>
+            <Button size="sm" variant="outline" onClick={() => onReview(k)} disabled={disabled || creatorInactive}>
+              {spinner("pruefen")}
               Anpassen
             </Button>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => onReject(k)}
-              disabled={busy}
+              disabled={disabled}
               className="text-destructive hover:text-destructive"
             >
+              {spinner("ablehnen")}
               Ablehnen
             </Button>
           </>
         ) : (
           <>
             <span className="text-xs text-muted-foreground">Wartet auf Freigabe durch einen Administrator.</span>
-            <Button size="sm" variant="ghost" onClick={() => onWithdraw(k)} disabled={busy} className="ml-auto">
+            <Button size="sm" variant="ghost" onClick={() => onWithdraw(k)} disabled={disabled} className="ml-auto">
+              {spinner("zurueckziehen")}
               Zurückziehen
             </Button>
           </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CalendarClock, KeyRound, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmationAlertDialog } from "@/components/ui/confirmation-alert-dialog";
@@ -15,15 +16,15 @@ import {
   EXPIRY_OPTIONS,
   capHouseScope,
   capPermissions,
+  describeDiff,
   getAdditions,
-  hasAdditions,
+  getUnavailable,
   hasAnyPermission,
+  hasDiff,
   isActionAllowed,
   normalizeHouseScope,
   normalizePermissions,
   resolveExpiry,
-  summarizePermissions,
-  type Additions,
   type ApprovalLimit,
   type ExpiryOption,
   type HouseScope,
@@ -48,6 +49,8 @@ interface ApiKeySheetProps {
   request?: ApiKeyItem | null;
   /** Prüfen: Rechte des Antragstellers, bis zu denen ergänzt werden darf. Ohne Angabe lässt sich nur einschränken. */
   approvalLimit?: ApprovalLimit | null;
+  /** Prüfen: Die Rechte des Antragstellers ließen sich nicht laden. */
+  approvalLimitFailed?: boolean;
   /** Anlegen: eigene Rechte als Obergrenze. */
   ownPermissions: PermissionLimit;
   /** Anlegen: eigener Haus-Zugriff als Obergrenze. */
@@ -126,6 +129,7 @@ function getInitialPermissions(request: ApiKeyItem | null | undefined, limit: Pe
 function ApiKeyForm({
   request,
   approvalLimit,
+  approvalLimitFailed = false,
   houses,
   ownPermissions,
   ownHouseIds,
@@ -158,6 +162,7 @@ function ApiKeyForm({
   const [submitting, setSubmitting] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
+  const unavailable = request && approvalLimit ? getUnavailable(request.angefragte_berechtigungen, approvalLimit) : null;
   const additions = request ? getAdditions(permissions, houseScope, request.angefragte_berechtigungen) : null;
   const expiresAt = resolveExpiry(expiry, customDate);
   const errors = {
@@ -179,11 +184,14 @@ function ApiKeyForm({
     onDirty();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (Object.values(errors).some(Boolean)) {
-      setShowErrors(true);
+      const form = e.currentTarget;
+      flushSync(() => setShowErrors(true));
+      // Die Schaltfläche ist immer sichtbar, die Meldung dazu womöglich nicht.
       if (errors.name) nameRef.current?.focus();
+      else form.querySelector('[role="alert"]')?.scrollIntoView({ block: "center" });
       return;
     }
     setSubmitting(true);
@@ -229,7 +237,9 @@ function ApiKeyForm({
                   ? `Beantragt von ${formatUserName(request.ersteller_first_name, request.ersteller_last_name, request.ersteller_email)}. ${
                       approvalLimit
                         ? "Sie können Rechte entziehen oder ergänzen, höchstens bis zu den Rechten des Antragstellers."
-                        : "Sie können Rechte entziehen, aber keine ergänzen."
+                        : approvalLimitFailed
+                          ? "Die Rechte des Antragstellers konnten nicht geladen werden. Sie können daher nur Rechte entziehen. Zum Ergänzen öffnen Sie den Antrag erneut."
+                          : "Sie können Rechte entziehen, aber keine ergänzen."
                     }`
                   : canApprove
                     ? "Der Schlüssel ist sofort aktiv und wird einmalig angezeigt."
@@ -241,6 +251,12 @@ function ApiKeyForm({
 
           <section className="space-y-3 border-t border-border/40 pt-4">
             <h3 className={SECTION_LABEL_CLASS}>Rechte</h3>
+            {unavailable && hasDiff(unavailable) && (
+              <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+                <span className="font-medium">Beantragt, aber nicht möglich:</span> {describeDiff(unavailable, houses)}. Der
+                Antragsteller hat selbst keinen Zugriff darauf.
+              </p>
+            )}
             <PermissionMatrix
               permissions={permissions}
               onChange={change(setPermissions)}
@@ -342,7 +358,12 @@ function ApiKeyForm({
 
       <SheetFooter className="border-t border-border/40 px-4 py-4 sm:px-8 sm:py-6">
         <div className="mx-auto w-full space-y-3 sm:max-w-[90%]">
-          {additions && hasAdditions(additions) && <AdditionsNote additions={additions} houses={houses} />}
+          {/* Steht neben der Schaltfläche, damit niemand unbemerkt mehr freigibt als beantragt. */}
+          {additions && hasDiff(additions) && (
+            <p role="status" className="max-h-20 overflow-y-auto text-sm text-amber-700 dark:text-amber-400">
+              <span className="font-medium">Zusätzlich zum Antrag:</span> {describeDiff(additions, houses)}
+            </p>
+          )}
           <div className="flex gap-3">
             <Button
               type="button"
@@ -361,21 +382,6 @@ function ApiKeyForm({
         </div>
       </SheetFooter>
     </form>
-  );
-}
-
-/** Steht neben der Schaltfläche, damit niemand unbemerkt mehr freigibt als beantragt. */
-function AdditionsNote({ additions, houses }: { additions: Additions; houses: HouseItem[] }) {
-  const parts = [
-    ...summarizePermissions(additions.permissions).map((m) => `${m.label} (${m.actions})`),
-    ...(additions.houses === null
-      ? ["Alle Häuser"]
-      : additions.houses.map((id) => houses.find((h) => h.id === id)?.name ?? "Unbekanntes Haus")),
-  ];
-  return (
-    <p role="status" className="max-h-20 overflow-y-auto text-sm text-amber-700 dark:text-amber-400">
-      <span className="font-medium">Zusätzlich zum Antrag:</span> {parts.join(", ")}
-    </p>
   );
 }
 

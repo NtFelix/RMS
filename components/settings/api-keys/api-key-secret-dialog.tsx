@@ -19,6 +19,8 @@ export interface RevealedSecret {
   keyName: string;
   /** Gesetzt, wenn der Schlüssel für eine andere Person bestimmt ist. */
   recipient: string | null;
+  /** Gewünschte Rechte, die die Datenbank nicht erteilt hat, weil sie dem Antragsteller fehlen. */
+  withheld?: string | null;
 }
 
 interface ApiKeySecretDialogProps {
@@ -78,6 +80,12 @@ function SecretContent({ secret, onClose }: { secret: RevealedSecret; onClose: (
           // ph-no-capture: Der Klartext darf nicht in Analyse-Aufzeichnungen landen.
           className="ph-no-capture font-mono text-xs"
         />
+        {secret.withheld && (
+          <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+            <span className="font-medium">Nicht freigegeben:</span> {secret.withheld}. Der Antragsteller hat selbst keinen Zugriff
+            darauf.
+          </p>
+        )}
         {secret.recipient && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
             Dieser Schlüssel ist für {secret.recipient}. Geben Sie ihn über einen Passwort-Manager weiter, nicht per E-Mail

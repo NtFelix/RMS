@@ -53,7 +53,7 @@ const sentBody = (method: string, url: string) => {
 };
 
 function renderSection(props: Partial<ApiKeysSectionProps> = {}, keys: unknown[] = [REQUEST]) {
-  responses[`GET ${URL_BASE}`] = { status: 200, body: keys };
+  responses[`GET ${URL_BASE}`] ??= { status: 200, body: keys };
   return render(
     <ApiKeysSection
       currentUserId="user-owner"
@@ -162,8 +162,69 @@ describe("Antrag genehmigen", () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: "Anpassen" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText(/keine ergänzen/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/konnten nicht geladen werden/)).toBeInTheDocument();
     expect(within(sheet).queryByRole("checkbox", { name: "Alle Rechte für Aufgaben" })).not.toBeInTheDocument();
+  });
+
+  describe("wenn dem Antragsteller inzwischen Rechte fehlen", () => {
+    const LIMIT = { erweiterbar: true, berechtigungen: { module: { haeuser: { ansehen: true } } }, haeuser: ["haus-1"] };
+
+    it("gibt nicht still weniger frei, sondern öffnet die Prüfung mit einem Hinweis", async () => {
+      responses[`GET ${URL_BASE}/key-1/freigabe-grenze`] = { status: 200, body: LIMIT };
+      renderSection();
+      fireEvent.click(await screen.findByRole("button", { name: "Genehmigen" }));
+
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("status")).toHaveTextContent(
+        "Beantragt, aber nicht möglich: Häuser (Bearbeiten), Mieter (Ansehen)."
+      );
+      expect(sentBody("POST", `${URL_BASE}/key-1/genehmigen`)).toBeUndefined();
+    });
+
+    it("nennt nach der Freigabe, was die Datenbank nicht erteilt hat", async () => {
+      responses[`GET ${URL_BASE}/key-1/freigabe-grenze`] = { status: 200, body: { erweiterbar: false } };
+      responses[`POST ${URL_BASE}/key-1/genehmigen`].body = {
+        plaintext: "platzhalter-klartext",
+        berechtigungen: { module: { haeuser: { ansehen: true, bearbeiten: true } }, haeuser: ["haus-1"] },
+      };
+      renderSection();
+      fireEvent.click(await screen.findByRole("button", { name: "Genehmigen" }));
+      expect(await screen.findByText("Nicht freigegeben:")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Nicht freigegeben: Mieter (Ansehen).");
+    });
+
+    it("zeigt ohne Abweichung keinen Hinweis", async () => {
+      responses[`POST ${URL_BASE}/key-1/genehmigen`].body = { plaintext: "platzhalter-klartext", berechtigungen: REQUESTED };
+      renderSection();
+      fireEvent.click(await screen.findByRole("button", { name: "Genehmigen" }));
+      await screen.findByDisplayValue("platzhalter-klartext");
+      expect(screen.queryByText("Nicht freigegeben:")).not.toBeInTheDocument();
+    });
+  });
+
+  it("sperrt während einer Aktion alle übrigen, damit kein anderer Antrag das Formular ersetzt", async () => {
+    let release = () => {};
+    const original = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation(async (url, init) => {
+      if (url.endsWith("/freigabe-grenze")) await new Promise<void>((resolve) => (release = resolve));
+      return original(url, init);
+    });
+    try {
+      renderSection({}, [REQUEST, { ...REQUEST, id: "key-2", name: "Zweites Programm" }]);
+      const [first, second] = await screen.findAllByRole("button", { name: "Anpassen" });
+      fireEvent.click(first);
+
+      await waitFor(() => expect(second).toBeDisabled());
+      expect(screen.getByRole("button", { name: "Schlüssel erstellen" })).toBeDisabled();
+      expect(first.querySelector(".animate-spin")).toBeInTheDocument();
+      expect(document.querySelectorAll(".animate-spin")).toHaveLength(1);
+
+      release();
+      expect(within(await screen.findByRole("dialog")).getByText("Testprogramm")).toBeInTheDocument();
+      await waitFor(() => expect(second).toBeEnabled());
+    } finally {
+      mockFetch.mockImplementation(original);
+    }
   });
 
   it("bietet bei inaktivem Antragsteller nur die Ablehnung an", async () => {
@@ -243,6 +304,26 @@ describe("Schlüssel anlegen und beantragen", () => {
     });
   });
 
+  it("holt eine Fehlermeldung außerhalb des sichtbaren Bereichs heran", async () => {
+    const scrollIntoView = jest.fn(function (this: Element) {
+      return this.textContent;
+    });
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderSection({}, []);
+      fireEvent.click(await screen.findByRole("button", { name: "Schlüssel erstellen" }));
+      const sheet = await screen.findByRole("dialog");
+      fireEvent.change(within(sheet).getByLabelText("Name des Schlüssels"), { target: { value: "Auswertung" } });
+      fireEvent.click(within(sheet).getByRole("checkbox", { name: /Alle Häuser/ }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Schlüssel erstellen" }));
+      expect(scrollIntoView).toHaveReturnedWith("Wählen Sie mindestens ein Haus aus.");
+      expect(sentBody("POST", URL_BASE)).toBeUndefined();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("sendet ohne Namen nichts und zeigt den Fehler am Feld", async () => {
     renderSection({}, []);
     fireEvent.click(await screen.findByRole("button", { name: "Schlüssel erstellen" }));
@@ -265,6 +346,19 @@ describe("Sicht ohne Genehmigungsrecht", () => {
     renderSection({ canApprove: false, canRequest: false }, []);
     expect(await screen.findByText(/Sie dürfen keine Schlüssel beantragen/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Schlüssel beantragen" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Liste nicht ladbar", () => {
+  it("behauptet nicht, es gäbe keine Schlüssel, und lädt auf Wunsch neu", async () => {
+    responses[`GET ${URL_BASE}`] = { status: 500, body: null };
+    renderSection();
+    expect(await screen.findByText("Die API-Schlüssel konnten nicht geladen werden.")).toBeInTheDocument();
+    expect(screen.queryByText("Keine aktiven Schlüssel")).not.toBeInTheDocument();
+
+    responses[`GET ${URL_BASE}`] = { status: 200, body: [REQUEST] };
+    fireEvent.click(await screen.findByRole("button", { name: "Erneut versuchen" }));
+    expect(await screen.findByText("Testprogramm")).toBeInTheDocument();
   });
 });
 

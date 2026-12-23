@@ -9,14 +9,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { ApiKeyCard } from "./api-keys/api-key-card";
-import { ApiKeyRequestCard } from "./api-keys/api-key-request-card";
+import { ApiKeyRequestCard, type RequestAction } from "./api-keys/api-key-request-card";
 import { ApiKeySecretDialog, type RevealedSecret } from "./api-keys/api-key-secret-dialog";
 import { ApiKeySheet, type ApiKeyDraft } from "./api-keys/api-key-sheet";
 import ApiKeyUsageSection from "./api-keys/api-key-usage-section";
 import type { HouseItem } from "./api-keys/house-scope-section";
 import {
+  describeDiff,
   getAdditions,
-  hasAdditions,
+  getExcess,
+  getUnavailable,
+  hasDiff,
   normalizeHouseScope,
   normalizePermissions,
   parseApprovalLimit,
@@ -50,6 +53,16 @@ async function callApi(url: string, method: "GET" | "POST" | "DELETE", body?: un
   return json;
 }
 
+/** Rechte des Antragstellers. Schlägt das Laden fehl, bleibt der Antrag die Obergrenze: Prüfen und Einschränken gehen weiter. */
+async function loadApprovalLimit(key: ApiKeyItem): Promise<{ limit: ApprovalLimit | null; failed: boolean }> {
+  try {
+    return { limit: parseApprovalLimit(await callApi(`${API_URL}/${key.id}/freigabe-grenze`, "GET")), failed: false };
+  } catch {
+    return { limit: null, failed: true };
+  }
+}
+
+type KeyAction = RequestAction | "verwalten";
 type Confirmation = { action: "widerrufen" | "loeschen"; key: ApiKeyItem };
 
 export default function ApiKeysSection({
@@ -63,12 +76,15 @@ export default function ApiKeysSection({
   const { toast } = useToast();
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Höchstens eine Aktion zur Zeit: Sonst ersetzt eine spätere Antwort das offene Formular oder den einmalig
+  // angezeigten Schlüssel der vorigen.
+  const [running, setRunning] = useState<{ id: string; action: KeyAction } | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   // Bleibt beim Schließen stehen, damit das Sheet während der Animation nicht den Inhalt wechselt.
   const [sheetRequest, setSheetRequest] = useState<ApiKeyItem | null>(null);
-  const [approvalLimit, setApprovalLimit] = useState<ApprovalLimit | null>(null);
+  const [approval, setApproval] = useState<{ limit: ApprovalLimit | null; failed: boolean }>({ limit: null, failed: false });
   const [secret, setSecret] = useState<RevealedSecret | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
@@ -86,7 +102,9 @@ export default function ApiKeysSection({
     try {
       const data = await callApi(API_URL, "GET");
       setKeys(Array.isArray(data) ? data : []);
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       showError("API-Schlüssel konnten nicht geladen werden", err);
     } finally {
       setLoading(false);
@@ -97,22 +115,32 @@ export default function ApiKeysSection({
     fetchKeys();
   }, [fetchKeys]);
 
-  const openSheet = (request: ApiKeyItem | null, limit: ApprovalLimit | null = null) => {
+  const openSheet = (request: ApiKeyItem | null, nextApproval = { limit: null as ApprovalLimit | null, failed: false }) => {
     setSheetRequest(request);
-    setApprovalLimit(limit);
+    setApproval(nextApproval);
     setSheetOpen(true);
   };
 
   const reviewRequest = async (key: ApiKeyItem) => {
-    setBusyId(key.id);
-    try {
-      openSheet(key, parseApprovalLimit(await callApi(`${API_URL}/${key.id}/freigabe-grenze`, "GET")));
-    } catch {
-      // Ohne die Rechte des Antragstellers bleibt der Antrag die Obergrenze. Prüfen und Einschränken gehen weiterhin.
-      openSheet(key);
-    } finally {
-      setBusyId(null);
+    setRunning({ id: key.id, action: "pruefen" });
+    openSheet(key, await loadApprovalLimit(key));
+    setRunning(null);
+  };
+
+  /** Freigabe wie beantragt. Hat der Antragsteller Rechte verloren, öffnet sich stattdessen die Prüfung mit einem Hinweis. */
+  const approveAsRequested = async (key: ApiKeyItem) => {
+    setRunning({ id: key.id, action: "genehmigen" });
+    const loaded = await loadApprovalLimit(key);
+    if (loaded.limit && hasDiff(getUnavailable(key.angefragte_berechtigungen, loaded.limit))) {
+      openSheet(key, loaded);
+      setRunning(null);
+      return;
     }
+    await approveKey(
+      key,
+      normalizePermissions(key.angefragte_berechtigungen),
+      normalizeHouseScope(key.angefragte_berechtigungen)
+    );
   };
 
   const createKey = async (draft: ApiKeyDraft): Promise<boolean> => {
@@ -144,16 +172,21 @@ export default function ApiKeysSection({
   };
 
   const approveKey = async (key: ApiKeyItem, permissions: PermissionMap, scope: HouseScope): Promise<boolean> => {
-    setBusyId(key.id);
+    setRunning({ id: key.id, action: "genehmigen" });
     try {
       const result = await callApi(`${API_URL}/${key.id}/genehmigen`, "POST", {
         berechtigungen: { module: permissions, haeuser: scope },
         environment: key.environment,
-        ...(hasAdditions(getAdditions(permissions, scope, key.angefragte_berechtigungen)) && { erweitern: true }),
+        ...(hasDiff(getAdditions(permissions, scope, key.angefragte_berechtigungen)) && { erweitern: true }),
+      });
+      const withheld = getExcess(permissions, scope, {
+        permissions: normalizePermissions(result.berechtigungen),
+        houses: normalizeHouseScope(result.berechtigungen),
       });
       setSecret({
         plaintext: result.plaintext,
         keyName: key.name,
+        withheld: result.berechtigungen ? describeDiff(withheld, houses) : null,
         recipient:
           key.erstellt_von === currentUserId
             ? null
@@ -165,12 +198,18 @@ export default function ApiKeysSection({
       showError("Antrag konnte nicht genehmigt werden", err);
       return false;
     } finally {
-      setBusyId(null);
+      setRunning(null);
     }
   };
 
-  const runAction = async (key: ApiKeyItem, path: string, method: "POST" | "DELETE", title: string) => {
-    setBusyId(key.id);
+  const runAction = async (
+    key: ApiKeyItem,
+    path: string,
+    method: "POST" | "DELETE",
+    title: string,
+    action: KeyAction = "verwalten"
+  ) => {
+    setRunning({ id: key.id, action });
     try {
       await callApi(`${API_URL}/${key.id}${path}`, method);
       toast({ title, description: `„${key.name}“`, variant: "success" });
@@ -178,7 +217,7 @@ export default function ApiKeysSection({
     } catch (err) {
       showError("Aktion fehlgeschlagen", err);
     } finally {
-      setBusyId(null);
+      setRunning(null);
     }
   };
 
@@ -201,7 +240,7 @@ export default function ApiKeysSection({
       houses={houses}
       showCreator={canApprove}
       canRevoke={canApprove}
-      busy={busyId === k.id}
+      busy={running?.id === k.id}
       onPause={(key) => runAction(key, "/pausieren", "POST", "Schlüssel pausiert")}
       onResume={(key) => runAction(key, "/fortsetzen", "POST", "Schlüssel wieder aktiv")}
       onRevoke={(key) => setConfirmation({ action: "widerrufen", key })}
@@ -210,7 +249,7 @@ export default function ApiKeysSection({
   );
 
   const createButton = canRequest && (
-    <Button onClick={() => openSheet(null)} className="shrink-0">
+    <Button onClick={() => openSheet(null)} disabled={running !== null} className="shrink-0">
       <Plus />
       {canApprove ? "Schlüssel erstellen" : "Schlüssel beantragen"}
     </Button>
@@ -230,17 +269,12 @@ export default function ApiKeysSection({
                 apiKey={k}
                 houses={houses}
                 canApprove={canApprove}
-                busy={busyId === k.id}
-                onApprove={(key) =>
-                  approveKey(
-                    key,
-                    normalizePermissions(key.angefragte_berechtigungen),
-                    normalizeHouseScope(key.angefragte_berechtigungen)
-                  )
-                }
+                runningAction={running?.id === k.id ? running.action : null}
+                disabled={running !== null}
+                onApprove={approveAsRequested}
                 onReview={reviewRequest}
-                onReject={(key) => runAction(key, "/ablehnen", "POST", "Antrag abgelehnt")}
-                onWithdraw={(key) => runAction(key, "", "DELETE", "Antrag zurückgezogen")}
+                onReject={(key) => runAction(key, "/ablehnen", "POST", "Antrag abgelehnt", "ablehnen")}
+                onWithdraw={(key) => runAction(key, "", "DELETE", "Antrag zurückgezogen", "zurueckziehen")}
               />
             ))}
           </SettingsCard>
@@ -264,6 +298,19 @@ export default function ApiKeysSection({
               <Skeleton className="h-5 w-48" />
               <Skeleton className="h-4 w-72" />
               <Skeleton className="h-6 w-64" />
+            </div>
+          ) : loadFailed && keys.length === 0 ? (
+            <div className="space-y-3 py-6 text-center">
+              <p className="text-sm text-muted-foreground">Die API-Schlüssel konnten nicht geladen werden.</p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setLoading(true);
+                  fetchKeys();
+                }}
+              >
+                Erneut versuchen
+              </Button>
             </div>
           ) : current.length === 0 ? (
             <div className="space-y-3 py-6 text-center">
@@ -305,7 +352,8 @@ export default function ApiKeysSection({
         onOpenChange={setSheetOpen}
         houses={houses}
         request={sheetRequest}
-        approvalLimit={approvalLimit}
+        approvalLimit={approval.limit}
+        approvalLimitFailed={approval.failed}
         ownPermissions={ownPermissions}
         ownHouseIds={ownHouseIds}
         canApprove={canApprove}

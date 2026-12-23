@@ -1,10 +1,12 @@
 import {
   capHouseScope,
   capPermissions,
+  describeDiff,
   getAdditions,
   getColumnState,
   getModuleState,
-  hasAdditions,
+  getUnavailable,
+  hasDiff,
   normalizeHouseScope,
   normalizePermissions,
   parseApprovalLimit,
@@ -100,16 +102,16 @@ describe("Ergänzen bei der Freigabe", () => {
       requested
     );
     expect(additions).toEqual({ permissions: { haeuser: { bearbeiten: true }, mieter: { ansehen: true } }, houses: ["haus-2"] });
-    expect(hasAdditions(additions)).toBe(true);
+    expect(hasDiff(additions)).toBe(true);
     expect(getAdditions({}, null, requested).houses).toBeNull();
-    expect(hasAdditions(getAdditions({}, null, requested))).toBe(true);
+    expect(hasDiff(getAdditions({}, null, requested))).toBe(true);
   });
 
   it("wertet Einschränken nicht als Ergänzen", () => {
-    expect(hasAdditions(getAdditions({ haeuser: { ansehen: true } }, ["haus-1"], requested))).toBe(false);
-    expect(hasAdditions(getAdditions({}, [], requested))).toBe(false);
-    expect(hasAdditions(getAdditions({}, ["haus-2"], { module: {} }))).toBe(false);
-    expect(hasAdditions(getAdditions({ mieter: { ansehen: true } }, null, null))).toBe(false);
+    expect(hasDiff(getAdditions({ haeuser: { ansehen: true } }, ["haus-1"], requested))).toBe(false);
+    expect(hasDiff(getAdditions({}, [], requested))).toBe(false);
+    expect(hasDiff(getAdditions({}, ["haus-2"], { module: {} }))).toBe(false);
+    expect(hasDiff(getAdditions({ mieter: { ansehen: true } }, null, null))).toBe(false);
   });
 
   it("entfernt Rechte und Häuser, die der Antragsteller nicht mehr hat", () => {
@@ -120,5 +122,14 @@ describe("Ergänzen bei der Freigabe", () => {
     expect(capHouseScope(null, ["haus-1"])).toEqual(["haus-1"]);
     expect(capHouseScope(["haus-1", "haus-2"], ["haus-1"])).toEqual(["haus-1"]);
     expect(capHouseScope(["haus-2"], null)).toEqual(["haus-2"]);
+  });
+
+  it("nennt beantragte Rechte, die der Antragsteller selbst nicht hat", () => {
+    const antrag = { module: { haeuser: ["ansehen", "loeschen"], mieter: ["ansehen"] }, haeuser: ["haus-1", "haus-2"] };
+    const missing = getUnavailable(antrag, { permissions: { haeuser: { ansehen: true } }, houses: ["haus-1"] });
+    expect(missing).toEqual({ permissions: { haeuser: { loeschen: true }, mieter: { ansehen: true } }, houses: ["haus-2"] });
+    expect(describeDiff(missing, [{ id: "haus-2", name: "Musterhaus B" }])).toBe("Häuser (Löschen), Mieter (Ansehen), Musterhaus B");
+    expect(hasDiff(getUnavailable(antrag, { permissions: null, houses: null }))).toBe(false);
+    expect(getUnavailable({ module: {} }, { permissions: null, houses: ["haus-1"] }).houses).toBeNull();
   });
 });

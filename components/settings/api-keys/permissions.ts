@@ -103,10 +103,24 @@ function filterActions(permissions: PermissionMap, keep: (modul: string, aktion:
   return result;
 }
 
-export interface Additions {
+/** Rechte und Häuser, die über eine Vergleichsbasis hinausgehen. */
+export interface PermissionDiff {
   permissions: PermissionMap;
-  /** Nicht beantragte Häuser, `null` = auf alle Häuser ausgeweitet. */
+  /** Zusätzliche Häuser, `null` = alle Häuser statt einer Auswahl. */
   houses: HouseScope;
+}
+
+/** Was von `permissions` und `houses` nicht durch die Obergrenze gedeckt ist. */
+export function getExcess(permissions: PermissionMap, houses: HouseScope, limit: ApprovalLimit): PermissionDiff {
+  return {
+    permissions: filterActions(permissions, (modul, aktion) => !isActionAllowed(limit.permissions, modul, aktion)),
+    houses: limit.houses === null ? [] : houses === null ? null : houses.filter((id) => !limit.houses!.includes(id)),
+  };
+}
+
+/** Beantragte Rechte, die der Antragsteller selbst nicht (mehr) hat. Die Datenbank erteilt sie nicht. */
+export function getUnavailable(requested: Record<string, unknown> | null, limit: ApprovalLimit): PermissionDiff {
+  return getExcess(normalizePermissions(requested), normalizeHouseScope(requested), limit);
 }
 
 /** Was eine Freigabe über den Antrag hinaus vergibt. Anträge ohne Rechteangabe geben keine Grenze vor. */
@@ -114,17 +128,15 @@ export function getAdditions(
   permissions: PermissionMap,
   houses: HouseScope,
   requested: Record<string, unknown> | null
-): Additions {
+): PermissionDiff {
   if (!requested) return { permissions: {}, houses: [] };
-  const requestedPermissions = normalizePermissions(requested);
-  const requestedHouses = normalizeHouseScope(requested);
-  return {
-    permissions: filterActions(permissions, (modul, aktion) => !isActionAllowed(requestedPermissions, modul, aktion)),
-    houses: requestedHouses === null ? [] : houses === null ? null : houses.filter((id) => !requestedHouses.includes(id)),
-  };
+  return getExcess(permissions, houses, {
+    permissions: normalizePermissions(requested),
+    houses: normalizeHouseScope(requested),
+  });
 }
 
-export function hasAdditions({ permissions, houses }: Additions): boolean {
+export function hasDiff({ permissions, houses }: PermissionDiff): boolean {
   return hasAnyPermission(permissions) || houses === null || houses.length > 0;
 }
 
@@ -201,6 +213,16 @@ export function summarizePermissions(permissions: PermissionMap): ModuleSummary[
       canWrite: active.some((a) => a !== READ_ACTION),
     };
   });
+}
+
+/** Lesbare Aufzählung, z. B. „Zähler (Ansehen), Haus Nord“. */
+export function describeDiff(diff: PermissionDiff, houses: { id: string; name: string }[]): string {
+  return [
+    ...summarizePermissions(diff.permissions).map((m) => `${m.label} (${m.actions})`),
+    ...(diff.houses === null
+      ? ["Alle Häuser"]
+      : diff.houses.map((id) => houses.find((h) => h.id === id)?.name ?? "Unbekanntes Haus")),
+  ].join(", ");
 }
 
 export const EXPIRY_OPTIONS = [
