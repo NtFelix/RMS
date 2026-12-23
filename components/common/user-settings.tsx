@@ -145,7 +145,7 @@ export function UserSettings({
                 </AvatarFallback>
               </Avatar>
               {supportButtonEnabled && supportUnreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-white dark:ring-[#181818]" />
+                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#181818]" />
               )}
             </div>
             {!collapsed && (
