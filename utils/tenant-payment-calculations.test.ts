@@ -1,5 +1,6 @@
 
-import { getLatestNebenkostenAmount, getNebenkostenAmountAt, calculateMissedPayments, upsertNebenkostenScheduleEntry } from '@/utils/tenant-payment-calculations';
+import { getLatestNebenkostenAmount, getNebenkostenAmountAt, calculateMissedPayments, upsertNebenkostenScheduleEntry, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
+import { calculatePrepayments } from "@/utils/abrechnung-calculations"
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 
 // Mock constants if needed, but they are imported directly.
@@ -273,6 +274,32 @@ describe('calculateMissedPayments mit Miethistorie', () => {
         expect(result.details?.[1]).toEqual(expect.objectContaining({ type: 'rent', amount: 1200 }));
     });
 });
+
+describe('vorauszahlungWirksamAb', () => {
+    it('keeps the first of a month and moves every other day to the next one', () => {
+        expect(vorauszahlungWirksamAb('2026-03-01')).toBe('2026-03-01')
+        expect(vorauszahlungWirksamAb('2026-03-02')).toBe('2026-04-01')
+        expect(vorauszahlungWirksamAb('2026-09-30')).toBe('2026-10-01')
+        expect(vorauszahlungWirksamAb('2026-12-31')).toBe('2027-01-01')
+    })
+
+    it('makes the missed-payment check and the Abrechnung expect the same amount in every month', () => {
+        const nebenkosten = upsertNebenkostenScheduleEntry(
+            [{ id: 'a', amount: '100', date: '2026-01-01' }],
+            { amount: 120, date: vorauszahlungWirksamAb('2026-03-15') },
+            'new'
+        )
+        const { monthlyPayments } = calculatePrepayments(
+            { id: 't1', einzug: '2026-01-01', auszug: null, nebenkosten } as unknown as Parameters<typeof calculatePrepayments>[0],
+            '2026-01-01',
+            '2026-12-31'
+        )
+        expect(monthlyPayments.slice(1, 5).map(month => month.amount)).toEqual([100, 100, 120, 120])
+        for (const { month, amount } of monthlyPayments) {
+            expect(getNebenkostenAmountAt(nebenkosten, `${month}-01`)).toBe(amount)
+        }
+    })
+})
 
 describe('upsertNebenkostenScheduleEntry', () => {
     it('appends a new dated entry', () => {

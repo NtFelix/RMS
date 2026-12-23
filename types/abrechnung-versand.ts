@@ -85,8 +85,10 @@ export interface AbrechnungVersandRowState {
     aktiv: boolean;
     /** New monthly prepayment */
     betrag: number;
-    /** ISO date from which the new prepayment applies */
+    /** ISO date from which the new prepayment applies, always the first of a month */
     abDatum: string;
+    /** The day picked by the user, when `abDatum` was moved from it to the next first of a month */
+    gewaehltesDatum?: string;
   };
   /** The mail of this row was opened at least once (with the then current increase) */
   mailGeoeffnet?: boolean;

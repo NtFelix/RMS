@@ -169,6 +169,23 @@ describe('AbrechnungVersandModal', () => {
     expect(await screen.findByText(/erscheinen dann als Rückstand/)).toBeInTheDocument();
   });
 
+  it('counts a date within a month from the next first and says so', async () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Erika Beispiel'));
+    fireEvent.click(await screen.findByRole('switch'));
+    const datum = screen.getByLabelText('Gültig ab');
+
+    fireEvent.change(datum, { target: { value: '15.07.2026' } });
+    expect(await screen.findByText(/Gewählt: 15\.7\.2026\..*hier also ab 1\.8\.2026\./)).toBeInTheDocument();
+    expect(datum).toHaveValue('15.07.2026');
+    expect(screen.getByText(/Hallo Erika Beispiel,/).textContent).toContain('Neu ab 1.8.2026: 95,00 €');
+    expect(useModalStore.getState().abrechnungVersandRows.t1?.erhoehung?.abDatum).toBe('2026-08-01');
+
+    fireEvent.change(datum, { target: { value: '01.09.2026' } });
+    await waitFor(() => expect(screen.queryByText(/Gewählt:/)).not.toBeInTheDocument());
+    expect(useModalStore.getState().abrechnungVersandRows.t1?.erhoehung?.abDatum).toBe('2026-09-01');
+  });
+
   it('labels a lower prepayment as a reduction', async () => {
     renderModal();
     fireEvent.click(screen.getByText('Erika Beispiel'));

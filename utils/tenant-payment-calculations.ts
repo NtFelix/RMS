@@ -187,6 +187,20 @@ export const calculateMissedPayments = (
     }
 }
 
+/** First day of the month after `isoDate` (YYYY-MM-DD) */
+export const ersterDesFolgemonats = (isoDate: string): string => {
+    const [year, month] = isoDate.split('-').map(Number)
+    return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
+/**
+ * Date from which a changed prepayment counts: always the first of a month, any other day moves to the next month.
+ * The missed-payment check reads the amount at the start of a month, the Abrechnung at its end; a change within a
+ * month would make them expect different amounts for that month.
+ */
+export const vorauszahlungWirksamAb = (isoDate: string): string =>
+    isoDate.endsWith('-01') ? isoDate : ersterDesFolgemonats(isoDate)
+
 type NebenkostenScheduleEntry = { id: string; amount: string; date: string }
 
 /**

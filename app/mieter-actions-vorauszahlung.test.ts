@@ -85,6 +85,15 @@ describe('planNebenkostenVorauszahlungenAction', () => {
     ]);
   });
 
+  it('saves a date within a month as the next first of a month', async () => {
+    await planNebenkostenVorauszahlungenAction([
+      { tenantId: 't1', amount: 95, date: '2026-03-15' },
+      { tenantId: 't2', amount: 60, date: '2026-12-02' },
+    ]);
+    expect(updates.find(u => u.id === 't1')!.nebenkosten[1]).toEqual({ id: expect.any(String), amount: '95', date: '2026-04-01' });
+    expect(updates.find(u => u.id === 't2')!.nebenkosten[0]).toEqual({ id: expect.any(String), amount: '60', date: '2027-01-01' });
+  });
+
   it('refuses without permission and saves nothing', async () => {
     (hasPermission as jest.Mock).mockResolvedValue(false);
     const result = await planNebenkostenVorauszahlungenAction([{ tenantId: 't1', amount: 95, date: '2026-01-01' }]);

@@ -12,7 +12,7 @@ import { logAction } from '@/lib/logging-middleware';
 import { getPostHogServer } from '@/app/posthog-server.mjs';
 import { logger } from '@/utils/logger';
 import { posthogLogger } from '@/lib/posthog-logger';
-import { upsertNebenkostenScheduleEntry } from '@/utils/tenant-payment-calculations';
+import { upsertNebenkostenScheduleEntry, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
 import { isIsoDateOnly } from '@/utils/date-calculations';
 import { ermittleWohnungswechselFehler } from '@/lib/mietverhaeltnis-errors';
 
@@ -470,7 +470,7 @@ const isValidCalendarDate = (date: unknown): date is string => {
 /**
  * Saves announced Vorauszahlungserhöhungen (Abrechnung-Versand, GH-23): adds `{amount, date}` to each tenant's
  * prepayment schedule (Mieter.nebenkosten), the Soll the Abrechnung and the missed-payment check read from
- * that date on. An entry with the same date is replaced, so a repeated call changes nothing.
+ * that date on. A date within a month counts from the next first. An entry with the same date is replaced, so a repeated call changes nothing.
  * Results are reported per tenant; one failing tenant does not stop the others.
  */
 export async function planNebenkostenVorauszahlungenAction(
@@ -518,7 +518,7 @@ export async function planNebenkostenVorauszahlungenAction(
       results.push({ tenantId: item.tenantId, success: false, error: "Ungültiges Datum." });
       continue;
     }
-    byTenant.set(item.tenantId, { tenantId: item.tenantId, amount: Math.round(amount * 100) / 100, date: item.date });
+    byTenant.set(item.tenantId, { tenantId: item.tenantId, amount: Math.round(amount * 100) / 100, date: vorauszahlungWirksamAb(item.date) });
   }
 
   const tenantIds = [...byTenant.keys()];

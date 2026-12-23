@@ -14,6 +14,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Info,
   Loader2,
   Mail,
   MailX,
@@ -56,6 +57,7 @@ import {
   type BillingAddress,
 } from '@/lib/abrechnung/pdf-export';
 import { formatCurrency } from '@/utils/format';
+import { vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
 import { formatLocalDateToIso, getTodayISOString, isoToGermanDate } from '@/utils/date-calculations';
 import type { Template } from '@/types/template';
 import type { AbrechnungVersandRowState, AbrechnungVersandTenant } from '@/types/abrechnung-versand';
@@ -230,9 +232,14 @@ const TenantRow = memo(function TenantRow({
                   <Label htmlFor={`ab-${tenant.tenantId}`}>Gültig ab</Label>
                   <DatePicker
                     id={`ab-${tenant.tenantId}`}
-                    value={erhoehung.abDatum}
+                    value={erhoehung.gewaehltesDatum ?? erhoehung.abDatum}
                     showClearButton={false}
-                    onChange={date => date && setErhoehung({ abDatum: formatLocalDateToIso(date) })}
+                    onChange={date => {
+                      if (!date) return;
+                      const gewaehlt = formatLocalDateToIso(date);
+                      const abDatum = vorauszahlungWirksamAb(gewaehlt);
+                      setErhoehung({ abDatum, gewaehltesDatum: gewaehlt === abDatum ? undefined : gewaehlt });
+                    }}
                   />
                 </div>
                 <p className="sm:col-span-2 text-sm text-muted-foreground">
@@ -243,6 +250,13 @@ const TenantRow = memo(function TenantRow({
                     <span className="block text-xs">Empfehlung der Abrechnung: {formatCurrency(tenant.recommendedMonthlyPrepayment)}</span>
                   )}
                 </p>
+                {erhoehung.gewaehltesDatum && (
+                  <p role="status" className="sm:col-span-2 text-xs text-muted-foreground flex items-start gap-1">
+                    <Info className="h-3 w-3 mt-0.5 shrink-0" />
+                    Gewählt: {isoToGermanDate(erhoehung.gewaehltesDatum)}. Eine neue Vorauszahlung zählt immer ab einem
+                    Monatsersten, hier also ab {isoToGermanDate(erhoehung.abDatum)}.
+                  </p>
+                )}
                 {erhoehung.abDatum <= heute && (
                   <p role="status" className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
                     <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" />

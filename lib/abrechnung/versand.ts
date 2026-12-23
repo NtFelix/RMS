@@ -5,12 +5,7 @@ import { vorlageZuText } from '@/lib/vorlagen/rendern';
 import type { VorlagenKontext } from '@/lib/vorlagen/variablen';
 import type { Template } from '@/types/template';
 import type { AbrechnungVersandRowState, AbrechnungVersandTenant } from '@/types/abrechnung-versand';
-
-/** First day of the month after `isoDate` */
-function ersterDesFolgemonats(isoDate: string): string {
-  const [year, month] = isoDate.split('-').map(Number);
-  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
-}
+import { ersterDesFolgemonats } from '@/utils/tenant-payment-calculations';
 
 /**
  * Default date of an increase: 1 January after the billing period, but never in the past. A settlement is usually sent
