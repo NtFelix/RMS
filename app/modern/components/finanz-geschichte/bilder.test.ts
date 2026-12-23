@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
 import { MONATE } from "./daten"
-import { FOKUS } from "./mitfahren"
+import { FOKUS } from "../pixel-geschichte/mitfahren"
 import szene from "./szene.json"
 
 // Die Häuser und Keller sind nach buchungen.json gezeichnet. Wer Zahlen oder Maße ändert, muss
@@ -11,6 +11,7 @@ import szene from "./szene.json"
 const ORDNER = "app/modern/components/finanz-geschichte"
 const liesPng = (name: string) => liesDatei(repoPath(ORDNER, `${name}.png`))
 const css = readFileSync(repoPath(ORDNER, "finanz-geschichte.module.css"), "utf8")
+const welt = readFileSync(repoPath("app/modern/components/pixel-geschichte/welt.module.css"), "utf8")
 const SCHICHTEN = [...css.matchAll(/\.schicht\d { background-color: (#[0-9a-f]{6});/g)].map((treffer) => treffer[1])
 
 /** Häufigste Farbe einer Bildzeile; einzelne Steinchen und das Rohr zählen so nicht mit. */
@@ -39,7 +40,7 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
   })
 
   it("geht ohne Farbkante von der Straße durch die Schächte bis in die Nacht über", () => {
-    expect(zeilenfarbe(strasse, 0)).toBe(/--himmel: (#[0-9a-f]{6});/.exec(css)?.[1])
+    expect(zeilenfarbe(strasse, 0)).toBe(/--himmel: (#[0-9a-f]{6});/.exec(welt)?.[1])
     expect(zeilenfarbe(strasse, szene.hoehe - 1)).toBe(SCHICHTEN[0])
     for (let nr = 0; nr < 4; nr++) {
       const schacht = liesPng(`schacht-${nr}`)
@@ -83,7 +84,7 @@ describe("Finanz-Geschichte: Bilder, Buchungen und CSS passen zusammen", () => {
 
   // dvh, weil window.innerHeight auf Handys mit der Adressleiste schrumpft und vh nicht
   it("lässt die Kapsel im CSS auf derselben Höhe mitfahren wie in mitfahren.ts", () => {
-    expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(css)?.[1]) / 100).toBeCloseTo(FOKUS)
+    expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(welt)?.[1]) / 100).toBeCloseTo(FOKUS)
   })
 
   it("stellt bei reduzierter Bewegung alles ans Ziel und hält Übergänge an", () => {
