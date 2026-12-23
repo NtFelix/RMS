@@ -1,0 +1,461 @@
+/*
+  Aufgeschnittenes Haus der Wohnungsverwaltung. Maße der Bilder sind Kunstpixel mal --p, im Aufzugschacht mal --s: Auf
+  Handys wird der Schacht schmaler als die Räume. Die Bilder kommen aus scripts/generate-wohnungs-geschichte.mjs, Maße und
+  Fenster der Modellhäuser aus haeuser.json. Farben und Fokusrahmen stehen in ../pixel-geschichte/welt.module.css.
+*/
+.welt {
+  --p: 3px;
+  --s: var(--p);
+}
+
+.bild {
+  background-repeat: no-repeat;
+  background-position: 50% 100%;
+  image-rendering: pixelated;
+}
+
+/* ---------- Dach und Straße ---------- */
+
+.dach {
+  height: calc(190 * var(--p));
+  background-image: url('./dach.png');
+  background-size: calc(640 * var(--p)) auto;
+}
+
+.querschnitt {
+  position: relative;
+  background: url('./fassade.png') 50% 0 / calc(640 * var(--p)) auto repeat-y #141b30;
+  image-rendering: pixelated;
+}
+
+.gehweg {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(70 * var(--p));
+  background-image: url('./gehweg.png');
+  background-size: calc(640 * var(--p)) auto;
+}
+
+.erdreich {
+  background: url('./erde.png') 50% 0 / calc(640 * var(--p)) auto repeat #22314a;
+}
+
+/* ---------- Haus: links der Schacht, rechts die Räume ---------- */
+
+.saeule {
+  position: relative;
+  width: calc(400 * var(--p));
+  max-width: 100%;
+  margin-inline: auto;
+  background: var(--stein);
+  box-shadow:
+    inset var(--p) 0 var(--nebel),
+    inset calc(-1 * var(--p)) 0 var(--stahl);
+}
+
+.raum {
+  position: relative;
+  margin-inline: calc(38 * var(--s)) calc(3 * var(--p));
+}
+
+.hell {
+  --fokus: var(--schiefer);
+  background: var(--wand);
+  color: var(--schiefer);
+}
+
+.decke {
+  height: calc(8 * var(--p));
+  background: url('./decke.png') 0 0 / calc(32 * var(--p)) 100% repeat-x;
+  image-rendering: pixelated;
+}
+
+.schacht {
+  position: absolute;
+  inset-block: 0 calc(8 * var(--p));
+  left: calc(50% - 196 * var(--p));
+  width: calc(30 * var(--s));
+  pointer-events: none;
+}
+
+.schachtwand {
+  z-index: 1;
+  background: url('./aufzugschacht.png') 0 0 / 100% auto repeat-y;
+  image-rendering: pixelated;
+}
+
+.stockwerk {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  left: calc(-34 * var(--s));
+  width: calc(30 * var(--s));
+  display: flex;
+  justify-content: center;
+}
+
+.stockwerk span {
+  padding: 8px 9px;
+  border: 2px solid var(--stahl);
+  background: var(--nacht);
+  color: var(--licht);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.fahrt {
+  z-index: 3;
+}
+
+.kabine {
+  position: sticky;
+  top: calc(var(--fokus-hoehe) + var(--nachlauf, 0px) - 23 * var(--s));
+  width: calc(26 * var(--s));
+  height: calc(46 * var(--s));
+  margin-left: calc(2 * var(--s));
+  background: url('./kabine.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+
+.text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px 56px;
+  padding: 64px 56px 40px;
+}
+
+.kopf {
+  display: flex;
+  flex: 1 1 380px;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---------- Dachboden ---------- */
+
+.karte {
+  flex: 0 1 340px;
+}
+
+.dachboden {
+  position: relative;
+  height: calc(150 * var(--p));
+  background-image: url('./dachboden.png');
+  background-size: calc(359 * var(--p)) auto;
+}
+
+/* Steht auf der Tischplatte, 44 Kunstpixel über dem Boden */
+.haus {
+  position: absolute;
+  bottom: calc(44 * var(--p));
+  left: calc(50% + var(--links) * var(--p));
+  width: calc(var(--breite) * var(--p));
+  height: calc(var(--hoehe) * var(--p));
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+/* Macht auch das schmalste Haus auf Handys mindestens 44 px breit antippbar */
+.haus::before {
+  content: '';
+  position: absolute;
+  inset: 0 min(0px, (var(--breite) * var(--p) - 44px) / 2);
+}
+
+.haus0 { background-image: url('./haus-0.png'); }
+.haus1 { background-image: url('./haus-1.png'); }
+.haus2 { background-image: url('./haus-2.png'); }
+.haus3 { background-image: url('./haus-3.png'); }
+
+.haus:hover {
+  filter: brightness(1.08);
+}
+
+/* Pfeil über dem gewählten Haus */
+.haus[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 3.5 * var(--p));
+  top: calc(-11 * var(--p));
+  width: calc(7 * var(--p));
+  height: calc(6 * var(--p));
+  background:
+    linear-gradient(var(--licht) 0 0) 0 0 / 100% calc(2 * var(--p)),
+    linear-gradient(var(--licht) 0 0) 50% calc(2 * var(--p)) / calc(3 * var(--p)) calc(2 * var(--p)),
+    linear-gradient(var(--licht) 0 0) 50% calc(4 * var(--p)) / var(--p) calc(2 * var(--p));
+  background-repeat: no-repeat;
+}
+
+.fenster {
+  position: absolute;
+  left: calc(var(--x) * var(--p));
+  top: calc(var(--y) * var(--p));
+  width: calc(7 * var(--p));
+  height: calc(8 * var(--p));
+  background: linear-gradient(var(--licht) 50%, #f7c062 50%);
+  opacity: 0;
+  transition: opacity 0.3s steps(3);
+}
+
+.fenster[data-an='true'] {
+  opacity: 1;
+}
+
+/* Fährt vor den Häusern an der Tischkante. --weg (0 bis 1) kommt beim Scrollen aus index.tsx */
+.bahn {
+  position: absolute;
+  bottom: calc(42 * var(--p));
+  left: calc(50% - 84 * var(--p));
+  width: calc(34 * var(--p));
+  height: calc(9 * var(--p));
+  background: url('./bahn.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  transform: translateX(calc(var(--weg, 0) * 134 * var(--p)));
+}
+
+/* ---------- Wohnungen ---------- */
+
+.etage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(3 * var(--p));
+}
+
+.zimmer {
+  position: relative;
+  aspect-ratio: 178 / 58;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.wohnung0 { background-image: url('./wohnung-0.png'); }
+.wohnung1 { background-image: url('./wohnung-1.png'); }
+.wohnung2 { background-image: url('./wohnung-2.png'); }
+.wohnung3 { background-image: url('./wohnung-3.png'); }
+.wohnung4 { background-image: url('./wohnung-4.png'); }
+.wohnung5 { background-image: url('./wohnung-5.png'); }
+
+/* Leere Wohnung ohne Licht, liegt über der bewohnten */
+.dunkel {
+  position: absolute;
+  inset: 0;
+  background: url('./wohnung-leer.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.4s steps(4);
+}
+
+.dunkel[data-an='true'] {
+  opacity: 1;
+}
+
+.schild {
+  padding: 18px 22px 20px;
+}
+
+/* ---------- Eingang ---------- */
+
+.brett {
+  width: calc(118 * var(--p));
+  max-width: 100%;
+  aspect-ratio: 118 / 56;
+  margin-top: 30px;
+  background-image: url('./brett.png');
+  background-size: 100% auto;
+}
+
+.klingeln {
+  flex: 1 1 440px;
+  max-width: 560px;
+}
+
+.klingeln th,
+.klingeln td {
+  padding: 12px 18px;
+  font-weight: 500;
+}
+
+.eingang {
+  height: calc(100 * var(--p));
+  background-image: url('./eingang.png');
+  background-position: 100% 100%;
+  background-size: calc(359 * var(--p)) auto;
+}
+
+/* ---------- Keller ---------- */
+
+.zaehler {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  padding: 0 56px 40px;
+}
+
+.uhr {
+  box-shadow: inset 0 calc(-1 * var(--p)) var(--stein);
+}
+
+.zaehlwerk {
+  font-size: 21px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.keller {
+  height: calc(100 * var(--p));
+  background-image: url('./keller.png');
+  background-position: 78% 100%;
+  background-size: calc(359 * var(--p)) auto;
+}
+
+/* ---------- Unterseite der Insel mit dem Aufruf am Seitenende ---------- */
+
+/* Der Text steht im Fluss: Braucht er mehr Platz als das Bild, wächst der Abschnitt, statt unter den Footer zu geraten */
+.unterseite {
+  min-height: calc(300 * var(--p));
+  /* Unten viel Luft, damit der Aufruf nicht wie ein Teil des Footers wirkt */
+  padding: calc(142 * var(--p)) max(24px, calc(50% - 552px)) 13rem;
+  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
+  image-rendering: pixelated;
+}
+
+.abschluss {
+  max-width: min(520px, 45%);
+}
+
+/* ---------- Bildschirmgrößen ---------- */
+
+@media (min-width: 1921px) {
+  .welt {
+    --p: calc(100vw / 640);
+  }
+}
+
+@media (max-width: 1200px) {
+  .welt {
+    --p: calc(100vw / 400);
+  }
+
+  .text {
+    padding: 48px 36px 32px;
+  }
+
+  .schild {
+    padding: 14px 16px 16px;
+  }
+
+  .brett {
+    display: none;
+  }
+
+  .klingeln {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .zaehler {
+    padding-inline: 36px;
+  }
+}
+
+@media (max-width: 1100px) {
+  /* Neben dem Text wäre der Schlüssel angeschnitten: Schlüssel mittig, Text darunter */
+  .unterseite {
+    padding: calc(256 * var(--p)) 24px 11rem;
+    background-image: url('./unterseite-schmal.png');
+  }
+
+  .abschluss {
+    max-width: 520px;
+    margin-inline: auto;
+    text-align: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .zaehler {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .uhr:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 767px) {
+  .welt {
+    --p: 1.5px;
+    --s: 1.2px;
+  }
+
+  /* Der Aufzugturm auf dem Dach steht genau über dem Schacht am linken Rand */
+  .dach {
+    background-position: calc(4 * var(--s) - 124 * var(--p)) 100%;
+  }
+
+  .saeule {
+    width: 100%;
+  }
+
+  .schacht {
+    left: calc(4 * var(--s));
+  }
+
+  .stockwerk span {
+    padding: 6px 5px;
+    font-size: 13px;
+  }
+
+  .text {
+    gap: 24px;
+    padding: 56px 20px 28px;
+  }
+
+  .kopf,
+  .karte {
+    flex-basis: 100%;
+  }
+
+  .etage {
+    grid-template-columns: 1fr;
+  }
+
+  .klingeln th,
+  .klingeln td {
+    padding: 11px 12px;
+  }
+
+  .zaehler {
+    padding-inline: 20px;
+  }
+
+  .zaehlwerk {
+    font-size: 18px;
+    letter-spacing: 0.03em;
+  }
+
+  .unterseite {
+    --p: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Aufzug und Bahn stehen: der Aufzug am Dachboden, die Bahn am Ende des Tisches */
+  .kabine {
+    position: relative;
+    top: calc(70 * var(--s));
+  }
+
+  .bahn {
+    transform: translateX(calc(134 * var(--p)));
+  }
+
+  .fenster,
+  .dunkel {
+    transition: none;
+  }
+}

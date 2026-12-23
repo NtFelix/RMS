@@ -36,6 +36,12 @@ export const PREVIEW_PHASE_COPY = {
     'Alle Pläne beinhalten eine 14-tägige kostenlose Testversion. Keine Kreditkarte erforderlich.'
   ),
 
+  /** Satz über dem Aufruf am Ende der Wohnungsverwaltung. */
+  unitsNote: pick(
+    `In der Vorschau-Phase verwalten Sie bis zu ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos. Eine Zahlungsmethode ist nicht nötig.`,
+    'Testen Sie alle Funktionen 14 Tage kostenlos. Eine Kreditkarte ist nicht nötig.'
+  ),
+
   /** Button-Text der Call-to-Actions auf den Funktionsseiten. */
   ctaLabel: pick('Kostenlos nutzen', '14 Tage kostenlos testen'),
 
