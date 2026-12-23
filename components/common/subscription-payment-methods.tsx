@@ -85,7 +85,7 @@ const CreditCardDisplay = ({ paymentMethod, cardholderName }: { paymentMethod: P
   
   return (
     <div 
-      className={`relative w-full max-w-md aspect-[1.586/1] rounded-2xl p-6 shadow-lg cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] ${brandStyles.gradient} ${brandStyles.textColor}`}
+      className={`relative w-full max-w-md aspect-[1.586/1] rounded-2xl p-4 @xs:p-6 shadow-lg cursor-pointer overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] ${brandStyles.gradient} ${brandStyles.textColor}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -116,18 +116,18 @@ const CreditCardDisplay = ({ paymentMethod, cardholderName }: { paymentMethod: P
       {/* Card Content */}
       <div className="relative z-10 h-full flex flex-col justify-between">
         {/* Top Section - Brand and Type */}
-        <div className="flex justify-between items-start">
-          <div className="text-sm font-medium opacity-90">
+        <div className="flex justify-between items-start gap-2">
+          <div className="text-xs font-medium opacity-90 @xs:text-sm">
             {card.funding.toUpperCase()}
           </div>
-          <div className="text-xl font-bold">
+          <div className="text-sm font-bold @[14rem]:text-base @xs:text-xl">
             {card.brand.toUpperCase()}
           </div>
         </div>
         
         {/* Middle Section - Card Number */}
         <div className="space-y-4 flex-1 flex items-center">
-          <div className="text-xl font-mono tracking-wider">
+          <div className="whitespace-nowrap text-xs font-mono tracking-wider @[14rem]:text-base @xs:text-xl">
             •••• •••• •••• {card.last4}
           </div>
         </div>
@@ -135,13 +135,13 @@ const CreditCardDisplay = ({ paymentMethod, cardholderName }: { paymentMethod: P
         {/* Bottom Section - Name and Expiry */}
         <div className="flex justify-between items-end">
           <div className="flex-1 min-w-0">
-            <div className="text-xs opacity-70 uppercase tracking-wide">Karteninhaber</div>
+            <div className="text-[10px] opacity-70 uppercase @xs:text-xs @xs:tracking-wide">Karteninhaber</div>
             <div className="text-sm font-medium truncate pr-4">
               {cardholderName}
             </div>
           </div>
           <div className="shrink-0">
-            <div className="text-xs opacity-70 uppercase tracking-wide">Gültig bis</div>
+            <div className="text-[10px] opacity-70 uppercase @xs:text-xs @xs:tracking-wide">Gültig bis</div>
             <div className="text-sm font-mono">
               {String(card.exp_month).padStart(2, '0')}/{String(card.exp_year).slice(-2)}
             </div>
@@ -239,7 +239,7 @@ export default function SubscriptionPaymentMethods({ profile }: SubscriptionPaym
   }, [profile.stripe_customer_id]);
 
   return (
-    <div>
+    <div className="@container">
       <div className="flex items-center justify-between mb-4">
         <div></div>
         <Button
@@ -247,6 +247,7 @@ export default function SubscriptionPaymentMethods({ profile }: SubscriptionPaym
           disabled={isLoadingPaymentMethods}
           variant="outline"
           size="sm"
+          aria-label="Zahlungsmethoden neu laden"
         >
           {isLoadingPaymentMethods ? (
             <RefreshCw className="h-4 w-4 animate-spin" />
@@ -291,7 +292,7 @@ export default function SubscriptionPaymentMethods({ profile }: SubscriptionPaym
               
               {/* Card Details */}
               <div className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="grid grid-cols-2 gap-4 text-sm @max-[14rem]:grid-cols-1">
                   <div>
                     <span className="text-muted-foreground">Kartentyp:</span>
                     <div className="font-medium capitalize">{pm.card?.funding}</div>

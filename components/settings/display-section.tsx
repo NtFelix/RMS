@@ -8,7 +8,8 @@ import { getCookie, setCookie } from "@/utils/cookies";
 import { BETRIEBSKOSTEN_GUIDE_COOKIE, BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED } from "@/constants/guide";
 import { ThemeSwitcherCards } from "@/components/common/theme-switcher-cards";
 import { SidebarSwitcherCards } from "@/components/common/sidebar-switcher-cards";
-import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { cn } from "@/lib/utils"
+import { SWITCH_TOUCH_CLASS, SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { useRailLabelsStore } from "@/hooks/use-rail-labels-store";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ const DisplaySection = () => {
                 checked={showRailLabels}
                 onCheckedChange={setShowRailLabels}
                 aria-label="Beschriftung der Navigation anzeigen"
-                className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out"
+                className={cn(SWITCH_TOUCH_CLASS, "data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
               />
             </div>
           </div>
@@ -105,6 +106,7 @@ const DisplaySection = () => {
             <div className="shrink-0">
               <Switch
                 checked={betriebskostenGuideEnabled}
+                aria-label="Anleitung auf Betriebskosten-Seite anzeigen"
                 onCheckedChange={(checked) => {
                   setBetriebskostenGuideEnabled(checked);
                   setCookie(BETRIEBSKOSTEN_GUIDE_COOKIE, checked ? 'false' : 'true', 365);
@@ -112,7 +114,7 @@ const DisplaySection = () => {
                     window.dispatchEvent(new CustomEvent(BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED, { detail: { hidden: !checked } }));
                   }
                 }}
-                className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out"
+                className={cn(SWITCH_TOUCH_CLASS, "data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
               />
             </div>
           </div>

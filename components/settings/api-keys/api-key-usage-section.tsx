@@ -336,7 +336,7 @@ export default function ApiKeyUsageSection() {
           <button
             type="button"
             onClick={retry}
-            className="font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
+            className="-my-1.5 inline-block py-1.5 font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
           >
             Erneut versuchen
           </button>

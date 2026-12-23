@@ -101,7 +101,7 @@ export function SettingsSidebar({ tabs }: SettingsSidebarProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={cn(
-                "w-full h-9 rounded-lg pl-8 pr-3 text-sm",
+                "w-full h-11 md:h-9 rounded-lg pl-8 pr-3 text-base md:text-sm",
                 "bg-muted/50 border border-border/50",
                 "placeholder:text-muted-foreground/60",
                 "focus:outline-hidden focus:ring-2 focus:ring-primary focus:border-transparent",
@@ -129,7 +129,7 @@ export function SettingsSidebar({ tabs }: SettingsSidebarProps) {
                       onClick={closeMenu}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 w-full h-9 rounded-lg px-2.5 text-sm font-medium no-underline transition-all duration-150 active:scale-[0.98]",
+                        "flex items-center gap-2.5 w-full h-11 md:h-9 rounded-lg px-2.5 text-sm font-medium no-underline transition-all duration-150 active:scale-[0.98]",
                         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                         isActive
                           ? "bg-primary text-primary-foreground"

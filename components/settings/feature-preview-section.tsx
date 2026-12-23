@@ -7,7 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { cn } from "@/lib/utils"
+import { SWITCH_TOUCH_CLASS, SettingsCard, SettingsSection } from "@/components/settings/shared";
 import posthogProxyConfig from "@/lib/posthog-proxy";
 
 const { POSTHOG_PROXY_PATH } = posthogProxyConfig
@@ -396,9 +397,10 @@ const FeaturePreviewSection = () => {
                           )}
                         </div>
                         <Switch
+                          aria-label={f.name}
                           checked={f.flagKey && isFeaturePending(f.flagKey) ? pendingFeatureUpdates[f.flagKey] : !!f.enabled}
                           onCheckedChange={(checked) => toggleEarlyAccess(f.flagKey, checked)}
-                          className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out"
+                          className={cn(SWITCH_TOUCH_CLASS, "data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
                           disabled={isLoadingFeatures || isFeaturePending(f.flagKey)}
                         />
                       </div>

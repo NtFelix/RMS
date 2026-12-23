@@ -66,11 +66,22 @@ test.describe('Settings Pages PPR & Navigation', () => {
         await menu.getByRole('button', { name: 'Profil', expanded: false }).click({ timeout: 1000 });
         await expect(menu.getByRole('link', { name: 'Darstellung' })).toBeVisible({ timeout: 1000 });
       }).toPass();
+      // Unter 16 px Schriftgröße zoomt Safari auf dem iPhone beim Antippen in die Seite
+      await expect(menu.getByRole('textbox')).toHaveCSS('font-size', '16px');
+      expect((await menu.getByRole('link', { name: 'Darstellung' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await menu.getByRole('link', { name: 'Darstellung' }).click();
 
       await expect(page).toHaveURL(/\/einstellungen\/darstellung/);
       await expect(menu.getByRole('button', { name: 'Darstellung', expanded: false })).toBeVisible();
       await expectContentFits('Darstellung');
+
+      // Der Schalter ist 24 px hoch, reagiert aber auch knapp daneben
+      const guide = content.getByRole('switch', { name: 'Anleitung auf Betriebskosten-Seite anzeigen' });
+      const before = await guide.getAttribute('aria-checked');
+      await guide.scrollIntoViewIfNeeded();
+      const box = (await guide.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height + 8);
+      await expect(guide).not.toHaveAttribute('aria-checked', before!);
     });
   });
 });

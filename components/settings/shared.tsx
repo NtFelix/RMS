@@ -2,6 +2,9 @@
 
 import { cn } from "@/lib/utils"
 
+/** Vergrößert auf dem Handy die Tippfläche eines Schalters auf 44 px Höhe, ohne sein Aussehen zu ändern. */
+export const SWITCH_TOUCH_CLASS = "relative max-md:after:absolute max-md:after:-inset-3 max-md:after:content-['']"
+
 export const SettingsCard = ({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
