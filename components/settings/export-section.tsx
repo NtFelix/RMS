@@ -20,7 +20,7 @@ const ExportSection = () => {
               <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/20">
                 <DownloadCloud className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
-              <div className="flex-1 space-y-3">
+              <div className="min-w-0 flex-1 space-y-3">
                 <div>
                   <h4 className="text-sm font-medium">Vollständiger Datenexport</h4>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -32,7 +32,7 @@ const ExportSection = () => {
                 <Button
                   onClick={performDataExport}
                   disabled={isExporting}
-                  className="w-full sm:w-auto"
+                  className="h-auto min-h-9 w-full whitespace-normal sm:w-auto"
                   size="sm"
                 >
                   {isExporting ? (

@@ -119,7 +119,7 @@ const DisplaySection = () => {
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-center justify-between gap-6">
+          <div className="flex justify-between gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-3 sm:items-center">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
                 <Play className="size-4 text-muted-foreground" />
@@ -138,7 +138,7 @@ const DisplaySection = () => {
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-center justify-between gap-6">
+          <div className="flex justify-between gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-3 sm:items-center">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
                 <Maximize2 className="size-4 text-muted-foreground" />
