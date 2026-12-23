@@ -256,6 +256,7 @@
 
 .zimmer {
   position: relative;
+  container-type: inline-size;
   aspect-ratio: 178 / 58;
   background-size: 100% 100%;
   image-rendering: pixelated;
@@ -264,15 +265,164 @@
 .wohnung0 { background-image: url('./wohnung-0.png'); }
 .wohnung1 { background-image: url('./wohnung-1.png'); }
 .wohnung2 { background-image: url('./wohnung-2.png'); }
-.wohnung3 { background-image: url('./wohnung-3.png'); }
 .wohnung4 { background-image: url('./wohnung-4.png'); }
 .wohnung5 { background-image: url('./wohnung-5.png'); }
 
-/* Leere Wohnung ohne Licht, liegt über der bewohnten */
+/* Ein- und Auszug, siehe Umzugsszene in index.tsx. --k ist ein Kunstpixel im Zimmer. Ohne Animation gilt der Zustand danach */
+
+.umzug {
+  --k: calc(100cqw / 178);
+  position: absolute;
+  inset: 0;
+  background: url('./wohnung-neu.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+
+/* --arbeit und --sitz: linke Kante der Figur beim Aufbauen und auf dem Sofa. --blick: 1 nach rechts, -1 nach links */
+.einrichtung0 { --moebel: 0; --arbeit: 62; --blick: -1; --sitz: 11; }
+.einrichtung1 { --moebel: 1; --arbeit: 114; --blick: -1; --sitz: 65; }
+.einrichtung2 { --moebel: 2; --arbeit: 74; --blick: 1; --sitz: 106; }
+/* Die ersten Mieter packen nur Kisten, ihre Möbel verschwinden mit dem Zimmerbild */
+.einrichtungAlt { --moebel: 1; --arbeit: 114; --blick: -1; }
+
+.moebel {
+  position: absolute;
+  inset: 0;
+  background: url('./einrichtung.png') calc(var(--moebel) * 50%) 100% / 300% 500%;
+}
+
+.tuer {
+  position: absolute;
+  left: calc(154 * var(--k));
+  top: calc(15 * var(--k));
+  width: calc(22 * var(--k));
+  height: calc(37 * var(--k));
+  background: url('./tuer-offen.png') 0 0 / 100% 100%;
+  opacity: 0;
+}
+
+/* Endet am Türrahmen: Dahinter ist die Figur im Treppenhaus */
+.buehne {
+  position: absolute;
+  inset: 0 calc(4 * var(--k)) 0 0;
+  overflow: clip;
+}
+
+.figur {
+  position: absolute;
+  left: 0;
+  top: calc(22 * var(--k));
+  width: calc(30 * var(--k));
+  height: calc(30 * var(--k));
+  background: url('./figuren.png') 100% calc(var(--figur) * 100% / 11) / 500% 1200%;
+  transform: translateX(calc(var(--sitz, 0) * var(--k)));
+}
+
+.aus .moebel {
+  background-position-y: 0;
+}
+
+.aus .figur {
+  opacity: 0;
+}
+
+.ein .tuer {
+  animation: tuer 1.7s;
+}
+
+.ein .moebel {
+  animation: aufbauen 3.4s step-end;
+}
+
+.ein .figur {
+  animation:
+    hinein 1.6s linear,
+    tragen 0.32s step-end 5,
+    daneben 1.8s 1.6s,
+    werken 0.45s step-end 1.6s 4;
+}
+
+.umzug.aus.einrichtungAlt {
+  animation: raeumen 0.4s steps(4);
+}
+
+.aus .tuer {
+  animation: tuer 1.7s 0.9s;
+}
+
+.aus .moebel {
+  animation: abbauen 0.9s step-end;
+}
+
+.aus.einrichtungAlt .moebel {
+  animation-name: packen;
+}
+
+.aus .figur {
+  animation:
+    daneben 0.9s,
+    werken 0.45s step-end 2,
+    hinaus 1.6s linear 0.9s,
+    tragen 0.32s step-end 0.9s 5;
+}
+
+@keyframes tuer {
+  from, to { opacity: 1; }
+}
+
+@keyframes hinein {
+  from { transform: translateX(calc(174 * var(--k))) scaleX(-1); }
+  to { transform: translateX(calc(var(--arbeit) * var(--k))) scaleX(-1); }
+}
+
+@keyframes daneben {
+  from, to { opacity: 1; transform: translateX(calc(var(--arbeit) * var(--k))) scaleX(var(--blick)); }
+}
+
+@keyframes hinaus {
+  from { opacity: 1; transform: translateX(calc(var(--arbeit) * var(--k))); }
+  to { opacity: 1; transform: translateX(calc(174 * var(--k))); }
+}
+
+/* Spalten in figuren.png: 0 und 25 % gehen, 50 und 75 % aufbauen, 100 % sitzen */
+@keyframes tragen {
+  0% { background-position-x: 0; }
+  50%, 100% { background-position-x: 25%; }
+}
+
+@keyframes werken {
+  0% { background-position-x: 50%; }
+  50%, 100% { background-position-x: 75%; }
+}
+
+/* Zeilen in einrichtung.png: leer, Kisten, Gestell, Sofa, fertig */
+@keyframes aufbauen {
+  0% { background-position-y: 0; }
+  47% { background-position-y: 25%; }
+  64% { background-position-y: 50%; }
+  82% { background-position-y: 75%; }
+}
+
+@keyframes abbauen {
+  0% { background-position-y: 75%; }
+  33% { background-position-y: 50%; }
+  66% { background-position-y: 25%; }
+}
+
+@keyframes packen {
+  0%, 100% { background-position-y: 25%; }
+}
+
+@keyframes raeumen {
+  from { opacity: 0; }
+}
+
+/* Leere Wohnung ohne Licht, liegt über der bewohnten. Die Bilder darunter sind verdeckt und nur zum Vorladen da, sonst fehlt beim ersten Klick die Figur */
 .dunkel {
   position: absolute;
   inset: 0;
-  background: url('./wohnung-leer.png') 0 0 / 100% 100%;
+  background-image: url('./wohnung-leer.png'), url('./wohnung-neu.png'), url('./einrichtung.png'), url('./tuer-offen.png'), url('./figuren.png');
+  background-size: 100% 100%;
   image-rendering: pixelated;
   opacity: 0;
   transition: opacity 0.4s steps(4);
@@ -280,6 +430,11 @@
 
 .dunkel[data-an='true'] {
   opacity: 1;
+}
+
+/* Das Licht geht erst aus, wenn die Figur draußen ist */
+.aus + .dunkel {
+  transition-delay: 2.5s;
 }
 
 .schild {
@@ -395,10 +550,15 @@
 :global(html:not(.dark)) .wohnung0 { background-image: url('./tag/wohnung-0.png'); }
 :global(html:not(.dark)) .wohnung1 { background-image: url('./tag/wohnung-1.png'); }
 :global(html:not(.dark)) .wohnung2 { background-image: url('./tag/wohnung-2.png'); }
-:global(html:not(.dark)) .wohnung3 { background-image: url('./tag/wohnung-3.png'); }
 :global(html:not(.dark)) .wohnung4 { background-image: url('./tag/wohnung-4.png'); }
 :global(html:not(.dark)) .wohnung5 { background-image: url('./tag/wohnung-5.png'); }
-:global(html:not(.dark)) .dunkel { background-image: url('./tag/wohnung-leer.png'); }
+:global(html:not(.dark)) .umzug { background-image: url('./tag/wohnung-neu.png'); }
+:global(html:not(.dark)) .moebel { background-image: url('./tag/einrichtung.png'); }
+:global(html:not(.dark)) .tuer { background-image: url('./tag/tuer-offen.png'); }
+:global(html:not(.dark)) .figur { background-image: url('./tag/figuren.png'); }
+:global(html:not(.dark)) .dunkel {
+  background-image: url('./tag/wohnung-leer.png'), url('./tag/wohnung-neu.png'), url('./tag/einrichtung.png'), url('./tag/tuer-offen.png'), url('./tag/figuren.png');
+}
 :global(html:not(.dark)) .brett { background-image: url('./tag/brett.png'); }
 :global(html:not(.dark)) .eingang { background-image: url('./tag/eingang.png'); }
 :global(html:not(.dark)) .keller { background-image: url('./tag/keller.png'); }
@@ -538,5 +698,10 @@
   .fenster,
   .dunkel {
     transition: none;
+  }
+
+  .umzug,
+  .umzug * {
+    animation: none !important;
   }
 }

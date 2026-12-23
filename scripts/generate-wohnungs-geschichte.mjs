@@ -42,6 +42,7 @@ Bild.tagfarben = {
     [SCHIEFER]: '#5f7287', '#22314a': '#4c5f74', '#263649': '#54677c', '#38495c': '#6d8095',
   },
   wohnung: FENSTER_TAG,
+  'wohnung-neu': FENSTER_TAG,
   eingang: FENSTER_TAG,
   dachboden: { [STEIN]: STAHL_HELL, [STAHL_HELL]: STAHL, [STAHL]: SCHIEFER_HELL },
   keller: { [STEIN_HELL]: NEBEL, [STEIN]: '#8797a8', [LICHT]: '#ffe9b8' },
@@ -545,21 +546,134 @@ function zeichneKueche() {
   lampenschein(b, 134, 6);
   b.speichere('wohnung-2');
 }
-// 2. OG rechts nach dem Einzug: Kisten
-function zeichneEinzug() {
-  const b = zimmer('#dfe6eb');
+/* ---------- Ein- und Auszug: Zimmer, offene Tür, Möbel und Figuren als eigene Bilder ---------- */
+
+// Zimmer, in das neue Mieter ziehen. Ohne Möbel, die Tür steht dort, wo sie auch in der leeren Wohnung ist
+function zeichneNeueWohnung() {
+  const b = zimmer('#dfe6eb', 'punkte');
   tuer(b, 156);
   fenster(b, 18, 8);
   haengelampe(b, 90, 6);
-  for (const [x, y, w, h] of [[10, F, 24, 17], [36, F, 20, 14], [14, F - 17, 18, 12], [116, F, 26, 18]]) kiste(b, x, y, w, h);
-  mensch(b, 74, F, SCHIEFER, LICHT_TIEF, { arm: 'rechts' });
-  kiste(b, 86, F - 11, 16, 10);
-  mensch(b, 142, F, LICHT_TIEF, SCHIEFER_HELL, { arm: 'links' });
-  katze(b, 122, F - 18);
-  pflanze(b, 62, F);
   lampenschein(b, 90, 6);
-  b.speichere('wohnung-3');
+  b.speichere('wohnung-neu');
 }
+
+// Liegt über der geschlossenen Tür, solange jemand hindurchgeht
+function zeichneOffeneTuer() {
+  const b = new Bild(22, 37);
+  b.flaeche(0, 0, 22, 37, STAHL_HELL);
+  b.flaeche(2, 2, 18, 35, SCHIEFER);
+  b.flaeche(2, 33, 18, 4, SCHIEFER_HELL);
+  b.flaeche(16, 2, 4, 35, STEIN);
+  b.flaeche(17, 6, 2, 11, STEIN_HELL);
+  b.speichere('tuer-offen');
+}
+
+/**
+ * Drei Einrichtungen nebeneinander, untereinander fünf Stufen des Aufbaus: leer, Kisten, Gestell, Sofa, fertig.
+ * Wo die Figur dabei steht und am Ende sitzt, steht im CSS bei .einrichtung0 bis .einrichtung2.
+ */
+function zeichneEinrichtungen() {
+  const b = new Bild(3 * W, 5 * WH);
+  const sofas = [[14, STAHL, SCHIEFER_HELL], [66, LICHT_TIEF, '#d99a33'], [98, STAHL_HELL, STAHL]];
+  sofas.forEach(([x, farbe, tief], art) => {
+    // Jede Stufe auf ein eigenes Blatt, weil die Möbel den Boden bei F erwarten
+    const stufen = [1, 2, 3, 4].map(() => new Bild(W, WH));
+    const [kisten, gestell, sofaSteht, fertig] = stufen;
+    kiste(kisten, x + 2, F, 22, 14);
+    kiste(kisten, x + 26, F, 18, 11);
+    kiste(kisten, x + 6, F - 14, 15, 9);
+    gestell.flaeche(x, F - 7, 46, 4, tief);
+    for (const fuss of [x, x + 43]) gestell.flaeche(fuss, F - 3, 3, 3, SCHIEFER);
+    gestell.flaeche(x - 4, F - 14, 6, 12, tief);
+    kiste(gestell, x + 24, F - 7, 18, 11);
+    sofa(sofaSteht, x, farbe, tief);
+    kiste(sofaSteht, x + 27, F - 10, 15, 9);
+    sofa(fertig, x, farbe, tief);
+    if (art === 0) {
+      fertig.motiv(38, F - 21, KATZE_LIEGT, KATZE_DRINNEN);
+      fertig.flaeche(72, F - 34, 1, 34, SCHIEFER);
+      fertig.flaeche(68, F - 40, 9, 7, LICHT);
+      fertig.flaeche(68, F - 1, 9, 1, SCHIEFER);
+      regal(fertig, 112, F, 32, 3, 21);
+    }
+    if (art === 1) {
+      fertig.kasten(12, F - 12, 30, 12, STAHL_HELL, SCHIEFER_HELL);
+      fertig.flaeche(14, F - 13, 26, 1, SCHIEFER);
+      fertig.flaeche(20, F - 16, 14, 3, STEIN);
+      fertig.kreis(27, F - 17, 1, LICHT);
+      for (const bild of [62, 106]) {
+        fertig.kasten(bild, 8, 14, 12, WEISS, STAHL);
+        fertig.kreis(bild + 7, 14, 3, bild === 62 ? LICHT_TIEF : STAHL_HELL);
+      }
+      pflanze(fertig, 132, F);
+      katze(fertig, 98, F - 9);
+    }
+    if (art === 2) {
+      pflanze(fertig, 12, F);
+      fertig.flaeche(26, F - 17, 34, 3, SCHIEFER_HELL);
+      for (const bein of [29, 55]) fertig.flaeche(bein, F - 14, 2, 14, SCHIEFER);
+      fertig.flaeche(46, F - 22, 5, 5, WEISS);
+      katze(fertig, 32, F - 17);
+      fertig.kasten(110, 8, 22, 13, WEISS, STAHL);
+      for (let q = 0; q < 8; q++) fertig.flaeche(113 + q, 18 - q, 16 - q * 2, 1, STAHL_HELL);
+    }
+    stufen.forEach((blatt, nr) => {
+      for (let y = 0; y < WH; y++) for (let q = 0; q < W; q++) b.punkt(art * W + q, (nr + 1) * WH + y, blatt.farben[blatt.daten[y * W + q]]);
+    });
+  });
+  b.speichere('einrichtung');
+}
+
+/** Reihenfolge wie `figur` in daten.ts: erst die Mieter vom Anfang, dann die neuen */
+const FIGUREN = [
+  [LICHT_TIEF, NEBEL],
+  [STEIN, SCHIEFER_HELL],
+  [SCHIEFER, LICHT_TIEF],
+  [STEIN, STAHL],
+  [LICHT_TIEF, SCHIEFER_HELL, 'lang'],
+  [SCHIEFER, LICHT_TIEF, 'lang'],
+  [SCHIEFER_HELL, STEIN, 'bart'],
+  [LICHT_TIEF, STAHL, 'dutt'],
+  [LICHT_TIEF, SCHIEFER, 'muetze'],
+  [STEIN_HELL, SCHIEFER_HELL, 'lang', 'brille'],
+  [NACHT_HELL, NEBEL, 'bart'],
+  [NACHT_HELL, STAHL_HELL, 'dutt', 'brille'],
+];
+
+/** Je Zeile eine Figur mit Blick nach rechts: zwei Schritte mit Kisten, zweimal Aufbauen, Sitzen. Eine Zelle ist 30 x 30. */
+function zeichneFiguren() {
+  const Z = 30, b = new Bild(5 * Z, FIGUREN.length * Z);
+  FIGUREN.forEach(([haar, jacke, ...extras], nr) => {
+    for (let spalte = 0; spalte < 5; spalte++) {
+      const x = spalte * Z + 9, B = nr * Z + Z, sitzt = spalte === 4;
+      // Beim zweiten Schritt sind die Beine zusammen und der Körper ein Pixel höher
+      const y = B - (sitzt ? 9 : spalte === 1 ? 8 : 7);
+      const beine = { 0: [-1, 5], 1: [1, 3] }[spalte] ?? [0, 4];
+      for (const bein of beine) {
+        b.flaeche(x + bein, y, 2, B - y, SCHIEFER);
+        b.flaeche(x + bein, B - 1, 3, 1, NACHT);
+      }
+      mensch(b, x, y, haar, jacke, { sitzt: true, arm: { 2: 'rechts', 3: 'oben' }[spalte] });
+      if (extras.includes('lang')) b.flaeche(x - 2, y - 16, 2, 8, haar);
+      if (extras.includes('dutt')) b.flaeche(x, y - 21, 4, 3, haar);
+      if (extras.includes('bart')) b.flaeche(x + 1, y - 12, 5, 2, haar);
+      if (extras.includes('muetze')) b.flaeche(x + 7, y - 16, 2, 1, haar);
+      if (extras.includes('brille')) {
+        b.flaeche(x, y - 14, 7, 1, STAHL_HELL);
+        for (const auge of [2, 5]) b.punkt(x + auge, y - 14, NACHT);
+      }
+      if (spalte < 2) {
+        kiste(b, x + 6, y - 2, 13, 8);
+        kiste(b, x + 7, y - 10, 11, 7);
+        b.flaeche(x + 2, y - 7, 5, 2, jacke);
+        b.flaeche(x + 7, y - 7, 2, 2, HAUT);
+      }
+    }
+  });
+  b.speichere('figuren');
+}
+
 // 1. OG links: Werkstatt und Schreibtisch
 function zeichneArbeitszimmer() {
   const b = zimmer('#e7ecef', 'streifen');
@@ -977,7 +1091,10 @@ zeichneBahn();
 zeichneWohnzimmer();
 zeichneKlavierzimmer();
 zeichneKueche();
-zeichneEinzug();
+zeichneNeueWohnung();
+zeichneOffeneTuer();
+zeichneEinrichtungen();
+zeichneFiguren();
 zeichneArbeitszimmer();
 zeichneBadUndSchlafzimmer();
 if (TAG) zeichneLeereWohnungAmTag();

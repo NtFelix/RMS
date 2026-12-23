@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { mitfahren } from "../pixel-geschichte/mitfahren"
 import { Aufrufe, FLIESSTEXT, Kopf, UEBERSCHRIFT, begrenzt, type Vars } from "../pixel-geschichte/teile"
 import basis from "../pixel-geschichte/welt.module.css"
-import { EIGENES_HAUS, HAEUSER, NEUER_MIETER, WOHNUNGEN, ZAEHLER, belegung, euro, quadratmeterpreis, type Haus, type Wohnung } from "./daten"
+import { EIGENES_HAUS, HAEUSER, WOHNUNGEN, ZAEHLER, belegung, euro, leerstand, quadratmeterpreis, wechsle, type Haus, type Umzug, type Wohnung } from "./daten"
 import styles from "./wohnungs-geschichte.module.css"
 
 /** Kabine auf Höhe des Lesers. Das macht der Browser selbst (sticky), aus mitfahren.ts kommt nur das weiche Nachhängen. */
@@ -108,11 +108,23 @@ function Dachboden({ haeuser }: { haeuser: Haus[] }) {
   )
 }
 
+/** Möbelpacken, Tür und Figur mit Kisten. Alles läuft einmal per CSS ab, im Grundzustand steht schon das Ergebnis. */
+function Umzugsszene({ umzug: { richtung, figur, einrichtung } }: { umzug: Umzug }) {
+  return (
+    <div className={cn(styles.umzug, styles[richtung], styles[`einrichtung${einrichtung ?? "Alt"}`])} style={{ "--figur": figur } as Vars}>
+      <div className={styles.moebel} />
+      <div className={styles.tuer} />
+      <div className={styles.buehne}>
+        <div className={styles.figur} />
+      </div>
+    </div>
+  )
+}
+
 interface WohnungskarteProps {
   nr: number
   wohnung: Wohnung
-  /** Nur die Wohnung, die zu Beginn frei ist, lässt sich umstellen */
-  onWechsel?: () => void
+  onWechsel: () => void
 }
 
 function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
@@ -120,7 +132,8 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
   return (
     <article className="flex flex-col bg-(--schild) text-(--schrift)">
       <div aria-hidden="true" className={cn(styles.zimmer, styles[`wohnung${nr}`])}>
-        {onWechsel && <div className={styles.dunkel} data-an={!vermietet} />}
+        {wohnung.umzug && <Umzugsszene key={wohnung.umzug.nr} umzug={wohnung.umzug} />}
+        <div className={styles.dunkel} data-an={!vermietet} />
       </div>
       <div className={cn(styles.schild, "flex flex-1 flex-wrap items-center justify-between gap-3")}>
         <div className="flex flex-col gap-1.5">
@@ -141,40 +154,42 @@ function Wohnungskarte({ nr, wohnung, onWechsel }: WohnungskarteProps) {
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-2.25">
-            <span aria-hidden="true" className={styles.lampe} data-an={vermietet} />
-            {vermietet ? "vermietet" : "frei"}
-          </span>
-          {onWechsel && (
-            <button
-              type="button"
-              onClick={onWechsel}
-              className={cn(
-                "min-h-11 cursor-pointer rounded-[14px] px-3.5 text-[15px] font-semibold",
-                vermietet ? "bg-(--auszug) text-(--schrift)" : "bg-(--knopf) text-(--licht-text)",
-              )}
-            >
-              {vermietet ? "Auszug eintragen" : "Mieter eintragen"}
-            </button>
+          {!vermietet && (
+            <span className="flex items-center gap-2.25">
+              <span aria-hidden="true" className={styles.lampe} />
+              frei
+            </span>
           )}
+          <button
+            type="button"
+            onClick={onWechsel}
+            aria-label={vermietet ? `${wohnung.name} vermietet, Auszug eintragen` : `Mieter eintragen, ${wohnung.name}`}
+            className={cn(
+              "flex min-h-11 cursor-pointer items-center gap-2.25 rounded-[14px] px-3.5 text-[15px] font-semibold hover:brightness-110",
+              vermietet ? "bg-(--auszug) text-(--schrift)" : "bg-(--knopf) text-(--licht-text)",
+            )}
+          >
+            {vermietet && <span aria-hidden="true" className={styles.lampe} data-an="true" />}
+            {vermietet ? "vermietet" : "Mieter eintragen"}
+          </button>
         </div>
       </div>
     </article>
   )
 }
 
-function Wohnungen({ wohnungen, onWechsel }: { wohnungen: Wohnung[]; onWechsel: () => void }) {
-  const frei = wohnungen.find((w) => !w.mieter)
+function Wohnungen({ wohnungen, onWechsel }: { wohnungen: Wohnung[]; onWechsel: (nr: number) => void }) {
   return (
     <section>
       <div className={cn(styles.raum, styles.hell)}>
         <div className={styles.text}>
           <div className={styles.kopf}>
             <h2 className={UEBERSCHRIFT}>Jede Tür kennt ihre Zahlen</h2>
-            <p aria-live="polite" className={cn(FLIESSTEXT, "min-h-[3.25em] text-pretty")}>
-              Größe, Miete, Quadratmeterpreis und Status, für jede Wohnung einzeln.{" "}
-              {frei ? `Im ${frei.name} ist es noch dunkel, dort fehlt ein Mieter.` : "Jetzt brennt überall Licht, das Haus ist voll."}
+            <p className={cn(FLIESSTEXT, "text-pretty")}>
+              Größe, Miete, Quadratmeterpreis und Status, für jede Wohnung einzeln. Tippen Sie auf „vermietet“, zieht jemand aus.
             </p>
+            {/* Eigener Absatz: Jeder Satz braucht gleich viele Zeilen, sonst rutscht der Knopf beim Tippen weg */}
+            <p aria-live="polite" className={FLIESSTEXT}>{leerstand(wohnungen)}</p>
           </div>
         </div>
       </div>
@@ -185,7 +200,7 @@ function Wohnungen({ wohnungen, onWechsel }: { wohnungen: Wohnung[]; onWechsel: 
             <Stockwerk name={String(stock)} />
             <div className={styles.etage}>
               {[2 * reihe, 2 * reihe + 1].map((nr) => (
-                <Wohnungskarte key={nr} nr={nr} wohnung={wohnungen[nr]} onWechsel={WOHNUNGEN[nr].mieter ? undefined : onWechsel} />
+                <Wohnungskarte key={nr} nr={nr} wohnung={wohnungen[nr]} onWechsel={() => onWechsel(nr)} />
               ))}
             </div>
           </div>
@@ -264,12 +279,11 @@ function Keller() {
 
 /**
  * Funktionsseite "Wohnungsverwaltung" als aufgeschnittenes Haus: Der Aufzug fährt mit dem Leser vom Dachboden mit allen
- * Häusern über die Wohnungen und die Mieter bis zu den Zählern im Keller. Wer im 2. OG einen Mieter einträgt, macht dort
- * Licht, und das ganze Haus rechnet mit.
+ * Häusern über die Wohnungen und die Mieter bis zu den Zählern im Keller. Jede Wohnung lässt
+ * sich vermieten und räumen, und das ganze Haus rechnet mit.
  */
 export default function WohnungsGeschichte() {
-  const [eingezogen, setEingezogen] = useState(false)
-  const wohnungen = eingezogen ? WOHNUNGEN.map((w) => (w.mieter ? w : { ...w, mieter: NEUER_MIETER })) : WOHNUNGEN
+  const [wohnungen, setWohnungen] = useState(WOHNUNGEN)
   const leer = wohnungen.flatMap((w, nr) => (w.mieter ? [] : [nr]))
   const haeuser = HAEUSER.map((haus, i) => (i === EIGENES_HAUS ? { ...haus, leer } : haus))
 
@@ -289,7 +303,7 @@ export default function WohnungsGeschichte() {
           <div className={styles.saeule}>
             <Dachboden haeuser={haeuser} />
             <Decke />
-            <Wohnungen wohnungen={wohnungen} onWechsel={() => setEingezogen(!eingezogen)} />
+            <Wohnungen wohnungen={wohnungen} onWechsel={(nr) => setWohnungen(wechsle(wohnungen, nr))} />
             <Decke />
             <Eingang wohnungen={wohnungen} />
           </div>

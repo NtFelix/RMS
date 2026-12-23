@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
-import { EIGENES_HAUS, HAEUSER, WOHNUNGEN } from "./daten"
+import { EIGENES_HAUS, EINRICHTUNGEN, HAEUSER, NEUE_MIETER, WOHNUNGEN } from "./daten"
 
 // Die Modellhäuser sind nach haeuser.json gezeichnet. Wer Maße oder Fenster ändert, muss
 // scripts/generate-wohnungs-geschichte.mjs laufen lassen, sonst leuchtet das Licht neben den Scheiben.
@@ -31,11 +31,21 @@ describe.each(FASSUNGEN)("Wohnungs-Geschichte $fassung: Bilder, Daten und CSS pa
 
   it("legt die leere Wohnung deckungsgleich über die bewohnten", () => {
     const leer = lies("wohnung-leer")
-    WOHNUNGEN.forEach((_, nr) => {
-      const bild = lies(`wohnung-${nr}`)
+    // Die Wohnung, die zu Beginn frei ist, hat kein eigenes Bild
+    for (const name of [...WOHNUNGEN.flatMap((w, nr) => (w.mieter ? [`wohnung-${nr}`] : [])), "wohnung-neu"]) {
+      const bild = lies(name)
       expect([bild.breite, bild.hoehe]).toEqual([leer.breite, leer.hoehe])
-    })
+    }
     expect(css).toContain(`aspect-ratio: ${leer.breite} / ${leer.hoehe};`)
+  })
+
+  it("hat für jeden Mieter eine Figur und für jede Einrichtung fünf Stufen im Zimmermaß", () => {
+    const [figuren, einrichtung, leer] = ["figuren", "einrichtung", "wohnung-leer"].map(lies)
+    const anzahl = figuren.hoehe / 30
+    const vergeben = [...WOHNUNGEN.flatMap((w) => w.mieter ?? []), ...NEUE_MIETER].map((m) => m.figur)
+    expect(vergeben).toEqual([...Array(anzahl).keys()])
+    expect(css).toContain(`calc(var(--figur) * 100% / ${anzahl - 1}) / 500% ${anzahl * 100}%`)
+    expect([einrichtung.breite, einrichtung.hoehe]).toEqual([EINRICHTUNGEN * leer.breite, 5 * leer.hoehe])
   })
 
   it("verwendet jedes Bild im Ordner und nur vorhandene", () => {
@@ -48,15 +58,14 @@ describe("Wohnungs-Geschichte: Daten und Verhalten im CSS", () => {
   it("führt die leeren Wohnungen des eigenen Hauses nur in WOHNUNGEN", () => {
     expect(HAEUSER[EIGENES_HAUS].leer).toEqual([])
     expect(HAEUSER[EIGENES_HAUS].fenster).toHaveLength(WOHNUNGEN.length)
-    // Mit einem Knopf und einem neuen Mieter kann nur eine Wohnung frei sein
     expect(WOHNUNGEN.filter((w) => !w.mieter)).toHaveLength(1)
   })
 
-  it("hält bei reduzierter Bewegung Aufzug, Bahn und Licht an", () => {
+  it("hält bei reduzierter Bewegung Aufzug, Bahn, Licht und Umzüge an", () => {
     const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"))
     expect(block).toMatch(/\.kabine\s*{\s*position: relative;/)
     expect(block).toMatch(/\.bahn\s*{\s*transform: translateX\(calc\(134 \* var\(--p\)\)\);/)
     expect(block).toMatch(/\.fenster,\s*\.dunkel\s*{\s*transition: none;/)
-    expect(css).not.toContain("@keyframes")
+    expect(block).toMatch(/\.umzug,\s*\.umzug \*\s*{\s*animation: none !important;/)
   })
 })

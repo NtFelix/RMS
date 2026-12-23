@@ -16,6 +16,18 @@ export interface Haus {
 export interface Mieter {
   name: string
   email: string
+  /** Zeile in figuren.png */
+  figur: number
+}
+
+/** Letzter Wechsel in einer Wohnung, daraus entsteht die Szene im Zimmer */
+export interface Umzug {
+  /** Zählt je Wohnung hoch, damit jeder Wechsel die Szene neu startet */
+  nr: number
+  richtung: "ein" | "aus"
+  figur: number
+  /** Spalte in einrichtung.png. Fehlt beim Auszug der ersten Mieter, deren Möbel sind Teil des Zimmerbilds */
+  einrichtung?: number
 }
 
 export interface Wohnung {
@@ -24,6 +36,7 @@ export interface Wohnung {
   miete: number
   /** Ohne Mieter steht die Wohnung leer */
   mieter?: Mieter
+  umzug?: Umzug
 }
 
 export const HAEUSER: Haus[] = haeuser
@@ -31,16 +44,48 @@ export const HAEUSER: Haus[] = haeuser
 export const EIGENES_HAUS = 0
 
 export const WOHNUNGEN: Wohnung[] = [
-  { name: "3. OG links", groesse: 65, miete: 850, mieter: { name: "Familie Sommer", email: "sommer@example.org" } },
-  { name: "3. OG rechts", groesse: 58, miete: 780, mieter: { name: "Karl Winter", email: "winter@example.org" } },
-  { name: "2. OG links", groesse: 85, miete: 1100, mieter: { name: "Familie Yilmaz", email: "yilmaz@example.org" } },
+  { name: "3. OG links", groesse: 65, miete: 850, mieter: { name: "Familie Sommer", email: "sommer@example.org", figur: 0 } },
+  { name: "3. OG rechts", groesse: 58, miete: 780, mieter: { name: "Karl Winter", email: "winter@example.org", figur: 1 } },
+  { name: "2. OG links", groesse: 85, miete: 1100, mieter: { name: "Familie Yilmaz", email: "yilmaz@example.org", figur: 2 } },
   { name: "2. OG rechts", groesse: 72, miete: 920 },
-  { name: "1. OG links", groesse: 61, miete: 790, mieter: { name: "Erik Brandt", email: "brandt@example.org" } },
-  { name: "1. OG rechts", groesse: 78, miete: 1010, mieter: { name: "Paula Nowak", email: "nowak@example.org" } },
+  { name: "1. OG links", groesse: 61, miete: 790, mieter: { name: "Erik Brandt", email: "brandt@example.org", figur: 3 } },
+  { name: "1. OG rechts", groesse: 78, miete: 1010, mieter: { name: "Paula Nowak", email: "nowak@example.org", figur: 4 } },
 ]
 
-/** Zieht ein, wenn man auf der Seite einen Mieter einträgt */
-export const NEUER_MIETER: Mieter = { name: "Lea Hofmann", email: "hofmann@example.org" }
+/** Wer einziehen kann. Einer mehr als Wohnungen, damit nach einem Auszug immer jemand anderes frei ist */
+export const NEUE_MIETER: Mieter[] = [
+  { name: "Lea Hofmann", email: "hofmann@example.org", figur: 5 },
+  { name: "Jonas Keller", email: "keller@example.org", figur: 6 },
+  { name: "Mira Vogel", email: "vogel@example.org", figur: 7 },
+  { name: "Tom Berger", email: "berger@example.org", figur: 8 },
+  { name: "Ines Roth", email: "roth@example.org", figur: 9 },
+  { name: "Samir Haddad", email: "haddad@example.org", figur: 10 },
+  { name: "Nele Arnold", email: "arnold@example.org", figur: 11 },
+]
+export const EINRICHTUNGEN = 3
+
+/** Lässt den Mieter aus- oder einen zufälligen neuen einziehen, mit anderer Figur und anderen Möbeln als zuletzt */
+export function wechsle(wohnungen: Wohnung[], nr: number, zufall: () => number = Math.random): Wohnung[] {
+  const waehle = <T,>(liste: T[]) => liste[Math.floor(zufall() * liste.length)]
+  const { mieter, umzug } = wohnungen[nr]
+  const naechste = (umzug?.nr ?? 0) + 1
+  const setze = (neu: Pick<Wohnung, "mieter" | "umzug">) => wohnungen.map((w, i) => (i === nr ? { ...w, ...neu } : w))
+
+  if (mieter) return setze({ mieter: undefined, umzug: { nr: naechste, richtung: "aus", figur: mieter.figur, einrichtung: umzug?.einrichtung } })
+
+  const neuer = waehle(NEUE_MIETER.filter((m) => m.figur !== umzug?.figur && !wohnungen.some((w) => w.mieter?.figur === m.figur)))
+  const einrichtung = waehle([...Array(EINRICHTUNGEN).keys()].filter((art) => art !== umzug?.einrichtung))
+  return setze({ mieter: neuer, umzug: { nr: naechste, richtung: "ein", figur: neuer.figur, einrichtung } })
+}
+
+const ANZAHL = ["", "einer Wohnung", "zwei Wohnungen", "drei Wohnungen", "vier Wohnungen", "fünf Wohnungen", "allen Wohnungen"]
+
+export function leerstand(wohnungen: Wohnung[]) {
+  const frei = wohnungen.filter((w) => !w.mieter)
+  if (!frei.length) return "Jetzt brennt überall Licht, das Haus ist voll."
+  if (frei.length === 1) return `Im ${frei[0].name} ist es dunkel, dort fehlt ein Mieter.`
+  return `In ${ANZAHL[frei.length]} ist es dunkel, dort fehlen Mieter.`
+}
 
 export const ZAEHLER = [
   { name: "Kaltwasser", stand: "00412", nachkomma: "6", einheit: "m³" },
