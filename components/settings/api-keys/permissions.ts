@@ -1,0 +1,167 @@
+import { AVAILABLE_ACTIONS, AVAILABLE_MODULES } from "./types";
+
+/** Rechte je Modul und Aktion, wie sie an die Routen gesendet werden: `{ haeuser: { ansehen: true } }`. */
+export type PermissionMap = Record<string, Record<string, boolean>>;
+
+/** `null` = alle Häuser, sonst nur die genannten (leeres Array = kein Haus). Gleiche Bedeutung wie in der Datenbank. */
+export type HouseScope = string[] | null;
+
+/** Obergrenze der wählbaren Rechte. `null` = keine Grenze (Inhaber, Administratoren). */
+export type PermissionLimit = PermissionMap | null;
+
+const READ_ACTION = "ansehen";
+
+/** Liest Rechte aus beiden gespeicherten Formaten (Aktionsliste oder Objekt) und behält nur gesetzte Aktionen. */
+export function normalizePermissions(berechtigungen: Record<string, unknown> | null | undefined): PermissionMap {
+  const rawModules = berechtigungen?.module;
+  if (!rawModules || typeof rawModules !== "object" || Array.isArray(rawModules)) return {};
+
+  const result: PermissionMap = {};
+  for (const [modul, actions] of Object.entries(rawModules)) {
+    const active = Array.isArray(actions)
+      ? actions.filter((a): a is string => typeof a === "string")
+      : actions && typeof actions === "object"
+        ? Object.entries(actions).filter(([, on]) => on === true || on === "true").map(([a]) => a)
+        : [];
+    if (active.length > 0) {
+      result[modul] = Object.fromEntries(active.map((a) => [a, true]));
+    }
+  }
+  return result;
+}
+
+export function normalizeHouseScope(berechtigungen: Record<string, unknown> | null | undefined): HouseScope {
+  const raw = berechtigungen?.haeuser;
+  return Array.isArray(raw) ? raw.filter((h): h is string => typeof h === "string") : null;
+}
+
+export function isActionAllowed(limit: PermissionLimit, modul: string, aktion: string): boolean {
+  return limit === null || limit[modul]?.[aktion] === true;
+}
+
+/**
+ * Setzt oder entzieht eine Aktion. Schreibrechte setzen das Leserecht mit (sofern erlaubt), der Entzug des
+ * Leserechts nimmt die Schreibrechte mit: Ein Schlüssel, der ändern, aber nicht lesen darf, ist kein sinnvoller Zustand.
+ */
+export function setAction(
+  permissions: PermissionMap,
+  modul: string,
+  aktion: string,
+  on: boolean,
+  limit: PermissionLimit = null
+): PermissionMap {
+  const next = { ...permissions };
+  if (on) {
+    if (!isActionAllowed(limit, modul, aktion)) return permissions;
+    next[modul] = { ...next[modul], [aktion]: true };
+    if (isActionAllowed(limit, modul, READ_ACTION)) next[modul][READ_ACTION] = true;
+    return next;
+  }
+  if (aktion === READ_ACTION) {
+    delete next[modul];
+    return next;
+  }
+  const rest = { ...next[modul] };
+  delete rest[aktion];
+  if (Object.keys(rest).length > 0) next[modul] = rest;
+  else delete next[modul];
+  return next;
+}
+
+type CheckState = boolean | "indeterminate";
+
+function toCheckState(active: number, total: number): CheckState {
+  if (active === 0) return false;
+  return active === total ? true : "indeterminate";
+}
+
+/** Zustand einer Spalte über alle Module, in denen die Aktion erlaubt ist. */
+export function getColumnState(permissions: PermissionMap, aktion: string, limit: PermissionLimit = null): CheckState {
+  const allowed = AVAILABLE_MODULES.filter((m) => isActionAllowed(limit, m.id, aktion));
+  return toCheckState(allowed.filter((m) => permissions[m.id]?.[aktion]).length, allowed.length);
+}
+
+export function setColumn(
+  permissions: PermissionMap,
+  aktion: string,
+  on: boolean,
+  limit: PermissionLimit = null
+): PermissionMap {
+  return AVAILABLE_MODULES.filter((m) => isActionAllowed(limit, m.id, aktion)).reduce(
+    (acc, m) => setAction(acc, m.id, aktion, on, limit),
+    permissions
+  );
+}
+
+/** Zustand eines Moduls über alle dort erlaubten Aktionen. */
+export function getModuleState(permissions: PermissionMap, modul: string, limit: PermissionLimit = null): CheckState {
+  const allowed = AVAILABLE_ACTIONS.filter((a) => isActionAllowed(limit, modul, a.id));
+  return toCheckState(allowed.filter((a) => permissions[modul]?.[a.id]).length, allowed.length);
+}
+
+/** Gibt oder entzieht einem Modul alle erlaubten Rechte auf einmal. */
+export function setModule(
+  permissions: PermissionMap,
+  modul: string,
+  on: boolean,
+  limit: PermissionLimit = null
+): PermissionMap {
+  const others = { ...permissions };
+  delete others[modul];
+  const allowed = on ? AVAILABLE_ACTIONS.filter((a) => isActionAllowed(limit, modul, a.id)) : [];
+  if (allowed.length === 0) return others;
+  return { ...others, [modul]: Object.fromEntries(allowed.map((a) => [a.id, true])) };
+}
+
+export function hasAnyPermission(permissions: PermissionMap): boolean {
+  return Object.values(permissions).some((actions) => Object.values(actions).some(Boolean));
+}
+
+export interface ModuleSummary {
+  id: string;
+  label: string;
+  actions: string;
+  /** Enthält mehr als das Leserecht. */
+  canWrite: boolean;
+}
+
+/** Lesbare Zusammenfassung in der Reihenfolge der Modulliste, unbekannte Module am Ende. */
+export function summarizePermissions(permissions: PermissionMap): ModuleSummary[] {
+  const known = AVAILABLE_MODULES.map((m) => m.id as string);
+  const ids = [...known.filter((id) => permissions[id]), ...Object.keys(permissions).filter((id) => !known.includes(id))];
+
+  return ids.map((id) => {
+    const active = Object.keys(permissions[id]).filter((a) => permissions[id][a]);
+    const labels = AVAILABLE_ACTIONS.filter((a) => active.includes(a.id)).map((a) => a.label as string);
+    const unknown = active.filter((a) => !AVAILABLE_ACTIONS.some((known) => known.id === a));
+    return {
+      id,
+      label: AVAILABLE_MODULES.find((m) => m.id === id)?.label ?? id,
+      actions: labels.length === AVAILABLE_ACTIONS.length ? "Vollzugriff" : [...labels, ...unknown].join(", "),
+      canWrite: active.some((a) => a !== READ_ACTION),
+    };
+  });
+}
+
+export const EXPIRY_OPTIONS = [
+  { value: "30", label: "30 Tage" },
+  { value: "90", label: "90 Tage" },
+  { value: "365", label: "1 Jahr" },
+  { value: "never", label: "Unbegrenzt" },
+  { value: "custom", label: "Eigenes Datum" },
+] as const;
+
+export type ExpiryOption = (typeof EXPIRY_OPTIONS)[number]["value"];
+
+/**
+ * Ablaufzeitpunkt zur Auswahl, immer am Ende des lokalen Tages: „Gültig bis 23.03.“ schließt den 23.03. ein.
+ * `null` = unbegrenzt, `undefined` = eigenes Datum gewählt, aber noch keines angegeben.
+ */
+export function resolveExpiry(option: ExpiryOption, customDate?: Date, now: Date = new Date()): Date | null | undefined {
+  if (option === "never") return null;
+  if (option === "custom" && !customDate) return undefined;
+  const date = new Date(option === "custom" ? customDate! : now);
+  if (option !== "custom") date.setDate(date.getDate() + Number(option));
+  date.setHours(23, 59, 59, 0);
+  return date;
+}

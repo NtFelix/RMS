@@ -100,6 +100,49 @@ describe('POST /api/einstellungen/api-keys (Schlüssel beantragen)', () => {
   });
 });
 
+describe('POST /api/einstellungen/api-keys mit direkt_freigeben', () => {
+  const url = 'http://localhost/api/einstellungen/api-keys';
+  const angefragte = { module: { mieter: { ansehen: true } }, haeuser: null };
+  const body = { name: 'Test-Schlüssel', angefragte_berechtigungen: angefragte, direkt_freigeben: true };
+
+  it('beantragt und genehmigt mit denselben Rechten und liefert den Klartext', async () => {
+    mockRpc.mockResolvedValueOnce({ data: 'key-1', error: null }).mockResolvedValueOnce({ data: {}, error: null });
+
+    const res = await POST(createRequest(url, body));
+
+    expect(res.status).toBe(201);
+    expect(mockRpc.mock.calls.map(([name]) => name)).toEqual(['api_key_anfragen', 'api_key_genehmigen']);
+    expect(mockRpc).toHaveBeenLastCalledWith(
+      'api_key_genehmigen',
+      expect.objectContaining({ p_key_id: 'key-1', p_berechtigungen: angefragte })
+    );
+    expect(await res.json()).toMatchObject({ freigegeben: true, plaintext: 'fake-plaintext-for-test' });
+  });
+
+  it('gibt keinen Klartext heraus, wenn die Datenbank die Freigabe ablehnt', async () => {
+    jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+    mockRpc
+      .mockResolvedValueOnce({ data: 'key-1', error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'Keine Berechtigung' } });
+
+    const res = await POST(createRequest(url, body));
+    const json = await res.json();
+
+    expect(json).toMatchObject({ id: 'key-1', freigegeben: false, error: 'Keine Berechtigung' });
+    expect(json).not.toHaveProperty('plaintext');
+  });
+
+  it('lehnt "kautionen" auch auf diesem Weg ab, ohne einen Schlüssel zu erzeugen', async () => {
+    const res = await POST(
+      createRequest(url, { ...body, angefragte_berechtigungen: { module: { kautionen: { ansehen: true } } } })
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockGenerateApiKeySecret).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST /api/einstellungen/api-keys/[id]/genehmigen (Schlüssel genehmigen)', () => {
   const url = 'http://localhost/api/einstellungen/api-keys/key-1/genehmigen';
   const params = Promise.resolve({ id: 'key-1' });
