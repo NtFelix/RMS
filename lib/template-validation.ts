@@ -214,6 +214,11 @@ export function validateMentionVariables(content: JSONContent, category?: string
   return validateMentionVariablesAgainst(content, allowed, 'inhalt');
 }
 
+/** Shape check for the API: the Vorauszahlung sentence is absent, null or a JSON object (never an array or primitive) */
+export function isVorauszahlungSatzShape(value: unknown): boolean {
+  return value == null || (typeof value === 'object' && !Array.isArray(value));
+}
+
 /** Validate the Vorauszahlung sentence: it may only use the old/new amount and the date of the increase */
 export function validateVorauszahlungSatz(content: JSONContent | null | undefined): ValidationResult {
   if (!content) return { isValid: true, errors: [] };

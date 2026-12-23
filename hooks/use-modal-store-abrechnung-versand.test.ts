@@ -21,14 +21,12 @@ describe('Modal store - Abrechnung-Versand (GH-23)', () => {
   it('opens with fresh choices', () => {
     useModalStore.getState().openAbrechnungVersandModal(data);
     useModalStore.getState().updateAbrechnungVersandRow('t1', { templateId: 'v2' });
-    useModalStore.getState().setAbrechnungVersandExpandedIds(['t1']);
 
     useModalStore.getState().openAbrechnungVersandModal(data);
     const state = useModalStore.getState();
     expect(state.isAbrechnungVersandModalOpen).toBe(true);
     expect(state.abrechnungVersandData).toBe(data);
     expect(state.abrechnungVersandRows).toEqual({});
-    expect(state.abrechnungVersandExpandedIds).toEqual([]);
   });
 
   it('merges row changes and is dirty only while an active increase is unsaved', () => {

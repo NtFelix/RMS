@@ -30,9 +30,10 @@ export function VorauszahlungUebernehmenModal() {
   // Every tenant with an increase set; saved ones stay listed so the result remains visible
   const candidates = useMemo(
     () =>
-      (abrechnungVersandData?.tenants ?? [])
-        .map(tenant => ({ tenant, row: abrechnungVersandRows[tenant.tenantId] }))
-        .filter(({ row }) => row?.erhoehung?.aktiv),
+      (abrechnungVersandData?.tenants ?? []).flatMap(tenant => {
+        const row = abrechnungVersandRows[tenant.tenantId];
+        return row?.erhoehung?.aktiv ? [{ tenant, row, erhoehung: row.erhoehung }] : [];
+      }),
     [abrechnungVersandData?.tenants, abrechnungVersandRows]
   );
 
@@ -58,10 +59,10 @@ export function VorauszahlungUebernehmenModal() {
     setIsSaving(true);
     try {
       const response = await planNebenkostenVorauszahlungenAction(
-        pending.map(({ tenant, row }) => ({
+        pending.map(({ tenant, erhoehung }) => ({
           tenantId: tenant.tenantId,
-          amount: row!.erhoehung!.betrag,
-          date: row!.erhoehung!.abDatum,
+          amount: erhoehung.betrag,
+          date: erhoehung.abDatum,
         }))
       );
       if (response.error && response.results.length === 0) {
@@ -106,8 +107,7 @@ export function VorauszahlungUebernehmenModal() {
         </DialogHeader>
 
         <ul className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-3 divide-y">
-          {candidates.map(({ tenant, row }) => {
-            const erhoehung = row!.erhoehung!;
+          {candidates.map(({ tenant, row, erhoehung }) => {
             const result = results[tenant.tenantId];
             const checked = !deselected.has(tenant.tenantId);
             const checkboxId = `uebernehmen-${tenant.tenantId}`;

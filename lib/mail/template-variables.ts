@@ -61,23 +61,15 @@ const RESOLVERS: Record<string, Resolver> = {
   'abrechnung.zeitraum': ctx =>
     ctx.abrechnung ? `${isoToGermanDate(ctx.abrechnung.startdatum)} – ${isoToGermanDate(ctx.abrechnung.enddatum)}` : undefined,
   // Exactly one of Nachzahlung and Guthaben is filled; the other one is empty on purpose
-  'abrechnung.nachzahlung': ctx =>
-    ctx.abrechnung ? (ctx.abrechnung.ergebnis > 0 ? formatCurrency(ctx.abrechnung.ergebnis) : '') : undefined,
-  'abrechnung.guthaben': ctx =>
-    ctx.abrechnung ? (ctx.abrechnung.ergebnis < 0 ? formatCurrency(Math.abs(ctx.abrechnung.ergebnis)) : '') : undefined,
+  'abrechnung.nachzahlung': ctx => ctx.abrechnung && (ctx.abrechnung.ergebnis > 0 ? formatCurrency(ctx.abrechnung.ergebnis) : ''),
+  'abrechnung.guthaben': ctx => ctx.abrechnung && (ctx.abrechnung.ergebnis < 0 ? formatCurrency(-ctx.abrechnung.ergebnis) : ''),
   'vorauszahlung.alter_betrag': ctx =>
     ctx.vorauszahlung?.alterBetrag != null ? formatCurrency(ctx.vorauszahlung.alterBetrag) : undefined,
   // Without an announced increase these stay empty instead of showing a placeholder in the mail
-  'vorauszahlung.neuer_betrag': ctx => {
-    if (!ctx.vorauszahlung) return undefined;
-    const erhoehung = ctx.vorauszahlung.erhoehung;
-    return erhoehung ? formatCurrency(erhoehung.neuerBetrag) : '';
-  },
-  'vorauszahlung.ab_datum': ctx => {
-    if (!ctx.vorauszahlung) return undefined;
-    const erhoehung = ctx.vorauszahlung.erhoehung;
-    return erhoehung ? isoToGermanDate(erhoehung.abDatum) : '';
-  },
+  'vorauszahlung.neuer_betrag': ctx =>
+    ctx.vorauszahlung && (ctx.vorauszahlung.erhoehung ? formatCurrency(ctx.vorauszahlung.erhoehung.neuerBetrag) : ''),
+  'vorauszahlung.ab_datum': ctx =>
+    ctx.vorauszahlung && (ctx.vorauszahlung.erhoehung ? isoToGermanDate(ctx.vorauszahlung.erhoehung.abDatum) : ''),
 };
 
 const placeholderFor = (node: JSONContent): string => {
@@ -88,15 +80,13 @@ const placeholderFor = (node: JSONContent): string => {
 
 interface RenderState {
   ctx: MailTemplateContext;
+  /** The sentence placed via @vorauszahlung.satz; null while the sentence itself is rendered, so it never places itself again */
   satz: JSONContent | null | undefined;
-  /** The sentence is rendered with the same renderer; it must never place itself again */
-  insideSatz: boolean;
 }
 
 function renderSatz(state: RenderState): string {
-  const erhoehung = state.ctx.vorauszahlung?.erhoehung;
-  if (state.insideSatz || !erhoehung || !state.satz) return '';
-  return renderBlocks(state.satz.content, { ...state, insideSatz: true }).join('\n');
+  if (!state.ctx.vorauszahlung?.erhoehung || !state.satz) return '';
+  return renderBlocks(state.satz.content, { ...state, satz: null }).join('\n');
 }
 
 function renderInline(nodes: JSONContent[] | undefined, state: RenderState): string {
@@ -175,7 +165,7 @@ export function renderTemplateText(
   options: RenderTemplateOptions = {}
 ): string {
   if (!inhalt?.content) return '';
-  return renderBlocks(inhalt.content, { ctx, satz: options.vorauszahlungSatz, insideSatz: false }).join('\n\n');
+  return renderBlocks(inhalt.content, { ctx, satz: options.vorauszahlungSatz }).join('\n\n');
 }
 
 /** Whether the template body places the Vorauszahlung sentence at all */

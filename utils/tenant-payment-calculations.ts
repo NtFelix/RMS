@@ -25,11 +25,12 @@ export const getNebenkostenAmountAt = (entries: any[] | null | undefined, isoDat
     const applicable = parsedEntries
         .filter(entry => !entry.iso || entry.iso <= isoDate)
         // Newest dated entry first, undated entries last
-        .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''))
+        .sort((a, b) => b.iso.localeCompare(a.iso))
     if (applicable.length) return applicable[0].amount
 
-    const upcoming = [...parsedEntries].sort((a, b) => a.iso.localeCompare(b.iso))
-    return upcoming[0]?.amount ?? 0
+    // Nothing applies yet, so every entry is dated: the earliest one comes first
+    parsedEntries.sort((a, b) => a.iso.localeCompare(b.iso))
+    return parsedEntries[0].amount
 }
 
 /** The monthly Nebenkosten prepayment that applies today */

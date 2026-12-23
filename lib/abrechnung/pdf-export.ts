@@ -65,7 +65,7 @@ export function settlementPeriod(nebenkostenItem: Pick<Nebenkosten, 'startdatum'
   return `${nebenkostenItem.startdatum}_${nebenkostenItem.enddatum}`;
 }
 
-export function settlementFilename(nebenkostenItem: Pick<Nebenkosten, 'startdatum' | 'enddatum'>, tenantName: string): string {
+function settlementFilename(nebenkostenItem: Pick<Nebenkosten, 'startdatum' | 'enddatum'>, tenantName: string): string {
   return `Abrechnung_${settlementPeriod(nebenkostenItem)}_${tenantName.replace(/\s+/g, '_')}.pdf`;
 }
 

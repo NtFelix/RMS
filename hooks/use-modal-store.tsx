@@ -530,16 +530,12 @@ export interface ModalState {
   // Header template, open rows and per tenant choices live here, so they survive re-renders of the list.
   isAbrechnungVersandModalOpen: boolean;
   abrechnungVersandData?: AbrechnungVersandModalData;
-  abrechnungVersandHeaderTemplateId?: string;
   abrechnungVersandRows: Record<string, AbrechnungVersandRowState>;
-  abrechnungVersandExpandedIds: string[];
   /** Set while an increase is active but not yet saved to the tenant's prepayment schedule */
   isAbrechnungVersandModalDirty: boolean;
   openAbrechnungVersandModal: (data: AbrechnungVersandModalData) => void;
   closeAbrechnungVersandModal: (options?: CloseModalOptions) => void;
-  setAbrechnungVersandHeaderTemplateId: (templateId: string | undefined) => void;
   updateAbrechnungVersandRow: (tenantId: string, patch: Partial<AbrechnungVersandRowState>) => void;
-  setAbrechnungVersandExpandedIds: (tenantIds: string[]) => void;
 
   // Vorauszahlung-Übernahme Modal: second step of the Versand, reads the rows above
   isVorauszahlungUebernehmenModalOpen: boolean;
@@ -628,9 +624,7 @@ const initialKautionModalState = {
 const initialAbrechnungVersandModalState = {
   isAbrechnungVersandModalOpen: false,
   abrechnungVersandData: undefined,
-  abrechnungVersandHeaderTemplateId: undefined,
   abrechnungVersandRows: {} as Record<string, AbrechnungVersandRowState>,
-  abrechnungVersandExpandedIds: [] as string[],
   isAbrechnungVersandModalDirty: false,
   isVorauszahlungUebernehmenModalOpen: false,
 };
@@ -997,7 +991,6 @@ export const useModalStore = create<ModalState>((set, get) => {
       confirmText: "Ohne Übernahme schließen",
       cancelText: "Zurück",
     }),
-    setAbrechnungVersandHeaderTemplateId: (templateId) => set({ abrechnungVersandHeaderTemplateId: templateId }),
     updateAbrechnungVersandRow: (tenantId, patch) => set((state) => {
       const rows = {
         ...state.abrechnungVersandRows,
@@ -1005,7 +998,6 @@ export const useModalStore = create<ModalState>((set, get) => {
       };
       return { abrechnungVersandRows: rows, isAbrechnungVersandModalDirty: hasUnsavedErhoehung(rows) };
     }),
-    setAbrechnungVersandExpandedIds: (tenantIds) => set({ abrechnungVersandExpandedIds: tenantIds }),
     openVorauszahlungUebernehmenModal: () => set({ isVorauszahlungUebernehmenModalOpen: true }),
     closeVorauszahlungUebernehmenModal: () => set({ isVorauszahlungUebernehmenModalOpen: false }),
 

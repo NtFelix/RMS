@@ -61,12 +61,7 @@ export function defaultErhoehungBetrag(tenant: AbrechnungVersandTenant): number 
   return tenant.recommendedMonthlyPrepayment ?? tenant.currentMonthlyPrepayment;
 }
 
-interface VermieterContext {
-  name: string | null;
-  vorname: string | null;
-  nachname: string | null;
-  adresse: string | null;
-}
+type VermieterContext = NonNullable<MailTemplateContext['vermieter']>;
 
 /** The context for one tenant's mail; the increase only when it is switched on */
 export function buildTenantMailContext(
@@ -234,7 +229,7 @@ const TenantRow = memo(function TenantRow({
             </Label>
             <Switch id={switchId} checked={erhoehungAktiv} onCheckedChange={checked => setErhoehung({ aktiv: checked })} />
           </div>
-          {erhoehungAktiv && erhoehung && (
+          {erhoehung?.aktiv && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor={`betrag-${tenant.tenantId}`}>Neue monatliche Vorauszahlung (€)</Label>
@@ -347,14 +342,10 @@ export function AbrechnungVersandModal() {
   const {
     isAbrechnungVersandModalOpen,
     abrechnungVersandData,
-    abrechnungVersandHeaderTemplateId,
     abrechnungVersandRows,
-    abrechnungVersandExpandedIds,
     isAbrechnungVersandModalDirty,
     closeAbrechnungVersandModal,
-    setAbrechnungVersandHeaderTemplateId,
     updateAbrechnungVersandRow,
-    setAbrechnungVersandExpandedIds,
     openVorauszahlungUebernehmenModal,
     openTemplatesModal,
     isTemplatesModalOpen,
@@ -364,6 +355,9 @@ export function AbrechnungVersandModal() {
   const { templates: allTemplates, loading, error, refreshTemplates } = useTemplates();
   const [billingAddress, setBillingAddress] = useState<BillingAddress>(null);
   const [openingTenantId, setOpeningTenantId] = useState<string | null>(null);
+  // The modal is only mounted while open, so these choices start fresh with every Versand
+  const [selectedHeaderTemplateId, setSelectedHeaderTemplateId] = useState<string>();
+  const [expandedTenantIds, setExpandedTenantIds] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -395,8 +389,8 @@ export function AbrechnungVersandModal() {
   );
   // The header falls back to the first Betriebskostenabrechnung template, then to any mail template
   const headerTemplateId =
-    (abrechnungVersandHeaderTemplateId && templates.some(t => t.id === abrechnungVersandHeaderTemplateId)
-      ? abrechnungVersandHeaderTemplateId
+    (selectedHeaderTemplateId && templates.some(t => t.id === selectedHeaderTemplateId)
+      ? selectedHeaderTemplateId
       : undefined) ??
     (templates.find(t => t.kategorie === BETRIEBSKOSTENABRECHNUNG_CATEGORY) ?? templates[0])?.id;
 
@@ -508,7 +502,7 @@ export function AbrechnungVersandModal() {
                 ariaLabel="Vorlage für alle Mieter"
                 templates={templates}
                 value={headerTemplateId}
-                onChange={setAbrechnungVersandHeaderTemplateId}
+                onChange={setSelectedHeaderTemplateId}
               />
             )}
           </div>
@@ -534,8 +528,8 @@ export function AbrechnungVersandModal() {
           ) : (
             <Accordion
               type="multiple"
-              value={abrechnungVersandExpandedIds}
-              onValueChange={setAbrechnungVersandExpandedIds}
+              value={expandedTenantIds}
+              onValueChange={setExpandedTenantIds}
               className="space-y-2"
             >
               {tenants.map(tenant => (

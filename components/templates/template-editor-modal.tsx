@@ -292,9 +292,7 @@ export function TemplateEditorModal({
 
       // Validate mention variables (the Abrechnung variables only exist in Betriebskostenabrechnung templates)
       const mentionValidation = validateMentionVariables(editorContent, data.kategorie);
-      const satzValidation = templatePayload.vorauszahlung_satz
-        ? validateVorauszahlungSatz(templatePayload.vorauszahlung_satz)
-        : { isValid: true, errors: [] };
+      const satzValidation = validateVorauszahlungSatz(templatePayload.vorauszahlung_satz);
       if (!satzValidation.isValid) {
         setValidationErrors(satzValidation.errors.map(error => error.message));
         toast({

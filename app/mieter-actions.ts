@@ -439,6 +439,7 @@ export interface VorauszahlungPlanResult {
 }
 
 const MAX_VORAUSZAHLUNG_PLAN_ITEMS = 500;
+const MAX_VORAUSZAHLUNG_AMOUNT = 100_000;
 
 /** YYYY-MM-DD and an existing day (no 2026-02-31) */
 const isValidCalendarDate = (date: unknown): date is string => {
@@ -446,7 +447,6 @@ const isValidCalendarDate = (date: unknown): date is string => {
   const parsed = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 };
-const MAX_VORAUSZAHLUNG_AMOUNT = 100_000;
 
 /**
  * Saves announced Vorauszahlungserhöhungen (Abrechnung-Versand, GH-23): adds `{amount, date}` to each tenant's
@@ -486,10 +486,10 @@ export async function planNebenkostenVorauszahlungenAction(
   const byTenant = new Map<string, VorauszahlungPlanItem>();
   const results: VorauszahlungPlanResult[] = [];
   for (const item of items) {
-    const amount = Number(item?.amount);
     if (!item || typeof item.tenantId !== 'string' || !item.tenantId) {
       continue;
     }
+    const amount = Number(item.amount);
     if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_VORAUSZAHLUNG_AMOUNT) {
       results.push({ tenantId: item.tenantId, success: false, error: "Ungültiger Betrag." });
       continue;
@@ -514,6 +514,7 @@ export async function planNebenkostenVorauszahlungenAction(
     }
 
     const wohnungIds = await getAccessibleWohnungIds();
+    const accessibleWohnungen = wohnungIds === null ? null : new Set(wohnungIds);
     const tenantById = new Map((tenants || []).map((tenant: { id: string; wohnung_id: string | null; nebenkosten: NebenkostenEntry[] | null }) => [tenant.id, tenant]));
 
     const settled = await Promise.all(tenantIds.map(async (tenantId): Promise<VorauszahlungPlanResult> => {
@@ -521,7 +522,7 @@ export async function planNebenkostenVorauszahlungenAction(
       if (!tenant) {
         return { tenantId, success: false, error: "Mieter nicht gefunden." };
       }
-      if (wohnungIds !== null && (!tenant.wohnung_id || !wohnungIds.includes(tenant.wohnung_id))) {
+      if (accessibleWohnungen && (!tenant.wohnung_id || !accessibleWohnungen.has(tenant.wohnung_id))) {
         return { tenantId, success: false, error: "Zugriff auf diesen Mieter verweigert." };
       }
       const planned = byTenant.get(tenantId)!;

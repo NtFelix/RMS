@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import { TemplatePayload } from "@/types/template";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { isVorauszahlungSatzShape } from "@/lib/template-validation";
 
 export async function GET() {
   try {
@@ -107,11 +108,7 @@ export async function POST(request: Request) {
       validationErrors.push('Kontext-Anforderungen müssen ein Array sein.');
     }
 
-    if (
-      templateData.vorauszahlung_satz !== undefined &&
-      templateData.vorauszahlung_satz !== null &&
-      (typeof templateData.vorauszahlung_satz !== 'object' || Array.isArray(templateData.vorauszahlung_satz))
-    ) {
+    if (!isVorauszahlungSatzShape(templateData.vorauszahlung_satz)) {
       validationErrors.push('Der Satz zur Vorauszahlungserhöhung muss ein gültiges JSON-Objekt sein.');
     }
 
