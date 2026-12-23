@@ -54,7 +54,7 @@ function StationImDetail({ nr }: { nr: number }) {
   const { titel, text, zeilen } = STATIONEN[nr]
   return (
     <section className={styles.raum}>
-      <div className={cn(styles.innen, "grid items-center gap-x-18 gap-y-10 min-[901px]:grid-cols-[5fr_6fr]")} aria-live="polite">
+      <div className={cn(styles.innen, "grid items-center gap-x-18 gap-y-10 min-[901px]:grid-cols-[5fr_6fr]")} aria-live="polite" aria-atomic="true">
         <div className="flex flex-col gap-5">
           <h2 className={cn(UEBERSCHRIFT, "min-[901px]:min-h-[3.15em]")}>{titel}</h2>
           <p className={cn(FLIESSTEXT, "min-h-[6.5em] text-pretty text-(--schrift-leise)")}>{text}</p>
@@ -123,9 +123,9 @@ function Pruefstand() {
           Weicht ein eingetragener Verbrauch um mehr als die Hälfte von der letzten Ablesung ab, warnt Mietevo vor dem Speichern.
         </p>
         <div className={styles.karte}>
-          <table className="w-full border-collapse tabular-nums max-md:text-sm [&_td]:py-3 [&_td]:pl-3 [&_th]:py-3 [&_tr]:border-b-2 [&_tr]:border-(--linie)">
+          <table className="w-full border-collapse tabular-nums max-md:text-sm max-[359px]:text-xs [&_td]:py-3 [&_td]:pl-3 max-[359px]:[&_td]:pl-1.5 [&_th]:py-3 [&_tr]:border-b-2 [&_tr]:border-(--linie)">
             <caption className="sr-only">Verbrauch der Wasserzähler im Vergleich zur letzten Ablesung</caption>
-            <thead className="text-[15px] text-(--leise) max-md:text-sm [&_th]:font-semibold [&_th+th]:pl-3">
+            <thead className="text-[15px] text-(--leise) max-md:text-sm max-[359px]:text-xs [&_th]:font-semibold [&_th+th]:pl-3 max-[359px]:[&_th+th]:pl-1.5">
               <tr>
                 <th scope="col" className="text-left">Wasserzähler</th>
                 <th scope="col" className="text-right max-md:hidden">Letzte Ablesung</th>
@@ -153,7 +153,7 @@ function Pruefstand() {
             </tbody>
           </table>
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-6">
-            <p className="flex-[1_1_280px] md:min-h-[3em] md:text-[17px]" aria-live="polite">
+            <p className="flex-[1_1_280px] md:min-h-[3em] md:text-[17px]" aria-live="polite" aria-atomic="true">
               <strong>{wohnung}:</strong>{" "}
               {auffaellig
                 ? `Stand ${kubik(STAND.vertippt)} eingetragen, der Verbrauch ist ${prozent(abweichung).slice(1)} höher als bei der letzten Ablesung (${kubik(letzter)}). Vielleicht ein Zahlendreher?`
@@ -180,10 +180,10 @@ function Haeuservergleich() {
           <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Mehrere Häuser laufen über dasselbe Band</h2>
           <p className={cn(FLIESSTEXT, "text-(--schrift-leise)")}>Mietevo zeigt die Kosten je Haus und Jahr nebeneinander. So fällt auf, welches Haus teurer wird.</p>
         </div>
-        <div className="grid gap-x-12 gap-y-10 md:grid-cols-3">
+        <div className="grid gap-x-12 gap-y-10 min-[901px]:grid-cols-3">
           {HAEUSER.map(({ name, kosten }) => (
             <div key={name}>
-              <ol className={styles.saeulen}>
+              <ol aria-label={name} className={styles.saeulen}>
                 {kosten.map((betrag, i) => (
                   <li key={JAHRE[i]}>
                     <span className={cn(styles.jahr, "text-(--schrift-leise)")}>{JAHRE[i]}</span>
@@ -213,7 +213,7 @@ export default function BetriebskostenGeschichte() {
     <div className={cn(basis.welt, styles.welt, "text-(--schrift)")}>
       <div className="bg-(--himmel)">
         <Kopf titel="Vorne Rechnungen rein, hinten Abrechnungen raus." beispiel>
-          Mietevo erfasst Ihre Betriebskosten, prüft die Zählerstände, verteilt alles nach Schlüssel und druckt für jeden Mieter eine Abrechnung.
+          Mietevo sammelt Ihre Nebenkosten, prüft die Zählerstände, verteilt alles nach Schlüssel und druckt für jeden Mieter eine Betriebskostenabrechnung.
         </Kopf>
         <Fabrik gewaehlt={station} onWahl={setStation} />
       </div>
@@ -231,7 +231,7 @@ export default function BetriebskostenGeschichte() {
           <div className={cn(styles.innen, "flex flex-col items-center gap-5 text-center")}>
             <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Und am Ende steckt in jedem Fach ein Umschlag</h2>
             <p className={cn(FLIESSTEXT, "text-balance text-(--schrift-leise)")}>
-              Sechs Wohnungen, sechs Abrechnungen. {PREVIEW_PHASE_COPY.unitsNote}
+              Jeder Mieter bekommt seine Betriebskostenabrechnung, einzeln als PDF oder alle zusammen als ZIP. {PREVIEW_PHASE_COPY.unitsNote}
             </p>
             <Aufrufe beispiel className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
           </div>

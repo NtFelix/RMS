@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
-import { STATIONEN, VERTIPPT } from "./daten"
+import { STATIONEN, VERTIPPT, WARNSCHWELLE } from "./daten"
 
 // Knöpfe, Laufband und Warnlampe liegen auf festen Stellen der Bilder. Wer dort etwas verschiebt, muss
 // scripts/generate-betriebskosten-geschichte.mjs, daten.ts und das CSS zusammen ändern.
@@ -28,7 +28,7 @@ describe.each([
   it.each([["pruefstand", 92], ["briefkaesten", 96]])("zeichnet %s so breit und hoch wie im CSS", (name, hoehe) => {
     const bild = lies(name)
     expect([bild.breite, bild.hoehe]).toEqual([408, hoehe])
-    expect(css).toMatch(new RegExp(`\\.${name} {\\s*height: calc\\(${hoehe} \\* var\\(--p\\)\\);`))
+    expect(css).toContain(`.${name} {\n  height: calc(${hoehe} * var(--p));`)
   })
 
   it("legt die Warnlampe genau auf die Lampe des auffälligen Zählers", () => {
@@ -51,4 +51,9 @@ it("hält bei reduzierter Bewegung Band, Umschlag und Übergänge an", () => {
   const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"))
   expect(block).toMatch(/\.halle,\s*\.fuellung,\s*\.balken span\s*{\s*transition: none;/)
   expect(block).toMatch(/\.rechnung,\s*\.brief\s*{\s*animation: none;/)
+})
+
+it("nennt dieselbe Warnschwelle wie die App beim Eintragen eines Zählerstands", () => {
+  const modal = readFileSync(repoPath("components/meters/ablesungen-modal.tsx"), "utf8")
+  expect(modal).toContain(`if (changePercent > ${WARNSCHWELLE * 100}) {`)
 })

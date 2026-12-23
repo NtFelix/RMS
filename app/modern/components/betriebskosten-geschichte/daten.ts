@@ -132,14 +132,14 @@ export const STATIONEN: Station[] = [
     x: 177,
     name: "Prüfen",
     titel: "Zählerstände laufen durch die Kontrolle",
-    text: "Tragen Sie einen Stand ein, vergleicht Mietevo ihn mit der letzten Ablesung. Ganze Listen lesen Sie als CSV oder Excel ein.",
+    text: "Tragen Sie einen Stand ein, vergleicht Mietevo den Verbrauch mit der letzten Ablesung. Er fließt in die Abrechnung ein. Ganze Listen lesen Sie als CSV oder Excel ein.",
     zeilen: [VERTIPPT, 2, 1].map(ablesung),
   },
   {
     x: 316,
     name: "Verteilen",
     titel: "Der Schlüssel teilt auf",
-    text: "Fläche, Mieter, Wohnung oder nach Rechnung: Jede Kostenart bekommt ihren Schlüssel. Steht eine Wohnung leer, bleibt ihr Anteil bei Ihnen.",
+    text: "Fläche, Mieter, Wohnung oder nach Rechnung: Jede Kostenart bekommt ihren Schlüssel. Bei Fläche und Wohnung bleibt der Anteil leerer Wohnungen bei Ihnen.",
     zeilen: [0, 2, 4].map(abrechnung),
   },
   {
@@ -148,8 +148,9 @@ export const STATIONEN: Station[] = [
     titel: "Hinten kommen Abrechnungen heraus",
     text: "Für jeden Mieter ein PDF mit Kostenarten, Schlüsseln und Vorauszahlungen. Einzeln oder alle zusammen als ZIP.",
     zeilen: [
-      ...[0, 1].map((nr) => ({ name: `Abrechnung ${WOHNUNGEN[nr].name}`, zusatz: ergebnis(WOHNUNGEN[nr]), wert: "PDF" })),
-      { name: "Alle sechs Wohnungen", zusatz: "ein Download", wert: "ZIP" },
+      // Abgerechnet wird je Mieter: Hier stehen die beiden Wohnungen, in denen nur einer wohnt
+      ...[1, 5].map((nr) => ({ name: `Abrechnung ${WOHNUNGEN[nr].name}`, zusatz: ergebnis(WOHNUNGEN[nr]), wert: "PDF" })),
+      { name: "Alle Mieter des Hauses", zusatz: "ein Download", wert: "ZIP" },
     ],
   },
 ]
