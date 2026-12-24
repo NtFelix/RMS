@@ -59,6 +59,13 @@ it.each([
   expect(screen.getByRole("status")).toHaveTextContent(meldung)
 })
 
+it("meldet es auch, wenn der Browser keine Zwischenablage anbietet", async () => {
+  Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true })
+  render(<McpGeschichte />)
+  await act(async () => klick("Kopieren"))
+  expect(screen.getByRole("status")).toHaveTextContent("Das Kopieren hat nicht geklappt.")
+})
+
 it("führt zum Verbinden, zu den Freigaben und zur API", () => {
   const { container } = render(<McpGeschichte />)
   for (const [name, ziel] of [["Assistent verbinden", "#verbinden"], ["Freigaben ausprobieren", "#freigaben"]]) {

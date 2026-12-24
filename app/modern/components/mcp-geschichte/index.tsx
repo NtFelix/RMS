@@ -4,9 +4,9 @@ import { useState } from "react"
 import { ROUTES } from "@/lib/constants"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
-import { Streifen, Szene, Wahl, stelle } from "../pixel-geschichte/bausteine"
+import { Streifen, Szene, Wahl } from "../pixel-geschichte/bausteine"
 import seite from "../pixel-geschichte/seite.module.css"
-import { FLIESSTEXT, UEBERSCHRIFT, ZWISCHENTITEL, type Vars } from "../pixel-geschichte/stil"
+import { FLIESSTEXT, UEBERSCHRIFT, ZWISCHENTITEL, stelle, type Vars } from "../pixel-geschichte/stil"
 import { Aufrufe, Kopf } from "../pixel-geschichte/teile"
 import basis from "../pixel-geschichte/welt.module.css"
 import { BEREICHE, FENSTER, FRAGEN, MCP_ADRESSE, SCHRITTE, STUFEN, TUEREN } from "./daten"
@@ -98,11 +98,15 @@ function Gespraech({ rechte, onRecht }: FreigabenProps) {
 
 function Adresse() {
   const [kopiert, setKopiert] = useState<boolean | null>(null)
-  const kopieren = () =>
-    navigator.clipboard.writeText(MCP_ADRESSE).then(
-      () => setKopiert(true),
-      () => setKopiert(false),
-    )
+  const kopieren = async () => {
+    try {
+      // Ohne HTTPS und in manchen eingebetteten Browsern fehlt navigator.clipboard ganz
+      await navigator.clipboard.writeText(MCP_ADRESSE)
+      setKopiert(true)
+    } catch {
+      setKopiert(false)
+    }
+  }
   return (
     <div className="w-full">
       <div className="flex flex-wrap gap-3">

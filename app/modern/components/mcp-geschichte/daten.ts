@@ -1,5 +1,5 @@
 import { MIETEVO_MCP_URL } from "@/lib/constants"
-import type { Stelle } from "../pixel-geschichte/bausteine"
+import type { Stelle } from "../pixel-geschichte/stil"
 
 export const MCP_ADRESSE = `${MIETEVO_MCP_URL}/mcp`
 

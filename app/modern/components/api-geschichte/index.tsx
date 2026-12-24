@@ -4,13 +4,13 @@ import { useState } from "react"
 import { INFO_EMAIL, ROUTES } from "@/lib/constants"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
-import { Streifen, Szene, Wahl, stelle } from "../pixel-geschichte/bausteine"
+import { Streifen, Szene, Wahl } from "../pixel-geschichte/bausteine"
 import seite from "../pixel-geschichte/seite.module.css"
-import { FLIESSTEXT, UEBERSCHRIFT, ZWISCHENTITEL, type Vars } from "../pixel-geschichte/stil"
+import { FLIESSTEXT, UEBERSCHRIFT, ZWISCHENTITEL, stelle, type Vars } from "../pixel-geschichte/stil"
 import { Aufrufe, Kopf, type Knopf } from "../pixel-geschichte/teile"
 import basis from "../pixel-geschichte/welt.module.css"
 import styles from "./api-geschichte.module.css"
-import { AKTIONEN, MODULE, RECHTE, SIGNALE, VORLAGEN, WAGEN, anfrage, antwort, wagenMitte, wagenStelle } from "./daten"
+import { AKTIONEN, MODULE, RECHTE, SIGNALE, VORLAGEN, WAGEN, anfrage, antwort, umgeschaltet, wagenMitte, wagenStelle } from "./daten"
 
 const TEXT = cn(FLIESSTEXT, "text-pretty text-(--schrift-leise)")
 /** Den API-Zugriff schaltet Mietevo je Organisation frei, in der App lässt er sich nicht einschalten */
@@ -60,7 +60,7 @@ function Rechte() {
 
   const umschalten = (modul: number, recht: number) => {
     setVorlage(-1)
-    setRechte(rechte.map((zeile, i) => (i === modul ? zeile.map((an, j) => (j === recht ? !an : an)) : zeile)))
+    setRechte(rechte.map((zeile, i) => (i === modul ? umgeschaltet(zeile, recht) : zeile)))
   }
 
   return (
@@ -84,7 +84,7 @@ function Rechte() {
           </p>
         </div>
         <div className={cn(seite.kasten, styles.rechte)}>
-          <table className={seite.tabelle}>
+          <table aria-label="Rechte des Schlüssels" className={seite.tabelle}>
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">Bereich</span></th>

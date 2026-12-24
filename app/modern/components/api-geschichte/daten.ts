@@ -1,4 +1,4 @@
-import type { Stelle } from "../pixel-geschichte/bausteine"
+import type { Stelle } from "../pixel-geschichte/stil"
 
 export const API_ADRESSE = "https://api.mietevo.de"
 
@@ -54,7 +54,7 @@ export function antwort({ felder, aenderung }: Wagen, aktion: number) {
 }
 
 export const SIGNALE = [
-  { bild: "beantragt", titel: "Beantragen", text: "Jemand aus dem Team braucht einen Schlüssel und sagt, wofür." },
+  { bild: "beantragt", titel: "Beantragen", text: "Jemand aus dem Team braucht einen Schlüssel und wählt die Rechte dafür." },
   { bild: "genehmigt", titel: "Genehmigen", text: "Eine berechtigte Person prüft die Rechte und gibt ihn frei." },
   { bild: "aktiv", titel: "Losfahren", text: "Der Schlüssel erscheint genau einmal. Legen Sie ihn in einen Passwortspeicher." },
   { bild: "pausiert", titel: "Anhalten", text: "Pausieren oder widerrufen geht jederzeit, ein Ablaufdatum auch." },
@@ -63,6 +63,19 @@ export const SIGNALE = [
 /** Module, für die ein Schlüssel Rechte bekommt. Die API prüft Zähler und Ablesungen gemeinsam. */
 export const MODULE = ["Häuser", "Wohnungen", "Mieter", "Finanzen", "Aufgaben", "Zähler und Ablesungen"] as const
 export const RECHTE = ["Lesen", "Anlegen", "Ändern", "Löschen"] as const
+
+/**
+ * Schaltet ein Recht eines Moduls um. Wie in der App (setAction in components/settings/api-keys/permissions.ts) gibt es
+ * kein Schreiben ohne Lesen: Schreibrechte setzen das Leserecht mit, ohne Leserecht entfallen auch sie.
+ */
+export function umgeschaltet(zeile: readonly boolean[], recht: number): boolean[] {
+  const an = !zeile[recht]
+  return zeile.map((bisher, i) => {
+    if (i === recht) return an
+    if (recht === 0) return bisher && an
+    return bisher || (an && i === 0)
+  })
+}
 
 const rechte = (gesetzt: Partial<Record<(typeof MODULE)[number], number>>) => MODULE.map((modul) => RECHTE.map((_, i) => i < (gesetzt[modul] ?? 0)))
 

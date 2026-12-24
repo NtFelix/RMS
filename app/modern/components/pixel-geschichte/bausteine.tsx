@@ -25,10 +25,6 @@ export function Wahl({ name, optionen, gewaehlt, onWahl, className }: WahlProps)
   )
 }
 
-/** Stelle im Bild, in Kunstpixeln: links, oben, Breite, Höhe */
-export type Stelle = readonly [number, number, number, number]
-export const stelle = ([l, t, b, h]: Stelle): Vars => ({ "--l": l, "--t": t, "--b": b, "--h": h })
-
 interface SzeneProps {
   /** Klasse mit dem Hintergrundbild */
   bild: string

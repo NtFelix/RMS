@@ -6,7 +6,7 @@ import { AKTIONEN, MODULE, WAGEN, anfrage, antwort } from "./daten"
 jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn() }))
 
 const klick = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
-const gesetzt = () => MODULE.flatMap((modul) => screen.getAllByRole("button", { name: new RegExp(`^${modul}: `) })).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.getAttribute("aria-label"))
+const gesetzt = () => within(screen.getByRole("table", { name: "Rechte des Schlüssels" })).queryAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label"))
 
 it.each(WAGEN)("$pfad: Beispielantworten sind gültiges JSON und passen zur Anfrage", (wagen) => {
   const [liste, neu, geaendert] = [0, 1, 2].map((aktion) => JSON.parse(antwort(wagen, aktion)!))
@@ -45,11 +45,22 @@ it("setzt Rechte nach Vorlage und einzeln", () => {
 
   klick("Buchhaltung")
   expect(gesetzt()).toEqual(["Wohnungen: Lesen", "Finanzen: Lesen", "Finanzen: Anlegen", "Finanzen: Ändern"])
-  for (const name of gesetzt()) klick(name!)
+  klick("Wohnungen: Lesen")
+  klick("Finanzen: Lesen")
+  expect(gesetzt()).toEqual([])
   expect(screen.getByText("Dieser Schlüssel darf nichts. Jede Anfrage endet mit 403.")).toBeInTheDocument()
 
   klick("Nur lesen")
   expect(gesetzt()).toHaveLength(MODULE.length)
+})
+
+it("vergibt wie die App kein Schreibrecht ohne Leserecht", () => {
+  render(<ApiGeschichte />)
+  klick("Mieter: Ändern")
+  expect(gesetzt()).toEqual(["Mieter: Lesen", "Mieter: Ändern", "Zähler und Ablesungen: Lesen", "Zähler und Ablesungen: Anlegen"])
+  klick("Mieter: Ändern")
+  klick("Zähler und Ablesungen: Lesen")
+  expect(gesetzt()).toEqual(["Mieter: Lesen"])
 })
 
 it("fragt den Zugang per E-Mail an, weil ihn Mietevo je Organisation freischaltet", () => {
