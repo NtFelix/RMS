@@ -52,10 +52,12 @@ describe('next.config.mjs redirects', () => {
     it('uses only HTTPS destinations for external redirects', () => {
         const redirects = loadRedirects()
 
-        for (const rule of redirects) {
-            if (rule.destination.startsWith('http://') || rule.destination.startsWith('https://')) {
-                expect(rule.destination.startsWith('https://')).toBe(true)
-            }
+        const external = redirects.filter((rule) => !rule.destination.startsWith('/'))
+
+        // Ohne diese Prüfung wäre der Test auch bei einer leeren Redirect-Liste grün
+        expect(external.length).toBeGreaterThan(0)
+        for (const rule of external) {
+            expect(rule.destination).toMatch(/^https:\/\//)
         }
     })
 })
