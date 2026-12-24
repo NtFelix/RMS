@@ -64,6 +64,7 @@ export function ShellPageSkeleton({
   avatar = false,
   rows = 8,
   table,
+  contentOnly = false,
 }: {
   /** Accessible name of the loading state, e.g. "Häuser werden geladen". */
   label: string
@@ -71,17 +72,19 @@ export function ShellPageSkeleton({
   title: string
   /** The page has a stats card (with an optional RailMeter as last row) right under the head of the rail. */
   summary?: { label: string; stats: number; meter?: boolean }
-  rail: RailSectionSkeleton[]
+  rail?: RailSectionSkeleton[]
   /** Height of a table row of the loaded page. */
   rowClassName?: string
   avatar?: boolean
   rows?: number
   /** Eigene Tabellen-Platzhalter (Kopfzeile und Zeilen) statt der generischen, für Tabellen mit festem Spaltenraster. */
   table?: React.ReactNode
+  /** Only the content (table): rail and top bar belong to a layout that stays while the page loads. */
+  contentOnly?: boolean
 }) {
   return (
     <>
-      <SecondaryRail title={title}>
+      {!contentOnly && <SecondaryRail title={title}>
         {summary && (
           <RailSection label={summary.label}>
             <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface-container" aria-hidden="true">
@@ -100,7 +103,7 @@ export function ShellPageSkeleton({
             </div>
           </RailSection>
         )}
-        {rail.map((section) => (
+        {(rail ?? []).map((section) => (
           <RailSection key={section.label} label={section.label}>
             {section.stats ? (
               <div className="mx-1 divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle">
@@ -117,10 +120,10 @@ export function ShellPageSkeleton({
             )}
           </RailSection>
         ))}
-      </SecondaryRail>
+      </SecondaryRail>}
 
-      <div className="flex min-h-full flex-col" role="status" aria-busy="true" aria-label={label}>
-        <ShellTopBarSkeleton />
+      <div className={cn("flex flex-col", contentOnly ? "flex-1" : "min-h-full")} role="status" aria-busy="true" aria-label={label}>
+        {!contentOnly && <ShellTopBarSkeleton />}
         <div className="flex flex-col p-4 sm:p-6" aria-hidden="true">
           {table ?? (
           /* Like the real tables (overflow wrapper with -mx-4 sm:mx-0): rows reach the edge of main on phones */

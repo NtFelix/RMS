@@ -31,7 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { loescheWohnung } from "@/app/(dashboard)/wohnungen/actions";
+import { loescheWohnung } from "@/app/(dashboard)/(objekte)/wohnungen/actions";
 import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";

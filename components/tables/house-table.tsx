@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { ChevronsUpDown, ArrowUp, ArrowDown, Home, MapPin, Ruler, Euro, TrendingUp, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Copy } from "lucide-react"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { formatPlzOrt, padPlz } from "@/lib/address"
@@ -28,6 +29,7 @@ import { buildCsvContent, downloadCsv } from "@/lib/csv-export"
 import { HOUSE_CSV_HEADERS, mapHouseToCsvRow } from "@/lib/csv-export-mappers"
 import { useTableSelection } from "@/hooks/use-table-selection"
 import { parseSortNumber } from "@/components/tables/house-table-sort"
+import { filterHaeuser } from "@/components/houses/filter-haeuser"
 
 export interface House {
   id: string
@@ -41,9 +43,11 @@ export interface House {
   status?: string
   totalApartments?: number
   freeApartments?: number
+  /** Je Wohnung: vermietet? In der Reihenfolge der gezeichneten Häuser (sortiereFuerGebaeude). */
+  belegung?: boolean[]
 }
 
-export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments'> | 'status'
+export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung'> | 'status'
 export type SortDirection = "asc" | "desc"
 
 interface HouseTableProps {
@@ -379,6 +383,8 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
   contextMenuRefs: React.MutableRefObject<Map<string, HTMLElement>>;
   flags: { canEdit: boolean; canDelete: boolean };
 }) {
+  // Klick auf die Zeile öffnet das Haus (Detailansicht mit Wohnungen); Bearbeiten bleibt im Aktionsmenü
+  const router = useRouter()
   return (
     <HouseContextMenu
       house={house}
@@ -395,11 +401,11 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             contextMenuRefs.current.delete(house.id)
           }
         }}
-        className={`relative transition-colors duration-200 ease-out ${flags.canEdit ? 'cursor-pointer' : ''} ${isSelected
+        className={`relative cursor-pointer transition-colors duration-200 ease-out ${isSelected
           ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
           : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
         }`}
-        onClick={flags.canEdit ? () => onEdit(house) : undefined}
+        onClick={() => router.push(`/haeuser/${house.id}`)}
       >
         <TableCell
           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
@@ -414,7 +420,12 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             />
           </div>
         </TableCell>
-        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>{house.name}</TableCell>
+        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>
+          {/* Link für Tastatur und Vorladen; die ganze Zeile ist zusätzlich klickbar */}
+          <Link href={`/haeuser/${house.id}`} className="hover:underline" onClick={(event) => event.stopPropagation()}>
+            {house.name}
+          </Link>
+        </TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}><HouseAddressCell house={house} /></TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.size ? `${house.size} m²` : "-"}</TableCell>
         <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.rent ? `${house.rent} €` : "-"}</TableCell>
@@ -625,30 +636,7 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
   }, [fetchHouses, initialHouses, reloadRef])
 
   const sortedAndFilteredData = useMemo(() => {
-    let result = [...houses]
-
-    if (filter === "full") {
-      result = result.filter((house) => house.freeApartments === 0)
-    } else if (filter === "vacant") {
-      result = result.filter((house) => (house.freeApartments ?? 0) > 0)
-    }
-
-    if (cityFilter && cityFilter.length > 0) {
-      const cities = new Set(cityFilter)
-      result = result.filter((house) => !!house.ort && cities.has(house.ort))
-    }
-
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase()
-      result = result.filter(
-        (house) =>
-          house.name.toLowerCase().includes(query) ||
-          (house.ort && house.ort.toLowerCase().includes(query)) ||
-          (house.size && house.size.toLowerCase().includes(query)) ||
-          (house.rent && house.rent.toLowerCase().includes(query)) ||
-          (house.pricePerSqm && house.pricePerSqm.toLowerCase().includes(query))
-      )
-    }
+    const result = filterHaeuser(houses, { filter, cityFilter, searchQuery })
 
     if (sortKey) {
       result.sort((a, b) => {

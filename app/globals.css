@@ -14,6 +14,9 @@
 /* Mobile Navigation Accessibility Styles */
 @import '../styles/mobile-navigation-accessibility.css' layer(base);
 
+/* Gezeichnete Häuser: Farben, Schubladen, Portfolio-Inseln */
+@import '../styles/gebaeude.css' layer(base);
+
 @source '../**/*.{js,ts,jsx,tsx,mdx}';
 
 @custom-variant dark (&:is(.dark *));

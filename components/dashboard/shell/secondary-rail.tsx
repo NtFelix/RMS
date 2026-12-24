@@ -86,10 +86,12 @@ type RailNavItemProps = {
   count?: number | string
   onClick?: () => void
   href?: string
+  /** View-Transition-Typen des Links (nur mit href). */
+  transitionTypes?: string[]
   className?: string
 } & Omit<React.HTMLAttributes<HTMLElement>, "onClick" | "className" | "children">
 
-export function RailNavItem({ icon: Icon, label, active, count, onClick, href, className, ...rest }: RailNavItemProps) {
+export function RailNavItem({ icon: Icon, label, active, count, onClick, href, transitionTypes, className, ...rest }: RailNavItemProps) {
   const shell = useSecondaryRailActions()
   // In the drawer (< lg) a choice closes it again, so the result is visible right away.
   const handleClick = () => {
@@ -111,7 +113,7 @@ export function RailNavItem({ icon: Icon, label, active, count, onClick, href, c
 
   if (href) {
     return (
-      <Link href={href} onClick={handleClick} className={classes} aria-current={active ? "page" : undefined} {...rest}>
+      <Link href={href} transitionTypes={transitionTypes} onClick={handleClick} className={classes} aria-current={active ? "page" : undefined} {...rest}>
         {content}
       </Link>
     )

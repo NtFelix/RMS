@@ -2,10 +2,10 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { WohnungEditModal } from '@/components/apartments/wohnung-edit-modal';
 import { useModalStore } from '@/hooks/use-modal-store';
-import { loescheWohnung } from '@/app/(dashboard)/wohnungen/actions';
+import { loescheWohnung } from '@/app/(dashboard)/(objekte)/wohnungen/actions';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
 
-jest.mock('@/app/(dashboard)/wohnungen/actions', () => ({
+jest.mock('@/app/(dashboard)/(objekte)/wohnungen/actions', () => ({
   loescheWohnung: jest.fn(),
 }));
 

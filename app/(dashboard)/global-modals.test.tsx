@@ -15,7 +15,7 @@ jest.mock("next/dynamic", () => (loader: () => unknown) => {
 // The global setup mocks the store; these tests need the real one
 jest.mock("@/hooks/use-modal-store", () => jest.requireActual("@/hooks/use-modal-store"))
 jest.mock("@/app/mieter-actions", () => ({ handleSubmit: jest.fn() }))
-jest.mock("@/app/(dashboard)/haeuser/actions", () => ({ handleSubmit: jest.fn() }))
+jest.mock("@/app/(dashboard)/(objekte)/haeuser/actions", () => ({ handleSubmit: jest.fn() }))
 jest.mock("@/app/finanzen-actions", () => ({ financeServerAction: jest.fn() }))
 jest.mock("@/app/wohnungen-actions", () => ({ wohnungServerAction: jest.fn() }))
 jest.mock("@/app/todos-actions", () => ({ aufgabeServerAction: jest.fn() }))
