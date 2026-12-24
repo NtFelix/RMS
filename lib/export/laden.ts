@@ -11,6 +11,22 @@ export interface ExportScope {
   wohnungIds: string[] | null;
 }
 
+export interface ExportAuswahl {
+  tabellen: readonly ExportTabellenName[];
+  zuordnungen: boolean;
+  /** Grenzen eingeschlossen (YYYY-MM-DD) */
+  von?: string;
+  bis?: string;
+}
+
+/** Fertige Tabelle für die Ausgabe: Spaltenreihenfolge und Zeilen */
+export interface ExportErgebnis {
+  name: ExportTabellenName;
+  label: string;
+  spalten: string[];
+  zeilen: ExportZeile[];
+}
+
 /** Eine Tabelle konnte nicht gelesen werden. Der Export bricht dann ab, statt eine unvollständige Datei zu liefern. */
 export class ExportLadeFehler extends Error {
   constructor(readonly label: string) {
@@ -77,39 +93,62 @@ async function ladeIdsZuWohnungen(
   return zeilen.map((zeile) => zeile.id as string);
 }
 
-/** Liest die Tabellen vollständig und bildet sie auf ihre Ausgabespalten ab. */
+/** Ausgabespalten einer Tabelle, mit Zuordnungen stehen deren Spalten hinten (die übrigen behalten ihre Position). */
+function ausgabeSpalten(tabelle: ExportTabelle, zuordnungen: boolean): string[] {
+  return [...tabelle.spalten, ...((zuordnungen && tabelle.zuordnungen?.spalten) || [])];
+}
+
+/** Ergebnis ohne Datenzugriff: Kopfzeilen ohne Zeilen */
+export function leeresErgebnis({ tabellen, zuordnungen }: ExportAuswahl): ExportErgebnis[] {
+  return tabellen.map((name) => ({
+    name,
+    label: EXPORT_TABELLEN[name].label,
+    spalten: ausgabeSpalten(EXPORT_TABELLEN[name], zuordnungen),
+    zeilen: [],
+  }));
+}
+
+/** Liest die gewählten Tabellen vollständig und bildet sie auf ihre Ausgabespalten ab. */
 export async function ladeExportdaten(
   supabase: SupabaseServerClient,
-  tabellen: readonly ExportTabellenName[],
+  auswahl: ExportAuswahl,
   scope: ExportScope
-): Promise<Partial<Record<ExportTabellenName, ExportZeile[]>>> {
+): Promise<ExportErgebnis[]> {
+  const { tabellen, zuordnungen, von, bis } = auswahl;
   const [mieterIds, zaehlerIds] = await Promise.all([
-    ladeIdsZuWohnungen(supabase, 'Mieter', scope.wohnungIds),
-    ladeIdsZuWohnungen(supabase, 'Zaehler', scope.wohnungIds),
+    tabellen.includes('Rechnungen') ? ladeIdsZuWohnungen(supabase, 'Mieter', scope.wohnungIds) : null,
+    tabellen.includes('Zaehler_Ablesungen') ? ladeIdsZuWohnungen(supabase, 'Zaehler', scope.wohnungIds) : null,
   ]);
   const erlaubteIds = { haeuser: scope.haeuserIds, wohnungen: scope.wohnungIds, mieter: mieterIds, zaehler: zaehlerIds };
 
-  const eintraege = await Promise.all(
-    tabellen.map(async (name) => {
+  return Promise.all(
+    leeresErgebnis(auswahl).map(async (ergebnis) => {
+      const { name, spalten } = ergebnis;
       const tabelle: ExportTabelle = EXPORT_TABELLEN[name];
+      const zuordnung = zuordnungen ? tabelle.zuordnungen : undefined;
+      const zeitraum = von || bis ? tabelle.zeitraum : undefined;
       const filter = SCOPE_FILTER[name];
       const ids = filter ? erlaubteIds[filter.ids] : null;
+      const select = ['id', tabelle.select ?? tabelle.spalten.join(','), zuordnung?.select, zeitraum?.select]
+        .filter(Boolean)
+        .join(', ');
 
       const zeilen = await ladeAlleZeilen(tabelle.label, (nachId) => {
-        let abfrage = supabase.from(name).select(`id,${tabelle.select ?? tabelle.spalten.join(',')}`);
+        let abfrage = supabase.from(name).select(select);
         if (filter && ids !== null) abfrage = abfrage.in(filter.spalte, ids);
+        if (zeitraum && von) abfrage = abfrage.gte(zeitraum.ende, von);
+        if (zeitraum && bis) abfrage = abfrage.lte(zeitraum.beginn, bis);
         if (nachId) abfrage = abfrage.gt('id', nachId);
         return abfrage.order('id').limit(SEITENGROESSE);
       });
 
-      return [
-        name,
-        zeilen.map((zeile) => {
-          const quelle = tabelle.abbilden ? tabelle.abbilden(zeile) : zeile;
-          return Object.fromEntries(tabelle.spalten.map((spalte) => [spalte, quelle[spalte] ?? null]));
+      return {
+        ...ergebnis,
+        zeilen: zeilen.map((zeile) => {
+          const werte = { ...(tabelle.abbilden ? tabelle.abbilden(zeile) : zeile), ...zuordnung?.abbilden(zeile) };
+          return Object.fromEntries(spalten.map((spalte) => [spalte, (werte as ExportZeile)[spalte] ?? null]));
         }),
-      ] as const;
+      };
     })
   );
-  return Object.fromEntries(eintraege);
 }

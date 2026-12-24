@@ -1,64 +1,158 @@
 "use client"
 
-import { DownloadCloud } from "lucide-react";
+import { useState } from "react";
+import { format as formatDate } from "date-fns";
+import { DownloadCloud, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useDataExport } from '@/hooks/useDataExport';
-import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { SettingsCard, SettingsSection, SWITCH_TOUCH_CLASS } from "@/components/settings/shared";
+import {
+  EXPORT_FORMATE,
+  EXPORT_KATEGORIE_IDS,
+  EXPORT_KATEGORIEN,
+  type ExportFormat,
+  type ExportKategorieId,
+} from "@/lib/export/optionen";
+
+const alsIsoDatum = (datum: Date | undefined) => (datum ? formatDate(datum, "yyyy-MM-dd") : undefined);
 
 const ExportSection = () => {
-  const { isExporting, handleDataExport: performDataExport } = useDataExport();
+  const { isExporting, handleDataExport } = useDataExport();
+  const [kategorien, setKategorien] = useState<ExportKategorieId[]>(EXPORT_KATEGORIE_IDS);
+  const [format, setFormat] = useState<ExportFormat>("csv");
+  const [von, setVon] = useState<Date>();
+  const [bis, setBis] = useState<Date>();
+  const [zuordnungen, setZuordnungen] = useState(true);
+
+  const vonIso = alsIsoDatum(von);
+  const bisIso = alsIsoDatum(bis);
+  const zeitraumUngueltig = Boolean(vonIso && bisIso && vonIso > bisIso);
+  const alleGewaehlt = kategorien.length === EXPORT_KATEGORIEN.length;
+
+  const waehleKategorie = (id: ExportKategorieId, gewaehlt: boolean) =>
+    setKategorien((bisher) => (gewaehlt ? [...bisher, id] : bisher.filter((kategorie) => kategorie !== id)));
 
   return (
     <div className="space-y-6">
       <SettingsSection
         title="Daten exportieren"
-        description="Laden Sie alle Ihre Daten als CSV-Dateien herunter, verpackt in einem ZIP-Archiv."
+        description="Laden Sie Ihre Daten herunter. Ohne weitere Auswahl enthält der Export alle Bereiche und den gesamten Zeitraum."
       >
         <SettingsCard className="@container">
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 @max-xs:flex-col">
-              <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/20">
-                <DownloadCloud className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-3 @max-xs:w-full">
-                <div>
-                  <h4 className="text-sm font-medium">Vollständiger Datenexport</h4>
-                  <p className="text-sm text-muted-foreground mt-1 max-md:hyphens-auto max-md:wrap-break-word">
-                    Dies beinhaltet Daten zu Häusern, Wohnungen, Mietern, Finanzen und mehr.
-                    Fremdschlüsselbeziehungen (Verknüpfungen zwischen Tabellen) werden nicht exportiert.
-                  </p>
-                </div>
-
+          <div className="space-y-6">
+            <fieldset disabled={isExporting} className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <legend className="float-left text-sm font-medium">Bereiche</legend>
                 <Button
-                  onClick={performDataExport}
-                  disabled={isExporting}
-                  className="h-auto min-h-9 w-full py-2 whitespace-normal sm:w-auto"
+                  type="button"
+                  variant="ghost"
                   size="sm"
+                  onClick={() => setKategorien(alleGewaehlt ? [] : EXPORT_KATEGORIE_IDS)}
                 >
-                  {isExporting ? (
-                    <>
-                      <svg className="animate-spin -ml-1 mr-3 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Exportiere...
-                    </>
-                  ) : (
-                    <>
-                      <DownloadCloud className="mr-2 h-4 w-4" />
-                      Daten als ZIP herunterladen
-                    </>
-                  )}
+                  {alleGewaehlt ? "Alle abwählen" : "Alle auswählen"}
                 </Button>
-
-                {isExporting && (
-                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
-                    <p className="text-sm text-blue-700 dark:text-blue-300">
-                      Der Export kann je nach Datenmenge einige Augenblicke dauern. Bitte haben Sie Geduld.
-                    </p>
-                  </div>
-                )}
               </div>
+              <div className="grid gap-3 @md:grid-cols-2">
+                {EXPORT_KATEGORIEN.map(({ id, label, beschreibung }) => (
+                  <div key={id} className="flex items-start gap-3">
+                    <Checkbox
+                      id={`export-${id}`}
+                      className="mt-0.5"
+                      checked={kategorien.includes(id)}
+                      onCheckedChange={(gewaehlt) => waehleKategorie(id, gewaehlt === true)}
+                      aria-describedby={`export-${id}-beschreibung`}
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <Label htmlFor={`export-${id}`}>{label}</Label>
+                      <p id={`export-${id}-beschreibung`} className="text-xs text-muted-foreground">{beschreibung}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="space-y-3">
+              <div className="grid gap-4 @md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="export-von">Von (optional)</Label>
+                  <DatePicker id="export-von" value={von} onChange={setVon} disabled={isExporting} aria-describedby="export-zeitraum-hinweis" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="export-bis">Bis (optional)</Label>
+                  <DatePicker
+                    id="export-bis"
+                    value={bis}
+                    onChange={setBis}
+                    disabled={isExporting}
+                    aria-invalid={zeitraumUngueltig}
+                    aria-describedby={zeitraumUngueltig ? "export-zeitraum-fehler" : "export-zeitraum-hinweis"}
+                  />
+                </div>
+              </div>
+              {zeitraumUngueltig && (
+                <p id="export-zeitraum-fehler" role="alert" className="text-sm text-destructive">
+                  Das Enddatum liegt vor dem Startdatum.
+                </p>
+              )}
+              <p id="export-zeitraum-hinweis" className="text-xs text-muted-foreground">
+                Der Zeitraum gilt für Finanzen, Betriebskosten und Zählerablesungen. Einträge ohne Datum fehlen dann.
+                Alle anderen Daten werden immer vollständig exportiert.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="export-format">Dateiformat</Label>
+              <Select value={format} onValueChange={(wert) => setFormat(wert as ExportFormat)} disabled={isExporting}>
+                <SelectTrigger id="export-format">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EXPORT_FORMATE.map(({ id, label }) => (
+                    <SelectItem key={id} value={id}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-start justify-between gap-6">
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="export-zuordnungen">Zuordnungen mitexportieren</Label>
+                <p id="export-zuordnungen-beschreibung" className="text-xs text-muted-foreground">
+                  Ergänzt Spalten mit den Namen von Haus, Wohnung, Mieter und Zähler, zum Beispiel zu welcher Wohnung eine Buchung gehört.
+                </p>
+              </div>
+              <Switch
+                id="export-zuordnungen"
+                checked={zuordnungen}
+                onCheckedChange={setZuordnungen}
+                disabled={isExporting}
+                className={SWITCH_TOUCH_CLASS}
+                aria-describedby="export-zuordnungen-beschreibung"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Button
+                onClick={() => handleDataExport({ kategorien, format, von: vonIso, bis: bisIso, zuordnungen })}
+                disabled={isExporting || kategorien.length === 0 || zeitraumUngueltig}
+                className="w-full sm:w-auto"
+                size="sm"
+              >
+                {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DownloadCloud className="mr-2 h-4 w-4" />}
+                {isExporting ? "Exportiere..." : "Daten herunterladen"}
+              </Button>
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {isExporting
+                  ? "Der Export kann je nach Datenmenge einige Augenblicke dauern."
+                  : kategorien.length === 0
+                    ? "Wählen Sie mindestens einen Bereich aus."
+                    : "Die Datei enthält personenbezogene Daten. Bewahren Sie sie geschützt auf."}
+              </p>
             </div>
           </div>
         </SettingsCard>
