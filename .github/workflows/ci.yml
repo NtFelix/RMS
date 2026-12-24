@@ -1074,7 +1074,10 @@ jobs:
       - name: Restore Build Output
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
           key: ${{ needs.build-app.outputs.build-cache-key }}
           fail-on-cache-miss: true
 
@@ -1161,7 +1164,10 @@ jobs:
         if: ${{ !matrix.instant }}
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
           key: ${{ needs.build-app.outputs.build-cache-key }}
           fail-on-cache-miss: true
 
@@ -1583,7 +1589,10 @@ jobs:
       - name: Restore Build Output
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
           key: ${{ needs.build-app.outputs.build-cache-key }}
           fail-on-cache-miss: true
 
@@ -2097,7 +2106,10 @@ jobs:
       - name: Restore Build Output
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
-          path: .next
+          # Muss exakt der Pfadliste in build-app entsprechen: sie geht in die Cache-Version ein, sonst kein Treffer
+          path: |
+            .next
+            !.next/standalone
           key: ${{ needs.build-app.outputs.build-cache-key }}
           fail-on-cache-miss: true
 

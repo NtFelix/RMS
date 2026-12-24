@@ -282,7 +282,7 @@ const AISection = () => {
   }, [data, is8h, datePreset])
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6">
       <SettingsSection
         title="KI Nutzungsanalyse"
         description={
@@ -302,7 +302,7 @@ const AISection = () => {
 
         {loading ? (
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 @max-[16rem]:grid-cols-1 lg:grid-cols-5 gap-3">
               {Array.from({ length: 5 }).map((_, i) => (
                 <SettingsCard key={i}>
                   <div className="flex items-start gap-3">
@@ -402,7 +402,7 @@ const AISection = () => {
           </SettingsCard>
         ) : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 @max-[16rem]:grid-cols-1 lg:grid-cols-5 gap-3">
               <SettingsCard>
                 <div className="flex items-start gap-3">
                   <ArrowDownToLine className="size-4 text-muted-foreground mt-0.5 shrink-0" />
@@ -484,8 +484,8 @@ const AISection = () => {
                       </div>
                       <div className="space-y-1.5 ml-1">
                         {models.map(([model, stats]) => (
-                          <div key={model} className="flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/40 transition-colors">
-                            <span className="font-mono text-xs truncate min-w-0 flex-1 text-muted-foreground">{model}</span>
+                          <div key={model} className="flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/40 transition-colors @max-lg:flex-col @max-lg:items-start @max-lg:gap-1">
+                            <span className="font-mono text-xs truncate min-w-0 flex-1 text-muted-foreground @max-lg:w-full">{model}</span>
                             <div className="flex items-center gap-3 shrink-0">
                               <div className="flex items-center gap-1">
                                 <ArrowDownToLine className="size-3 text-muted-foreground" />
@@ -519,7 +519,7 @@ const AISection = () => {
                   {usersStats.map((stat) => (
                     <div
                       key={stat.user_id}
-                      className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-muted/50 transition-colors"
+                      className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-muted/50 transition-colors @max-lg:flex-col @max-lg:items-start @max-lg:gap-1"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="font-mono text-xs text-muted-foreground truncate max-w-[120px]">
@@ -541,7 +541,7 @@ const AISection = () => {
                           ))}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 text-muted-foreground shrink-0">
+                      <div className="flex items-center gap-x-3 text-muted-foreground shrink-0 @max-lg:flex-wrap">
                         <span>{formatNumber(stat.total_tokens)} Tokens</span>
                         <span>{formatNumber(stat.messages)} Anfragen</span>
                         <span>{formatUSD(stat.total_cost)}</span>
