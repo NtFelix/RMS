@@ -343,9 +343,9 @@ export default function PreisGeschichte(props: PreisGeschichteProps) {
       <section id="pricing" className={cn(seite.abschnitt, seite.ende)}>
         <div className={seite.breite}>
           <div className="flex flex-col gap-5">
-            <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>{IS_PREVIEW_PHASE ? "Später entscheidet nur die Größe" : "Es entscheidet nur die Größe"}</h2>
+            <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>{IS_PREVIEW_PHASE ? "Später entscheidet die Größe" : "Es entscheidet die Größe"}</h2>
             <p className={TEXT}>
-              Alle Tarife haben dieselben Funktionen. Sie unterscheiden sich in der Zahl der Wohnungen und im Platz für Dokumente.
+              Alle Tarife haben dieselben Funktionen. Sie unterscheiden sich in der Zahl der Wohnungen, im Platz für Dokumente und beim Support.
               {tarife.some(({ status }) => status === "preview") && " Die Preise sind vorläufig."}
             </p>
           </div>
