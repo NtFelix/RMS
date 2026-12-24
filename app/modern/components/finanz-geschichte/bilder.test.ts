@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import { liesPng as liesDatei } from "@/__tests__/utils/png"
 import { repoPath } from "@/__tests__/utils/repo-files"
 import { MONATE } from "./daten"
-import { FOKUS } from "./mitfahren"
+import { FOKUS } from "../pixel-geschichte/mitfahren"
 import szene from "./szene.json"
 
 // Die Häuser und Keller sind nach buchungen.json gezeichnet. Wer Zahlen oder Maße ändert, muss
@@ -11,10 +11,11 @@ import szene from "./szene.json"
 const ORDNER = "app/modern/components/finanz-geschichte"
 const liesPng = (name: string) => liesDatei(repoPath(ORDNER, `${name}.png`))
 const css = readFileSync(repoPath(ORDNER, "finanz-geschichte.module.css"), "utf8")
+const welt = readFileSync(repoPath("app/modern/components/pixel-geschichte/welt.module.css"), "utf8")
 /** Alle Treffer eines Musters mit einer Fundgruppe. Im CSS steht zuerst die Nacht, dann der Tag. */
 const funde = (quelle: string, muster: RegExp) => [...quelle.matchAll(muster)].map((treffer) => treffer[1])
 const SCHICHTEN = funde(css, /\.schicht\d { background-color: (#[0-9a-f]{6});/g)
-const HIMMEL = funde(css, /--himmel: (#[0-9a-f]{6});/g)
+const HIMMEL = funde(welt, /--himmel: (#[0-9a-f]{6});/g)
 
 const FASSUNGEN = [
   { fassung: "dunkel", ordner: "", schichten: SCHICHTEN.slice(0, 5), himmel: HIMMEL[0], dachkante: "#354258", kellerwand: "#aab4be", rohr: "#0a0f22" },
@@ -99,7 +100,7 @@ describe.each(FASSUNGEN)("Finanz-Geschichte $fassung: Bilder, Buchungen und CSS 
 describe("Finanz-Geschichte: Verhalten im CSS", () => {
   // dvh, weil window.innerHeight auf Handys mit der Adressleiste schrumpft und vh nicht
   it("lässt die Kapsel im CSS auf derselben Höhe mitfahren wie in mitfahren.ts", () => {
-    expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(css)?.[1]) / 100).toBeCloseTo(FOKUS)
+    expect(Number(/--fokus-hoehe: (\d+)dvh;/.exec(welt)?.[1]) / 100).toBeCloseTo(FOKUS)
   })
 
   it("stellt bei reduzierter Bewegung alles ans Ziel und hält Übergänge an", () => {

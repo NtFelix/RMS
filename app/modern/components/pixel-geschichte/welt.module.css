@@ -1,0 +1,75 @@
+/*
+  Gemeinsame Grundlage der Pixel-Geschichten auf den Funktionsseiten: Farben, Fokusrahmen, Übergang zum Footer.
+  Im dunklen Design ist draußen Nacht, im hellen Tag. Der Footer bleibt in beiden bei Nacht.
+*/
+.welt {
+  --nacht: #0a0f22;
+  --himmel: #1e2a45;
+  --nacht-hell: #1d2a42;
+  --schiefer: #2c3e50;
+  --schiefer-hell: #43566a;
+  --stahl: #5c6f84;
+  --stein: #94a5b6;
+  --nebel: #cad4dc;
+  --wand: #dfe6eb;
+  --kreide: #f1f3f3;
+  --licht: #ffdc93;
+  --licht-text: #1b1404;
+  --leise: #4e5d74;
+  --fokus: #fff;
+  /* Rollen, die im hellen Design andere Farben haben */
+  --schrift: #fff;
+  --schrift-leise: var(--nebel);
+  --schrift-wahl: var(--licht);
+  --tinte: var(--schiefer);
+  --draussen: var(--nacht);
+  --rahmen: var(--stein);
+  --knopf: var(--licht);
+  --knopf-hover: #ffe9b8;
+  --zweitknopf: #33445c;
+  --zweitknopf-hover: var(--schiefer-hell);
+  /* Auf dieser Höhe im Fenster fahren Kapsel und Aufzug mit, siehe FOKUS in mitfahren.ts. dvh wie window.innerHeight, also ohne Adressleiste */
+  --fokus-hoehe: 55dvh;
+  overflow-x: clip;
+  /* Der Footer hat runde Ecken: Der Himmel muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
+  margin-bottom: -2.5rem;
+  background: var(--draussen);
+}
+
+/* Helles Design: gleiche Geschichte bei Tag. Die Klasse .dark setzt next-themes schon vor dem ersten Bild */
+:global(html:not(.dark)) .welt {
+  --himmel: #bfd2e2;
+  --licht: #ffc857;
+  --fokus: #1d2a42;
+  --schrift: #1d2a42;
+  --schrift-leise: #2c3e50;
+  --schrift-wahl: #1d2a42;
+  --tinte: #1d2a42;
+  --draussen: #dbe6ee;
+  --rahmen: #5f7287;
+  --knopf: #f7c062;
+  --knopf-hover: #ffd07a;
+  --zweitknopf: #fff;
+  --zweitknopf-hover: #f1f3f3;
+}
+
+.welt button:focus-visible,
+.welt a:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+/*
+  Kontrastmodus: Der Browser ersetzt dort alle Farben, nur Systemfarben bleiben. Was gewählt ist, zeigt ein breiter Rahmen,
+  denn je nach Farbschema unterscheidet sich Highlight kaum von der Schrift.
+*/
+@media (forced-colors: active) {
+  .welt button[aria-pressed='true'] {
+    outline: 8px solid Highlight;
+    outline-offset: -8px;
+  }
+
+  .welt button[aria-pressed='true']:focus-visible {
+    outline: 12px double Highlight;
+  }
+}

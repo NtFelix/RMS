@@ -1,34 +1,9 @@
 /*
   Pixel-Geschichte der Finanzverwaltung. Maße der Bilder sind Kunstpixel mal --px (Straße) oder mal --p (alles darunter).
-  Die Bilder kommen aus scripts/generate-finanz-geschichte.mjs, ihre Größen für die Straße aus szene.json.
-  Im dunklen Design ist draußen Nacht, im hellen Tag (Bilder in tag/). Der Footer bleibt in beiden bei Nacht.
+  Die Bilder kommen aus scripts/generate-finanz-geschichte.mjs (Tagfassung in tag/), ihre Größen für die Straße aus szene.json.
+  Farben und Fokusrahmen stehen in ../pixel-geschichte/welt.module.css.
 */
 .welt {
-  --nacht: #0a0f22;
-  --himmel: #1e2a45;
-  --nacht-hell: #1d2a42;
-  --schiefer: #2c3e50;
-  --schiefer-hell: #43566a;
-  --stahl: #5c6f84;
-  --stein: #94a5b6;
-  --nebel: #cad4dc;
-  --wand: #dfe6eb;
-  --kreide: #f1f3f3;
-  --licht: #ffdc93;
-  --licht-text: #1b1404;
-  --leise: #4e5d74;
-  --fokus: #fff;
-  /* Rollen, die im hellen Design andere Farben haben */
-  --schrift: #fff;
-  --schrift-leise: var(--nebel);
-  --schrift-wahl: var(--licht);
-  --tinte: var(--schiefer);
-  --draussen: var(--nacht);
-  --rahmen: var(--stein);
-  --knopf: var(--licht);
-  --knopf-hover: #ffe9b8;
-  --zweitknopf: #33445c;
-  --zweitknopf-hover: var(--schiefer-hell);
   --p: 3px;
   --dunst: var(--himmel);
   --erdreich: #11172c;
@@ -53,35 +28,6 @@
   --glas-deckel: var(--stein);
   --fuellung: var(--stein);
   --schaetzung: var(--stahl);
-  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in mitfahren.ts. dvh wie window.innerHeight, also ohne Adressleiste */
-  --fokus-hoehe: 55dvh;
-  overflow-x: clip;
-  /* Der Footer hat runde Ecken: Der Himmel muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
-  margin-bottom: -2.5rem;
-  background: var(--draussen);
-}
-
-/* Helles Design: gleiche Geschichte bei Tag. Die Klasse .dark setzt next-themes schon vor dem ersten Bild */
-:global(html:not(.dark)) .welt {
-  --himmel: #bfd2e2;
-  --licht: #ffc857;
-  --fokus: #1d2a42;
-  --schrift: #1d2a42;
-  --schrift-leise: #2c3e50;
-  --schrift-wahl: #1d2a42;
-  --tinte: #1d2a42;
-  --draussen: #dbe6ee;
-  --rahmen: #5f7287;
-  --knopf: #f7c062;
-  --knopf-hover: #ffd07a;
-  --zweitknopf: #fff;
-  --zweitknopf-hover: #f1f3f3;
-}
-
-.welt button:focus-visible,
-.welt a:focus-visible {
-  outline: 3px solid var(--fokus);
-  outline-offset: 2px;
 }
 
 /* ---------- Straße ---------- */
