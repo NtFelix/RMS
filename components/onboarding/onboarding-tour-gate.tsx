@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { useHydrated } from "@/hooks/use-hydrated"
+import type { SetupData } from "./setup-wizard"
 
 // driver.js, its CSS and the setup wizard load only when needed: for a new user (wizard or tour not done yet) or
 // when the tour is started from the settings. Users who finished onboarding never load them.
@@ -13,13 +14,24 @@ const OnboardingTour = dynamic(loadOnboardingTour, { ssr: false })
 // Phones skip onboarding without marking it as completed; users see it when they return on desktop
 const isMobileDevice = () => window.innerWidth < 768
 
+interface OnboardingTourGateProps {
+  userId: string | null
+  /** Modules the user can see, `null` without restrictions (see SidebarUserData). */
+  allowedModules: ReadonlySet<string> | null
+}
+
 /** Checks once per mount whether the setup wizard or the guided tour has to start, and loads the tour only then. */
-export function OnboardingTourGate() {
+export function OnboardingTourGate({ userId, allowedModules }: OnboardingTourGateProps) {
   // The store is persisted (localStorage): read it only after hydration, the server renders nothing here
   const hydrated = useHydrated()
   const isActive = useOnboardingStore((s) => s.isActive)
-  const [needsWizard, setNeedsWizard] = useState(false)
+  const [setupData, setSetupData] = useState<SetupData | null>(null)
   const [loaded, setLoaded] = useState(false)
+
+  // Before the check below, which may start the tour
+  useEffect(() => {
+    useOnboardingStore.getState().configure({ userId, allowedModules })
+  }, [userId, allowedModules])
 
   useEffect(() => {
     // Aborted on unmount (and between the two StrictMode runs in development): the aborted run never touches state
@@ -37,18 +49,18 @@ export function OnboardingTourGate() {
           console.error("Failed to fetch setup status:", setupResponse.statusText)
           return
         }
-        const setupData = await setupResponse.json()
+        const data: SetupData & { setupCompleted: boolean } = await setupResponse.json()
         if (signal.aborted) return
-        if (!setupData.setupCompleted) {
-          setNeedsWizard(true)
+        if (!data.setupCompleted) {
+          setSetupData(data)
           return
         }
 
         // Then check onboarding (guided tour) status
         const response = await fetch("/api/user/onboarding", { signal })
         if (response.ok) {
-          const data = await response.json()
-          if (!signal.aborted && !data.completed && !useOnboardingStore.getState().isActive) {
+          const { completed } = await response.json()
+          if (!signal.aborted && !completed && !useOnboardingStore.getState().isActive) {
             useOnboardingStore.getState().startTour()
           }
         }
@@ -62,9 +74,9 @@ export function OnboardingTourGate() {
     return () => controller.abort()
   }, [])
 
-  const needed = hydrated && (needsWizard || isActive)
+  const needed = hydrated && (setupData !== null || isActive)
   if (needed && !loaded) setLoaded(true)
   // Stays mounted once loaded: the tour destroys driver.js and closes its dialogs itself
   if (!needed && !loaded) return null
-  return <OnboardingTour initialShowSetupWizard={needsWizard} />
+  return <OnboardingTour setupData={setupData} />
 }

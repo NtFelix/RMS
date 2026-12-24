@@ -207,14 +207,13 @@ function ApartmentStatusBadge({ status }: { status: Apartment['status'] }) {
 
 interface ApartmentRowActionsProps {
   apt: Apartment;
-  index: number;
   onEdit?: (apt: Apartment) => void;
   contextMenuRefs: React.MutableRefObject<Map<string, HTMLElement>>;
   canEdit: boolean;
   canViewMeters: boolean;
 }
 
-function ApartmentRowActions({ apt, index, onEdit, contextMenuRefs, canEdit, canViewMeters }: ApartmentRowActionsProps) {
+function ApartmentRowActions({ apt, onEdit, contextMenuRefs, canEdit, canViewMeters }: ApartmentRowActionsProps) {
   return (
     <ActionMenu
       actions={[
@@ -236,15 +235,13 @@ function ApartmentRowActions({ apt, index, onEdit, contextMenuRefs, canEdit, can
             useModalStore.getState().openZaehlerModal(apt.id, apt.name);
           },
           variant: 'default' as const,
+          dataAttributes: { 'data-tour': 'apartment-meter' },
         }] : []),
         {
-          id: index === 0 ? "apartment-menu-trigger-0" : `more-${apt.id}`,
+          id: `more-${apt.id}`,
           icon: MoreVertical,
           label: "Mehr Optionen",
           onClick: (e) => {
-            if (index === 0) {
-              useOnboardingStore.getState().completeStep('create-meter-open-menu');
-            }
             if (!e) return;
             const rowElement = contextMenuRefs.current.get(apt.id)
             if (rowElement) {
@@ -271,7 +268,6 @@ function ApartmentRowActions({ apt, index, onEdit, contextMenuRefs, canEdit, can
 
 interface ApartmentTableRowProps {
   apt: Apartment;
-  index: number;
   isSelected: boolean;
   isLastRow: boolean;
   onSelect: (id: string, checked: CheckedState) => void;
@@ -283,7 +279,7 @@ interface ApartmentTableRowProps {
   canViewMeters?: boolean;
 }
 
-const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, onSelect, onEdit, onRefresh, contextMenuRefs, canEdit = true, canDelete = true, canViewMeters = true }: ApartmentTableRowProps) => (
+const ApartmentTableRowItem = React.memo(({ apt, isSelected, isLastRow, onSelect, onEdit, onRefresh, contextMenuRefs, canEdit = true, canDelete = true, canViewMeters = true }: ApartmentTableRowProps) => (
   <ApartmentContextMenu
     key={apt.id}
     apartment={apt}
@@ -359,7 +355,6 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
       >
         <ApartmentRowActions
           apt={apt}
-          index={index}
           onEdit={onEdit}
           contextMenuRefs={contextMenuRefs}
           canEdit={canEdit}
@@ -600,7 +595,6 @@ export function ApartmentTable({
                   <ApartmentTableRowItem
                     key={apt.id}
                     apt={apt}
-                    index={index}
                     isSelected={selectedApartments.has(apt.id)}
                     isLastRow={index === sortedAndFilteredData.length - 1}
                     onSelect={handleSelectApartment}

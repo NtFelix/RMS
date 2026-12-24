@@ -46,7 +46,7 @@ export default function DashboardInnerLayout({
         {/* Render modals: They control their own open/close state via the store */}
         <GlobalModals />
       </NestedDialogProvider>
-      <OnboardingTourGate />
+      <OnboardingTourGate userId={sidebarData.user?.id ?? null} allowedModules={sidebarData.modulePermissions} />
       <AIChatLauncher />
     </AuthProvider>
   )

@@ -1,508 +1,308 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef, useId } from 'react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Loader2,
-    User,
-    Building2,
-    CheckCircle2,
-    ArrowRight,
-    ChevronLeft,
-    FileText,
-    Compass,
-    type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, Building2, ChevronLeft, Compass, Loader2, User, type LucideIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { BRAND_NAME, LOGO_URL } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { usePostHog } from 'posthog-js/react';
-import { useOnboardingStore } from '@/hooks/use-onboarding-store';
+import { hasTourContent, markTourCompleted, useOnboardingStore } from '@/hooks/use-onboarding-store';
 
-interface SetupWizardProps {
-    isOpen: boolean;
-    onComplete: () => void;
-}
-
-interface BillingAddress {
-    line1?: string;
-    line2?: string | null;
-    city?: string;
-    postal_code?: string;
-    country?: string;
-}
-
-interface SetupData {
-    setupCompleted: boolean;
+/** Answer of GET /api/user/setup, loaded by OnboardingTourGate. */
+export interface SetupData {
     stripeCustomerId: string | null;
     firstName: string;
     lastName: string;
     billingAddress: {
-        address: BillingAddress;
+        address: {
+            line1?: string;
+            line2?: string | null;
+            city?: string;
+            postal_code?: string;
+            country?: string;
+        };
     } | null;
 }
 
-type Step = 'welcome' | 'name' | 'address' | 'tour_prompt' | 'finalizing';
+interface SetupWizardProps {
+    isOpen: boolean;
+    initialData: SetupData;
+    onComplete: () => void;
+}
 
-export function SetupWizard({ isOpen, onComplete }: SetupWizardProps) {
+type Step = 'welcome' | 'name' | 'address' | 'tour_prompt';
+type Field = 'firstName' | 'lastName' | 'street' | 'postalCode' | 'city';
+
+const STEP_TITLES: Record<Step, { title: string; description: string }> = {
+    welcome: {
+        title: `Willkommen bei ${BRAND_NAME}`,
+        description: 'Mit ein paar Angaben ist Ihr Konto startklar. Alles lässt sich später in den Einstellungen ändern.',
+    },
+    name: {
+        title: 'Wie heißen Sie?',
+        description: 'Ihr Name erscheint als Absender auf Ihren Abrechnungen.',
+    },
+    address: {
+        title: 'Wie lautet Ihre Anschrift?',
+        description: 'Sie erscheint als Absenderadresse auf Ihren Abrechnungen. Sie können diesen Schritt auch leer lassen.',
+    },
+    tour_prompt: {
+        title: 'Möchten Sie eine kurze Einführung?',
+        description: 'Wir zeigen Ihnen, wie Sie Haus, Wohnung, Zähler und Mieter anlegen und eine Abrechnung erstellen.',
+    },
+};
+
+export function SetupWizard({ isOpen, initialData, onComplete }: SetupWizardProps) {
     const { toast } = useToast();
     const posthog = usePostHog();
-    const [step, setStep] = useState<Step>('welcome');
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
-    const [hasStripeCustomer, setHasStripeCustomer] = useState(false);
-
-    const [firstName, setFirstName] = useState('');
-    const [lastName, setLastName] = useState('');
-    const [street, setStreet] = useState('');
-    const [postalCode, setPostalCode] = useState('');
-    const [city, setCity] = useState('');
-
-    const initialLoadDone = useRef(false);
-    const mountedRef = useRef(false);
-    const onCompleteRef = useRef(onComplete);
-    const completeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const formId = useId();
+    const tourSteps = useOnboardingStore((s) => s.steps);
+    const [step, setStep] = useState<Step>('welcome');
+    const [isSaving, setIsSaving] = useState(false);
+    const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
 
+    const storedAddress = initialData.billingAddress?.address;
+    const [firstName, setFirstName] = useState(initialData.firstName);
+    const [lastName, setLastName] = useState(initialData.lastName);
+    const [street, setStreet] = useState(storedAddress?.line1 ?? '');
+    const [postalCode, setPostalCode] = useState(storedAddress?.postal_code ?? '');
+    const [city, setCity] = useState(storedAddress?.city ?? '');
+    // The wizard has no field for the country: keep the stored one instead of moving the user to Germany
+    const country = storedAddress?.country || 'DE';
+
+    // The address belongs to the Stripe customer, without one there is nowhere to save it
+    const hasAddressStep = initialData.stripeCustomerId !== null;
+    const stepOrder: Step[] = hasAddressStep
+        ? ['welcome', 'name', 'address', 'tour_prompt']
+        : ['welcome', 'name', 'tour_prompt'];
+    const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
+    const { title, description } = STEP_TITLES[step];
+
+    const fieldId = (field: Field) => `${formId}-${field}`;
+
+    // The first invalid field gets the focus, so the message is read out and the user can type right away
     useEffect(() => {
-        onCompleteRef.current = onComplete;
-    }, [onComplete]);
+        const invalid = (['firstName', 'lastName', 'street', 'postalCode', 'city'] as const).find((field) => errors[field]);
+        if (invalid) document.getElementById(`${formId}-${invalid}`)?.focus();
+    }, [errors, formId]);
 
-    useEffect(() => {
-        mountedRef.current = true;
-        return () => {
-            mountedRef.current = false;
-            if (completeTimeoutRef.current) {
-                clearTimeout(completeTimeoutRef.current);
-            }
-        };
-    }, []);
+    const goToStep = (next: Step) => {
+        setErrors({});
+        setStep(next);
+    };
 
-    useEffect(() => {
-        if (!isOpen || initialLoadDone.current) return;
+    const finishSetup = () => {
+        // Members without access to the modules of the tour have nothing to be shown
+        if (hasTourContent(tourSteps)) goToStep('tour_prompt');
+        else onComplete();
+    };
 
-        const loadSetupData = async () => {
-            setIsLoading(true);
-            try {
-                if (!mountedRef.current) return;
-
-                const response = await fetch('/api/user/setup');
-                if (!mountedRef.current) return;
-
-                if (response.ok) {
-                    if (!mountedRef.current) return;
-
-                    const data: SetupData = await response.json();
-
-                    if (data.setupCompleted) {
-                        onCompleteRef.current();
-                        return;
-                    }
-
-                    setFirstName(data.firstName || '');
-                    setLastName(data.lastName || '');
-                    setHasStripeCustomer(!!data.stripeCustomerId);
-
-                    if (data.billingAddress?.address) {
-                        setStreet(data.billingAddress.address.line1 || '');
-                        setPostalCode(data.billingAddress.address.postal_code || '');
-                        setCity(data.billingAddress.address.city || '');
-                    }
-                } else {
-                    toast({
-                        title: 'Fehler',
-                        description: 'Die Einrichtungsdaten konnten nicht geladen werden.',
-                        variant: 'destructive',
-                    });
-                }
-            } catch (error) {
-                console.error('Failed to load setup data:', error);
-                if (mountedRef.current) {
-                    toast({
-                        title: 'Fehler',
-                        description: 'Die Einrichtungsdaten konnten nicht geladen werden.',
-                        variant: 'destructive',
-                    });
-                }
-            } finally {
-                if (mountedRef.current) {
-                    setIsLoading(false);
-                    initialLoadDone.current = true;
-                }
-            }
-        };
-
-        loadSetupData();
-    }, [isOpen, toast]);
-
-    const handleSave = useCallback(async () => {
+    const save = async (body: Record<string, unknown>) => {
         setIsSaving(true);
         try {
-            const hasName = firstName.trim() || lastName.trim();
-            const body: Record<string, unknown> = {};
-
-            if (hasName) {
-                body.firstName = firstName.trim();
-                body.lastName = lastName.trim();
-            }
-
-            if (hasStripeCustomer && (street.trim() || city.trim() || postalCode.trim())) {
-                body.address = {
-                    line1: street.trim(),
-                    city: city.trim(),
-                    postalCode: postalCode.trim(),
-                    country: 'DE',
-                };
-            }
-
-            if (!hasName && !body.address) {
-                body.skipSetup = true;
-            }
-
             const response = await fetch('/api/user/setup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
             });
-
-            if (response.ok) {
-                setStep('tour_prompt');
-            } else {
-                throw new Error('Failed to save setup data');
+            if (!response.ok) throw new Error(`Status ${response.status}`);
+            const result: { addressSaved?: boolean } = await response.json();
+            if (result.addressSaved === false) {
+                toast({
+                    title: 'Anschrift nicht gespeichert',
+                    description: 'Ihr Name ist gespeichert, die Anschrift nicht. Bitte tragen Sie sie in den Einstellungen unter „Profil“ nach.',
+                    variant: 'destructive',
+                });
             }
+            finishSetup();
         } catch (error) {
+            console.error('Failed to save setup data:', error);
             toast({
-                title: 'Etwas ist schiefgelaufen',
-                description: 'Wir konnten Ihre Daten nicht speichern. Bitte versuchen Sie es erneut.',
-                variant: 'destructive',
-            });
-            setIsSaving(false);
-        }
-    }, [firstName, lastName, street, postalCode, city, hasStripeCustomer, toast]);
-
-    const handleSkip = useCallback(async () => {
-        setIsSaving(true);
-        try {
-            const response = await fetch('/api/user/setup', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ skipSetup: true }),
-            });
-
-            if (response.ok) {
-                onCompleteRef.current();
-            } else {
-                throw new Error('Failed to skip setup');
-            }
-        } catch (error) {
-            console.error('Failed to skip setup:', error);
-            toast({
-                title: 'Fehler',
-                description: 'Die Einrichtung konnte nicht übersprungen werden. Bitte versuchen Sie es erneut.',
+                title: 'Speichern fehlgeschlagen',
+                description: 'Ihre Angaben konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
                 variant: 'destructive',
             });
         } finally {
             setIsSaving(false);
         }
-    }, [toast]);
+    };
 
-    const stepOrder = useMemo(() =>
-        hasStripeCustomer
-            ? ['welcome', 'name', 'address', 'tour_prompt', 'finalizing'] as Step[]
-            : ['welcome', 'name', 'tour_prompt', 'finalizing'] as Step[]
-    , [hasStripeCustomer]);
+    const name = { firstName: firstName.trim(), lastName: lastName.trim() };
 
-    const currentStepIndex = stepOrder.indexOf(step);
+    const handleNameSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        const found: typeof errors = {};
+        if (!name.firstName) found.firstName = 'Bitte geben Sie Ihren Vornamen ein.';
+        if (!name.lastName) found.lastName = 'Bitte geben Sie Ihren Nachnamen ein.';
+        setErrors(found);
+        if (Object.keys(found).length > 0) return;
+        if (hasAddressStep) goToStep('address');
+        else void save(name);
+    };
 
-    const handleStartTour = useCallback(() => {
+    const handleAddressSubmit = (event: FormEvent) => {
+        event.preventDefault();
+        const address = { line1: street.trim(), postalCode: postalCode.trim(), city: city.trim() };
+        if (!address.line1 && !address.postalCode && !address.city) {
+            setErrors({});
+            void save(name);
+            return;
+        }
+        const found: typeof errors = {};
+        if (!address.line1) found.street = 'Bitte geben Sie Straße und Hausnummer ein.';
+        if (!address.postalCode) found.postalCode = 'Bitte geben Sie die PLZ ein.';
+        else if (country === 'DE' && !/^\d{5}$/.test(address.postalCode)) found.postalCode = 'Die PLZ hat 5 Ziffern.';
+        if (!address.city) found.city = 'Bitte geben Sie den Ort ein.';
+        setErrors(found);
+        if (Object.keys(found).length > 0) return;
+        void save({ ...name, address: { ...address, line2: storedAddress?.line2 ?? null, country } });
+    };
+
+    const handleTourChoice = (start: boolean) => {
         posthog?.capture('mietevo_web_product_guide', {
-            mode: 'started',
+            mode: start ? 'started' : 'declined',
             progress: 0,
-            total_steps: 13,
+            total_steps: tourSteps.length,
             source: 'setup_wizard',
         });
-        useOnboardingStore.getState().startTour();
-        setStep('finalizing');
-        completeTimeoutRef.current = setTimeout(() => {
-            onCompleteRef.current();
-        }, 2000);
-    }, [posthog]);
+        if (start) useOnboardingStore.getState().resetTour();
+        // So the tour does not start by itself next time
+        else void markTourCompleted();
+        onComplete();
+    };
 
-    const handleSkipTour = useCallback(() => {
-        posthog?.capture('mietevo_web_product_guide', {
-            mode: 'declined',
-            progress: 0,
-            total_steps: 13,
-            source: 'setup_wizard',
-        });
-
-        // Mark the onboarding tour as completed so it doesn't automatically start next time
-        fetch('/api/user/onboarding', { method: 'POST' })
-            .then(res => {
-                if (!res.ok) throw new Error('Failed to update onboarding status: ' + res.status);
-            })
-            .catch(console.error);
-
-        setStep('finalizing');
-        completeTimeoutRef.current = setTimeout(() => {
-            onCompleteRef.current();
-        }, 2000);
-    }, [posthog]);
-
-    if (isLoading) {
-        return (
-            <Dialog open={isOpen} onOpenChange={() => { }}>
-                <DialogContent hideCloseButton className="sm:max-w-[780px]">
-                    <div className="flex flex-col items-center justify-center py-16 gap-4">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">Initialisierung…</p>
-                    </div>
-                </DialogContent>
-            </Dialog>
-        );
-    }
+    const field = (key: Field, label: string, value: string, onChange: (value: string) => void, placeholder: string, autoComplete: string, className?: string) => (
+        <div className={cn('space-y-2', className)}>
+            <label className="text-sm font-medium" htmlFor={fieldId(key)}>{label}</label>
+            <Input
+                id={fieldId(key)}
+                autoFocus={key === 'firstName' || key === 'street'}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                placeholder={placeholder}
+                autoComplete={autoComplete}
+                maxLength={key === 'postalCode' ? 20 : key === 'street' ? 200 : 100}
+                disabled={isSaving}
+                aria-invalid={errors[key] ? true : undefined}
+                aria-describedby={errors[key] ? `${fieldId(key)}-error` : undefined}
+            />
+            {errors[key] && (
+                <p id={`${fieldId(key)}-error`} className="text-xs text-destructive">{errors[key]}</p>
+            )}
+        </div>
+    );
 
     return (
+        // Closing by Escape or a click outside is off: the wizard ends with one of its buttons
         <Dialog open={isOpen} onOpenChange={() => { }}>
-            <DialogContent
-                hideCloseButton
-                className="sm:max-w-[780px] p-0 overflow-hidden gap-0"
-            >
+            <DialogContent hideCloseButton className="sm:max-w-[780px] p-0 md:p-0 overflow-hidden gap-0">
                 <div className="flex min-h-[520px]">
                     {/* Left Panel - Steps */}
                     <div className="flex-1 min-w-0 p-6 md:p-8 relative flex flex-col">
-                        {/* Segmented Progress Bar */}
-                        <div className="absolute top-0 left-0 right-0 flex gap-1 px-4 py-0">
-                            {stepOrder.map((_, i) => (
+                        <div
+                            role="progressbar"
+                            aria-label="Fortschritt der Einrichtung"
+                            aria-valuemin={1}
+                            aria-valuemax={stepOrder.length}
+                            aria-valuenow={stepOrder.indexOf(step) + 1}
+                            className="flex gap-1"
+                        >
+                            {stepOrder.map((entry, index) => (
                                 <div
-                                    key={i}
+                                    key={entry}
                                     className={cn(
-                                        "h-1 flex-1 rounded-full transition-all duration-500",
-                                        i <= currentStepIndex
-                                            ? "bg-primary shadow-[0_0_4px] shadow-primary/30"
-                                            : "bg-muted"
+                                        'h-1 flex-1 rounded-full transition-colors duration-500',
+                                        index <= stepOrder.indexOf(step) ? 'bg-primary' : 'bg-muted',
                                     )}
-                                    style={{ transitionDelay: `${i * 120}ms` }}
                                 />
                             ))}
                         </div>
 
-                        <div key={step} className="animate-fade-in flex-1 flex flex-col space-y-6 pt-5">
+                        <div key={step} className="animate-fade-in flex-1 flex flex-col gap-6 pt-6">
+                            <div>
+                                {step === 'welcome' && (
+                                    <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-5 p-2.5">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={LOGO_URL} alt="" className="w-full h-full object-contain" />
+                                    </div>
+                                )}
+                                {(step === 'name' || step === 'address') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => goToStep(step === 'name' ? 'welcome' : 'name')}
+                                        disabled={isSaving}
+                                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-5 cursor-pointer"
+                                    >
+                                        <ChevronLeft className="h-3 w-3" aria-hidden="true" />
+                                        Zurück
+                                    </button>
+                                )}
+                                <DialogTitle className="text-2xl font-bold tracking-tight mb-2">{title}</DialogTitle>
+                                <DialogDescription className="leading-relaxed">{description}</DialogDescription>
+                            </div>
+
                             {step === 'welcome' && (
                                 <>
-                                    <div>
-                                        <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-5 p-2.5">
-                                            <img
-                                                src={LOGO_URL}
-                                                alt={BRAND_NAME}
-                                                className="w-full h-full object-contain"
-                                            />
-                                        </div>
-                                        <h2 className="text-2xl font-bold tracking-tight mb-2">
-                                            Willkommen bei <span className="text-primary">{BRAND_NAME}</span>
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground leading-relaxed">
-                                            Legen wir den Grundstein für Ihre professionelle Immobilienverwaltung.
-                                        </p>
-                                    </div>
-
                                     <div className="space-y-3">
-                                        <FeatureItem icon={User} title="Persönliches Profil" description="Ihr Name für offizielle Dokumente" />
-                                        <FeatureItem icon={Building2} title="Unternehmenssitz" description="Ihre Adresse für Abrechnungen" />
+                                        <FeatureItem icon={User} title="Ihr Name" description="Absender auf Ihren Abrechnungen" />
+                                        {hasAddressStep && (
+                                            <FeatureItem icon={Building2} title="Ihre Anschrift" description="Absenderadresse auf Ihren Abrechnungen" />
+                                        )}
                                     </div>
-
-                                    <div className="flex-1 flex items-end">
-                                        <Button
-                                            size="lg"
-                                            className="w-full gap-2 cursor-pointer"
-                                            onClick={() => setStep('name')}
-                                        >
+                                    <Actions>
+                                        <Button size="lg" className="w-full gap-2 cursor-pointer" disabled={isSaving} onClick={() => goToStep('name')}>
                                             Jetzt starten
-                                            <ArrowRight className="h-4 w-4" />
+                                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                         </Button>
-                                    </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="lg"
+                                            className="w-full cursor-pointer"
+                                            disabled={isSaving}
+                                            onClick={() => void save({ skipSetup: true })}
+                                        >
+                                            Später einrichten
+                                        </Button>
+                                    </Actions>
                                 </>
                             )}
 
                             {step === 'name' && (
-                                <>
-                                    <div>
-                                        <button
-                                            onClick={() => setStep('welcome')}
-                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-5 cursor-pointer"
-                                        >
-                                            <ChevronLeft className="h-3 w-3" />
-                                            Zurück
-                                        </button>
-
-                                        <h2 className="text-xl font-bold tracking-tight mb-1">
-                                            Wie dürfen wir Sie nennen?
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground">
-                                            Dieser Name erscheint als Absender auf Ihren Abrechnungen.
-                                        </p>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                        <div className="space-y-2">
-                                        <label className="text-sm font-medium" htmlFor={`${formId}-firstName`}>Vorname</label>
-                                        <Input
-                                            autoFocus
-                                            id={`${formId}-firstName`}
-                                            placeholder="z.B. Maria"
-                                                value={firstName}
-                                                onChange={e => setFirstName(e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                        <label className="text-sm font-medium" htmlFor={`${formId}-lastName`}>Nachname</label>
-                                        <Input
-                                            id={`${formId}-lastName`}
-                                            placeholder="z.B. Mustermann"
-                                                value={lastName}
-                                                onChange={e => setLastName(e.target.value)}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex-1 flex items-end">
-                                        <Button
-                                            size="lg"
-                                            className="w-full cursor-pointer"
-                                            disabled={isSaving}
-                                            onClick={() => hasStripeCustomer ? setStep('address') : handleSave()}
-                                        >
-                                            {isSaving ? (
-                                                <span className="flex items-center gap-2">
-                                                    <svg className="animate-spin h-5 w-5" style={{ animationDuration: "600ms" }} viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                                    </svg>
-                                                    Wird gespeichert...
-                                                </span>
-                                            ) : hasStripeCustomer ? 'Weiter' : 'Einrichtung abschließen'}
-                                        </Button>
-                                    </div>
-                                </>
+                                <form noValidate className="flex-1 flex flex-col gap-4" onSubmit={handleNameSubmit}>
+                                    {field('firstName', 'Vorname', firstName, setFirstName, 'z. B. Maria', 'given-name')}
+                                    {field('lastName', 'Nachname', lastName, setLastName, 'z. B. Mustermann', 'family-name')}
+                                    <Actions>
+                                        <SubmitButton isSaving={isSaving}>{hasAddressStep ? 'Weiter' : 'Speichern'}</SubmitButton>
+                                    </Actions>
+                                </form>
                             )}
 
                             {step === 'address' && (
-                                <>
-                                    <div>
-                                        <button
-                                            onClick={() => setStep('name')}
-                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-5 cursor-pointer"
-                                        >
-                                            <ChevronLeft className="h-3 w-3" />
-                                            Zurück
-                                        </button>
-
-                                        <h2 className="text-xl font-bold tracking-tight mb-1">
-                                            Ihr Standort
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground">
-                                            Die offizielle Anschrift für Ihre Dokumente.
-                                        </p>
+                                <form noValidate className="flex-1 flex flex-col gap-4" onSubmit={handleAddressSubmit}>
+                                    {field('street', 'Straße und Hausnummer', street, setStreet, 'z. B. Musterweg 1', 'address-line1')}
+                                    <div className="grid grid-cols-5 gap-3">
+                                        {field('postalCode', 'PLZ', postalCode, setPostalCode, '12345', 'postal-code', 'col-span-2')}
+                                        {field('city', 'Ort', city, setCity, 'z. B. Berlin', 'address-level2', 'col-span-3')}
                                     </div>
-
-                                    <div className="space-y-4">
-                                        <div className="space-y-2">
-                                        <label className="text-sm font-medium" htmlFor={`${formId}-street`}>Straße & Hausnummer</label>
-                                        <Input
-                                            autoFocus
-                                            id={`${formId}-street`}
-                                            placeholder="Musterweg 1"
-                                                value={street}
-                                                onChange={e => setStreet(e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="grid grid-cols-5 gap-3">
-                                            <div className="col-span-2 space-y-2">
-                                        <label className="text-sm font-medium" htmlFor={`${formId}-postalCode`}>PLZ</label>
-                                        <Input
-                                            id={`${formId}-postalCode`}
-                                            placeholder="12345"
-                                                    value={postalCode}
-                                                    onChange={e => setPostalCode(e.target.value)}
-                                                />
-                                            </div>
-                                            <div className="col-span-3 space-y-2">
-                                        <label className="text-sm font-medium" htmlFor={`${formId}-city`}>Ort</label>
-                                        <Input
-                                            id={`${formId}-city`}
-                                            placeholder="Berlin"
-                                                    value={city}
-                                                    onChange={e => setCity(e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex-1 flex flex-col justify-end">
-                                        <Button
-                                            size="lg"
-                                            className="w-full cursor-pointer"
-                                            onClick={handleSave}
-                                            disabled={isSaving}
-                                        >
-                                            {isSaving ? (
-                                                <span className="flex items-center gap-2">
-                                                    <svg className="animate-spin h-5 w-5" style={{ animationDuration: "600ms" }} viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                                    </svg>
-                                                    Wird gespeichert...
-                                                </span>
-                                            ) : 'Alles bereit!'}
-                                        </Button>
-                                    </div>
-                                </>
+                                    <Actions>
+                                        <SubmitButton isSaving={isSaving}>Speichern</SubmitButton>
+                                    </Actions>
+                                </form>
                             )}
 
                             {step === 'tour_prompt' && (
-                                <div className="flex-1 flex flex-col justify-center gap-6">
-                                    <div className="space-y-2 text-center">
-                                        <h2 className="text-xl font-bold tracking-tight">
-                                            Möchten Sie eine kurze Einführung?
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground">
-                                            Lernen Sie die wichtigsten Funktionen in einer geführten Tour kennen oder entdecken Sie alles in Ihrem eigenen Tempo.
-                                        </p>
-                                    </div>
-
-                                    <div className="space-y-3">
-                                        <Button
-                                            size="lg"
-                                            className="w-full cursor-pointer gap-2"
-                                            onClick={handleStartTour}
-                                        >
-                                            <Compass className="h-4 w-4" />
-                                            Geführte Tour starten
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="lg"
-                                            className="w-full cursor-pointer"
-                                            onClick={handleSkipTour}
-                                        >
-                                            Selbst entdecken
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {step === 'finalizing' && (
-                                <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
-                                    <div className="rounded-full bg-primary/10 p-3">
-                                        <CheckCircle2 className="h-10 w-10 text-primary" />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <h2 className="text-xl font-bold tracking-tight">Großartig!</h2>
-                                        <p className="text-sm text-muted-foreground">Wir bereiten Ihr Dashboard vor…</p>
-                                    </div>
-                                </div>
+                                <Actions>
+                                    <Button size="lg" className="w-full cursor-pointer gap-2" onClick={() => handleTourChoice(true)}>
+                                        <Compass className="h-4 w-4" aria-hidden="true" />
+                                        Einführung starten
+                                    </Button>
+                                    <Button variant="outline" size="lg" className="w-full cursor-pointer" onClick={() => handleTourChoice(false)}>
+                                        Selbst entdecken
+                                    </Button>
+                                </Actions>
                             )}
                         </div>
                     </div>
@@ -534,14 +334,18 @@ export function SetupWizard({ isOpen, onComplete }: SetupWizardProps) {
                                         Absender
                                     </div>
                                     <div className="text-sm font-bold text-foreground leading-tight transition-all duration-300">
-                                        {firstName.trim() || lastName.trim() ? `${firstName.trim()} ${lastName.trim()}`.trim() : 'Ihr Name'}
+                                        {fullName || 'Ihr Name'}
                                     </div>
-                                    <p className="text-xs text-muted-foreground leading-tight mt-0.5 transition-all duration-300">
-                                        {street.trim() || 'Musterstraße 123'}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground font-medium leading-tight transition-all duration-300">
-                                        {(postalCode.trim() || city.trim()) ? `${postalCode.trim()} ${city.trim()}`.trim() : '12345 Berlin'}
-                                    </p>
+                                    {hasAddressStep && (
+                                        <>
+                                            <p className="text-xs text-muted-foreground leading-tight mt-0.5 transition-all duration-300">
+                                                {street.trim() || 'Musterstraße 123'}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground font-medium leading-tight transition-all duration-300">
+                                                {(postalCode.trim() || city.trim()) ? `${postalCode.trim()} ${city.trim()}`.trim() : '12345 Berlin'}
+                                            </p>
+                                        </>
+                                    )}
                                 </div>
 
                                 {/* Content lines */}
@@ -560,11 +364,24 @@ export function SetupWizard({ isOpen, onComplete }: SetupWizardProps) {
     );
 }
 
+function Actions({ children }: { children: ReactNode }) {
+    return <div className="flex-1 flex flex-col justify-end gap-2">{children}</div>;
+}
+
+function SubmitButton({ isSaving, children }: { isSaving: boolean; children: ReactNode }) {
+    return (
+        <Button type="submit" size="lg" className="w-full cursor-pointer gap-2" disabled={isSaving}>
+            {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {isSaving ? 'Wird gespeichert…' : children}
+        </Button>
+    );
+}
+
 function FeatureItem({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
     return (
         <div className="flex items-start gap-4">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted transition-colors">
-                <Icon className="h-5 w-5 text-primary" />
+                <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
             </div>
             <div className="space-y-1 min-w-0">
                 <p className="font-semibold leading-none text-sm">{title}</p>

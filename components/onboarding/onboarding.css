@@ -27,6 +27,11 @@
     margin-bottom: 1.5rem;
 }
 
+/* No room next to the form: bottom left instead of the middle, the buttons of the forms are on the right */
+.driver-popover.driverjs-theme.driverjs-form:has(.driver-popover-arrow-none) {
+    left: 1rem !important;
+}
+
 /* Footer layout */
 .driver-popover.driverjs-theme .driver-popover-footer {
     display: flex;

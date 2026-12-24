@@ -8,14 +8,15 @@ import { NO_CACHE_HEADERS } from "@/lib/constants/http";
 
 // Zod schema for request body validation with conditional validation
 const setupBodySchema = z.object({
-    firstName: z.string().min(1).optional(),
-    lastName: z.string().min(1).optional(),
+    firstName: z.string().trim().min(1).max(100).optional(),
+    lastName: z.string().trim().min(1).max(100).optional(),
+    // An address replaces the stored one as a whole, so a partial one would delete data
     address: z.object({
-        line1: z.string().optional(),
-        line2: z.string().optional().nullable(),
-        city: z.string().optional(),
-        postalCode: z.string().optional(),
-        country: z.string().optional(),
+        line1: z.string().trim().min(1).max(200),
+        line2: z.string().trim().max(200).optional().nullable(),
+        city: z.string().trim().min(1).max(100),
+        postalCode: z.string().trim().min(1).max(20),
+        country: z.string().trim().length(2).optional(),
     }).optional().nullable(),
     skipSetup: z.boolean().optional(),
 }).superRefine((data, ctx) => {
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     const { supabase, user } = authResult;
 
     try {
-        const body = await request.json();
+        const body: unknown = await request.json().catch(() => null);
 
         // Validate request body with Zod (includes conditional firstName/lastName check)
         const parseResult = setupBodySchema.safeParse(body);
@@ -120,6 +121,8 @@ export async function POST(request: NextRequest) {
         }
 
         const { firstName, lastName, address, skipSetup } = parseResult.data;
+
+        let addressSaved = true;
 
         // Only process user data if not skipping
         if (!skipSetup) {
@@ -159,11 +162,11 @@ export async function POST(request: NextRequest) {
                     {
                         name: fullName,
                         address: {
-                            line1: address.line1 || "",
+                            line1: address.line1,
                             line2: address.line2 || null,
-                            city: address.city || "",
+                            city: address.city,
                             state: null,
-                            postal_code: address.postalCode || "",
+                            postal_code: address.postalCode,
                             country: address.country || "DE",
                         },
                     }
@@ -171,7 +174,8 @@ export async function POST(request: NextRequest) {
 
                 if (!addressResult.success) {
                     console.error("Error updating billing address:", addressResult.error);
-                    // Don't fail the entire request if billing address update fails
+                    // Don't fail the entire request if billing address update fails, but let the wizard tell the user
+                    addressSaved = false;
                 }
             }
         }
@@ -191,7 +195,7 @@ export async function POST(request: NextRequest) {
         }
 
         return NextResponse.json(
-            { success: true, skipped: !!skipSetup },
+            { success: true, skipped: !!skipSetup, addressSaved },
             { headers: NO_CACHE_HEADERS }
         );
     } catch (error) {

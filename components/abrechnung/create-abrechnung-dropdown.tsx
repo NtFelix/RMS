@@ -42,14 +42,16 @@ export function CreateAbrechnungDropdown({
   triggerId = DEFAULT_TRIGGER_ID,
 }: CreateAbrechnungDropdownProps) {
   const id = triggerId ?? undefined;
-  const completeStart = () => useOnboardingStore.getState().completeStep('create-bill-start');
+  // On opening, not on click: Enter and the arrow keys open the menu without a click event
+  const handleOpenChange = (open: boolean) => {
+    if (open) useOnboardingStore.getState().completeStep('create-bill-start');
+  };
 
   const trigger = toolbar ? (
     <ToolbarPrimaryButton
       id={id}
       icon={Plus}
       disabled={!canCreate}
-      onClick={completeStart}
       className={className}
     >
       {buttonText}
@@ -57,7 +59,6 @@ export function CreateAbrechnungDropdown({
   ) : (
     <ButtonWithTooltip
       id={id}
-      onClick={completeStart}
       className={className}
       variant={buttonVariant}
       disabled={!canCreate}
@@ -87,7 +88,7 @@ export function CreateAbrechnungDropdown({
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent id="utility-bill-dropdown-content" align={align} className="w-[280px]">
         <DropdownMenuItem
