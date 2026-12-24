@@ -84,7 +84,12 @@ const DisplaySection = () => {
               className={cn(SWITCH_TOUCH_CLASS, "@sm:row-span-2 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
             />
             <p className="text-xs text-muted-foreground @max-sm:col-span-2">
-              Zeigt unter jedem Symbol der linken Navigationsleiste den Namen an. Ausgeschaltet bleiben nur die Symbole sichtbar, der Name erscheint beim Darüberfahren.
+              <span className="max-md:hidden">
+                Zeigt unter jedem Symbol der linken Navigationsleiste den Namen an. Ausgeschaltet bleiben nur die Symbole sichtbar, der Name erscheint beim Darüberfahren.
+              </span>
+              <span className="md:hidden">
+                Zeigt unter jedem Symbol der unteren Navigationsleiste den Namen an. Ausgeschaltet bleiben nur die Symbole sichtbar.
+              </span>
             </p>
           </div>
         </SettingsCard>
