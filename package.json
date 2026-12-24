@@ -1,6 +1,6 @@
 {
   "name": "mietevo",
-  "version": "3.1.21",
+  "version": "3.1.27",
   "private": true,
   "engines": {
     "node": "^26.0.0"
@@ -62,7 +62,7 @@
     "@tiptap/react": "3.35.2",
     "@tiptap/starter-kit": "3.35.2",
     "@tiptap/suggestion": "3.35.2",
-    "@vercel/functions": "^3.7.5",
+    "@vercel/functions": "^3.13.0",
     "ai": "^7.0.188",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
