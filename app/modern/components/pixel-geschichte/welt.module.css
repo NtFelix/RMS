@@ -59,14 +59,17 @@
   outline-offset: 2px;
 }
 
-/* Kontrastmodus: Der Browser ersetzt dort alle Farben, nur Systemfarben bleiben. Was gewählt ist, zeigt deshalb ein Rahmen */
+/*
+  Kontrastmodus: Der Browser ersetzt dort alle Farben, nur Systemfarben bleiben. Was gewählt ist, zeigt ein breiter Rahmen,
+  denn je nach Farbschema unterscheidet sich Highlight kaum von der Schrift.
+*/
 @media (forced-colors: active) {
   .welt button[aria-pressed='true'] {
-    outline: 4px solid Highlight;
-    outline-offset: -4px;
+    outline: 8px solid Highlight;
+    outline-offset: -8px;
   }
 
   .welt button[aria-pressed='true']:focus-visible {
-    outline: 9px double Highlight;
+    outline: 12px double Highlight;
   }
 }
