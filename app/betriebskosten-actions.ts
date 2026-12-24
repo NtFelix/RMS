@@ -7,6 +7,7 @@ import { Nebenkosten, MeterReadingFormData, Mieter, Zaehler, ZaehlerAblesung, Wa
 import { roundToNearest5 } from "@/lib/utils";
 import { MIETER_PERSON_EMBED, mitPersonenfeldern } from "@/lib/personen";
 import { gruppiereNachMietverhaeltnisImZeitraum } from "@/lib/abrechnung-mietverhaeltnis-laden";
+import { personenzahlHinweisTexte, type PersonenzahlHinweis } from "@/utils/personenzahl-hinweise";
 import { logAction } from '@/lib/logging-middleware';
 import { withTiming } from '@/lib/posthog-metrics';
 import { type SupabaseClient } from "@supabase/supabase-js";
@@ -2161,7 +2162,11 @@ async function getAbrechnungModalDataActionImpl(
 ): Promise<OptimizedActionResponse<AbrechnungModalData>> {
   const result = await ladeAbrechnungModalData(nebenkostenId);
   if (!result.success || !result.data) return result;
+  const hinweise: PersonenzahlHinweis[] = [];
   try {
+    // Without the right to view tenants RLS returns no tenancies and no person counts, but no error either
+    const { hasPermission } = await import("@/lib/permissions");
+    if (!(await hasPermission('mieter', 'ansehen').catch(() => true))) hinweise.push({ art: 'kein_recht' });
     // The user was checked by ladeAbrechnungModalData; a plain server client (cookies, RLS of the user) avoids a second auth round trip.
     const supabase = await createSupabaseServerClient();
     const nebenkostenDaten = result.data.nebenkosten_data as { startdatum?: unknown; enddatum?: unknown } | null | undefined;
@@ -2169,15 +2174,21 @@ async function getAbrechnungModalDataActionImpl(
       supabase,
       { tenants: result.data.tenants as any[], rechnungen: result.data.rechnungen as any[] },
       { startdatum: nebenkostenDaten?.startdatum, enddatum: nebenkostenDaten?.enddatum },
-      code => logger.warn('Gruppierung nach Mietverhältnis nicht angewendet (je Mieter abgerechnet)', { code, nebenkostenId })
+      code => logger.warn('Gruppierung nach Mietverhältnis nicht angewendet (je Mieter abgerechnet)', { code, nebenkostenId }),
+      hinweis => hinweise.push(hinweis)
     );
     return {
       ...result,
-      data: { ...result.data, tenants: angepasst.tenants as any[], rechnungen: angepasst.rechnungen as any[] }
+      data: {
+        ...result.data,
+        tenants: angepasst.tenants as any[],
+        rechnungen: angepasst.rechnungen as any[],
+        ...(hinweise.length > 0 ? { personenzahlHinweise: hinweise } : {})
+      }
     };
   } catch {
     logger.warn('Gruppierung nach Mietverhältnis nicht angewendet (je Mieter abgerechnet)', { code: 'CLIENT', nebenkostenId });
-    return result;
+    return { ...result, data: { ...result.data, personenzahlHinweise: [...hinweise, { art: 'nicht_geladen' }] } };
   }
 }
 
@@ -2830,7 +2841,10 @@ async function createAbrechnungCalculationActionImpl(
     };
 
     // Detect tenants with missing prepayment schedule data and surface them as warnings
-    const calculationWarning = detectMissingPrepaymentSchedules(tenantCalculations, user.id, nebenkostenId);
+    const calculationWarning = [
+      detectMissingPrepaymentSchedules(tenantCalculations, user.id, nebenkostenId),
+      ...personenzahlHinweisTexte(modalDataResult.data.personenzahlHinweise, nebenkosten_data.berechnungsart)
+    ].filter(Boolean).join(' ') || undefined;
 
     logger.info('Successfully completed Abrechnung calculations', {
       userId: user.id,

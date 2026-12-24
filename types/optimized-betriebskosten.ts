@@ -14,6 +14,7 @@
 
 import type { Nebenkosten, Mieter, Zaehler, ZaehlerAblesung, Rechnung, Finanzen, HaeuserAddress } from "@/lib/types";
 import type { Rechenbasis } from "@/utils/rechentage";
+import type { PersonenzahlHinweis } from "@/utils/personenzahl-hinweise";
 
 /**
  * OptimizedNebenkosten extends the existing Nebenkosten type with calculated fields
@@ -86,6 +87,7 @@ export type AbrechnungModalData = {
   readings: ZaehlerAblesung[];     // From Zaehler_Ablesungen table (generic)
   actualPayments?: Finanzen[];    // Actual financial entries if in IST mode
   houseApartments?: HouseApartment[]; // All apartments of the house, vacant ones included
+  personenzahlHinweise?: PersonenzahlHinweis[]; // Cases to check in the person count ("pro Mieter"), missing if there are none
 };
 
 /** An apartment of the house, as needed for vacancy costs */

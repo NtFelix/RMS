@@ -68,6 +68,13 @@ export type Mieter = {
      * one contract still counts as two persons. Missing for tenants that were not merged.
      */
     personen_zeitraeume?: { einzug: string | null; auszug: string | null }[];
+    /**
+     * Number of persons of the tenancy over time ("Personen im Haushalt", `Mieter_Mietverhaeltnisse_Personenzahl`). Ascending by
+     * `gueltig_ab` (`YYYY-MM-DD`); an entry holds from its date until the day before the next one. Set only by the Abrechnung loader,
+     * and only for tenants whose tenancy has entries. "pro Mieter" then counts `anzahl` persons per day of the stay instead of the
+     * tenant rows; before the first entry the rows count as before (see `calculateProMieterDistribution`). Missing = rows count.
+     */
+    personenzahl_verlauf?: { gueltig_ab: string; anzahl: number }[];
     Wohnungen?: {
         name: string;
         groesse: number;

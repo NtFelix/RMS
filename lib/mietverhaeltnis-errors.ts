@@ -1,7 +1,7 @@
 /**
  * Error mapping for the tenancy and rent history ("Mietverhältnis", GH-17).
  *
- * Contract between database and app: the tenancy functions raise with an `MVnnn` SQLSTATE-like code in
+ * Contract between database and app: the tenancy functions raise with an `MVnnn` (person count: `PZnnn`) SQLSTATE-like code in
  * `error.code` (PostgREST passes it on). The app branches on that code, never on the message text. Only the
  * fixed German messages below leave this function: database messages, `details` and `hint` are never passed on
  * (they can contain IDs or values). Unknown codes get the fixed fallback and the code `UNBEKANNT`.
@@ -41,6 +41,9 @@ const MESSAGES = new Map<MietverhaeltnisFehlerCode, string>([
   ["MV011", "Das Dokument wurde nicht gefunden oder Sie haben keinen Zugriff darauf."],
   ["MV012", "Der Mieter gehört bereits zu einem Mietverhältnis."],
   ["MV013", "Das Mietverhältnis hat weitere Mieter. Bitte trennen Sie zuerst den Mieter vom gemeinsamen Mietverhältnis."],
+  ["PZ001", "Bitte melden Sie sich erneut an."],
+  ["PZ003", "Das Mietverhältnis oder der Eintrag wurde nicht gefunden."],
+  ["PZ004", "Die Eingabe ist ungültig. Bitte prüfen Sie das Datum und die Anzahl der Personen (0 bis 99)."],
   ["42501", "Für diese Aktion fehlt die Berechtigung (Modul Mieter)."],
   ["23503", "Der Datensatz ist verknüpft und kann nicht geändert werden."],
   ["UNBEKANNT", MIETVERHAELTNIS_FEHLER_FALLBACK_MESSAGE],

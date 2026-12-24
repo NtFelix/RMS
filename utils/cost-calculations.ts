@@ -3,7 +3,7 @@
  */
 
 import type { Mieter } from "@/lib/types";
-import { calculateTenantOccupancy } from "./date-calculations";
+import { calculateTenantOccupancy, isIsoDateOnly, toIsoDateOnly } from "./date-calculations";
 import { computeWgFactorsByTenant, groupTenantsByApartment } from "./wg-cost-calculations";
 import { isRechenbasis360, calculateTenantRechentage, type Rechenbasis } from "./rechentage";
 
@@ -84,8 +84,46 @@ function distributeByApartmentWeight(
 }
 
 
+/** ISO date (`YYYY-MM-DD`) shifted by whole days. Pure UTC calendar arithmetic, so no time zone or DST shift can move the day. */
+function shiftIsoDate(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 /**
- * Calculate cost distribution per tenant (pro Mieter) with day-based weighting
+ * The stay of a tenant cut to the days from `von` to `bis` (ISO, inclusive, `null` = open). The result is a pseudo tenant
+ * for `daysOf`, so both calculation bases (calendar days, Rechentage) treat the cut like a move-in / move-out date. `null`
+ * if nothing is left. A tenant without move-in stays as it is (it counts 0 days anyway).
+ */
+function cutStay(stay: Mieter, von: string | null, bis: string | null): Mieter | null {
+  if (!stay.einzug || (von === null && bis === null)) return stay;
+  const einzug = toIsoDateOnly(stay.einzug);
+  const auszug = stay.auszug ? toIsoDateOnly(stay.auszug) : null;
+  const neuerEinzug = von !== null && einzug < von ? von : einzug;
+  const neuerAuszug = bis !== null && (auszug === null || auszug > bis) ? bis : auszug;
+  if (neuerAuszug !== null && neuerEinzug > neuerAuszug) return null;
+  return { ...stay, einzug: neuerEinzug, auszug: neuerAuszug };
+}
+
+/** Valid entries of a person count history, ascending by date (invalid entries are ignored, never guessed). */
+function normalisierterPersonenVerlauf(verlauf: Mieter["personenzahl_verlauf"]): { gueltig_ab: string; anzahl: number }[] {
+  if (!Array.isArray(verlauf)) return [];
+  return verlauf
+    .filter(eintrag => typeof eintrag?.gueltig_ab === "string" && isIsoDateOnly(eintrag.gueltig_ab) && Number.isFinite(eintrag.anzahl) && eintrag.anzahl >= 0)
+    .sort((a, b) => a.gueltig_ab.localeCompare(b.gueltig_ab));
+}
+
+/**
+ * Calculate cost distribution per person (pro Mieter) with day-based weighting: every person counts its days (Personentage).
+ *
+ * Persons per tenant:
+ *  - without `personenzahl_verlauf`: every tenant row counts as one person; a merged tenancy (`personen_zeitraeume`, a couple with
+ *    one contract) counts the days of each merged row. The behaviour before the person count feature.
+ *  - with `personenzahl_verlauf` (entered "Personen im Haushalt" of the tenancy): the history is applied by segment. Before the first
+ *    entry the rows count as above, but only the days of that segment. From an entry's date until the day before the next one (the
+ *    last one is open) the days of the tenant inside the segment count `anzahl` times (0 = nobody). The days of the tenant stay the
+ *    move-in to move-out of the tenant (of a merged tenancy: earliest move-in to latest move-out), so the history never extends a stay.
  */
 export function calculateProMieterDistribution(
   tenants: Mieter[],
@@ -104,15 +142,30 @@ export function calculateProMieterDistribution(
     occupancyDays: number;
   }> = [];
 
-  const daysOf = (stay: Mieter) => is360
+  const daysOf = (stay: Mieter | null) => stay === null ? 0 : is360
     ? calculateTenantRechentage(stay, startdatum, enddatum).rechentage
     : calculateTenantOccupancy(stay, startdatum, enddatum).occupancyDays;
 
+  // Person-days of the tenant rows (merged tenancy: every merged row), cut to the given days
+  const rowDays = (tenant: Mieter, von: string | null, bis: string | null): number =>
+    tenant.personen_zeitraeume?.length
+      ? tenant.personen_zeitraeume.reduce((sum, stay) => sum + daysOf(cutStay({ ...tenant, einzug: stay.einzug, auszug: stay.auszug }, von, bis)), 0)
+      : daysOf(cutStay(tenant, von, bis));
+
   tenants.forEach(tenant => {
-    // A merged tenancy (couple with one contract) counts every person, i.e. the days of each merged row
-    const occupancyDays = tenant.personen_zeitraeume?.length
-      ? tenant.personen_zeitraeume.reduce((sum, stay) => sum + daysOf({ ...tenant, einzug: stay.einzug, auszug: stay.auszug }), 0)
-      : daysOf(tenant);
+    const verlauf = normalisierterPersonenVerlauf(tenant.personenzahl_verlauf);
+    let occupancyDays: number;
+    if (verlauf.length === 0) {
+      occupancyDays = rowDays(tenant, null, null);
+    } else {
+      // Before the first entry: the rows count as before the feature
+      occupancyDays = rowDays(tenant, null, shiftIsoDate(verlauf[0].gueltig_ab, -1));
+      verlauf.forEach((eintrag, index) => {
+        if (eintrag.anzahl === 0) return;
+        const bis = index + 1 < verlauf.length ? shiftIsoDate(verlauf[index + 1].gueltig_ab, -1) : null;
+        occupancyDays += eintrag.anzahl * daysOf(cutStay(tenant, eintrag.gueltig_ab, bis));
+      });
+    }
     totalOccupancyDays += occupancyDays;
     tenantOccupancies.push({ tenant, occupancyDays });
   });

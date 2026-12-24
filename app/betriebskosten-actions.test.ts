@@ -15,6 +15,7 @@ import {
 } from './betriebskosten-actions';
 import { metrics, type MeterProvider } from '@opentelemetry/api';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
+import { hasPermission } from '@/lib/permissions';
 import { safeRpcCall } from '@/lib/error-handling';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logging-middleware';
@@ -873,6 +874,37 @@ describe('Abrechnung actions — nach Rechnung', () => {
 
     expect(result.success).toBe(true);
     expect(sharesByTenant(result)).toEqual({ a: 100, b: 200 });
+  });
+
+  describe('Hinweise zur Personenzahl', () => {
+    const proMieter = { ...nebenkosten, berechnungsart: ['pro Mieter'] };
+    const rpc = (nk: unknown) => (safeRpcCall as jest.Mock).mockResolvedValue({
+      success: true,
+      data: [{ nebenkosten_data: nk, tenants, rechnungen, meters: [], readings: [] }],
+    });
+
+    it('meldet fehlendes Recht, Mieter anzusehen (RLS liefert dann leere Daten ohne Fehler)', async () => {
+      mockSupabaseWithTables({});
+      rpc(proMieter);
+      (hasPermission as jest.Mock).mockImplementation(async (modul: string) => modul !== 'mieter');
+      try {
+        const modal = await getAbrechnungModalDataAction('nk1');
+        expect(modal.data?.personenzahlHinweise).toEqual([{ art: 'kein_recht' }]);
+        const berechnung = await createAbrechnungCalculationAction('nk1');
+        expect(berechnung.message).toContain('Ihnen fehlt das Recht, Mieter anzusehen');
+      } finally {
+        (hasPermission as jest.Mock).mockImplementation(async () => true);
+      }
+    });
+
+    it('meldet nicht lesbare Einträge und lässt das Feld ohne Befund weg', async () => {
+      mockSupabaseWithTables({ Mieter_Mietverhaeltnis_Zuordnungen: { data: null, error: { message: 'timeout' } } });
+      rpc(proMieter);
+      expect((await getAbrechnungModalDataAction('nk1')).data?.personenzahlHinweise).toEqual([{ art: 'nicht_geladen' }]);
+
+      mockSupabaseWithTables({ Mieter_Mietverhaeltnis_Zuordnungen: { data: [], error: null } });
+      expect((await getAbrechnungModalDataAction('nk1')).data).not.toHaveProperty('personenzahlHinweise');
+    });
   });
 
   it('protokolliert fehlende Vorauszahlungsdaten nur mit IDs, nicht mit Mieternamen', async () => {
