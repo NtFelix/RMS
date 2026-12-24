@@ -9,8 +9,9 @@ import { useSubscriptionUser } from '@/hooks/use-subscription-user';
 import { useSubscriptionCheckout } from '@/hooks/use-subscription-checkout';
 import { useAuthRedirects } from '@/hooks/use-auth-redirect-handler';
 
-// Isoliert useSearchParams(), damit /preise außerhalb der Suspense-Boundary
-// vollständig im SSR-/Prerender-HTML ausgeliefert wird (vgl. LandingRedirectsHandler).
+// Isoliert useSearchParams(), damit <Pricing /> außerhalb der Suspense-Boundary im SSR-/Prerender-HTML
+// steht (vgl. LandingRedirectsHandler). Überschrift und FAQ sind damit sofort enthalten; die Tarife selbst
+// lädt <Pricing /> weiterhin erst im Browser über /api/stripe/plans.
 function PricingRedirectsHandler({
     sessionUser,
     userProfile,
