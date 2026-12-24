@@ -3,11 +3,11 @@ import { unstable_rethrow } from 'next/navigation';
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 import { apiPermissionErrorResponse } from '@/lib/api-permission-response';
-import { csvZeilen } from '@/lib/export/csv';
-import { ExportLadeFehler, ladeExportdaten } from '@/lib/export/laden';
-import { EXPORT_TABELLEN, EXPORT_TABELLEN_NAMEN } from '@/lib/export/tabellen';
+import { exportDatei, ExportFormatFehler } from '@/lib/export/datei';
+import { ExportLadeFehler, ExportUmfangFehler, ladeExportdaten, leeresErgebnis } from '@/lib/export/laden';
+import { EXPORT_FORMATE, exportAnfrageSchema, tabellenZuKategorien } from '@/lib/export/optionen';
 
-export async function GET() {
+export async function POST(request: Request) {
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -20,32 +20,34 @@ export async function GET() {
     const { requireApiOrgAdmin } = await import('@/lib/api-permissions');
     await requireApiOrgAdmin();
 
+    const anfrage = exportAnfrageSchema.safeParse(await request.json().catch(() => null));
+    if (!anfrage.success) {
+      return NextResponse.json({ error: 'Ungültige Export-Einstellungen.' }, { status: 400, headers: NO_CACHE_HEADERS });
+    }
+    const { kategorien, format, ...rest } = anfrage.data;
+    const { maxZeilen } = EXPORT_FORMATE.find(({ id }) => id === format)!;
+    const auswahl = { ...rest, tabellen: tabellenZuKategorien(kategorien), maxZeilen };
+
     const { getAccessibleHaeuserIds, getAccessibleWohnungIds } = await import('@/lib/object-scope');
     const haeuserIds = await getAccessibleHaeuserIds();
     const wohnungIds = await getAccessibleWohnungIds();
 
     // Without access to any house nothing is read, not even tables without a house reference (tasks)
-    const daten = haeuserIds !== null && haeuserIds.length === 0
-      ? {}
-      : await ladeExportdaten(supabase, EXPORT_TABELLEN_NAMEN, { haeuserIds, wohnungIds });
+    const ergebnisse = haeuserIds !== null && haeuserIds.length === 0
+      ? leeresErgebnis(auswahl)
+      : await ladeExportdaten(supabase, auswahl, { haeuserIds, wohnungIds });
 
-    const csvDaten = Object.fromEntries(
-      EXPORT_TABELLEN_NAMEN.map((name) => [name, csvZeilen(daten[name] ?? [], EXPORT_TABELLEN[name].spalten)])
-    );
+    const datei = await exportDatei(ergebnisse, anfrage.data);
 
-    // Offload ZIP generation to Worker
-    const { generateZIP } = await import('@/lib/worker-client');
-    const zipResponse = await generateZIP(csvDaten, 'datenexport.zip');
-
-    // Add no-cache headers to the ZIP response
-    const headers = new Headers(zipResponse.headers);
+    // Add no-cache headers to the file response
+    const headers = new Headers(datei.headers);
     Object.entries(NO_CACHE_HEADERS).forEach(([key, value]) => {
       headers.set(key, value);
     });
 
-    return new NextResponse(zipResponse.body, {
-      status: zipResponse.status,
-      statusText: zipResponse.statusText,
+    return new NextResponse(datei.body, {
+      status: datei.status,
+      statusText: datei.statusText,
       headers
     });
   } catch (error) {
@@ -57,6 +59,9 @@ export async function GET() {
       return NextResponse.json({
         error: `Der Export wurde abgebrochen, weil „${error.label}“ nicht vollständig gelesen werden konnte.`
       }, { status: 500, headers: NO_CACHE_HEADERS });
+    }
+    if (error instanceof ExportFormatFehler || error instanceof ExportUmfangFehler) {
+      return NextResponse.json({ error: error.message }, { status: 422, headers: NO_CACHE_HEADERS });
     }
     console.error('Error during data export process:', error);
     return NextResponse.json({ error: 'Fehler beim Exportieren der Daten.' }, { status: 500, headers: NO_CACHE_HEADERS });
