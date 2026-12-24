@@ -280,7 +280,7 @@ const ConnectedAccountsSection = ({ onUpdate }: ConnectedAccountsSectionProps) =
             description="Verwalten Sie Ihre verknüpften Social-Media-Konten und OAuth-Anwendungen."
         >
             <SettingsCard>
-                <div className="space-y-6">
+                <div className="@container space-y-6">
                     {providers.map((provider) => {
                         // Check for 'azure' which maps to Microsoft in Supabase usually, 
                         // but let's check both just in case or adjust based on actual data
@@ -307,14 +307,14 @@ const ConnectedAccountsSection = ({ onUpdate }: ConnectedAccountsSectionProps) =
                         const isLoading = actionLoading === (identity?.id || provider.id)
 
                         return (
-                            <div key={provider.id} className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
+                            <div key={provider.id} className="flex items-center justify-between gap-3 @max-xs:flex-wrap @max-xs:justify-end">
+                                <div className="flex min-w-0 items-center gap-3 @max-xs:flex-1 @max-xs:basis-40">
                                     <div className="p-2 bg-muted/30 rounded-lg">
                                         <provider.icon className="h-5 w-5" />
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="font-medium text-sm">{provider.name}</p>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground wrap-anywhere">
                                             {isConnected
                                                 ? `Verbunden als ${identity?.identity_data?.email || identity?.identity_data?.name || (provider.id === 'email' ? userEmail : 'Unbekannt')}`
                                                 : "Nicht verbunden"
@@ -325,7 +325,7 @@ const ConnectedAccountsSection = ({ onUpdate }: ConnectedAccountsSectionProps) =
 
                                 {isConnected ? (
                                     <div className="flex items-center gap-3">
-                                        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 text-green-600 border border-green-200/50 text-xs font-medium">
+                                        <div className="hidden @lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 text-green-600 border border-green-200/50 text-xs font-medium">
                                             <Check className="h-3.5 w-3.5" />
                                             Verbunden
                                         </div>
@@ -450,20 +450,20 @@ const ConnectedAccountsSection = ({ onUpdate }: ConnectedAccountsSectionProps) =
                         const canUnlink = identities.length > 1
 
                         return (
-                            <div key={identity.id} className="flex items-center justify-between border-t pt-4">
-                                <div className="flex items-center gap-3">
+                            <div key={identity.id} className="flex items-center justify-between gap-3 @max-xs:flex-wrap @max-xs:justify-end border-t pt-4">
+                                <div className="flex min-w-0 items-center gap-3 @max-xs:flex-1 @max-xs:basis-40">
                                     <div className="p-2 bg-muted/30 rounded-lg">
                                         <LinkIcon className="h-5 w-5 text-muted-foreground" />
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="font-medium text-sm capitalize">{identity.provider}</p>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground wrap-anywhere">
                                             Verbunden als {identity.identity_data?.email || identity.identity_data?.name || 'Unbekannt'}
                                         </p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                    <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 text-green-600 border border-green-200/50 text-xs font-medium">
+                                    <div className="hidden @lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 text-green-600 border border-green-200/50 text-xs font-medium">
                                         <Check className="h-3.5 w-3.5" />
                                         Verbunden
                                     </div>
