@@ -210,11 +210,11 @@ const PasskeySection = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <div className="flex items-center shrink-0 ml-2 md:gap-1">
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      className="h-11 w-11 p-0 md:h-8 md:w-8"
                       aria-label={`${passkeyName(passkey)} umbenennen`}
                       disabled={busy !== null}
                       onClick={() => {
@@ -227,7 +227,7 @@ const PasskeySection = () => {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                      className="h-11 w-11 p-0 md:h-8 md:w-8 text-destructive hover:text-destructive"
                       aria-label={`${passkeyName(passkey)} löschen`}
                       disabled={busy !== null}
                       onClick={() => setDeleteTarget(passkey)}
