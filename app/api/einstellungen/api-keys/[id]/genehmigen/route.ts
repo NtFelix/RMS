@@ -21,7 +21,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    const { berechtigungen, environment } = body;
+    const { berechtigungen, environment, erweitern } = body;
 
     // Das Modul "kautionen" darf API-Schlüsseln nie zugewiesen werden (R2). Vor der Schlüsselerzeugung prüfen.
     if (findBlockedModules(berechtigungen).length > 0) {
@@ -36,6 +36,8 @@ export async function POST(
       p_berechtigungen: berechtigungen || {},
       p_key_hash: key_hash,
       p_key_prefix: key_prefix,
+      // Nur auf ausdrücklichen Wunsch über den Antrag hinaus. Ob der Nutzer das darf und bis wohin, prüft der RPC.
+      ...(erweitern === true && { p_erweitern: true }),
     });
 
     if (error) {

@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { DndContext } from '@dnd-kit/core';
 import { domMax } from 'framer-motion';
 import { TaskCalendar } from './task-calendar';
@@ -15,17 +17,25 @@ const task: TaskBoardTask = {
   faelligkeitsdatum: '2026-03-10',
 };
 
-function renderCalendar() {
-  return render(
-    <DndContext>
+function calendar() {
+  return (
+    <DndContext id="kalender">
       <TaskCalendar
         tasks={[task]}
         currentMonth={new Date(2026, 2, 15)}
         onMonthChange={jest.fn()}
         onDayClick={jest.fn()}
       />
-    </DndContext>,
+    </DndContext>
   );
+}
+
+function renderCalendar() {
+  return render(calendar());
+}
+
+function markedDays(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('.bg-red-500')).map((el) => el.textContent);
 }
 
 describe('TaskCalendar', () => {
@@ -46,6 +56,41 @@ describe('TaskCalendar', () => {
       .join(' ');
     expect(classes).not.toMatch(/(^|[\s:])scale-/);
     expect(classes).not.toMatch(/(^|\s)transition-all(\s|$)/);
+  });
+});
+
+describe('Heute-Markierung', () => {
+  let root: Root | undefined;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    jest.useRealTimers();
+  });
+
+  it('markiert genau den heutigen Tag', () => {
+    jest.setSystemTime(new Date(2026, 2, 18, 12));
+    const { container } = renderCalendar();
+
+    expect(markedDays(container)).toEqual(['18']);
+  });
+
+  it('markiert den Tag des Browsers, auch wenn der Server noch den Vortag hat', () => {
+    jest.setSystemTime(new Date(2026, 2, 17, 23, 30));
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(calendar());
+    expect(markedDays(container)).toEqual([]);
+
+    jest.setSystemTime(new Date(2026, 2, 18, 0, 30));
+    act(() => {
+      root = hydrateRoot(container, calendar());
+    });
+
+    expect(markedDays(container)).toEqual(['18']);
   });
 });
 
