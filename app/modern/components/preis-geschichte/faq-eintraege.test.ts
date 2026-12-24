@@ -1,4 +1,4 @@
-import { faqItems } from './faq';
+import { faqItems } from './faq-eintraege';
 
 describe('FAQ copy in the preview phase', () => {
   const answerTo = (fragment: string) =>
