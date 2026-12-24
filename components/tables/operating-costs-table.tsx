@@ -560,6 +560,7 @@ export function OperatingCostsTable({
           meters={abrechnungModalData.meters ?? []}
           readings={abrechnungModalData.readings ?? []}
           actualPayments={abrechnungModalData.actualPayments ?? []}
+          ladefehler={abrechnungModalData.ladefehler}
           ownerName={ownerName}
           ownerAddress={(() => {
             const selectedHaus = allHaeuser.find(h => h.id === selectedNebenkostenForAbrechnung.haeuser_id);
