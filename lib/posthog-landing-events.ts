@@ -115,20 +115,7 @@ export function trackCTAClicked(source: CTASource, buttonText: string = 'Jetzt l
 }
 
 /**
- * Track example PDF download
- */
-export function trackExamplePDFDownloaded(pdfUrl: string) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.EXAMPLE_PDF_DOWNLOADED, {
-        ...getCommonProperties(),
-        pdf_url: pdfUrl,
-        source: 'hero',
-    });
-}
-
-/**
- * Track demo request button click (opens modal)
+ * Track demo request button click (opens the calendar)
  */
 export function trackDemoRequestClicked(source: CTASource) {
     if (!canTrack()) return;
@@ -136,18 +123,6 @@ export function trackDemoRequestClicked(source: CTASource) {
     posthog.capture(LANDING_EVENTS.DEMO_REQUEST_CLICKED, {
         ...getCommonProperties(),
         source,
-    });
-}
-
-/**
- * Track demo confirmation (user confirms redirect to calendar)
- */
-export function trackDemoConfirmed(calendarUrl: string) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.DEMO_CONFIRMED, {
-        ...getCommonProperties(),
-        calendar_url: calendarUrl,
     });
 }
 
