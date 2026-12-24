@@ -1,5 +1,5 @@
 import { INFO_EMAIL, ROUTES } from "@/lib/constants"
-import type { Stelle } from "../pixel-geschichte/bausteine"
+import type { Stelle } from "../pixel-geschichte/stil"
 
 /** Beispieldaten der Startseite. Beträge in Euro. */
 export const euro = (betrag: number) => `${betrag.toLocaleString("de-DE")}\u00a0€`
@@ -92,7 +92,7 @@ export const GROESSEN = [
 ] as const
 
 export const SICHER = [
-  ["Server in Frankfurt", "Das Hosting liegt in Deutschland, übertragen wird verschlüsselt."],
+  ["Datenbank in Frankfurt", "Ihre Daten sind in Deutschland gespeichert und werden verschlüsselt übertragen."],
   ["Jeden Tag gesichert", "Die Sicherung läuft von selbst. Sie müssen an nichts denken."],
   ["Jederzeit mitnehmen", "Ihren ganzen Datenbestand laden Sie als ZIP mit CSV-Dateien herunter."],
 ] as const

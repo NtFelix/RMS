@@ -51,7 +51,8 @@ export default function LandingPage() {
           }
         });
       },
-      { threshold: 0.3 }
+      // Der längste Abschnitt ist auf dem Handy über dreimal so hoch wie der Bildschirm, mehr als 30 % sind dort nie zu sehen
+      { threshold: 0.2 }
     );
 
     sectionIds.forEach((id) => {

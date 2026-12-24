@@ -14,9 +14,7 @@ import posthog from 'posthog-js';
 export const LANDING_EVENTS = {
     // CTA Events
     CTA_CLICKED: 'cta_clicked',
-    EXAMPLE_PDF_DOWNLOADED: 'example_pdf_downloaded',
     DEMO_REQUEST_CLICKED: 'demo_request_clicked',
-    DEMO_CONFIRMED: 'demo_confirmed',
 
     // Navigation Events
     NAV_LINK_CLICKED: 'nav_link_clicked',
