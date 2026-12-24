@@ -84,7 +84,7 @@
     "posthog-js": "^1.462.0",
     "posthog-node": "^6.9.0",
     "react": "^19.2.8",
-    "react-day-picker": "^9.13.2",
+    "react-day-picker": "^10.0.3",
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.71.2",
     "react-is": "^19.2.8",
