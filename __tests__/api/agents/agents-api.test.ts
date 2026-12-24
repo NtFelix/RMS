@@ -143,11 +143,12 @@ describe('Agents API Endpoints', () => {
 
   describe('POST /api/agents/[id]/run (proxied to AI service)', () => {
     it('proxies run request to AI service', async () => {
-      const params = Promise.resolve({ id: 'agent-123' });
+      const agentId = '550e8400-e29b-41d4-a716-446655440002';
+      const params = Promise.resolve({ id: agentId });
       const { proxyToAiService } = require('@/lib/ai-service-proxy');
       proxyToAiService.mockResolvedValue(new Response(JSON.stringify({ runId: 'run-999' }), { status: 202 }));
 
-      const req = createMockRequest('http://localhost/api/agents/agent-123/run', { method: 'POST' });
+      const req = createMockRequest(`http://localhost/api/agents/${agentId}/run`, { method: 'POST' });
       const res = await POST_RUN(req, { params });
       expect(res.status).toBe(202);
       const json = await res.json();
@@ -166,11 +167,12 @@ describe('Agents API Endpoints', () => {
     });
 
     it('GET /api/agents/runs/[id] returns run details', async () => {
-      const params = Promise.resolve({ id: 'run-1' });
+      const runId = '550e8400-e29b-41d4-a716-446655440003';
+      const params = Promise.resolve({ id: runId });
       const { proxyToAiService } = require('@/lib/ai-service-proxy');
-      proxyToAiService.mockResolvedValue(new Response(JSON.stringify({ id: 'run-1', nachrichten: [] }), { status: 200 }));
+      proxyToAiService.mockResolvedValue(new Response(JSON.stringify({ id: runId, nachrichten: [] }), { status: 200 }));
 
-      const req = createMockRequest('http://localhost/api/agents/runs/run-1');
+      const req = createMockRequest(`http://localhost/api/agents/runs/${runId}`);
       const res = await GET_RUN_ID(req, { params });
       expect(res.status).toBe(200);
     });
