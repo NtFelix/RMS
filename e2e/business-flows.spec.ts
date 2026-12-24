@@ -151,8 +151,9 @@ test.describe('Business Logic Flows', () => {
   test('Create a House', async ({ page }) => {
     await safeNavigate(page, '/haeuser');
 
-    // Wait for the page content to fully load: the KPI in the secondary rail only appears with the data
-    await expect(page.getByText('Häuser gesamt').first()).toBeAttached({ timeout: 15000 });
+    // Wait for the page content to fully load: the loaded page registers its filters in the secondary rail
+    // (the KPI labels belong to the shared layout and are there before the data)
+    await expect(page.getByTestId('filter-all').first()).toBeAttached({ timeout: 15000 });
     await page.waitForTimeout(500); // Short wait for React hydration
 
     // Open modal - button shows "Hinzufügen" on mobile, "Haus hinzufügen" on desktop
@@ -216,8 +217,9 @@ test.describe('Business Logic Flows', () => {
   test('Create an Apartment linked to the House', async ({ page }) => {
     await safeNavigate(page, '/wohnungen');
 
-    // Wait for the page content to fully load: the KPI in the secondary rail only appears with the data
-    await expect(page.getByText('Wohnungen gesamt').first()).toBeAttached({ timeout: 15000 });
+    // Wait for the page content to fully load: the loaded page registers its filters in the secondary rail
+    // (the KPI labels belong to the shared layout and are there before the data)
+    await expect(page.getByTestId('filter-all').first()).toBeAttached({ timeout: 15000 });
     await page.waitForTimeout(500); // Short wait for React hydration
 
     // Open modal - button shows "Hinzufügen" on mobile, "Wohnung hinzufügen" on desktop

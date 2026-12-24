@@ -6,6 +6,8 @@ import { formatNumber } from "@/utils/format";
 import { House } from "@/components/tables/house-table"; // Type for enrichedHaeuser
 import { hasPermission } from "@/lib/permissions";
 import { redirect } from "next/navigation";
+import { pickCurrentTenantPerApartment } from "@/lib/tenant-access";
+import { isTenantActive } from "@/utils/date-calculations";
 
 import { Suspense } from "react";
 import { HaeuserSkeleton } from "./skeleton";
@@ -101,13 +103,16 @@ async function HaeuserContent() {
     String(now.getDate()).padStart(2, '0')
   ].join('-')
 
+  const currentTenants = pickCurrentTenantPerApartment(tenants, todayStr);
+
   // Enrich houses with stats
   const enrichedHaeuser: House[] = houses.map(house => {
     const apts = apartments.filter(a => a.haus_id === house.id);
     const totalApartments = apts.length;
+    // Der aktuelle Mieter je Wohnung (nicht die erste Zeile: ausgezogene Mieter können zuerst kommen), wie auf /wohnungen
     const freeApartments = apts.reduce((acc, apt) => {
-      const tenant = tenants.find(t => t.wohnung_id === apt.id);
-      const occupied = tenant && (!tenant.auszug || tenant.auszug > todayStr);
+      const tenant = currentTenants.get(apt.id);
+      const occupied = !!tenant && isTenantActive(tenant.auszug, todayStr);
       return acc + (occupied ? 0 : 1);
     }, 0);
 

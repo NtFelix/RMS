@@ -410,7 +410,7 @@ function SidebarNavLink({
   isRouteActive: (href: string) => boolean
   getActiveStateClasses: (href: string) => string
 }) {
-  const isActive = isRouteActive(item.href);
+  const isActive = isRouteActive(item.href) || !!item.activePaths?.some(isRouteActive);
 
   const safeId = getNavItemId(item.href)
 

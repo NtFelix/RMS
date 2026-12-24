@@ -18,7 +18,8 @@ import { useSecondaryRail } from "./secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "./secondary-rail-context-value"
 
 export interface PageBreadcrumb {
-  label: string
+  /** Text, or e.g. a name that streams in later (Suspense with a placeholder). */
+  label: React.ReactNode
   href?: string
 }
 
@@ -69,7 +70,7 @@ export function PageTopBar({
           {breadcrumbs.map((crumb, index) => {
             const isLast = index === breadcrumbs.length - 1
             return (
-              <Fragment key={crumb.href ?? crumb.label}>
+              <Fragment key={crumb.href ?? index}>
                 <BreadcrumbItem className="min-w-0">
                   {isLast ? (
                     <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>

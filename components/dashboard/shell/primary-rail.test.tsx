@@ -63,7 +63,7 @@ describe('PrimaryRail', () => {
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/dashboard', '/suche', '/organisation',
-      '/haeuser', '/wohnungen', '/mieter', '/kontakte',
+      '/haeuser', '/mieter', '/kontakte',
       '/finanzen', '/betriebskosten',
       '/todos', '/dateien', '/mails', '/agenten',
     ])
@@ -125,7 +125,23 @@ describe('PrimaryRail', () => {
 
     expect(container.querySelector('#sidebar-nav-dashboard')).toHaveAttribute('href', '/dashboard')
     expect(container.querySelector('#sidebar-nav-haeuser')).toHaveAttribute('href', '/haeuser')
-    expect(container.querySelector('#sidebar-nav-wohnungen')).toHaveAttribute('href', '/wohnungen')
+  })
+
+  it('has no own entry for apartments: the houses entry covers /wohnungen and stays active there', () => {
+    mockUsePathname.mockReturnValue('/wohnungen')
+    const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+
+    expect(container.querySelector('a[href="/wohnungen"]')).toBeNull()
+    expect(container.querySelector('a[href="/haeuser"]')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('leads to /wohnungen when only the apartments module is granted', () => {
+    const { container } = render(
+      <PrimaryRail sidebarData={{ ...sidebarData, modulePermissions: new Set(['wohnungen', 'mieter']) }} />,
+    )
+
+    expect(container.querySelector('a[href="/haeuser"]')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/wohnungen')
   })
 
   it('marks only the current route as active, with the primary pill', () => {

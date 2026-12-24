@@ -6,17 +6,17 @@ import { AgentenSkeleton, AgentErgebnisseSkeleton } from './agenten/skeleton';
 import EinstellungenLoading from './einstellungen/loading';
 import SucheLoading from './suche/loading';
 import MieterLoading from './mieter/loading';
-import HaeuserLoading from './haeuser/loading';
+import HaeuserLoading from './(objekte)/haeuser/loading';
 import KontakteLoading from './kontakte/loading';
-import WohnungenLoading from './wohnungen/loading';
+import WohnungenLoading from './(objekte)/wohnungen/loading';
 import FinanzenLoading from './finanzen/loading';
 import BetriebskostenLoading from './betriebskosten/loading';
 import DateienLoading from './dateien/loading';
 import TodosLoading from './todos/loading';
 import { MieterSkeleton } from './mieter/skeleton';
-import { HaeuserSkeleton } from './haeuser/skeleton';
+import { HaeuserSkeleton } from './(objekte)/haeuser/skeleton';
 import { KontakteSkeleton } from './kontakte/skeleton';
-import { WohnungenSkeleton } from './wohnungen/skeleton';
+import { WohnungenSkeleton } from './(objekte)/wohnungen/skeleton';
 import { FinanzenSkeleton } from './finanzen/skeleton';
 import { BetriebskostenSkeleton } from './betriebskosten/skeleton';
 import { STAT_CARD_ROW_CLASS } from '@/components/skeletons/stat-cards-skeleton';
@@ -63,6 +63,7 @@ describe('route loading states', () => {
 
 describe('list route skeletons', () => {
   // Neues Layout: Kennzahlen stehen in der Secondary Rail, das Skeleton zeigt Top-Bar und Tabellenzeilen ohne KPI-Reihe
+  // (Häuser: nur der Inhalt, Rail und Top-Bar stehen im Layout (objekte))
   it.each([
     ['Häuser', HaeuserSkeleton, 'Häuser werden geladen', 'Häuser gesamt'],
     ['Mieter', MieterSkeleton, 'Mieter werden geladen', 'Mieter gesamt'],
@@ -71,6 +72,15 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: label })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText(kpi)).not.toBeInTheDocument();
+  });
+
+  it('Häuser (Layout objekte) renders only the content: no rail and no top bar', () => {
+    render(<HaeuserSkeleton />);
+
+    expect(screen.getByRole('status', { name: 'Häuser werden geladen' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    ['Ansichten', 'Kennzahlen', 'Filter'].forEach((label) => expect(screen.queryByText(label)).not.toBeInTheDocument());
   });
 
   // Dokumente (neues Layout): Karten-Raster statt Tabelle, Speicher-Kennzahlen und Kategorien stehen in der Rail
@@ -106,8 +116,9 @@ describe('list route skeletons', () => {
 
     expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Wohnungen' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Kennzahlen' })).toBeInTheDocument();
+    // Rail und Top-Bar stehen im Layout (objekte), der Skeleton zeigt nur den Inhalt
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
   it('Betriebskosten (neues Layout) announces itself with its own rail, without the old tab and button skeleton', () => {

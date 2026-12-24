@@ -1,6 +1,6 @@
 import type React from "react"
 import {
-  BarChart3, Building2, Home, Users, Wallet, FileSpreadsheet, CheckSquare,
+  BarChart3, Building2, Users, Wallet, FileSpreadsheet, CheckSquare,
   Folder, Mail, Search, Network, Bot, Contact,
 } from "lucide-react"
 import { ROUTES } from "@/lib/constants"
@@ -14,6 +14,10 @@ export type SidebarNavItemType = {
   railLabel?: string;
   href: string;
   icon: React.ElementType;
+  /** Further routes that belong to this entry (it stays active there), e.g. /wohnungen for the houses entry. */
+  activePaths?: string[];
+  /** Target when the user lacks the module of `href` but has the one of this route (see useVisibleNavGroups). */
+  fallbackHref?: string;
 };
 
 export type SidebarNavGroupType = {
@@ -47,14 +51,12 @@ export const sidebarNavGroups: SidebarNavGroupType[] = [
     label: "Objekte",
     items: [
       {
+        // Häuser und Wohnungen sind eine Seite (Ansichten in der Rail, Wohnungen im geöffneten Haus)
         title: "Häuser",
         href: "/haeuser",
         icon: Building2,
-      },
-      {
-        title: "Wohnungen",
-        href: "/wohnungen",
-        icon: Home,
+        activePaths: ["/wohnungen"],
+        fallbackHref: "/wohnungen",
       },
       {
         title: "Mieter",

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import WohnungenClientView from './client';
 import { useModalStore } from '@/hooks/use-modal-store';
 import type { Wohnung } from '@/types/Wohnung';
+import { createObjekteUebersicht, renderInObjekteRahmen } from '@/__tests__/utils/objekte-rahmen';
 
 // Mock dependencies
 jest.mock('@/hooks/use-modal-store');
@@ -81,6 +82,22 @@ describe('WohnungenClientView - Layout Changes', () => {
     }
   ];
 
+  // Rail und feste Top-Bar gehören zum Layout (objekte): Tests mit Rail rendern die Seite im echten Rahmen.
+  // Die Kennzahlen der Rail kommen aus den Serverdaten des Rahmens, die Filter-Zähler aus den Daten der Seite.
+  const rahmenDaten = createObjekteUebersicht({
+    haeuser: 2,
+    wohnungen: 2,
+    freieWohnungen: 1,
+    mieteProQm: 16.67,
+    wohnungFilter: { all: 2, free: 1, rented: 1 },
+  });
+  const renderMitRahmen = (page: React.ReactElement) =>
+    renderInObjekteRahmen(page, { pathname: '/wohnungen', daten: rahmenDaten });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseModalStore.mockImplementation(selectorAware({
@@ -127,43 +144,46 @@ describe('WohnungenClientView - Layout Changes', () => {
 
   describe('Secondary Rail', () => {
     it('shows views, key figures and quick filters with counts', () => {
-      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Übersicht' })).toBeInTheDocument();
+      // Die Rail gehört dem Layout und trägt den Titel des Bereichs, nicht der einzelnen Liste
+      expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Wohnungen' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Übersicht' })).toHaveAttribute('aria-pressed', 'false');
+      // Die Häuserliste ist von hier aus ein Link, kein Ansichtsschalter
+      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser');
 
-      expect(screen.getByText('Wohnungen gesamt')).toBeInTheDocument();
-      expect(screen.getByText('Frei / Vermietet')).toBeInTheDocument();
-      expect(screen.getByText('1 / 1')).toBeInTheDocument();
-      expect(screen.getByText('Ø Miete')).toBeInTheDocument();
-      expect(screen.getByText('Ø Preis pro m²')).toBeInTheDocument();
+      ['Häuser gesamt', 'Wohnungen gesamt', 'Ø Miete pro m²'].forEach((label) =>
+        expect(screen.getByText(label)).toBeInTheDocument(),
+      );
+      // "Freie Wohnungen" ist Kennzahl und Filter-Eintrag zugleich
+      expect(screen.getAllByText('Freie Wohnungen')).toHaveLength(2);
+      expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');
 
+      expect(screen.getByTestId('filter-all')).toHaveTextContent('Alle Wohnungen');
       expect(screen.getByTestId('filter-all')).toHaveTextContent('2');
       expect(screen.getByTestId('filter-free')).toHaveTextContent('1');
       expect(screen.getByTestId('filter-rented')).toHaveTextContent('1');
     });
 
-    it('shows the key figures stacked with units: title line, then value with unit', () => {
-      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+    it('takes the key figures from the server data of the frame and no longer has the "Kennzahlen" section', () => {
+      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
-      // Alle vier Zeilen im selben Layout (nie gemischt): Titelzeile h-4, Wertzeile h-6
-      ['Wohnungen gesamt', 'Frei / Vermietet', 'Ø Miete', 'Ø Preis pro m²'].forEach((label) => {
-        const row = screen.getByText(label).closest('div.flex-col') as HTMLElement;
-        expect(row.children[0]).toHaveClass('h-4');
-        expect(row.children[1]).toHaveClass('h-6');
-        expect(row.querySelector('span.font-semibold')).toHaveClass('text-base');
-      });
-      expect(screen.getByText('/ Monat')).toBeInTheDocument();
-      expect(screen.getByText('/ m²')).toBeInTheDocument();
-      // Die Einheit steht nicht mehr im Wert
-      const sqmRow = screen.getByText('Ø Preis pro m²').closest('div.flex-col') as HTMLElement;
-      expect(sqmRow).not.toHaveTextContent('€/m²');
-      expect(sqmRow).toHaveTextContent('/ m²');
+      expect(screen.getByText('Wohnungen gesamt').parentElement).toHaveTextContent('2');
+      // Die Kennzahl steht vor dem gleichnamigen Filter-Eintrag
+      expect(screen.getAllByText('Freie Wohnungen')[0].parentElement).toHaveTextContent('1');
+      expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('16,67 €');
+
+      // Die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr
+      expect(screen.queryByText('Kennzahlen')).not.toBeInTheDocument();
+      expect(screen.queryByText('Frei / Vermietet')).not.toBeInTheDocument();
+      expect(screen.queryByText('Ø Miete')).not.toBeInTheDocument();
+      expect(screen.queryByText('Ø Preis pro m²')).not.toBeInTheDocument();
     });
 
     it('filters the table by the quick filters', async () => {
       const user = userEvent.setup();
-      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
       await user.click(screen.getByTestId('filter-free'));
       expect(screen.getByText('Apartment A')).toBeInTheDocument();
@@ -180,7 +200,7 @@ describe('WohnungenClientView - Layout Changes', () => {
 
     it('switches to the overview and back', async () => {
       const user = userEvent.setup();
-      render(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
+      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
       await user.click(screen.getByRole('button', { name: 'Übersicht' }));
       expect(screen.getByRole('banner')).toHaveTextContent('Übersicht');
@@ -343,7 +363,9 @@ describe('WohnungenClientView - Layout Changes', () => {
       const { container } = render(<WohnungenClientView {...defaultProps} />);
 
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      // flex-1 statt min-h-full: die Top-Bar teilt sich die Höhe mit dem Inhalt, sonst scrollt jede kurze Seite
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
+      expect(mainContainer).not.toHaveClass('min-h-full');
     });
 
     it('collapses the add button to its icon on narrow screens', () => {
@@ -355,10 +377,17 @@ describe('WohnungenClientView - Layout Changes', () => {
   });
 
   describe('Accessibility', () => {
-    it('names the page in the secondary rail', () => {
+    it('names the area in the secondary rail of the frame', () => {
+      renderMitRahmen(<WohnungenClientView {...defaultProps} />);
+
+      expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
+    });
+
+    it('does not render a rail itself (it belongs to the layout)', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+      expect(screen.queryByText('Ansichten')).not.toBeInTheDocument();
     });
 
     it('button has proper accessibility attributes', () => {
@@ -416,7 +445,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(mockFetch).not.toHaveBeenCalled();
       
       // Component should render successfully
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
     });
   });
 
@@ -429,7 +458,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
       // Component should render without errors even if fetch would fail
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
       
       // No fetch should be called on initial render
       expect(mockFetch).not.toHaveBeenCalled();
@@ -455,7 +484,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(consoleSpy).toHaveBeenCalledWith('Error opening wohnung modal:', expect.any(Error));
       
       // Component should still be functional
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
       
       consoleSpy.mockRestore();
     });

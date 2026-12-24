@@ -2,6 +2,13 @@ import React from 'react';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HouseTable, House } from './house-table';
+
+const mockRouterPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockRouterPush, replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/haeuser',
+}));
 import { toast, useToast } from '@/hooks/use-toast';
 
 // Mock dependencies
@@ -496,7 +503,7 @@ describe('HouseTable', () => {
   });
 
   describe('Row interactions', () => {
-    it('calls onEdit when row is clicked', async () => {
+    it('opens the house detail when the row is clicked (edit stays in the action menu)', async () => {
       const user = userEvent.setup();
       render(
         <HouseTable
@@ -510,7 +517,9 @@ describe('HouseTable', () => {
       const firstRow = screen.getByText('Haus Alpha').closest('tr');
       await user.click(firstRow!);
 
-      expect(mockOnEdit).toHaveBeenCalledWith(mockHouses[0]);
+      expect(mockRouterPush).toHaveBeenCalledWith(`/haeuser/${mockHouses[0].id}`);
+      expect(mockOnEdit).not.toHaveBeenCalled();
+      expect(screen.getByRole('link', { name: 'Haus Alpha' })).toHaveAttribute('href', `/haeuser/${mockHouses[0].id}`);
     });
 
     it('applies hover styles to rows', () => {
@@ -529,7 +538,7 @@ describe('HouseTable', () => {
   });
 
   describe('Row interactions without edit permission', () => {
-    it('does not call onEdit and has no clickable styling when canEdit is false', async () => {
+    it('still opens the house detail without edit permission, but never the edit modal', async () => {
       const user = userEvent.setup();
       render(
         <HouseTable
@@ -545,7 +554,7 @@ describe('HouseTable', () => {
       await user.click(firstRow!);
 
       expect(mockOnEdit).not.toHaveBeenCalled();
-      expect(firstRow).not.toHaveClass('cursor-pointer');
+      expect(mockRouterPush).toHaveBeenCalledWith(`/haeuser/${mockHouses[0].id}`);
       expect(firstRow).not.toHaveClass('hover:scale-[1.005]');
     });
 
