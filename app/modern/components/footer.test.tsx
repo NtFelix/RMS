@@ -22,6 +22,8 @@ describe("Footer", () => {
     render(<Footer />)
     const footer = within(screen.getByRole("contentinfo"))
     expect(footer.getByRole("link", { name: "Betriebskosten" })).toHaveAttribute("href", ROUTES.FEATURES_BETRIEBSKOSTEN)
+    expect(footer.getByRole("link", { name: "MCP-Server" })).toHaveAttribute("href", ROUTES.FEATURES_MCP_SERVER)
+    expect(footer.getByRole("link", { name: "API" })).toHaveAttribute("href", ROUTES.FEATURES_API)
     expect(footer.getByRole("link", { name: "Datenschutz" })).toHaveAttribute("href", ROUTES.PRIVACY)
     expect(footer.getByRole("link", { name: "AGB" })).toHaveAttribute("href", ROUTES.TERMS)
     expect(footer.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", ROUTES.IMPRESSUM)

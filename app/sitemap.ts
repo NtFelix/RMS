@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
+import { ROUTES } from '@/lib/constants'
 import { getFeatureFlagsForSEO } from '@/lib/posthog-feature-flags'
 
 
@@ -7,7 +8,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://mietevo.de'
 
 // Static last modified date for pages that don't change frequently
 // Update this when making significant content changes to static pages
-const STATIC_PAGES_LAST_MODIFIED = new Date('2024-12-23')
+const STATIC_PAGES_LAST_MODIFIED = new Date('2026-12-24')
 
 // Create an anonymous Supabase client for sitemap generation
 // This doesn't require cookies/auth since Dokumentation is public
@@ -64,6 +65,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
         {
             url: `${BASE_URL}/funktionen/finanzverwaltung`,
+            lastModified: STATIC_PAGES_LAST_MODIFIED,
+            changeFrequency: 'monthly',
+            priority: 0.8,
+        },
+        {
+            url: `${BASE_URL}${ROUTES.FEATURES_MCP_SERVER}`,
+            lastModified: STATIC_PAGES_LAST_MODIFIED,
+            changeFrequency: 'monthly',
+            priority: 0.8,
+        },
+        {
+            url: `${BASE_URL}${ROUTES.FEATURES_API}`,
             lastModified: STATIC_PAGES_LAST_MODIFIED,
             changeFrequency: 'monthly',
             priority: 0.8,

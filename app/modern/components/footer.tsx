@@ -25,6 +25,8 @@ const specialLinks: Record<string, FooterLink> = {
   "Wohnungsverwaltung": { href: ROUTES.FEATURES_WOHNUNGSVERWALTUNG, text: "Wohnungsverwaltung" },
   "Finanzverwaltung": { href: ROUTES.FEATURES_FINANZVERWALTUNG, text: "Finanzverwaltung" },
   "Betriebskosten": { href: ROUTES.FEATURES_BETRIEBSKOSTEN, text: "Betriebskosten" },
+  "MCP-Server": { href: ROUTES.FEATURES_MCP_SERVER, text: "MCP-Server" },
+  "API": { href: ROUTES.FEATURES_API, text: "API" },
   "Hilfezentrum": { href: EXTERNAL_LINKS.DOCUMENTATION, text: "Dokumentation", target: "_blank", rel: "noopener noreferrer" },
   "Datenschutz": { href: ROUTES.PRIVACY, text: "Datenschutz" },
   "AGB": { href: ROUTES.TERMS, text: "AGB" },
@@ -57,6 +59,8 @@ export default function Footer() {
       "Wohnungsverwaltung",
       "Finanzverwaltung",
       "Betriebskosten",
+      "MCP-Server",
+      "API",
     ],
     Ressourcen: [
       "Preise",

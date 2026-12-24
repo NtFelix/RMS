@@ -14,5 +14,4 @@ export {
     getProductSchema,
     getArticleSchema,
     getHowToSchema,
-    pricingPageFAQs,
 } from './schema'

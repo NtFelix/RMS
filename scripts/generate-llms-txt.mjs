@@ -101,10 +101,12 @@ async function generate() {
 - [Betriebskostenabrechnung](${BASE_URL}/funktionen/betriebskosten): Nebenkostenabrechnung erstellen
 - [Wohnungsverwaltung](${BASE_URL}/funktionen/wohnungsverwaltung): Digitale Verwaltung von Objekten, Einheiten und Mietern
 - [Finanzverwaltung](${BASE_URL}/funktionen/finanzverwaltung): Überwachung von Mieteingängen und Ausgaben
+- [MCP-Server](${BASE_URL}/funktionen/mcp-server): KI-Assistenten wie Claude, ChatGPT oder Cursor mit Mietevo verbinden
+- [API](${BASE_URL}/funktionen/api): REST-Schnittstelle für eigene Programme, Freischaltung auf Anfrage
 - [Preise & Pakete](${BASE_URL}/preise): Übersicht der Preismodelle und enthaltenen Funktionen
 ${loesungenSection}
 ## Hilfe & Ressourcen
-- [Kostenlos testen](${BASE_URL}/auth/register): 14 Tage kostenlos testen, keine Kreditkarte erforderlich
+- [Kostenlos nutzen](${BASE_URL}/auth/register): Kostenloses Konto anlegen, keine Kreditkarte erforderlich
 - [Login](${BASE_URL}/auth/login): Anmeldung für bestehende Nutzer
 - [Handbuch & Dokumentation](https://docs.mietevo.de): Übersicht aller Hilfethemen
 ${produkteSection}

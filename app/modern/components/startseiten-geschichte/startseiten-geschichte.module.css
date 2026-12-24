@@ -1,0 +1,180 @@
+/*
+  Startseite: ein Tag vom Morgen bis in die Nacht. Im dunklen Design ist es ein Wintertag, an dem es kaum hell wird,
+  ab 20 Uhr sehen beide Designs gleich aus. Farben, Fokusrahmen und Bausteine stehen in ../pixel-geschichte.
+*/
+/* div.welt, damit --himmel unabhängig von der Reihenfolge der Stylesheets gewinnt */
+div.welt {
+  /* Oberste Himmelsfarbe von strasse.png */
+  --himmel: #1a2540;
+  --morgen: #33445c;
+  --vormittag: #2b3a53;
+  --mittag: #26344d;
+  --spaet: #202c46;
+  --abend: #1b2540;
+  --nacht-grund: #141b33;
+}
+
+:global(html:not(.dark)) div.welt {
+  --himmel: #c9d9e6;
+  --draussen: #0a0f22;
+  --morgen: #ffe9b8;
+  --vormittag: #d7e3ec;
+  --mittag: #bfd2e2;
+  --spaet: #f0d9a6;
+  --abend: #43566a;
+  --nacht-grund: #1d2a42;
+}
+
+.strasse {
+  background-image: url('./strasse.png');
+}
+
+.strasseNachts {
+  background-image: url('./strasse-nacht.png');
+}
+
+:global(html:not(.dark)) .strasse {
+  background-image: url('./tag/strasse.png');
+}
+
+/* ---------- Tageszeiten ---------- */
+
+.zeit {
+  position: relative;
+  background: var(--grund);
+}
+
+.morgen { --grund: var(--morgen); }
+.vormittag { --davor: var(--morgen); --grund: var(--vormittag); }
+.mittag { --davor: var(--vormittag); --grund: var(--mittag); }
+.spaet { --davor: var(--mittag); --grund: var(--spaet); }
+.abend { --davor: var(--spaet); --grund: var(--abend); }
+.nacht { --davor: var(--abend); --grund: var(--nacht-grund); }
+.mitternacht { --davor: var(--nacht-grund); --grund: #0a0f22; }
+
+/* Der vorige Abschnitt löst sich in Pixel auf */
+.zeit:not(.morgen)::before {
+  content: '';
+  display: block;
+  height: 120px;
+  margin-top: -1px;
+  background: var(--davor);
+  mask: url('./uebergang.png') 50% 0 / 960px 120px repeat-x;
+  image-rendering: pixelated;
+}
+
+.uhr {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 36px min(var(--weg), 100% - 240px);
+  font-size: clamp(1.875rem, 3vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.uhr::before {
+  content: '';
+  flex: none;
+  width: 70px;
+  height: 70px;
+  background: url('./sonne.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+
+.nachUntergang::before {
+  background-image: url('./mond.png');
+}
+
+/* ---------- Bildstreifen und Häusergrößen ---------- */
+
+.einzug { background-image: url('./einzug.png'); }
+.hofarbeit { background-image: url('./hofarbeit.png'); }
+.rampe { background-image: url('./rampe.png'); }
+
+:global(html:not(.dark)) .einzug { background-image: url('./tag/einzug.png'); }
+:global(html:not(.dark)) .hofarbeit { background-image: url('./tag/hofarbeit.png'); }
+:global(html:not(.dark)) .rampe { background-image: url('./tag/rampe.png'); }
+
+.groesse {
+  width: 100%;
+  aspect-ratio: 180 / 150;
+}
+
+.klein { background-image: url('./groesse-klein.png'); }
+.mittel { background-image: url('./groesse-mittel.png'); }
+.gross { background-image: url('./groesse-gross.png'); }
+
+/* ---------- Zeilen zum Abhaken ---------- */
+
+.haken {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 2px solid var(--linie);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.haken:hover {
+  background: var(--karte-hover);
+}
+
+.haken::before {
+  content: '';
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--taste-rand);
+  background: var(--karte);
+}
+
+.haken[aria-pressed='true']::before {
+  background: #f7c062;
+  box-shadow: inset 0 0 0 4px var(--karte);
+}
+
+.balken {
+  height: 15px;
+  margin-top: 24px;
+  background: var(--balken);
+}
+
+.balken span {
+  display: block;
+  height: 100%;
+  background: #f7c062;
+  transition: width 0.5s steps(12);
+}
+
+@media (max-width: 767px) {
+  .zeit:not(.morgen)::before {
+    height: 60px;
+    mask-size: 480px 60px;
+  }
+
+  .uhr {
+    margin-left: 0;
+  }
+
+  .uhr::before {
+    width: 52px;
+    height: 52px;
+  }
+
+  .haken {
+    gap: 10px;
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .balken span {
+    transition: none;
+  }
+}

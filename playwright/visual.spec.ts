@@ -120,6 +120,8 @@ const publicPages = [
   '/funktionen/wohnungsverwaltung',
   '/funktionen/finanzverwaltung',
   '/funktionen/betriebskosten',
+  '/funktionen/mcp-server',
+  '/funktionen/api',
   '/warteliste/mobile-app',
   '/warteliste/browser-erweiterung',
 ];

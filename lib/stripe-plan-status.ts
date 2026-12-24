@@ -6,7 +6,7 @@
  *
  * Werte:
  * - `active`:   Plan ist buchbar (Standard, wenn der Schlüssel fehlt oder leer ist).
- * - `preview`:  Plan wird nur als Vorschau gezeigt (ausgegraut, "~ Preis", nicht buchbar).
+ * - `preview`:  Plan wird nur als Vorschau gezeigt ("etwa" vor dem Preis, nicht buchbar).
  * - `paused`:   Neuanmeldungen sind pausiert. Plan bleibt sichtbar, bestehende Abonnements sind nicht betroffen.
  * - `inactive`: Plan ist nicht verfügbar und wird auf der Preisseite nicht angezeigt.
  *               Die Plans-API liefert ihn weiter (bestehende Abonnenten brauchen ihre Limits).
