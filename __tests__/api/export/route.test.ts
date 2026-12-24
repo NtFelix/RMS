@@ -43,6 +43,7 @@ const getUser = jest.fn();
 let tabellen: Record<string, Record<string, unknown>[]> = {};
 let fehlerTabelle: string | null = null;
 let maxRows = 1000;
+let nachJederSeite: (tabelle: string) => void = () => {};
 const selects: Record<string, string> = {};
 const filter: [string, string, string[]][] = [];
 
@@ -74,8 +75,10 @@ beforeEach(() => {
   tabellen = {};
   fehlerTabelle = null;
   maxRows = 1000;
+  nachJederSeite = () => {};
   from.mockImplementation((tabelle: string) => {
-    let bereich: [number, number] = [0, Infinity];
+    let nachId = '';
+    let limit = Infinity;
     const query: any = {
       select: (spalten: string) => {
         selects[tabelle] = spalten;
@@ -86,15 +89,23 @@ beforeEach(() => {
         return query;
       },
       order: () => query,
-      range: (von: number, bis: number) => {
-        bereich = [von, bis];
+      gt: (_spalte: string, id: string) => {
+        nachId = id;
+        return query;
+      },
+      limit: (anzahl: number) => {
+        limit = anzahl;
         return query;
       },
       then: (resolve: (v: unknown) => void) => {
         if (tabelle === fehlerTabelle) return resolve({ data: null, error: { message: 'column does not exist', code: '42703' } });
-        const zeilen = tabellen[tabelle] ?? [{ name: 'Beispiel' }];
+        // ids are assigned once, so they stay with their row when a test deletes another one
+        tabellen[tabelle] ??= [{ name: 'Beispiel' }];
+        tabellen[tabelle].forEach((zeile, i) => { zeile.id ??= String(i).padStart(6, '0'); });
+        const zeilen = tabellen[tabelle].filter((zeile) => (zeile.id as string) > nachId);
         // like PostgREST: never more than max_rows, without any hint that rows are missing
-        resolve({ data: zeilen.slice(bereich[0], Math.min(bereich[1] + 1, bereich[0] + maxRows)), error: null });
+        resolve({ data: zeilen.slice(0, Math.min(limit, maxRows)), error: null });
+        nachJederSeite(tabelle);
       },
     };
     return query;
@@ -215,6 +226,22 @@ describe('GET /api/export (Vollständigkeit)', () => {
     expect(res.status).toBe(200);
     expect(csvDaten().Finanzen).toHaveLength(2500);
     expect(new Set(csvDaten().Finanzen.map((zeile) => zeile.name)).size).toBe(2500);
+  });
+
+  it('überspringt keine Zeile, wenn während des Exports eine bereits gelesene gelöscht wird', async () => {
+    maxRows = 2;
+    tabellen.Finanzen = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name }));
+    let geloescht = false;
+    nachJederSeite = (tabelle) => {
+      if (tabelle !== 'Finanzen' || geloescht) return;
+      geloescht = true;
+      tabellen.Finanzen.shift();
+    };
+
+    await GET();
+
+    expect(csvDaten().Finanzen.map((zeile) => zeile.name)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(csvDaten().Finanzen[0]).not.toHaveProperty('id');
   });
 
   it('bricht ab und nennt die Tabelle, statt ein unvollständiges ZIP zu liefern', async () => {

@@ -27,20 +27,28 @@ interface SeitenAntwort {
 /**
  * Liest alle Zeilen seitenweise. PostgREST liefert je Abfrage höchstens max_rows Zeilen (Standard 1000) und meldet
  * das Abschneiden nicht. Ende ist erst eine leere Seite, damit auch ein kleineres max_rows nichts abschneidet.
+ *
+ * Jede Seite beginnt nach der letzten gelesenen id statt an einer Position. Sonst rutschen Zeilen durch, wenn während
+ * des Exports eine bereits gelesene Zeile gelöscht wird. `seite` muss deshalb "id" mitlesen und danach sortieren.
  */
 export async function ladeAlleZeilen(
   label: string,
-  seite: (von: number, bis: number) => PromiseLike<SeitenAntwort>
+  seite: (nachId: string | null) => PromiseLike<SeitenAntwort>
 ): Promise<ExportZeile[]> {
   const zeilen: ExportZeile[] = [];
+  let nachId: string | null = null;
   for (;;) {
-    const { data, error } = await seite(zeilen.length, zeilen.length + SEITENGROESSE - 1);
+    const { data, error } = await seite(nachId);
     if (error || !data) {
       console.error(`Datenexport: Abfrage für ${label} fehlgeschlagen`, error?.code, error?.message);
       throw new ExportLadeFehler(label);
     }
     if (data.length === 0) return zeilen;
     zeilen.push(...(data as ExportZeile[]));
+    const letzteId = zeilen[zeilen.length - 1].id;
+    // Ohne id käme dieselbe Seite endlos wieder.
+    if (typeof letzteId !== 'string') throw new ExportLadeFehler(label);
+    nachId = letzteId;
   }
 }
 
@@ -62,9 +70,10 @@ async function ladeIdsZuWohnungen(
   wohnungIds: string[] | null
 ): Promise<string[] | null> {
   if (wohnungIds === null) return null;
-  const zeilen = await ladeAlleZeilen(EXPORT_TABELLEN[tabelle].label, (von, bis) =>
-    supabase.from(tabelle).select('id').in('wohnung_id', wohnungIds).order('id').range(von, bis)
-  );
+  const zeilen = await ladeAlleZeilen(EXPORT_TABELLEN[tabelle].label, (nachId) => {
+    const abfrage = supabase.from(tabelle).select('id').in('wohnung_id', wohnungIds);
+    return (nachId ? abfrage.gt('id', nachId) : abfrage).order('id').limit(SEITENGROESSE);
+  });
   return zeilen.map((zeile) => zeile.id as string);
 }
 
@@ -86,11 +95,11 @@ export async function ladeExportdaten(
       const filter = SCOPE_FILTER[name];
       const ids = filter ? erlaubteIds[filter.ids] : null;
 
-      const zeilen = await ladeAlleZeilen(tabelle.label, (von, bis) => {
-        let abfrage = supabase.from(name).select(tabelle.select ?? tabelle.spalten.join(','));
+      const zeilen = await ladeAlleZeilen(tabelle.label, (nachId) => {
+        let abfrage = supabase.from(name).select(`id,${tabelle.select ?? tabelle.spalten.join(',')}`);
         if (filter && ids !== null) abfrage = abfrage.in(filter.spalte, ids);
-        // Eindeutige Sortierung, sonst können sich Zeilen zwischen zwei Seiten verschieben.
-        return abfrage.order('id').range(von, bis);
+        if (nachId) abfrage = abfrage.gt('id', nachId);
+        return abfrage.order('id').limit(SEITENGROESSE);
       });
 
       return [
