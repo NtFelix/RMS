@@ -1,0 +1,284 @@
+/*
+  Bausteine der Seiten, die aus Abschnitten statt aus Räumen bestehen: Startseite, Preise, MCP-Server und API.
+  Farben und Fokusrahmen stehen in welt.module.css. Maße der Bilder sind Kunstpixel mal --px (so breit wie das Fenster).
+*/
+.seite {
+  --px: calc(100vw / 640);
+  --karte: #141d36;
+  --karte-hover: #1d2a42;
+  --karte-rand: var(--stahl);
+  --linie: #33445c;
+  --taste: #22314a;
+  --taste-hover: #33445c;
+  --taste-rand: var(--stahl);
+  --taste-an-rand: #ffdc93;
+  --zusatz: #b3c0cc;
+  --balken: #33445c;
+}
+
+:global(html:not(.dark)) .seite {
+  --karte: #fff;
+  --karte-hover: #f1f3f3;
+  --karte-rand: #5f7287;
+  --linie: #dfe6eb;
+  --taste: #fff;
+  --taste-hover: #eef2f5;
+  --taste-rand: #43566a;
+  --taste-an-rand: #1d2a42;
+  --zusatz: #43566a;
+  --balken: #dfe6eb;
+}
+
+/* Abschnitt, in dem in beiden Designs Nacht ist */
+.seite .nachts {
+  --schrift: #f1f3f3;
+  --schrift-leise: #dfe6eb;
+  --schrift-wahl: #ffdc93;
+  --fokus: #ffdc93;
+  --zweitknopf: #33445c;
+  --zweitknopf-hover: #43566a;
+  color: var(--schrift);
+}
+
+/* ---------- Hintergründe: nachts eng beieinander, tags wie im Konzept ---------- */
+
+.grund1 { --grund: #161f38; }
+.grund2 { --grund: #1d2a42; }
+.grund3 { --grund: #19233d; }
+.grund4 { --grund: #22314a; }
+.warm { --grund: #2c3e50; }
+.ende { --grund: #161e36; }
+
+:global(html:not(.dark)) .grund1 { --grund: #eaf0f4; }
+:global(html:not(.dark)) .grund2 { --grund: #d3e0ea; }
+:global(html:not(.dark)) .grund3 { --grund: #e4eaee; }
+:global(html:not(.dark)) .grund4 { --grund: #cbd9e4; }
+:global(html:not(.dark)) .warm { --grund: #ffe9b8; }
+:global(html:not(.dark)) .ende { --grund: #dbe6ee; }
+
+.abschnitt {
+  padding: 88px 0;
+  background: var(--grund);
+}
+
+/* Unten stößt ein Bildstreifen an den nächsten Abschnitt */
+.mitStreifen {
+  padding-bottom: 0;
+}
+
+.breite {
+  width: min(100% - 40px, 1200px);
+  margin-inline: auto;
+}
+
+.zwei {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 40px 72px;
+  align-items: center;
+}
+
+.oben {
+  align-items: start;
+}
+
+.reihe {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 40px 32px;
+}
+
+.kasten {
+  width: 100%;
+  min-width: 0;
+  padding: 28px clamp(18px, 2.6vw, 36px);
+  border: 6px solid var(--karte-rand);
+  background: var(--karte);
+}
+
+/* ---------- Knöpfe und Verweise ---------- */
+
+.wahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.taste {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 3px solid var(--taste-rand);
+  background: var(--taste);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.taste:hover {
+  background: var(--taste-hover);
+}
+
+.taste[aria-pressed='true'] {
+  border-color: var(--taste-an-rand);
+  color: var(--licht-text);
+  background: #f7c062;
+}
+
+.verweis {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--schrift-wahl);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+.verweis:hover {
+  text-decoration-thickness: 5px;
+}
+
+/* ---------- Tabelle im Kasten ---------- */
+
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.tabelle :is(td, th) {
+  padding: 13px 0;
+  border-bottom: 2px solid var(--linie);
+  text-align: left;
+}
+
+.tabelle :is(td, th) + :is(td, th) {
+  padding-left: 16px;
+}
+
+.tabelle tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.tabelle tbody th {
+  font-weight: 600;
+}
+
+.tabelle .wert {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- Szene mit anklickbaren Stellen ---------- */
+
+/* clip statt hidden: Bei hidden verschiebt der Browser die Szene, sobald eine Stelle den Fokus bekommt */
+.szene {
+  position: relative;
+  height: calc(270 * var(--px));
+  overflow: clip;
+}
+
+.film {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: calc(640 * var(--px));
+  height: 100%;
+  background: 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.ort {
+  position: absolute;
+  left: calc(var(--l) * var(--px));
+  top: calc(var(--t) * var(--px));
+  width: calc(var(--b) * var(--px));
+  height: calc(var(--h) * var(--px));
+  cursor: pointer;
+}
+
+.ort:hover {
+  outline: 3px solid var(--fokus);
+}
+
+.ort[aria-pressed='true'] {
+  outline: 4px solid #f7c062;
+}
+
+.seite .ort:focus-visible {
+  outline: 4px solid var(--fokus);
+  outline-offset: 0;
+}
+
+/* ---------- Bilder ---------- */
+
+.bild {
+  background: 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Läuft quer über die Seite, auf breiten Bildschirmen wiederholt er sich */
+.streifen {
+  height: calc(var(--h) * var(--px) * 0.8);
+  margin-top: 56px;
+  background: 50% 100% / calc(640 * var(--px) * 0.8) 100% repeat-x;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 900px) {
+  .zwei {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reihe {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Die Szene ist breiter als das Fenster und fährt zur gewählten Stelle */
+@media (max-width: 767px) {
+  .seite {
+    --px: calc(100vw / 250);
+  }
+
+  .abschnitt {
+    padding-top: 64px;
+  }
+
+  .abschnitt:not(.mitStreifen) {
+    padding-bottom: 64px;
+  }
+
+  .film {
+    transform: translateX(calc(clamp(-390, 125 - var(--x), 0) * var(--px)));
+    transition: transform 0.6s steps(14);
+  }
+
+  .streifen {
+    height: calc(var(--h) * var(--px) * 0.62);
+    background-size: calc(640 * var(--px) * 0.62) 100%;
+  }
+
+  .tabelle {
+    font-size: 15px;
+  }
+
+  .tabelle :is(td, th) + :is(td, th) {
+    padding-left: 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .reihe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film {
+    transition: none;
+  }
+}
