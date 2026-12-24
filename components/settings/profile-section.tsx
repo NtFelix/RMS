@@ -579,9 +579,9 @@ const ProfileSection = () => {
           title="Gefährliche Aktionen"
           description="Irreversible Aktionen, die Ihr Konto dauerhaft beeinträchtigen."
         >
-          <SettingsCard className="border-destructive/20 bg-destructive/5 hover:bg-destructive/10">
+          <SettingsCard className="@container border-destructive/20 bg-destructive/5 hover:bg-destructive/10">
             <div className="space-y-4">
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 @max-xs:flex-col">
                 <div className="p-2 rounded-full bg-destructive/10">
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </div>
@@ -595,7 +595,7 @@ const ProfileSection = () => {
                     size="sm"
                     onClick={() => setShowDeleteAccountConfirmModal(true)}
                     disabled={isDeleting}
-                    className="mt-3"
+                    className="mt-3 @max-xs:w-full"
                   >
                     {isDeleting ? "Wird vorbereitet..." : "Konto löschen"}
                   </Button>

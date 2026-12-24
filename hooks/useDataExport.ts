@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { toast } from '@/hooks/use-toast';
+import { EXPORT_FORMATE, type ExportAnfrage } from '@/lib/export/optionen';
 
 export const useDataExport = () => {
   const [isExporting, setIsExporting] = useState(false);
 
-  const handleDataExport = async () => {
+  const handleDataExport = async (anfrage: ExportAnfrage) => {
     setIsExporting(true);
     toast({
       title: "Export gestartet",
@@ -13,7 +14,9 @@ export const useDataExport = () => {
     });
     try {
       const response = await fetch('/api/export', {
-        method: 'GET',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(anfrage),
       });
 
       if (!response.ok) {
@@ -31,7 +34,8 @@ export const useDataExport = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = "datenexport.zip";
+      const endung = EXPORT_FORMATE.find((format) => format.id === anfrage.format)?.endung;
+      a.download = `datenexport.${endung}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
