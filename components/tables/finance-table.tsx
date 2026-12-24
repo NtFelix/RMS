@@ -174,7 +174,9 @@ export function FinanceTable({
 
   // Infinite scroll observer
   const observer = useRef<IntersectionObserver | null>(null)
-  const lastTransactionElementRef = useCallback((node: HTMLTableRowElement) => {
+  const lastTransactionElementRef = useCallback((node: HTMLTableRowElement | null) => {
+    // Auch die letzte Zeile braucht ihren Eintrag, sonst öffnet ihr ⋮-Knopf kein Menü
+    if (node?.dataset.financeId) contextMenuRefs.current.set(node.dataset.financeId, node)
     if (isLoading) return
     if (observer.current) observer.current.disconnect()
     observer.current = new IntersectionObserver(entries => {
