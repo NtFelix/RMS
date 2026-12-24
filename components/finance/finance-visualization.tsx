@@ -25,6 +25,8 @@ import { BarChart3, AlertTriangle, Building2, LineChart as LucideLineChart, PieC
 import { cn } from "@/lib/utils"
 import { LazyMotion, m } from "framer-motion"
 import { useAnimateOnce } from "@/components/charts/use-animate-once"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { formatAxisValue } from "@/components/finance/format-axis-value"
 
 // Default empty chart data
 const emptyChartData: ChartData = {
@@ -142,6 +144,13 @@ const isChartDataEmpty = (data: ChartData): boolean => {
   )
 }
 
+// Anteil eines Segments in Prozent (Legende auf dem Handy)
+const sharePercent = (data: Array<{ name: string; value: number }>, name: unknown) => {
+  const total = data.reduce((sum, item) => sum + item.value, 0)
+  const value = data.find((item) => item.name === name)?.value ?? 0
+  return total ? Math.round((value / total) * 100) : 0
+}
+
 // Empty state component
 const EmptyChartState = ({ title, description }: { title: string; description: string }) => (
   <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
@@ -183,6 +192,8 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
     return new Date().getFullYear().toString();
   })
   const [selectedChart, setSelectedChart] = useState("apartment-income")
+  // Handy: Kreisdiagramme mit Legende statt Außenbeschriftung, kurze Achsenwerte
+  const isMobile = useMediaQuery("(max-width: 767px)")
   // Je Diagramm ein eigener Zustand: es animiert beim ersten Erscheinen, nicht bei jeder Größenänderung oder jedem Jahreswechsel
   const apartmentPieAnimation = useAnimateOnce()
   const incomeLineAnimation = useAnimateOnce()
@@ -251,9 +262,9 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
 
   return (
     <LazyMotion features={loadMotionFeatures}>
-    <Card className="p-4 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl">
+    <Card className="p-4 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl max-md:!border-0 max-md:!bg-transparent max-md:!p-0 max-md:!shadow-none">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
-        <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full md:w-fit overflow-x-auto select-none z-0">
+        <div className="flex items-center gap-1 bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/30 dark:border-zinc-800/30 p-1 rounded-full relative w-full md:w-fit overflow-x-auto select-none z-0 max-md:grid max-md:grid-cols-2 max-md:rounded-3xl">
           {[
             { value: "apartment-income", label: "Wohnung", icon: Building2 },
             { value: "monthly-income", label: "Monatlich", icon: LucideLineChart },
@@ -269,7 +280,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                 layout
                 onClick={() => setSelectedChart(chart.value)}
                 className={cn(
-                  "flex-1 md:flex-initial flex items-center justify-center gap-2 rounded-full h-8 px-4 relative outline-none cursor-pointer text-xs font-medium transition-colors duration-300 whitespace-nowrap",
+                  "flex-1 md:flex-initial flex items-center justify-center gap-2 rounded-full h-8 max-md:h-10 px-4 relative outline-none cursor-pointer text-xs font-medium transition-colors duration-300 whitespace-nowrap",
                   isSelected ? "text-gray-900 dark:text-gray-100 font-semibold" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -288,7 +299,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
         </div>
         <div className="mt-4 md:mt-0 flex items-center gap-2">
           <Select value={selectedYear} onValueChange={setSelectedYear} disabled={isLoading}>
-            <SelectTrigger id="jahr-select" className={`w-24 transition-all duration-200 ${isLoading ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary/50'}`}>
+            <SelectTrigger id="jahr-select" className={`w-24 max-md:!text-base transition-all duration-200 ${isLoading ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary/50'}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -350,21 +361,21 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
           {selectedChart === 'apartment-income' && (
             hasUserData ? (
               <Card className="rounded-[1.5rem]">
-                <CardHeader>
-                  <CardTitle>Einnahmen nach Wohnung</CardTitle>
+                <CardHeader className="max-md:p-4">
+                  <CardTitle className="max-md:text-lg">Einnahmen nach Wohnung</CardTitle>
                   <CardDescription>Verteilung der Mieteinnahmen nach Wohnungen in {selectedYear}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-md:px-2 max-md:pb-4">
                   <div className="relative w-full h-auto min-h-[400px]" role="figure" aria-label={`Einnahmen nach Wohnung Kreisdiagramm für ${selectedYear}`}>
-                    <ResponsiveContainer width="100%" aspect={16 / 9}>
+                    <ResponsiveContainer width="100%" {...(isMobile ? { height: 400 } : { aspect: 16 / 9 })}>
                       <PieChart>
                         <Pie
                           data={displayData.incomeByApartment}
                           cx="50%"
                           cy="50%"
-                          labelLine={true}
-                          label={renderCustomLabel}
-                          outerRadius={150}
+                          labelLine={!isMobile}
+                          label={isMobile ? false : renderCustomLabel}
+                          outerRadius={isMobile ? "90%" : 150}
                           fill="#8884d8"
                           dataKey="value"
                           nameKey="name"
@@ -378,6 +389,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                           formatter={(value) => `${Number(value ?? 0).toLocaleString('de-DE')} €`}
                           {...chartTooltipStyles}
                         />
+                        {isMobile && <Legend wrapperStyle={{ fontSize: 13 }} formatter={(value) => `${value} ${sharePercent(displayData.incomeByApartment, value)}%`} />}
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
@@ -393,11 +405,11 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
           {selectedChart === 'monthly-income' && (
             hasUserData ? (
               <Card className="rounded-[1.5rem]">
-                <CardHeader>
-                  <CardTitle>Monatliche Einnahmen</CardTitle>
+                <CardHeader className="max-md:p-4">
+                  <CardTitle className="max-md:text-lg">Monatliche Einnahmen</CardTitle>
                   <CardDescription>Monatliche Einnahmen für das Jahr {selectedYear}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-md:px-2 max-md:pb-4">
                   <div className="relative w-full h-auto min-h-[400px]" role="figure" aria-label={`Monatliche Einnahmen Liniendiagramm für ${selectedYear}`}>
                     <ChartContainer
                       config={{
@@ -411,7 +423,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                       <LineChart data={displayData.monthlyIncome}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="month" />
-                        <YAxis />
+                        <YAxis {...(isMobile ? { width: 60, tickFormatter: formatAxisValue } : {})} />
                         <ChartTooltip content={<ChartTooltipContent />} />
                         <Legend />
                         <Line type="monotone" dataKey="einnahmen" stroke="var(--color-einnahmen)" strokeWidth={2} {...incomeLineAnimation} />
@@ -430,11 +442,11 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
           {selectedChart === 'income-expense' && (
             hasUserData ? (
               <Card className="rounded-[1.5rem]">
-                <CardHeader>
-                  <CardTitle>Einnahmen-Ausgaben-Verhältnis</CardTitle>
+                <CardHeader className="max-md:p-4">
+                  <CardTitle className="max-md:text-lg">Einnahmen-Ausgaben-Verhältnis</CardTitle>
                   <CardDescription>Vergleich von Einnahmen und Ausgaben im Jahr {selectedYear}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-md:px-2 max-md:pb-4">
                   <div className="relative w-full h-auto min-h-[400px]" role="figure" aria-label={`Einnahmen-Ausgaben-Verhältnis Balkendiagramm für ${selectedYear}`}>
                     <ChartContainer
                       config={{
@@ -452,7 +464,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                       <BarChart data={displayData.incomeExpenseRatio}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="month" />
-                        <YAxis />
+                        <YAxis {...(isMobile ? { width: 60, tickFormatter: formatAxisValue } : {})} />
                         <ChartTooltip content={<ChartTooltipContent />} />
                         <Legend />
                         <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} {...ratioBarAnimation} />
@@ -472,21 +484,21 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
           {selectedChart === 'expense-categories' && (
             hasUserData ? (
               <Card className="rounded-[1.5rem]">
-                <CardHeader>
-                  <CardTitle>Ausgabenkategorien</CardTitle>
+                <CardHeader className="max-md:p-4">
+                  <CardTitle className="max-md:text-lg">Ausgabenkategorien</CardTitle>
                   <CardDescription>Verteilung der Ausgaben nach Kategorien in {selectedYear}</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-md:px-2 max-md:pb-4">
                   <div className="relative w-full h-auto min-h-[400px]" role="figure" aria-label={`Ausgabenkategorien Kreisdiagramm für ${selectedYear}`}>
-                    <ResponsiveContainer width="100%" aspect={16 / 9}>
+                    <ResponsiveContainer width="100%" {...(isMobile ? { height: 400 } : { aspect: 16 / 9 })}>
                       <PieChart>
                         <Pie
                           data={displayData.expenseCategories}
                           cx="50%"
                           cy="50%"
-                          labelLine={true}
-                          label={renderCustomLabel}
-                          outerRadius={150}
+                          labelLine={!isMobile}
+                          label={isMobile ? false : renderCustomLabel}
+                          outerRadius={isMobile ? "90%" : 150}
                           fill="#8884d8"
                           dataKey="value"
                           nameKey="name"
@@ -500,6 +512,7 @@ export function FinanceVisualization({ finances, summaryData, availableYears, in
                           formatter={(value) => `${Number(value ?? 0).toLocaleString('de-DE')} €`}
                           {...chartTooltipStyles}
                         />
+                        {isMobile && <Legend wrapperStyle={{ fontSize: 13 }} formatter={(value) => `${value} ${sharePercent(displayData.expenseCategories, value)}%`} />}
                       </PieChart>
                     </ResponsiveContainer>
                   </div>

@@ -1164,7 +1164,7 @@ export default function FinanzenClientWrapper({
           {/* Row 1: Flow-Quote and Tag Distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Box: Flow-Quote */}
-            <div className="lg:col-span-5 p-6 rounded-[2rem] border border-gray-200 dark:border-[#3C4251] bg-gray-50 dark:bg-[#22272e] shadow-xs flex flex-col gap-6 h-full min-h-[300px] justify-between">
+            <div className="lg:col-span-5 p-6 max-md:p-4 rounded-[2rem] border border-gray-200 dark:border-[#3C4251] bg-gray-50 dark:bg-[#22272e] shadow-xs flex flex-col gap-6 h-full min-h-[300px] justify-between">
               <div>
                 <h3 className="font-bold text-base font-semibold text-zinc-950 dark:text-zinc-50">Flow-Quote</h3>
                 <p className="text-xs text-muted-foreground mt-1">Verhältnis von Netto-Überschuss zu Gesamteinnahmen</p>
@@ -1227,7 +1227,7 @@ export default function FinanzenClientWrapper({
             </div>
 
             {/* Right Box: Donut Chart Distribution */}
-            <div className="lg:col-span-7 p-6 rounded-[2rem] border border-gray-200 dark:border-[#3C4251] bg-gray-50 dark:bg-[#22272e] shadow-xs min-h-[300px]">
+            <div className="lg:col-span-7 p-6 max-md:p-4 rounded-[2rem] border border-gray-200 dark:border-[#3C4251] bg-gray-50 dark:bg-[#22272e] shadow-xs min-h-[300px]">
               <div className="mb-4">
                 <h3 className="font-bold text-base font-semibold text-zinc-950 dark:text-zinc-50">Ausgaben-Verteilung</h3>
                 <p className="text-xs text-muted-foreground mt-1">Verteilung der Transaktions-Tags über Ihre Einnahmen und Ausgaben</p>
@@ -1244,7 +1244,7 @@ export default function FinanzenClientWrapper({
           </div>
 
           {/* Row 2: Comparative Seasonal Trend AreaChart */}
-          <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between min-h-[400px]">
+          <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between min-h-[400px]">
             <CardHeader className="px-0 pt-0 shrink-0 pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <CardTitle className="text-base font-semibold">Saisonale Einnahmen- & Ausgaben-Trends (€)</CardTitle>
@@ -1265,7 +1265,7 @@ export default function FinanzenClientWrapper({
                         key={timeframe}
                         onClick={() => setFinanceTimeframe(timeframe)}
                         className={cn(
-                          "px-3 py-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
+                          "px-3 py-1 max-md:py-3 max-md:flex-1 rounded-full text-xs font-medium transition-all duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
                           isActive
                             ? "text-zinc-900 dark:text-zinc-50 font-semibold"
                             : "text-muted-foreground hover:text-foreground"
@@ -1311,7 +1311,7 @@ export default function FinanzenClientWrapper({
           {/* Row 3: Unit Breakdown Leaderboard and Yield ROI Slider Calculator */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Left Box: Unit Profitability Leaderboard */}
-            <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between min-h-[400px] h-full">
+            <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between min-h-[400px] h-full">
               <CardHeader className="px-0 pt-0 shrink-0 pb-2">
                 <CardTitle className="text-base font-semibold">Rentabilität nach Wohnung</CardTitle>
                 <CardDescription className="text-xs text-muted-foreground mt-0.5">
@@ -1332,7 +1332,7 @@ export default function FinanzenClientWrapper({
                 </div>
 
                 {/* List Container */}
-                <div className="flex flex-col gap-2.5 overflow-y-auto pr-2 custom-scrollbar h-[250px]">
+                <div className="flex flex-col gap-2.5 overflow-y-auto pr-2 custom-scrollbar h-[250px] max-md:h-auto max-md:max-h-96">
                   {unitProfitability
                     .filter(u => u.name.toLowerCase().includes(unitSearch.toLowerCase()))
                     .map((unit) => {
@@ -1343,7 +1343,7 @@ export default function FinanzenClientWrapper({
                           className="group flex items-center justify-between gap-4 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 hover:shadow-xs transition-all duration-200"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
+                            <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0 max-[22.5rem]:hidden">
                               <Building2 className="size-4.5" />
                             </div>
                             <div>
@@ -1381,7 +1381,7 @@ export default function FinanzenClientWrapper({
             </Card>
 
             {/* Right Box: Enhanced Rent Collection & Speed Analysis */}
-            <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between min-h-[400px] h-full">
+            <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between min-h-[400px] h-full">
               <CardHeader className="px-0 pt-0 shrink-0 pb-2">
                 <div className="flex flex-col gap-1">
                   <CardTitle className="text-base font-semibold">Mieteingang & Zahlungsmoral</CardTitle>

@@ -72,7 +72,7 @@ export default function NebenkostenTrendCard({ trend, selectedTimeframe, onTimef
   const areaAnimation = useAnimateOnce();
   return (
     <LazyMotion features={domMax}>
-      <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6">
+      <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4">
         <CardHeader className="px-0 pt-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <CardTitle className="text-base font-semibold">
@@ -94,7 +94,7 @@ export default function NebenkostenTrendCard({ trend, selectedTimeframe, onTimef
                   type="button"
                   onClick={() => onTimeframeChange(timeframe)}
                   className={cn(
-                    "px-3 py-1 rounded-full text-xs font-medium transition-colors duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
+                    "px-3 py-1 max-md:py-2.5 max-md:flex-1 rounded-full text-xs font-medium transition-colors duration-300 relative cursor-pointer min-w-[70px] text-center z-10",
                     isActive
                       ? "text-zinc-900 dark:text-zinc-50 font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -125,7 +125,7 @@ export default function NebenkostenTrendCard({ trend, selectedTimeframe, onTimef
               </span>
             </div>
           ) : (
-            <div className="h-72 w-full">
+            <div className="h-72 w-full max-md:[&_.recharts-surface]:overflow-visible">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                   data={trend}

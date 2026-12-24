@@ -203,12 +203,12 @@ export function OperatingCostsOverviewModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-4xl md:max-w-6xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="pb-4 border-b">
+      <DialogContent className="sm:max-w-4xl md:max-w-6xl max-h-[90vh] overflow-y-auto max-md:grid-cols-[minmax(0,1fr)]">
+        <DialogHeader className="pb-4 border-b max-md:px-8">
           <DialogTitle className="text-xl">
             Übersicht der Betriebskosten
           </DialogTitle>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground max-md:flex-wrap max-md:justify-center">
             <span>{isoToGermanDate(nebenkosten.startdatum)} - {isoToGermanDate(nebenkosten.enddatum)}</span>
             {nebenkosten.haus_name && (
               <>
@@ -255,19 +255,19 @@ export function OperatingCostsOverviewModal({
 
                 {/* 2. The Calculation (Soll vs Ist) */}
                 <div className="space-y-4">
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center max-md:gap-3">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Euro className="h-4 w-4" /> Gesamtkosten (inkl. Zähler)
                     </div>
-                    <div className="font-semibold">{formatCurrency(totalCosts)}</div>
+                    <div className="font-semibold max-md:whitespace-nowrap">{formatCurrency(totalCosts)}</div>
                   </div>
 
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center max-md:gap-3">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Wallet className="h-4 w-4" /> Vorauszahlungen (gesamt)
                     </div>
                     {isLoadingData ? <Skeleton className="h-6 w-24" /> :
-                      <div className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      <div className="font-semibold text-emerald-600 dark:text-emerald-400 max-md:whitespace-nowrap">
                         - {formatCurrency(summaryTotals?.totalVorauszahlungen)}
                       </div>
                     }
@@ -339,11 +339,11 @@ export function OperatingCostsOverviewModal({
                 </h3>
               </div>
 
-              <div className="rounded-2xl shadow-md border bg-card overflow-hidden">
-                <Table>
+              <div className="rounded-2xl shadow-md border bg-card overflow-hidden max-md:overflow-x-auto">
+                <Table className="max-md:[&_td]:px-2 max-md:[&_th]:px-2">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[60px] text-center">Pos</TableHead>
+                      <TableHead className="w-[60px] text-center max-md:w-8">Pos</TableHead>
                       <TableHead>Bezeichnung</TableHead>
                       <TableHead className="text-right">Gesamt (€)</TableHead>
                       <TableHead className="text-right">€ / m²</TableHead>

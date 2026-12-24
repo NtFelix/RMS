@@ -4,6 +4,8 @@
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts"
 import { useAnimateOnce } from "@/components/charts/use-animate-once"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { formatAxisValue } from "@/components/finance/format-axis-value"
 
 export interface FinanceTrendPoint {
   name: string
@@ -17,6 +19,7 @@ export interface FinanceTrendPoint {
 // Größenänderung des Containers oder jedem Wechsel des Zeitraums.
 export function FinanceTrendChart({ data }: { data: FinanceTrendPoint[] }) {
   const areaAnimation = useAnimateOnce()
+  const isMobile = useMediaQuery("(max-width: 767px)")
 
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -33,7 +36,7 @@ export function FinanceTrendChart({ data }: { data: FinanceTrendPoint[] }) {
         </defs>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(228, 228, 231, 0.1)" />
         <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-        <YAxis tick={{ fontSize: 10 }} width={45} tickFormatter={(val) => `${val} €`} />
+        <YAxis tick={{ fontSize: 10 }} width={isMobile ? 52 : 45} tickFormatter={isMobile ? formatAxisValue : (val) => `${val} €`} />
         <RechartsTooltip
           labelFormatter={(label, payload) => {
             if (payload && payload[0] && payload[0].payload) {
