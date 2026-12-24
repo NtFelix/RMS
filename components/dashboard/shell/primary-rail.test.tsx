@@ -282,5 +282,26 @@ describe('PrimaryRail', () => {
       expect(active).toHaveClass('max-md:data-[active=true]:bg-foreground/[0.08]')
       expect(active.querySelector('[data-slot="rail-tile"]')).toHaveClass('max-md:bg-transparent')
     })
+
+    it('shows only icons in the pill by default and the labels, "Mehr" included, when the user turns them on', () => {
+      const labelOf = (name: string) => screen.getByRole('link', { name }).querySelector('span:not([data-slot])')
+      const more = () => screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })
+      const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
+      // Nothing may bring the label back below md; the name stays for screen readers
+      expect(labelOf('Häuser')?.className).not.toContain('not-sr-only')
+      expect(labelOf('Häuser')).toHaveClass('sr-only')
+      expect(more()).not.toHaveTextContent('Mehr')
+      expect(more().querySelector('svg')).toHaveClass('max-md:size-6')
+      expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveClass('max-md:h-14')
+      unmount()
+
+      useRailLabelsStore.setState({ showLabels: true })
+      render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(labelOf('Häuser')).not.toHaveClass('sr-only')
+      expect(more()).toHaveTextContent('Mehr')
+      const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
+      expect(nav).toHaveClass('max-md:h-15')
+      expect(nav).not.toHaveClass('max-md:h-14')
+    })
   })
 })

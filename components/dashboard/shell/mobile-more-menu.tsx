@@ -9,6 +9,7 @@ import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-conf
 import {
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
+  DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
@@ -20,11 +21,14 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 export function MobileMoreMenu({
   items,
   isRouteActive,
+  showLabel,
   openCommandMenu,
   showNotifications,
 }: {
   items: SidebarNavItemType[]
   isRouteActive: (href: string) => boolean
+  /** User setting, as for the other entries; without it the button keeps its aria-label. */
+  showLabel: boolean
   openCommandMenu: (open: boolean) => void
   showNotifications: boolean
 }) {
@@ -66,16 +70,21 @@ export function MobileMoreMenu({
                 : "text-muted-foreground",
             )}
           >
-            <Ellipsis className="size-5 shrink-0" aria-hidden="true" />
+            <Ellipsis
+              className={cn("shrink-0", DASHBOARD_RAIL_NAV_SIZES[showLabel ? "withLabels" : "iconsOnly"].icon)}
+              aria-hidden="true"
+            />
           </span>
-          <span
-            className={cn(
-              DASHBOARD_RAIL_NAV_LABEL_CLASS,
-              containsActive ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
-            )}
-          >
-            Mehr
-          </span>
+          {showLabel && (
+            <span
+              className={cn(
+                DASHBOARD_RAIL_NAV_LABEL_CLASS,
+                containsActive ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
+              )}
+            >
+              Mehr
+            </span>
+          )}
         </button>
       </SheetTrigger>
       <SheetContent
