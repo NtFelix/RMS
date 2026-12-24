@@ -147,6 +147,10 @@
 /* ---------- Tarife ---------- */
 
 .tarife {
+  --innen: 22px;
+  /* Außenecken der Reihe, konzentrisch zum Knopf: dessen Radius plus Innenabstand */
+  --ecke: calc(20px + var(--innen));
+
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 56px;
@@ -162,13 +166,18 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 26px 22px 28px;
+  padding: 26px var(--innen) var(--innen);
   border-right: 3px solid var(--linie);
   background: var(--karte);
 }
 
+.tarif:first-child .zettel {
+  border-bottom-left-radius: var(--ecke);
+}
+
 .tarif:last-child .zettel {
   border-right: 0;
+  border-bottom-right-radius: var(--ecke);
 }
 
 /* Tarif, der zum Regler passt */
@@ -315,6 +324,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 40px;
   }
+
+  /* Zwei Karten je Zeile: Jede Zeile hat eigene Außenecken */
+  .tarif:nth-child(odd) .zettel {
+    border-bottom-left-radius: var(--ecke);
+  }
+
+  .tarif:nth-child(even) .zettel {
+    border-right: 0;
+    border-bottom-right-radius: var(--ecke);
+  }
 }
 
 /* Das Haus steht in der Mitte: Auf dem Handy ist nur dieser Ausschnitt zu sehen */
@@ -336,8 +355,12 @@
     border-left: 0;
   }
 
+  .tarife {
+    --innen: 14px;
+  }
+
   .zettel {
-    padding: 20px 14px;
+    padding-top: 20px;
     hyphens: auto;
   }
 
