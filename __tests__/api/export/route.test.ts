@@ -264,11 +264,34 @@ describe('POST /api/export (Vollständigkeit)', () => {
       tabellen.Finanzen.shift();
     };
 
-    await GET();
+    await exportiere();
 
     expect(csvDaten().Finanzen.map((zeile) => zeile.name)).toEqual(['A', 'B', 'C', 'D', 'E']);
     expect(csvDaten().Finanzen[0]).not.toHaveProperty('id');
   });
+
+  it.each([['xlsx', 25_000], ['csv', 50_000], ['json', 100_000]])(
+    'bricht bei %s über %i Zeilen aller Tabellen zusammen ab, ohne den Rest zu lesen',
+    async (format, grenze) => {
+      const seiten = jest.fn();
+      nachJederSeite = seiten;
+      maxRows = 1000;
+      const anfrage = { ...ALLES, kategorien: ['finanzen', 'aufgaben'], format };
+      tabellen.Aufgaben = Array.from({ length: 1000 }, () => ({ name: 'Aufgabe' }));
+      tabellen.Finanzen = Array.from({ length: grenze - 1000 }, () => ({ name: 'Buchung' }));
+      expect((await exportiere(anfrage)).status).toBe(200);
+
+      seiten.mockClear();
+      mockGenerateZIP.mockClear();
+      tabellen.Finanzen = Array.from({ length: grenze + 20_000 }, () => ({ name: 'Buchung' }));
+      const res = await exportiere(anfrage);
+
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toContain(grenze.toLocaleString('de-DE'));
+      expect(mockGenerateZIP).not.toHaveBeenCalled();
+      expect(seiten.mock.calls.length).toBeLessThanOrEqual(grenze / 1000 + 2);
+    }
+  );
 
   it('bricht ab und nennt die Tabelle, statt ein unvollständiges ZIP zu liefern', async () => {
     fehlerTabelle = 'Nebenkosten';

@@ -1,10 +1,15 @@
 import { z } from 'zod';
 import type { ExportTabellenName } from '@/lib/export/tabellen';
 
+/**
+ * maxZeilen begrenzt den Arbeitsspeicher, denn jede Datei entsteht vollständig im Speicher. Gemessen mit künstlichen
+ * Zeilen: Der ZIP-Worker (128 MB) läuft bei CSV zwischen 50.000 und 100.000 Zeilen über, Excel belegt im App-Server
+ * bei 25.000 Zeilen rund 200 MB zusätzlich, JSON bei 100.000 rund 160 MB.
+ */
 export const EXPORT_FORMATE = [
-  { id: 'csv', label: 'CSV (ZIP-Archiv)', endung: 'zip' },
-  { id: 'xlsx', label: 'Excel (eine Datei, ein Blatt je Tabelle)', endung: 'xlsx' },
-  { id: 'json', label: 'JSON (zur Weiterverarbeitung)', endung: 'json' },
+  { id: 'csv', label: 'CSV (ZIP-Archiv)', endung: 'zip', maxZeilen: 50_000 },
+  { id: 'xlsx', label: 'Excel (eine Datei, ein Blatt je Tabelle)', endung: 'xlsx', maxZeilen: 25_000 },
+  { id: 'json', label: 'JSON (zur Weiterverarbeitung)', endung: 'json', maxZeilen: 100_000 },
 ] as const;
 
 export type ExportFormat = (typeof EXPORT_FORMATE)[number]['id'];

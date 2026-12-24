@@ -4,8 +4,8 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 import { apiPermissionErrorResponse } from '@/lib/api-permission-response';
 import { exportDatei, ExportFormatFehler } from '@/lib/export/datei';
-import { ExportLadeFehler, ladeExportdaten, leeresErgebnis } from '@/lib/export/laden';
-import { exportAnfrageSchema, tabellenZuKategorien } from '@/lib/export/optionen';
+import { ExportLadeFehler, ExportUmfangFehler, ladeExportdaten, leeresErgebnis } from '@/lib/export/laden';
+import { EXPORT_FORMATE, exportAnfrageSchema, tabellenZuKategorien } from '@/lib/export/optionen';
 
 export async function POST(request: Request) {
   try {
@@ -24,8 +24,9 @@ export async function POST(request: Request) {
     if (!anfrage.success) {
       return NextResponse.json({ error: 'Ungültige Export-Einstellungen.' }, { status: 400, headers: NO_CACHE_HEADERS });
     }
-    const { kategorien, zuordnungen, von, bis, zeitraumNach } = anfrage.data;
-    const auswahl = { tabellen: tabellenZuKategorien(kategorien), zuordnungen, von, bis, zeitraumNach };
+    const { kategorien, format, ...rest } = anfrage.data;
+    const { maxZeilen } = EXPORT_FORMATE.find(({ id }) => id === format)!;
+    const auswahl = { ...rest, tabellen: tabellenZuKategorien(kategorien), maxZeilen };
 
     const { getAccessibleHaeuserIds, getAccessibleWohnungIds } = await import('@/lib/object-scope');
     const haeuserIds = await getAccessibleHaeuserIds();
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
         error: `Der Export wurde abgebrochen, weil „${error.label}“ nicht vollständig gelesen werden konnte.`
       }, { status: 500, headers: NO_CACHE_HEADERS });
     }
-    if (error instanceof ExportFormatFehler) {
+    if (error instanceof ExportFormatFehler || error instanceof ExportUmfangFehler) {
       return NextResponse.json({ error: error.message }, { status: 422, headers: NO_CACHE_HEADERS });
     }
     console.error('Error during data export process:', error);

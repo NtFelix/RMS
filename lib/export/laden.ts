@@ -21,6 +21,8 @@ export interface ExportAuswahl {
   von?: string;
   bis?: string;
   zeitraumNach: ExportZeitraumBezug;
+  /** Obergrenze über alle Tabellen zusammen */
+  maxZeilen: number;
 }
 
 /** Fertige Tabelle für die Ausgabe: Spaltenreihenfolge und Zeilen */
@@ -39,6 +41,17 @@ export class ExportLadeFehler extends Error {
   }
 }
 
+/** Der Export ist zu groß für das Format; die Meldung ist für den Nutzer bestimmt. */
+export class ExportUmfangFehler extends Error {
+  constructor(maxZeilen: number) {
+    super(
+      `Der Export umfasst mehr als ${maxZeilen.toLocaleString('de-DE')} Einträge und ist für dieses Format zu groß. ` +
+        'Bitte exportieren Sie die Bereiche einzeln oder grenzen Sie den Zeitraum ein.'
+    );
+    this.name = 'ExportUmfangFehler';
+  }
+}
+
 interface SeitenAntwort {
   data: unknown[] | null;
   error: { message: string; code?: string } | null;
@@ -53,7 +66,8 @@ interface SeitenAntwort {
  */
 export async function ladeAlleZeilen(
   label: string,
-  seite: (nachId: string | null) => PromiseLike<SeitenAntwort>
+  seite: (nachId: string | null) => PromiseLike<SeitenAntwort>,
+  beiSeite?: (anzahl: number) => void
 ): Promise<ExportZeile[]> {
   const zeilen: ExportZeile[] = [];
   let nachId: string | null = null;
@@ -64,6 +78,7 @@ export async function ladeAlleZeilen(
       throw new ExportLadeFehler(label);
     }
     if (data.length === 0) return zeilen;
+    beiSeite?.(data.length);
     zeilen.push(...(data as ExportZeile[]));
     const letzteId = zeilen[zeilen.length - 1].id;
     // Ohne id käme dieselbe Seite endlos wieder.
@@ -123,7 +138,13 @@ export async function ladeExportdaten(
   auswahl: ExportAuswahl,
   scope: ExportScope
 ): Promise<ExportErgebnis[]> {
-  const { tabellen, zuordnungen, von, bis, zeitraumNach } = auswahl;
+  const { tabellen, zuordnungen, von, bis, zeitraumNach, maxZeilen } = auswahl;
+  // Die Tabellen werden parallel gelesen; über der Grenze hört jede nach ihrer laufenden Seite auf.
+  let gelesen = 0;
+  const pruefeUmfang = (anzahl: number) => {
+    gelesen += anzahl;
+    if (gelesen > maxZeilen) throw new ExportUmfangFehler(maxZeilen);
+  };
   const [mieterIds, zaehlerIds] = await Promise.all([
     tabellen.includes('Rechnungen') ? ladeIdsZuWohnungen(supabase, 'Mieter', scope.wohnungIds) : null,
     tabellen.includes('Zaehler_Ablesungen') ? ladeIdsZuWohnungen(supabase, 'Zaehler', scope.wohnungIds) : null,
@@ -142,7 +163,7 @@ export async function ladeExportdaten(
       const ids = filter ? erlaubteIds[filter.ids] : null;
       const select = ['id', tabelle.select ?? tabelle.spalten.join(','), zuordnung?.select, zeitraum?.select]
         .filter(Boolean)
-        .join(', ');
+        .join(',');
 
       const zeilen = await ladeAlleZeilen(tabelle.label, (nachId) => {
         let abfrage = supabase.from(name).select(select);
@@ -154,7 +175,7 @@ export async function ladeExportdaten(
         if (erstellung && bis) abfrage = abfrage.lt(erstellung, tagesbeginn(folgetag(bis)));
         if (nachId) abfrage = abfrage.gt('id', nachId);
         return abfrage.order('id').limit(SEITENGROESSE);
-      });
+      }, pruefeUmfang);
 
       return {
         ...ergebnis,

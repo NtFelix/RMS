@@ -18,8 +18,9 @@ export interface ExportTabelle {
     abbilden: (zeile: ExportZeile) => ExportZeile;
   };
   /**
-   * Spalten für den Zeitraumfilter nach fachlichem Datum: eine Zeile zählt, wenn `ende` >= von und `beginn` <= bis ist. Tabellen ohne diese
-   * Angabe werden immer vollständig exportiert. `select` bettet die Tabelle ein, aus der die Datumsspalten stammen.
+   * Spalten für den Zeitraumfilter nach fachlichem Datum: eine Zeile zählt, wenn `ende` >= von und `beginn` <= bis
+   * ist. Tabellen ohne diese Angabe werden dann immer vollständig exportiert. `select` bettet die Tabelle ein, aus der
+   * die Datumsspalten stammen.
    */
   zeitraum?: { beginn: string; ende: string; select?: string };
   /**
