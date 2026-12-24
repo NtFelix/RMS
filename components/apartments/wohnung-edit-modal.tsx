@@ -363,7 +363,7 @@ export function WohnungEditModal(props: WohnungEditModalProps) {
           };
           wohnungModalOnSuccess(successData);
         }
-        useOnboardingStore.getState().completeStep('create-apartment-form');
+        useOnboardingStore.getState().refresh();
         closeWohnungModal();
       } else {
         throw new Error(result.error?.message || "Ein unbekannter Fehler ist aufgetreten.");
@@ -407,7 +407,6 @@ export function WohnungEditModal(props: WohnungEditModalProps) {
           wohnungInitialData={wohnungInitialData}
           onMeterClick={() => {
             if (wohnungInitialData) {
-              useOnboardingStore.getState().completeStep('create-meter-select');
               openZaehlerModal(wohnungInitialData.id, wohnungInitialData.name);
             }
           }}

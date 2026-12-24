@@ -26,6 +26,23 @@ describe('SecondaryRail', () => {
     expect(screen.getByRole('button', { name: 'Alle' })).toBeInTheDocument()
   })
 
+  it('shows the footer of the shell below the content of the rail', () => {
+    render(
+      <SecondaryRailProvider footer={<p>Status</p>}>
+        <Shell>
+          <SecondaryRail>
+            <RailNavItem label="Alle" />
+          </SecondaryRail>
+        </Shell>
+      </SecondaryRailProvider>,
+    )
+    const footer = screen.getByText('Status')
+
+    expect(screen.getByTestId('host')).toContainElement(footer)
+    // Outside of the scrolling area, so it stays visible
+    expect(footer.previousElementSibling).toContainElement(screen.getByRole('button', { name: 'Alle' }))
+  })
+
   it('portals into the host of the shell and registers a rail while mounted', () => {
     function Page() {
       const [show, setShow] = useState(true)

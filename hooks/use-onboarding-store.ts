@@ -1,150 +1,163 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TOUR_STEPS, getTourSteps, type TourChapter, type TourStep } from '@/constants/onboarding-steps';
+import { TOUR_STATIONS, getTourStations, type TourStation } from '@/constants/tour-stations';
+import { availableSteps, nextOpenStep, type OnboardingStatus } from '@/lib/onboarding/progress';
+import type { SetupData } from '@/lib/onboarding/setup';
 
 interface OnboardingState {
-    isActive: boolean;
-    currentStepIndex: number;
-    /** Steps of the running tour, without the chapters the user has no access to. */
-    steps: TourStep[];
-    userId: string | null;
-    /** Persisted: chapter to continue with after a reload, only for the user who started the tour. */
-    resume: { userId: string; chapter: TourChapter } | null;
+    /** Loaded once per page load by OnboardingGate; null until then and if loading failed. */
+    status: OnboardingStatus | null;
+    isQuickStartOpen: boolean;
+    /** Current stop of the short tour, null while it is not running. */
+    stationIndex: number | null;
+    stations: TourStation[];
+    /** Persisted: status container reduced to one line. */
+    isCollapsed: boolean;
 
-    /** Sets whose tour it is and which modules this user can see (`null`: all). Called before the tour can start. */
-    configure: (context: { userId: string | null; allowedModules: ReadonlySet<string> | null }) => void;
-    /** Starts the tour, after a reload with the chapter the user was in. */
+    configure: (context: { allowedModules: ReadonlySet<string> | null }) => void;
+    /** Loads the status. Returns null if that failed or was aborted; the previous status stays. */
+    load: (options?: { always?: boolean; signal?: AbortSignal }) => Promise<OnboardingStatus | null>;
+    /** Call after a house, apartment, tenant or settlement was saved in one of the normal forms. */
+    refresh: () => void;
+    openQuickStart: () => void;
+    /** Closes the quick start; what has been saved stays, the status container leads back. */
+    pauseQuickStart: () => void;
     startTour: () => void;
-    /** Starts the tour from the beginning (settings). */
-    resetTour: () => void;
-    /** Ends the tour before its last step. */
-    stopTour: () => void;
-    /** Ends the tour on its last step. */
-    finishTour: () => void;
-    /** Advances if `stepId` is the current step, otherwise does nothing. */
-    completeStep: (stepId: string) => void;
-    skipChapter: () => void;
-    goToPreviousChapter: () => void;
-    /** A form was closed without saving. */
-    returnToChapterStart: () => void;
+    goToStation: (index: number) => void;
+    /** Ends the onboarding for good: tour finished, declined or container hidden. */
+    finish: (mode: 'completed' | 'partial' | 'declined') => void;
+    /** Settings: offers the onboarding again. Returns false if the status could not be loaded. */
+    restart: () => Promise<boolean>;
+    setCollapsed: (isCollapsed: boolean) => void;
 }
 
-function captureGuideEvent(mode: string, progress: number, totalSteps: number) {
+type GuideSource = 'quick_start' | 'onboarding_tour';
+
+/** Same event and properties as before the quick start; the consent of the user is required. */
+export function captureGuideEvent(mode: string, progress: number, totalSteps: number, source: GuideSource) {
     try {
         // Dynamic import to avoid bundling posthog-js in server components
         const posthog = require('posthog-js');
         if (typeof window !== 'undefined' && posthog && posthog.has_opted_in_capturing?.()) {
-            posthog.capture('mietevo_web_product_guide', {
-                mode,
-                progress,
-                total_steps: totalSteps,
-                source: 'onboarding_tour',
-            });
+            posthog.capture('mietevo_web_product_guide', { mode, progress, total_steps: totalSteps, source });
         }
     } catch {
         // PostHog not available
     }
 }
 
-/** Remembers on the server that the tour does not start by itself any more. A failure only means it is offered again. */
-export async function markTourCompleted(): Promise<void> {
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`${url}: Status ${response.status}`);
+    return response.json();
+}
+
+/** A failure only means that the onboarding is offered again on the next visit. */
+async function postJson(url: string, body: object): Promise<void> {
     try {
-        const response = await fetch('/api/user/onboarding', { method: 'POST' });
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
         if (!response.ok) throw new Error(`Status ${response.status}`);
     } catch (error) {
-        console.error('Failed to save the onboarding status:', error);
+        console.error(`Failed to save the onboarding status (${url}):`, error);
     }
 }
 
-const chapterStart = (steps: TourStep[], chapter: TourChapter) => steps.findIndex((step) => step.chapter === chapter);
-
-/** Is there anything to show besides the closing step? */
-export const hasTourContent = (steps: TourStep[]) => steps.some((step) => step.kind === 'action');
+const saveCompleted = (completed: boolean) => postJson('/api/user/onboarding', { completed });
 
 export const useOnboardingStore = create<OnboardingState>()(
     persist(
-        (set, get) => {
-            const goTo = (index: number) => {
-                const { steps, userId } = get();
-                const step = steps[index];
-                if (!step) return;
-                set({ currentStepIndex: index, resume: userId ? { userId, chapter: step.chapter } : null });
-            };
+        (set, get) => ({
+            status: null,
+            isQuickStartOpen: false,
+            stationIndex: null,
+            stations: TOUR_STATIONS,
+            isCollapsed: false,
 
-            return {
-                isActive: false,
-                currentStepIndex: 0,
-                steps: TOUR_STEPS,
-                userId: null,
-                resume: null,
+            configure: ({ allowedModules }) => {
+                // The stations of a running tour stay as they are, otherwise the index would point to another one
+                if (get().stationIndex === null) set({ stations: getTourStations(allowedModules) });
+            },
 
-                configure: ({ userId, allowedModules }) => {
-                    // The steps of a running tour stay as they are, otherwise the index would point to another step
-                    if (get().isActive) return;
-                    set({ userId, steps: getTourSteps(allowedModules) });
-                },
+            load: async ({ always = false, signal } = {}) => {
+                try {
+                    const [setup, onboarding] = await Promise.all([
+                        getJson<SetupData>('/api/user/setup', signal),
+                        getJson<Pick<OnboardingStatus, 'completed' | 'progress'>>(
+                            `/api/user/onboarding${always ? '?progress=always' : ''}`,
+                            signal,
+                        ),
+                    ]);
+                    if (signal?.aborted) return null;
+                    const status = { setup, ...onboarding };
+                    set({ status });
+                    return status;
+                } catch (error) {
+                    if (!signal?.aborted) console.error('Failed to load the onboarding status:', error);
+                    return null;
+                }
+            },
 
-                startTour: () => {
-                    const { steps, resume, userId } = get();
-                    if (!hasTourContent(steps)) return;
-                    const index = resume && resume.userId === userId ? chapterStart(steps, resume.chapter) : 0;
-                    set({ isActive: true });
-                    goTo(Math.max(index, 0));
-                },
+            refresh: () => {
+                const { status, load } = get();
+                // Users who are done never see the progress, so there is nothing to keep up to date
+                if (status && !status.completed) void load();
+            },
 
-                resetTour: () => {
-                    set({ resume: null });
-                    get().startTour();
-                },
+            openQuickStart: () => {
+                const { status } = get();
+                if (status) captureGuideEvent('started', 0, availableSteps(status).length, 'quick_start');
+                set({ isQuickStartOpen: true, stationIndex: null });
+            },
 
-                stopTour: () => {
-                    const { isActive, currentStepIndex, steps } = get();
-                    if (!isActive) return;
-                    set({ isActive: false, currentStepIndex: 0, resume: null });
-                    void markTourCompleted();
-                    captureGuideEvent('partial', currentStepIndex, steps.length);
-                },
+            pauseQuickStart: () => {
+                const { status } = get();
+                set({ isQuickStartOpen: false });
+                if (!status || status.setup.setupCompleted) return;
+                // So the page does not open by itself again; the status container leads back to it
+                set({ status: { ...status, setup: { ...status.setup, setupCompleted: true } } });
+                void postJson('/api/user/setup', { skipSetup: true });
+            },
 
-                finishTour: () => {
-                    const { isActive, steps } = get();
-                    if (!isActive) return;
-                    set({ isActive: false, currentStepIndex: 0, resume: null });
-                    void markTourCompleted();
-                    captureGuideEvent('completed', steps.length, steps.length);
-                },
+            startTour: () => {
+                const { stations } = get();
+                captureGuideEvent('started', 0, stations.length, 'onboarding_tour');
+                set({ stationIndex: 0, isQuickStartOpen: false });
+            },
 
-                completeStep: (stepId) => {
-                    const { isActive, currentStepIndex, steps } = get();
-                    if (!isActive || steps[currentStepIndex]?.id !== stepId) return;
-                    if (currentStepIndex === steps.length - 1) get().finishTour();
-                    else goTo(currentStepIndex + 1);
-                },
+            goToStation: (index) => {
+                if (index >= 0 && index < get().stations.length) set({ stationIndex: index });
+            },
 
-                skipChapter: () => {
-                    const { isActive, currentStepIndex, steps } = get();
-                    if (!isActive) return;
-                    const { chapter } = steps[currentStepIndex];
-                    const next = steps.findIndex((step, index) => index > currentStepIndex && step.chapter !== chapter);
-                    if (next === -1) get().finishTour();
-                    else goTo(next);
-                },
+            finish: (mode) => {
+                const { status, stationIndex, stations } = get();
+                captureGuideEvent(mode, mode === 'completed' ? stations.length : (stationIndex ?? 0), stations.length, 'onboarding_tour');
+                set({ stationIndex: null, isQuickStartOpen: false, status: status && { ...status, completed: true } });
+                void saveCompleted(true);
+            },
 
-                goToPreviousChapter: () => {
-                    const { isActive, currentStepIndex, steps } = get();
-                    if (!isActive) return;
-                    const previous = steps[chapterStart(steps, steps[currentStepIndex].chapter) - 1];
-                    if (previous) goTo(chapterStart(steps, previous.chapter));
-                },
+            restart: async () => {
+                const status = await get().load({ always: true });
+                if (!status) return false;
+                // Before the quick start opens: every step it saves loads the status again
+                await saveCompleted(false);
+                set({ status: { ...status, completed: false }, isCollapsed: false });
+                if (nextOpenStep(status)) get().openQuickStart();
+                else get().startTour();
+                return true;
+            },
 
-                returnToChapterStart: () => {
-                    const { isActive, currentStepIndex, steps } = get();
-                    if (isActive) goTo(chapterStart(steps, steps[currentStepIndex].chapter));
-                },
-            };
-        },
+            setCollapsed: (isCollapsed) => set({ isCollapsed }),
+        }),
         {
             name: 'onboarding-storage',
-            partialize: (state: OnboardingState) => ({ resume: state.resume }),
+            version: 1,
+            // Version 0 stored the position in the former tour
+            migrate: () => ({ isCollapsed: false }),
+            partialize: ({ isCollapsed }) => ({ isCollapsed }),
         },
     ),
 );

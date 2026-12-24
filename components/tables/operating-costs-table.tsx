@@ -355,6 +355,7 @@ export function OperatingCostsTable({
                             }
                           }}
                           tabIndex={0}
+                          data-tour="abrechnung"
                           className={`relative cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isSelected
                             ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
                             : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'

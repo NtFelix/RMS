@@ -74,7 +74,7 @@ export function DashboardView({
       <PageTopBar breadcrumbs={[{ label: "Dashboard" }]} />
 
       <div className={WIDGET_GRID_CLASS}>
-        <div className={WIDGET_CLASS}>
+        <div className={WIDGET_CLASS} data-tour="belegung">
           <OccupancyChart />
         </div>
         <div className={WIDGET_TALL_CLASS}>

@@ -21,7 +21,6 @@ import { toast } from "@/hooks/use-toast"
 import { useRouter } from "next/navigation"
 import { ChevronsUpDown, ArrowUp, ArrowDown, Home, Ruler, Euro, Building2, CheckCircle2, MoreVertical, X, Download, Trash2, Pencil, Gauge, TrendingUp } from "lucide-react"
 import { formatNumber } from "@/utils/format"
-import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { useTableSelection } from "@/hooks/use-table-selection"
 import { ActionMenu } from "@/components/ui/action-menu"
@@ -230,12 +229,8 @@ function ApartmentRowActions({ apt, onEdit, contextMenuRefs, canEdit, canViewMet
           id: `meter-${apt.id}`,
           icon: Gauge,
           label: "Zähler verwalten",
-          onClick: () => {
-            useOnboardingStore.getState().completeStep('create-meter-select');
-            useModalStore.getState().openZaehlerModal(apt.id, apt.name);
-          },
+          onClick: () => useModalStore.getState().openZaehlerModal(apt.id, apt.name),
           variant: 'default' as const,
-          dataAttributes: { 'data-tour': 'apartment-meter' },
         }] : []),
         {
           id: `more-${apt.id}`,

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import HaeuserClientView from './client-wrapper';
 import { House } from '@/components/tables/house-table';
 import { useModalStore } from '@/hooks/use-modal-store';
-import { useOnboardingStore } from '@/hooks/use-onboarding-store';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
 
 // Mock dependencies
@@ -379,12 +378,8 @@ describe('HaeuserClientView', () => {
       expect(mockOpenHouseModal).toHaveBeenCalledWith(undefined, expect.any(Function));
     });
 
-    it('labels the button "Neues Haus" and completes the onboarding step', async () => {
+    it('labels the button "Neues Haus" and opens the form', async () => {
       const user = userEvent.setup();
-      const completeStep = jest.fn();
-      const getStateSpy = jest
-        .spyOn(useOnboardingStore, 'getState')
-        .mockReturnValue({ completeStep } as unknown as ReturnType<typeof useOnboardingStore.getState>);
       render(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
       const addButton = screen.getByRole('button', { name: 'Haus hinzufügen' });
@@ -392,9 +387,7 @@ describe('HaeuserClientView', () => {
       expect(addButton).toHaveAttribute('id', 'create-object-btn');
       await user.click(addButton);
 
-      expect(completeStep).toHaveBeenCalledWith('create-house-start');
       expect(mockOpenHouseModal).toHaveBeenCalledWith(undefined, expect.any(Function));
-      getStateSpy.mockRestore();
     });
 
     it('is disabled without permission, shows the tooltip and does not open the modal', async () => {

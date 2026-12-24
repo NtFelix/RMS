@@ -31,7 +31,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { useTabParams } from "@/hooks/use-tab-params";
 import { ApartmentsSizeDonutChart, ApartmentsOccupancyDonutChart, ApartmentsRentPerSqmBarChart } from "@/components/dashboard/dashboard-charts-lazy";
 import { formatBulkDeleteSuffix } from "@/lib/bulk-delete-summary";
@@ -94,10 +93,7 @@ function AddApartmentButton({
       icon={Plus}
       aria-label="Wohnung hinzufügen"
       disabled={disabled}
-      onClick={() => {
-        useOnboardingStore.getState().completeStep('create-apartment-start');
-        onAdd();
-      }}
+      onClick={onAdd}
     >
       Neue Wohnung
     </ToolbarPrimaryButton>

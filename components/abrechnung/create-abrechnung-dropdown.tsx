@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 
 const DEFAULT_TRIGGER_ID = "create-utility-bill-btn";
 
@@ -42,11 +41,6 @@ export function CreateAbrechnungDropdown({
   triggerId = DEFAULT_TRIGGER_ID,
 }: CreateAbrechnungDropdownProps) {
   const id = triggerId ?? undefined;
-  // On opening, not on click: Enter and the arrow keys open the menu without a click event
-  const handleOpenChange = (open: boolean) => {
-    if (open) useOnboardingStore.getState().completeStep('create-bill-start');
-  };
-
   const trigger = toolbar ? (
     <ToolbarPrimaryButton
       id={id}
@@ -88,14 +82,11 @@ export function CreateAbrechnungDropdown({
   }
 
   return (
-    <DropdownMenu onOpenChange={handleOpenChange}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent id="utility-bill-dropdown-content" align={align} className="w-[280px]">
         <DropdownMenuItem
-          onClick={() => {
-            useOnboardingStore.getState().completeStep('create-bill-select');
-            onBlankClick();
-          }}
+          onClick={onBlankClick}
           className="flex items-start py-3"
         >
           <FileText className="mr-3 h-5 w-5 mt-0.5 text-muted-foreground" />
@@ -105,10 +96,7 @@ export function CreateAbrechnungDropdown({
           </div>
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => {
-            useOnboardingStore.getState().completeStep('create-bill-select');
-            onPreviousClick();
-          }}
+          onClick={onPreviousClick}
           className="flex items-start py-3"
         >
           <FileInput className="mr-3 h-5 w-5 mt-0.5 text-muted-foreground" />
@@ -119,10 +107,7 @@ export function CreateAbrechnungDropdown({
         </DropdownMenuItem>
         <DropdownMenuItem
           id="utility-bill-template-option"
-          onClick={() => {
-            useOnboardingStore.getState().completeStep('create-bill-select');
-            onTemplateClick();
-          }}
+          onClick={onTemplateClick}
           className="flex items-start py-3"
         >
           <BookDashed className="mr-3 h-5 w-5 mt-0.5 text-muted-foreground" />

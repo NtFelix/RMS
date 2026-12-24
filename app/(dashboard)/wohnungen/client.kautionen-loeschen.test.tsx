@@ -9,12 +9,6 @@ jest.mock('@/lib/kautionen-loeschen', () => ({
   starteLoeschenMitKautionen: jest.fn(async (_tabelle, _ids, handlers) => handlers.einfach()),
 }));
 
-jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: Object.assign(
-    jest.fn(() => ({ getState: () => ({ completeStep: jest.fn() }) })),
-    { getState: jest.fn(() => ({ completeStep: jest.fn() })) }
-  ),
-}));
 jest.mock('@/utils/supabase/client', () => ({ createClient: jest.fn(() => ({})) }));
 
 // Tabelle durch einen Stub ersetzen, der nur die Auswahl auslöst

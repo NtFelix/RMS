@@ -28,7 +28,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { bewerberLadenAction, bewerberAlleLoeschenAction, type BewerberListenEintrag } from "@/app/bewerber-actions";
 import { toast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -118,10 +117,7 @@ function AddTenantButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: b
       icon={Plus}
       aria-label="Mieter hinzufügen"
       disabled={!canCreate}
-      onClick={() => {
-        useOnboardingStore.getState().completeStep("assign-tenant-start");
-        onAdd();
-      }}
+      onClick={onAdd}
     >
       Neuer Mieter
     </ToolbarPrimaryButton>

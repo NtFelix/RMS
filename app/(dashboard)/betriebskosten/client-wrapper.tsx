@@ -30,6 +30,7 @@ import { useModalStore } from "@/hooks/use-modal-store"; // Added import
 import { useRouter } from "next/navigation"; // Added import
 import { BETRIEBSKOSTEN_GUIDE_COOKIE, BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED } from '@/constants/guide'; // Added import
 import { setCookie } from "@/utils/cookies";
+import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import type { TenantSimple, FinanceSimple } from "./overview-tab";
 
 // Übersicht-Tab in eigener Datei: recharts und framer-motion (und die Auswertungen dafür) werden erst beim Öffnen
@@ -118,6 +119,8 @@ export default function BetriebskostenClientView({
   const tableRef = useRef<HTMLDivElement | null>(null);
   // Vom Server aus dem Cookie gelesen (page.tsx): Server-HTML und Hydration stimmen überein, kein Mounted-Gate nötig
   const [showGuide, setShowGuide] = useState(initialShowGuide);
+  // The short tour explains the same page: one explanation at a time
+  const isTourRunning = useOnboardingStore((s) => s.stationIndex !== null);
 
   // Compute stats for operating costs dashboard
   const nebenkostenStats = useMemo(() => {
@@ -516,7 +519,7 @@ export default function BetriebskostenClientView({
         {currentTab === "costs" ? (
           <>
             {/* Instruction Guide */}
-            {showGuide && (
+            {showGuide && !isTourRunning && (
               <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">

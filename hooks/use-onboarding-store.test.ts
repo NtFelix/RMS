@@ -1,119 +1,113 @@
-import { TOUR_STEPS } from "@/constants/onboarding-steps"
-import { useOnboardingStore } from "./use-onboarding-store"
+import { useOnboardingStore } from "./use-onboarding-store";
+import { TOUR_STATIONS } from "@/constants/tour-stations";
+import { HAUS, MIETER, WOHNUNG, statusMit } from "@/lib/onboarding/test-fixtures";
 
-const store = () => useOnboardingStore.getState()
-const current = () => store().steps[store().currentStepIndex].id
-const fetchMock = jest.fn()
+const fetchMock = jest.fn();
+const FERTIG = { haus: HAUS, wohnung: WOHNUNG, mieter: MIETER, hatAbrechnung: true };
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [url, JSON.parse(init.body)]);
+
+/** Answers the two GET requests with this status. */
+function serve({ setup, completed, progress }: ReturnType<typeof statusMit>) {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => ({
+    ok: true,
+    json: async () => (init?.method === "POST" ? {} : url === "/api/user/setup" ? setup : { completed, progress }),
+  }));
+}
 
 beforeEach(() => {
-  fetchMock.mockReset().mockResolvedValue({ ok: true })
-  global.fetch = fetchMock as unknown as typeof fetch
-  localStorage.clear()
-  useOnboardingStore.setState({ isActive: false, currentStepIndex: 0, steps: TOUR_STEPS, userId: null, resume: null })
-  store().configure({ userId: "user-1", allowedModules: null })
-})
+  jest.spyOn(console, "error").mockImplementation(() => undefined);
+  fetchMock.mockReset();
+  global.fetch = fetchMock;
+  useOnboardingStore.setState({ status: null, isQuickStartOpen: false, stationIndex: null, stations: TOUR_STATIONS, isCollapsed: false });
+});
+afterEach(() => jest.restoreAllMocks());
 
-describe("useOnboardingStore", () => {
-  it("schaltet nur beim aktuellen Schritt weiter", () => {
-    store().completeStep("create-house-start")
-    expect(store().isActive).toBe(false)
+const store = () => useOnboardingStore.getState();
 
-    store().startTour()
-    store().completeStep("create-apartment-start")
-    expect(current()).toBe("create-house-start")
-    store().completeStep("create-house-start")
-    expect(current()).toBe("create-house-form")
-  })
+it("lädt Einrichtung und Fortschritt", async () => {
+  serve(statusMit({ haus: HAUS }));
+  await expect(store().load()).resolves.toEqual(statusMit({ haus: HAUS }));
+  expect(store().status?.progress?.haus).toEqual(HAUS);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/user/setup", "/api/user/onboarding"]);
+});
 
-  it("überspringt ganze Kapitel und geht kapitelweise zurück", () => {
-    store().startTour()
-    store().goToPreviousChapter()
-    expect(current()).toBe("create-house-start")
-    store().skipChapter()
-    expect(current()).toBe("create-apartment-start")
-    store().completeStep("create-apartment-start")
-    store().goToPreviousChapter()
-    expect(current()).toBe("create-house-start")
-  })
+it("behält den alten Stand, wenn das Laden scheitert", async () => {
+  const vorher = statusMit();
+  useOnboardingStore.setState({ status: vorher });
+  fetchMock.mockResolvedValue({ ok: false, status: 500 });
+  await expect(store().load()).resolves.toBeNull();
+  expect(store().status).toBe(vorher);
+});
 
-  it("kehrt nach einem geschlossenen Formular zum Anfang des Kapitels zurück", () => {
-    store().startTour()
-    store().completeStep("create-house-start")
-    store().returnToChapterStart()
-    expect(current()).toBe("create-house-start")
-  })
+it("verwirft das Ergebnis eines abgebrochenen Ladens", async () => {
+  serve(statusMit());
+  const controller = new AbortController();
+  const laden = store().load({ signal: controller.signal });
+  controller.abort();
+  await expect(laden).resolves.toBeNull();
+  expect(store().status).toBeNull();
+});
 
-  it("setzt nach einem Neuladen beim Kapitel fort, aber nur für dieselbe Person", () => {
-    store().startTour()
-    store().skipChapter()
-    store().completeStep("create-apartment-start")
-    expect(JSON.parse(localStorage.getItem("onboarding-storage")!).state).toEqual({
-      resume: { userId: "user-1", chapter: "wohnung" },
-    })
+it("aktualisiert nach dem Speichern in Formularen nur, solange die Einführung läuft", () => {
+  serve(statusMit());
+  store().refresh();
+  useOnboardingStore.setState({ status: { ...statusMit(null), completed: true } });
+  store().refresh();
+  expect(fetchMock).not.toHaveBeenCalled();
+  useOnboardingStore.setState({ status: statusMit() });
+  store().refresh();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
 
-    useOnboardingStore.setState({ isActive: false, currentStepIndex: 0 })
-    store().startTour()
-    expect(current()).toBe("create-apartment-start")
+it("merkt sich beim ersten „Später weitermachen“, dass die Seite nicht mehr von selbst aufgeht", () => {
+  serve(statusMit());
+  useOnboardingStore.setState({ status: statusMit({}, { setupCompleted: false }), isQuickStartOpen: true });
+  store().pauseQuickStart();
+  expect(store()).toMatchObject({ isQuickStartOpen: false, status: { completed: false, setup: { setupCompleted: true } } });
+  expect(posts()).toEqual([["/api/user/setup", { skipSetup: true }]]);
+  store().pauseQuickStart();
+  expect(posts()).toHaveLength(1);
+});
 
-    useOnboardingStore.setState({ isActive: false, currentStepIndex: 0 })
-    store().configure({ userId: "user-2", allowedModules: null })
-    store().startTour()
-    expect(current()).toBe("create-house-start")
-  })
+it("lässt niemanden auf der Seite gefangen, wenn das Merken scheitert", () => {
+  fetchMock.mockRejectedValue(new Error("offline"));
+  useOnboardingStore.setState({ status: statusMit({}, { setupCompleted: false }), isQuickStartOpen: true });
+  store().pauseQuickStart();
+  expect(store().isQuickStartOpen).toBe(false);
+});
 
-  it("beginnt von vorn, wenn das gemerkte Kapitel nicht mehr freigegeben ist", () => {
-    useOnboardingStore.setState({ resume: { userId: "user-1", chapter: "haus" } })
-    store().configure({ userId: "user-1", allowedModules: new Set(["mieter"]) })
-    store().startTour()
-    expect(current()).toBe("assign-tenant-start")
-  })
+it("beendet den Rundgang dauerhaft", () => {
+  serve(statusMit(FERTIG));
+  useOnboardingStore.setState({ status: statusMit(FERTIG) });
+  store().startTour();
+  store().goToStation(1);
+  store().goToStation(99);
+  expect(store().stationIndex).toBe(1);
+  store().finish("completed");
+  expect(store()).toMatchObject({ stationIndex: null, status: { completed: true } });
+  expect(posts()).toEqual([["/api/user/onboarding", { completed: true }]]);
+});
 
-  it("beginnt über die Einstellungen von vorn", () => {
-    store().startTour()
-    store().skipChapter()
-    store().resetTour()
-    expect(current()).toBe("create-house-start")
-  })
+it("startet in den Einstellungen neu: offene Fragen führen zum Schnellstart, sonst der Rundgang", async () => {
+  serve({ ...statusMit({ haus: HAUS }), completed: true });
+  await expect(store().restart()).resolves.toBe(true);
+  expect(store()).toMatchObject({ isQuickStartOpen: true, stationIndex: null, status: { completed: false } });
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/user/onboarding?progress=always");
+  expect(posts()).toEqual([["/api/user/onboarding", { completed: false }]]);
 
-  it("startet nicht, wenn es außer dem Abschluss nichts zu zeigen gibt", () => {
-    store().configure({ userId: "user-1", allowedModules: new Set() })
-    store().startTour()
-    expect(store().isActive).toBe(false)
-  })
+  serve({ ...statusMit(FERTIG), completed: true });
+  await store().restart();
+  expect(store()).toMatchObject({ isQuickStartOpen: false, stationIndex: 0 });
+});
 
-  it("lässt die Schritte einer laufenden Tour unverändert", () => {
-    store().startTour()
-    store().configure({ userId: "user-1", allowedModules: new Set(["mieter"]) })
-    expect(store().steps).toBe(TOUR_STEPS)
-  })
+it("meldet einen gescheiterten Neustart", async () => {
+  fetchMock.mockRejectedValue(new Error("offline"));
+  await expect(store().restart()).resolves.toBe(false);
+  expect(store()).toMatchObject({ isQuickStartOpen: false, stationIndex: null });
+});
 
-  it.each(["stopTour", "finishTour"] as const)("%s beendet die Tour und merkt es auf dem Server", (action) => {
-    store()[action]()
-    expect(fetchMock).not.toHaveBeenCalled()
-
-    store().startTour()
-    store()[action]()
-    expect(store()).toMatchObject({ isActive: false, currentStepIndex: 0, resume: null })
-    expect(fetchMock).toHaveBeenCalledWith("/api/user/onboarding", { method: "POST" })
-  })
-
-  it("beendet die Tour mit dem letzten Schritt", () => {
-    store().startTour()
-    useOnboardingStore.setState({ currentStepIndex: TOUR_STEPS.length - 1 })
-    store().completeStep("overview-open")
-    expect(store().isActive).toBe(false)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it("bleibt bedienbar, wenn der Server den Abschluss nicht speichern kann", async () => {
-    const error = jest.spyOn(console, "error").mockImplementation(() => {})
-    fetchMock.mockResolvedValue({ ok: false, status: 500 })
-    store().startTour()
-    store().stopTour()
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(store().isActive).toBe(false)
-    expect(error).toHaveBeenCalled()
-    error.mockRestore()
-  })
-})
+it("speichert im Browser nur, ob der Container eingeklappt ist", () => {
+  useOnboardingStore.setState({ status: statusMit(FERTIG) });
+  store().setCollapsed(true);
+  expect(JSON.parse(localStorage.getItem("onboarding-storage")!).state).toEqual({ isCollapsed: true });
+});
