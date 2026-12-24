@@ -27,6 +27,8 @@ const HAUS_VOLL = 25
 const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 const ZAHLWORT = ["", "einen Monat", "zwei Monate", "drei Monate", "vier Monate"]
 
+const LAEUFT = "Wird verarbeitet..."
+
 const wohnungen = (anzahl: number) => (anzahl === 1 ? "1 Wohnung" : `${anzahl} Wohnungen`)
 
 const NICHT_BUCHBAR: Record<Exclude<PlanStatus, "active">, string> = {
@@ -48,7 +50,7 @@ function knopfZustand({ status }: Tarif, plan: Plan, profil: Profile | null, lae
   const eigener = abonniert && plan.priceId === profil?.stripe_price_id
   // Wer den Tarif schon hat, kommt auch dann noch in die Verwaltung, wenn er nicht mehr buchbar ist
   if (status !== "active" && !eigener) return { text: NICHT_BUCHBAR[status], gesperrt: true }
-  if (laeuft) return { text: "Wird verarbeitet...", gesperrt: true }
+  if (laeuft) return { text: LAEUFT, gesperrt: true }
   if (abonniert) return { text: eigener ? "Abonnement verwalten" : "Tarif wechseln", gesperrt: false }
   if (plan.price === 0) return { text: "Kostenlos nutzen", gesperrt: false }
   // Die kostenlose Testphase gibt es nur beim ersten Abonnement
@@ -81,35 +83,70 @@ function Baustelle({ menge }: { menge: number }) {
   )
 }
 
-function Rechner({ menge, onMenge, passend, onStart }: { menge: number; onMenge: (menge: number) => void; passend: Tarif | undefined; onStart: () => void }) {
+function Regler({ menge, onMenge }: { menge: number; onMenge: (menge: number) => void }) {
   const zuGross = menge > HAUS_VOLL
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+        <label htmlFor="menge" className="text-[17px] font-semibold">Wie viele Wohnungen verwalten Sie?</label>
+        <output htmlFor="menge" className="whitespace-nowrap text-[clamp(1.5rem,2.1vw,1.875rem)] font-extrabold leading-tight tracking-[-0.03em]">
+          {zuGross ? `über ${HAUS_VOLL}` : menge}
+        </output>
+      </div>
+      <input
+        id="menge"
+        type="range"
+        min={1}
+        max={HAUS_VOLL + 1}
+        value={menge}
+        onChange={(e) => onMenge(Number(e.target.value))}
+        aria-valuetext={zuGross ? `Mehr als ${HAUS_VOLL} Wohnungen` : wohnungen(menge)}
+        className={styles.regler}
+      />
+      <div aria-hidden="true" className="flex justify-between text-sm text-(--zusatz)">
+        <span>1</span>
+        <span>mehr als {HAUS_VOLL}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Was der passende Tarif nach der Vorschau-Phase kosten soll */
+function spaeterePreise(tarif: Tarif, plan: Plan) {
+  if (istKostenlos(tarif)) return "Auch später voraussichtlich kostenlos"
+  return `Später voraussichtlich ${preisangabe(plan, "preview")} im ${plan.interval === "year" ? "Jahr" : "Monat"}`
+}
+
+interface ErgebnisProps {
+  passend: Tarif | undefined
+  onStart: () => void
+  /** Ein Checkout läuft gerade */
+  laeuft: boolean
+}
+
+function Ergebnis({ passend, onStart, laeuft }: ErgebnisProps) {
   const plan = passend && (passend.monatlich ?? passend.jaehrlich)
+  const heute = IS_PREVIEW_PHASE ? preis(0) : plan ? preis(plan.price, plan.currency) : "…"
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <p className="flex items-baseline gap-3">
+          <span className={KLEIN}>{IS_PREVIEW_PHASE ? "Heute" : (passend?.name ?? "Ihr Tarif")}</span>
+          <strong className="text-[2.75rem] font-extrabold leading-none tracking-[-0.04em] whitespace-nowrap">{heute}</strong>
+        </p>
+        <button type="button" disabled={laeuft} onClick={onStart} className={cn(styles.waehlen, "mt-0! w-auto! px-6!")}>{laeuft ? LAEUFT : PREVIEW_PHASE_COPY.ctaLabel}</button>
+      </div>
+      {IS_PREVIEW_PHASE && <p className={cn(KLEIN, "min-h-[1.5em]")}>{passend && plan && spaeterePreise(passend, plan)}</p>}
+    </>
+  )
+}
+
+function Rechner({ menge, onMenge, ...ergebnis }: ErgebnisProps & { menge: number; onMenge: (menge: number) => void }) {
   return (
     <div className={cn(seite.kasten, styles.rechner)}>
-      <div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-          <label htmlFor="menge" className="text-[17px] font-semibold">Wie viele Wohnungen verwalten Sie?</label>
-          <output htmlFor="menge" className="whitespace-nowrap text-[clamp(1.5rem,2.1vw,1.875rem)] font-extrabold leading-tight tracking-[-0.03em]">
-            {zuGross ? `über ${HAUS_VOLL}` : menge}
-          </output>
-        </div>
-        <input
-          id="menge"
-          type="range"
-          min={1}
-          max={HAUS_VOLL + 1}
-          value={menge}
-          onChange={(e) => onMenge(Number(e.target.value))}
-          aria-valuetext={zuGross ? `Mehr als ${HAUS_VOLL} Wohnungen` : wohnungen(menge)}
-          className={styles.regler}
-        />
-        <div aria-hidden="true" className="flex justify-between text-sm text-(--zusatz)">
-          <span>1</span>
-          <span>mehr als {HAUS_VOLL}</span>
-        </div>
-      </div>
+      <Regler menge={menge} onMenge={onMenge} />
       <div aria-live="polite" className="flex min-h-36 flex-col justify-center gap-2">
-        {zuGross ? (
+        {menge > HAUS_VOLL ? (
           <>
             <p className="text-lg leading-snug">
               <strong>Dafür gibt es noch keinen Tarif.</strong> Schreiben Sie uns, wie viele es sind.
@@ -117,22 +154,7 @@ function Rechner({ menge, onMenge, passend, onStart }: { menge: number; onMenge:
             <a href={`mailto:${INFO_EMAIL}`} className={seite.verweis}>Kontakt aufnehmen</a>
           </>
         ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-              <p className="flex items-baseline gap-3">
-                <span className={KLEIN}>{IS_PREVIEW_PHASE ? "Heute" : (passend?.name ?? "Ihr Tarif")}</span>
-                <strong className="text-[2.75rem] font-extrabold leading-none tracking-[-0.04em] whitespace-nowrap">
-                  {IS_PREVIEW_PHASE ? preis(0) : plan ? preis(plan.price, plan.currency) : "…"}
-                </strong>
-              </p>
-              <button type="button" onClick={onStart} className={cn(styles.waehlen, "mt-0! w-auto! px-6!")}>{PREVIEW_PHASE_COPY.ctaLabel}</button>
-            </div>
-            {IS_PREVIEW_PHASE && (
-              <p className={cn(KLEIN, "min-h-[1.5em]")}>
-                {passend && plan && (istKostenlos(passend) ? "Auch später voraussichtlich kostenlos" : `Später voraussichtlich ${preisangabe(plan, "preview")} im ${plan.interval === "year" ? "Jahr" : "Monat"}`)}
-              </p>
-            )}
-          </>
+          <Ergebnis {...ergebnis} />
         )}
       </div>
     </div>
@@ -231,14 +253,16 @@ function Tarife({ laden: { tarife, laedt, fehler, laden }, passend, onSelectPlan
   )
 }
 
-/** Zwölf Monate als Fenster, die gesparten leuchten. Fehlt, wenn die Jahrespreise nichts sparen. */
+/** Zwölf Monate als Fenster, die gesparten leuchten. Zeigt nur Tarife, bei denen der Jahrespreis etwas spart. */
 function Jahr({ tarife }: { tarife: Tarif[] }) {
   const [gewaehlt, setGewaehlt] = useState(1)
-  const mitJahr = tarife.flatMap(({ name, monatlich, jaehrlich, status }) => (monatlich?.price && jaehrlich ? [{ name, monat: monatlich, jahr: jaehrlich, status }] : []))
+  const mitJahr = tarife.flatMap(({ name, monatlich, jaehrlich, status }) => {
+    const gespart = monatlich?.price && jaehrlich ? Math.floor(12 - jaehrlich.price / monatlich.price) : 0
+    return monatlich && jaehrlich && ZAHLWORT[gespart] ? [{ name, monat: monatlich, jahr: jaehrlich, status, gespart }] : []
+  })
   const tarif = mitJahr[Math.min(gewaehlt, mitJahr.length - 1)]
-  const gespart = tarif ? Math.floor(12 - tarif.jahr.price / tarif.monat.price) : 0
-  if (!ZAHLWORT[gespart]) return null
-  const { name, monat, jahr, status } = tarif
+  if (!tarif) return null
+  const { name, monat, jahr, status, gespart } = tarif
   return (
     <section className={cn(seite.abschnitt, seite.warm)}>
       <div className={cn(seite.breite, seite.zwei)}>
@@ -311,7 +335,7 @@ export default function PreisGeschichte(props: PreisGeschichteProps) {
   return (
     <div className={cn(basis.welt, seite.seite, "text-(--schrift) tabular-nums")}>
       <div className="bg-(--himmel)">
-        <Kopf titel={PREVIEW_PHASE_COPY.preisseite.titel} statt={<Rechner menge={menge} onMenge={setMenge} passend={passend} onStart={starten} />}>
+        <Kopf titel={PREVIEW_PHASE_COPY.preisseite.titel} statt={<Rechner menge={menge} onMenge={setMenge} passend={passend} onStart={starten} laeuft={props.isLoading ?? false} />}>
           {PREVIEW_PHASE_COPY.preisseite.satz}
         </Kopf>
         <Baustelle menge={menge} />

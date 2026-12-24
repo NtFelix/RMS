@@ -136,6 +136,12 @@ it("behält beim Umschalten auf jährlich den kostenlosen Tarif und rechnet die 
   expect(within(jahr).getAllByRole("listitem").map(text).slice(9)).toEqual(["Okt10 €", "Nov0 €", "Dez0 €"])
 })
 
+it("bietet beim Jahrespreis nur Tarife an, die etwas sparen", async () => {
+  await zeige([...produkt("Basis", 10, "active"), ...produkt("Mogul", 25, "active").map((plan) => (plan.interval === "year" ? { ...plan, price: 30000 } : plan))])
+  const jahr = screen.getByRole("heading", { name: "Wer jährlich zahlt, spart zwei Monate" }).closest("section")!
+  expect(within(within(jahr).getByRole("group", { name: "Tarif wählen" })).getAllByRole("button").map(text)).toEqual(["Basis"])
+})
+
 it("baut mit dem Regler das Haus und nennt den passenden Tarif", async () => {
   const { karte } = await zeige(LIVE)
   const regler = screen.getByRole("slider", { name: "Wie viele Wohnungen verwalten Sie?" })
@@ -160,6 +166,17 @@ it("startet aus dem Seitenkopf mit dem kostenlosen Tarif", async () => {
   const { onSelectPlan } = await zeige(LIVE)
   fireEvent.click(screen.getAllByRole("button", { name: "Kostenlos nutzen" })[0])
   expect(onSelectPlan).toHaveBeenCalledWith("gratis")
+})
+
+it("sperrt alle Knöpfe zum Buchen, solange ein Checkout läuft", async () => {
+  antworte(LIVE)
+  const onSelectPlan = jest.fn()
+  render(<PreisGeschichte onSelectPlan={onSelectPlan} userProfile={null} isLoading />)
+  await screen.findByRole("list", { name: "Tarife" })
+  const knoepfe = screen.getAllByRole("button", { name: "Wird verarbeitet..." })
+  expect(knoepfe).toHaveLength(2)
+  for (const knopf of knoepfe) fireEvent.click(knopf)
+  expect(onSelectPlan).not.toHaveBeenCalled()
 })
 
 it("beschreibt die Vorschau-Phase statt einer Testphase von 14 Tagen", async () => {
