@@ -1,12 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
-import { createClient } from "@/utils/supabase/client"
-import { Fingerprint, Trash2, Pencil, Plus, Loader2, Smartphone, Monitor } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { useToast } from "@/hooks/use-toast"
-import { SettingsCard, SettingsSection } from "@/components/settings/shared"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Fingerprint, KeyRound, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,8 +11,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -25,10 +20,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
-import { getAuthErrorMessage } from "@/lib/auth-error-handler"
-import { trackPasskeyRegisterStarted, trackPasskeyRegisterSuccess, trackPasskeyRegisterFailed, trackPasskeyDeleted } from "@/lib/posthog-auth-events"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { SettingsCard, SettingsSection } from "@/components/settings/shared"
+import { useToast } from "@/hooks/use-toast"
+import { getPasskeyErrorMessage, getPasskeyErrorType, isPasskeyCancelled } from "@/lib/passkey-errors"
+import {
+  trackPasskeyDeleted,
+  trackPasskeyRegisterFailed,
+  trackPasskeyRegisterStarted,
+  trackPasskeyRegisterSuccess,
+} from "@/lib/posthog-auth-events"
+import { createClient } from "@/utils/supabase/client"
 
 type Passkey = {
   id: string
@@ -37,120 +41,102 @@ type Passkey = {
   last_used_at?: string
 }
 
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString)
-  return date.toLocaleDateString("de-DE", {
+/** Server limit, see https://supabase.com/docs/guides/auth/passkeys#manage-passkeys */
+const MAX_NAME_LENGTH = 120
+
+const FALLBACK_NAME = "Passkey ohne Namen"
+
+const passkeyName = (passkey: Passkey) => passkey.friendly_name || FALLBACK_NAME
+
+const formatDate = (dateString: string) =>
+  new Date(dateString).toLocaleDateString("de-DE", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     timeZone: "Europe/Berlin",
   })
-}
-
-const getDeviceIcon = (friendlyName?: string) => {
-  const name = friendlyName?.toLowerCase() || ""
-  if (name.includes("iphone") || name.includes("ipad") || name.includes("android") || name.includes("phone") || name.includes("mobile")) {
-    return <Smartphone className="h-5 w-5 text-muted-foreground" />
-  }
-  return <Monitor className="h-5 w-5 text-muted-foreground" />
-}
 
 const PasskeySection = () => {
   const supabase = createClient()
   const { toast } = useToast()
   const [passkeys, setPasskeys] = useState<Passkey[]>([])
-  const [loading, setLoading] = useState(true)
-  const [registering, setRegistering] = useState(false)
-  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading")
+  // One change at a time. The ref also catches a second click before React has re-rendered the disabled buttons.
+  const [busy, setBusy] = useState<"register" | "rename" | "delete" | null>(null)
+  const busyRef = useRef(false)
+  const [renameTarget, setRenameTarget] = useState<Passkey | null>(null)
   const [renameValue, setRenameValue] = useState("")
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Passkey | null>(null)
 
   const fetchPasskeys = useCallback(async () => {
-    const { data, error } = await supabase.auth.passkey.list()
-    if (error) {
-      toast({
-        title: "Fehler",
-        description: "Passkeys konnten nicht geladen werden.",
-        variant: "destructive",
-      })
-      return
+    try {
+      const { data, error } = await createClient().auth.passkey.list()
+      if (error) throw error
+      setPasskeys(data ?? [])
+      setListState("ready")
+    } catch {
+      setListState("error")
     }
-    setPasskeys(data || [])
-  }, [supabase.auth.passkey, toast])
+  }, [])
 
   useEffect(() => {
-    setLoading(true)
-    fetchPasskeys().finally(() => setLoading(false))
+    void fetchPasskeys()
   }, [fetchPasskeys])
 
-  const handleRegister = async () => {
-    setRegistering(true)
-    trackPasskeyRegisterStarted()
-    const { data, error } = await supabase.auth.registerPasskey()
-    if (error) {
-      trackPasskeyRegisterFailed(error.message?.toLowerCase().includes('cancelled') ? 'passkey_cancelled' : 'passkey_error')
-      toast({
-        title: "Fehler",
-        description: getAuthErrorMessage(error),
-        variant: "destructive",
-      })
-      setRegistering(false)
-      return
+  const run = async (action: NonNullable<typeof busy>, change: () => Promise<void>, onError?: (error: unknown) => void) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(action)
+    try {
+      await change()
+    } catch (error) {
+      onError?.(error)
+      toast(
+        isPasskeyCancelled(error)
+          ? { title: "Abgebrochen", description: getPasskeyErrorMessage(error) }
+          : { title: "Fehler", description: getPasskeyErrorMessage(error), variant: "destructive" }
+      )
+    } finally {
+      busyRef.current = false
+      setBusy(null)
     }
-    trackPasskeyRegisterSuccess()
-    toast({
-      title: "Erfolg",
-      description: "Passkey erfolgreich registriert.",
-      variant: "success",
-    })
-    setRegistering(false)
-    fetchPasskeys()
+    // Also after a failure: the passkey may have been changed or deleted in another tab.
+    await fetchPasskeys()
   }
 
-  const handleRename = async (passkeyId: string) => {
-    if (!renameValue.trim()) return
-    const { error } = await supabase.auth.passkey.update({
-      passkeyId,
-      friendlyName: renameValue.trim(),
-    })
-    if (error) {
-      toast({
-        title: "Fehler",
-        description: getAuthErrorMessage(error),
-        variant: "destructive",
-      })
-      return
-    }
-    toast({
-      title: "Erfolg",
-      description: "Passkey umbenannt.",
-      variant: "success",
-    })
-    setRenamingId(null)
-    setRenameValue("")
-    fetchPasskeys()
+  const handleRegister = () => {
+    return run(
+      "register",
+      async () => {
+        trackPasskeyRegisterStarted()
+        const { error } = await supabase.auth.registerPasskey()
+        if (error) throw error
+        trackPasskeyRegisterSuccess()
+        toast({ title: "Erfolg", description: "Passkey erfolgreich registriert.", variant: "success" })
+      },
+      (error) => trackPasskeyRegisterFailed(getPasskeyErrorType(error))
+    )
   }
 
-  const handleDelete = async (passkeyId: string) => {
-    setDeletingId(passkeyId)
-    const { error } = await supabase.auth.passkey.delete({ passkeyId })
-    if (error) {
-      toast({
-        title: "Fehler",
-        description: getAuthErrorMessage(error),
-        variant: "destructive",
-      })
-      setDeletingId(null)
-      return
-    }
-    trackPasskeyDeleted()
-    toast({
-      title: "Erfolg",
-      description: "Passkey gelöscht.",
-      variant: "success",
+  const handleRename = (event: React.FormEvent) => {
+    event.preventDefault()
+    const friendlyName = renameValue.trim()
+    if (!renameTarget || !friendlyName) return
+    return run("rename", async () => {
+      const { error } = await supabase.auth.passkey.update({ passkeyId: renameTarget.id, friendlyName })
+      if (error) throw error
+      setRenameTarget(null)
+      toast({ title: "Erfolg", description: "Passkey umbenannt.", variant: "success" })
     })
-    setDeletingId(null)
-    fetchPasskeys()
+  }
+
+  const handleDelete = (passkey: Passkey) => {
+    return run("delete", async () => {
+      const { error } = await supabase.auth.passkey.delete({ passkeyId: passkey.id })
+      if (error) throw error
+      trackPasskeyDeleted()
+      toast({ title: "Erfolg", description: "Passkey gelöscht.", variant: "success" })
+    })
   }
 
   return (
@@ -160,145 +146,149 @@ const PasskeySection = () => {
     >
       <SettingsCard>
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Fingerprint className="h-5 w-5 text-muted-foreground" />
-              <span className="text-sm font-medium text-muted-foreground">
-                {passkeys.length} Passkey{passkeys.length !== 1 ? "s" : ""} registriert
-              </span>
+              <Fingerprint className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              {listState === "ready" && (
+                <span className="text-sm font-medium text-muted-foreground">
+                  {passkeys.length} Passkey{passkeys.length !== 1 ? "s" : ""} registriert
+                </span>
+              )}
             </div>
-            <Button
-              onClick={handleRegister}
-              disabled={registering}
-              size="sm"
-            >
-              {registering ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            <Button onClick={handleRegister} disabled={busy !== null} size="sm">
+              {busy === "register" ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />
               ) : (
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
               )}
               Passkey hinzufügen
             </Button>
           </div>
 
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          {listState === "loading" && (
+            <div className="flex justify-center py-8" role="status" aria-label="Passkeys werden geladen">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
             </div>
-          ) : passkeys.length === 0 ? (
+          )}
+
+          {listState === "error" && (
+            <div className="flex flex-col items-center gap-3 py-4" role="alert">
+              <p className="text-sm text-muted-foreground text-center">Ihre Passkeys konnten nicht geladen werden.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setListState("loading")
+                  void fetchPasskeys()
+                }}
+              >
+                Erneut versuchen
+              </Button>
+            </div>
+          )}
+
+          {listState === "ready" && passkeys.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-4">
               Sie haben noch keine Passkeys registriert. Fügen Sie einen Passkey hinzu, um sich ohne Passwort anzumelden.
             </p>
-          ) : (
-            <div className="space-y-2">
+          )}
+
+          {listState === "ready" && passkeys.length > 0 && (
+            <ul className="space-y-2">
               {passkeys.map((passkey) => (
-                <div
+                <li
                   key={passkey.id}
                   className="flex items-center justify-between p-3 rounded-lg bg-background border border-border"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {getDeviceIcon(passkey.friendly_name)}
+                    <KeyRound className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div className="min-w-0">
-                      {renamingId === passkey.id ? (
-                        <div className="flex items-center gap-2">
-                          <Input
-                            value={renameValue}
-                            onChange={(e) => setRenameValue(e.target.value)}
-                            className="h-8 w-48 text-sm"
-                            placeholder="Name"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleRename(passkey.id)
-                              if (e.key === "Escape") setRenamingId(null)
-                            }}
-                          />
-                          <Button size="sm" variant="ghost" onClick={() => handleRename(passkey.id)} className="h-8">
-                            Speichern
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setRenamingId(null)} className="h-8">
-                            Abbrechen
-                          </Button>
-                        </div>
-                      ) : (
-                        <>
-                          <p className="text-sm font-medium truncate">
-                            {passkey.friendly_name || "Unbekanntes Gerät"}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Registriert am {formatDate(passkey.created_at)}
-                            {passkey.last_used_at && ` · Zuletzt genutzt am ${formatDate(passkey.last_used_at)}`}
-                          </p>
-                        </>
-                      )}
+                      <p className="text-sm font-medium truncate">{passkeyName(passkey)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Registriert am {formatDate(passkey.created_at)}
+                        {passkey.last_used_at && ` · Zuletzt genutzt am ${formatDate(passkey.last_used_at)}`}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0 ml-2">
-                    {renamingId !== passkey.id && (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>Passkey umbenennen</DialogTitle>
-                            <DialogDescription>
-                              Geben Sie einen neuen Namen für diesen Passkey ein.
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="py-4">
-                            <Input
-                              defaultValue={passkey.friendly_name || ""}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              placeholder="z. B. Mein iPhone"
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") handleRename(passkey.id)
-                              }}
-                            />
-                          </div>
-                          <DialogFooter>
-                            <Button onClick={() => handleRename(passkey.id)}>
-                              Speichern
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
-                    )}
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-destructive hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Passkey löschen?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Sind Sie sicher, dass Sie diesen Passkey löschen möchten? Sie können sich dann nicht mehr mit diesem Gerät anmelden.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDelete(passkey.id)}
-                            disabled={deletingId === passkey.id}
-                          >
-                            {deletingId === passkey.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            ) : null}
-                            Löschen
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 p-0"
+                      aria-label={`${passkeyName(passkey)} umbenennen`}
+                      disabled={busy !== null}
+                      onClick={() => {
+                        setRenameValue(passkey.friendly_name ?? "")
+                        setRenameTarget(passkey)
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                      aria-label={`${passkeyName(passkey)} löschen`}
+                      disabled={busy !== null}
+                      onClick={() => setDeleteTarget(passkey)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </SettingsCard>
+
+      <Dialog open={renameTarget !== null} onOpenChange={(open) => !open && setRenameTarget(null)}>
+        <DialogContent size="sm">
+          <form onSubmit={handleRename} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>Passkey umbenennen</DialogTitle>
+              <DialogDescription>Geben Sie einen neuen Namen für diesen Passkey ein.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="passkey-name">Name</Label>
+              <Input
+                id="passkey-name"
+                value={renameValue}
+                onChange={(event) => setRenameValue(event.target.value)}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder="z. B. Mein Laptop"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={busy !== null || !renameValue.trim()}>
+                {busy === "rename" && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}
+                Speichern
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Passkey löschen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Mit „{deleteTarget && passkeyName(deleteTarget)}“ können Sie sich danach nicht mehr anmelden. Entfernen Sie
+              den Passkey zusätzlich auf Ihrem Gerät oder in Ihrem Passwort-Manager, dort bleibt er sonst gespeichert.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteTarget && handleDelete(deleteTarget)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Löschen
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsSection>
   )
 }
