@@ -28,6 +28,7 @@ import {
 import { de } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -379,7 +380,10 @@ function CalendarDay({ day, currentMonth, selectedDate, onDayClick, tasks, onTas
 
     const isCurrentMonth = isSameMonth(day, currentMonth);
     const isSelected = selectedDate && isSameDay(day, selectedDate);
-    const isDayToday = isToday(day);
+    // "Heute" erst im Browser bestimmen: Weicht das Server-Datum ab (z. B. UTC kurz nach Mitternacht), lässt React die
+    // Klassen aus dem Server-HTML beim Hydrieren stehen und der Vortag bliebe markiert
+    const isHydrated = useHydrated();
+    const isDayToday = isHydrated && isToday(day);
 
     // Limit displayed tasks
     const MAX_VISIBLE_TASKS = isWeekView ? 12 : 3;

@@ -149,4 +149,21 @@ describe('OperatingCostsOverviewModal', () => {
 
     expect(await screen.findByRole('button', { name: /Leerstandskosten 80,00/ })).toBeInTheDocument();
   });
+
+  test.each([
+    ['shows a warning when contract areas could not be loaded', ['FLAECHE_NICHT_GELADEN'], true],
+    ['shows no warning when everything was loaded', undefined, false],
+  ])('%s', async (_name, ladefehler, sichtbar) => {
+    const mockData = createMockNebenkosten();
+    (getAbrechnungModalDataAction as jest.Mock).mockResolvedValueOnce({
+      success: true,
+      data: { nebenkosten_data: mockData, tenants: [], rechnungen: [], meters: [], readings: [], houseApartments: [], ladefehler },
+    });
+
+    render(<OperatingCostsOverviewModal {...defaultProps} nebenkosten={mockData} />);
+
+    await screen.findByRole('button', { name: /Leerstandskosten/ });
+    if (sichtbar) expect(screen.getByRole('alert')).toHaveTextContent('Die Vertragsflächen konnten nicht geladen werden.');
+    else expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

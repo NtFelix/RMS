@@ -152,21 +152,21 @@ const AuthorizedAppsSection = () => {
             title="Autorisierte Anwendungen"
             description="Anwendungen, denen Sie Zugriff auf Ihr Konto gewährt haben."
         >
-            <SettingsCard>
+            <SettingsCard className="@container">
                 <div className="space-y-6">
                     {apps.map((app) => (
-                        <div key={app.authorization_id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 border-b last:border-0 pb-6 last:pb-0">
-                            <div className="flex items-start gap-4 flex-1">
+                        <div key={app.authorization_id} className="flex flex-col @lg:flex-row @lg:items-start justify-between gap-6 border-b last:border-0 pb-6 last:pb-0">
+                            <div className="flex min-w-0 items-start gap-4 flex-1 @max-[16rem]:flex-col">
                                 {app.client_logo ? (
-                                    <img src={app.client_logo} alt={app.client_name} className="w-12 h-12 rounded-xl border object-cover shadow-xs" />
+                                    <img src={app.client_logo} alt={app.client_name} className="w-12 h-12 shrink-0 rounded-xl border object-cover shadow-xs" />
                                 ) : (
-                                    <div className="w-12 h-12 rounded-xl border bg-muted flex items-center justify-center shadow-xs">
+                                    <div className="w-12 h-12 shrink-0 rounded-xl border bg-muted flex items-center justify-center shadow-xs">
                                         <ShieldCheck className="w-6 h-6 text-muted-foreground" />
                                     </div>
                                 )}
-                                <div className="space-y-3 flex-1">
+                                <div className="min-w-0 space-y-3 flex-1 @max-[16rem]:w-full">
                                     <div>
-                                        <h4 className="font-semibold text-base">{app.client_name}</h4>
+                                        <h4 className="font-semibold text-base wrap-break-word">{app.client_name}</h4>
                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
                                             <Calendar className="w-3.5 h-3.5" />
                                             <span>Autorisiert am {new Date(app.created_at).toLocaleDateString()}</span>
@@ -213,7 +213,7 @@ const AuthorizedAppsSection = () => {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="text-destructive hover:text-destructive hover:bg-destructive/10 self-start sm:self-center"
+                                        className="text-destructive hover:text-destructive hover:bg-destructive/10 self-start @lg:self-center"
                                         disabled={actionLoading === app.authorization_id}
                                     >
                                         {actionLoading === app.authorization_id ? (

@@ -17,11 +17,13 @@
  * inside the period is not split). Without an assignment the tenant is settled on its own, as before.
  *
  * FAIL-SOFT: any error leaves the data as it is (every row on its own, the behaviour before this feature), so a failed
- * read can never block or change a settlement by accident. Only the kind of error is logged. Security relevant (money):
- * not production ready until reviewed.
+ * read can never block a settlement. The amounts can still differ from a complete read (equal split instead of contract
+ * areas), so the caller must pass the reported kinds of error on to the user (`AbrechnungModalData.ladefehler`). Only the
+ * kind of error is reported and logged. Security relevant (money): not production ready until reviewed.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Mieter, Rechnung } from "@/lib/types";
+import type { AbrechnungLadefehler } from "@/types/optimized-betriebskosten";
 import { fasseGemeinsameMietverhaeltnisseZusammen } from "@/utils/abrechnung-mietverhaeltnis";
 
 export interface AbrechnungMietverhaeltnisDaten {
@@ -63,7 +65,7 @@ function mietverhaeltnisAmStichtag(zuordnungen: Zuordnung[], start: string, stic
 async function ladeVertragsflaechen(
   supabase: SupabaseClient,
   mvJeMieter: ReadonlyMap<string, string | null>,
-  log: (code: string) => void
+  log: (code: AbrechnungLadefehler) => void
 ): Promise<Map<string, number>> {
   const flaechen = new Map<string, number>();
   const mvIds = Array.from(new Set(Array.from(mvJeMieter.values()).filter((id): id is string => id !== null)));
@@ -87,7 +89,7 @@ async function ladeVertragsflaechen(
 async function ladeRestflaechenOption(
   supabase: SupabaseClient,
   wohnungIds: string[],
-  log: (code: string) => void
+  log: (code: AbrechnungLadefehler) => void
 ): Promise<Set<string>> {
   const an = new Set<string>();
   if (wohnungIds.length === 0) return an;
@@ -107,7 +109,7 @@ export async function gruppiereNachMietverhaeltnisImZeitraum<T extends Abrechnun
   supabase: SupabaseClient,
   daten: T,
   zeitraum: Abrechnungszeitraum,
-  log: (code: string) => void = () => {}
+  log: (code: AbrechnungLadefehler) => void = () => {}
 ): Promise<T> {
   try {
     const tenants = daten.tenants;

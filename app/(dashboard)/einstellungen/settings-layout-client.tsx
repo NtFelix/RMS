@@ -24,7 +24,7 @@ interface SettingsLayoutClientProps {
   children: React.ReactNode
   apiZugriffAktiviert?: boolean
   canManageOrg?: boolean
-  /** Data export is owner/admin only (enforced by GET /api/export; the tab is only a convenience) */
+  /** Data export is owner/admin only (enforced by POST /api/export; the tab is only a convenience) */
   canExportData?: boolean
 }
 
