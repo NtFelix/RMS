@@ -24,7 +24,7 @@ export async function ladeVermieterAdresse(): Promise<VermieterAdresseErgebnis> 
       const data = await response.json();
       return { status: "ok", adresse: data.customer?.address ?? null };
     } catch (error) {
-      console.error(`Error fetching billing address (attempt ${versuch}/${VERSUCHE}):`, error);
+      console.error("Error fetching billing address:", { versuch, error });
       if (versuch < VERSUCHE) await new Promise(resolve => setTimeout(resolve, WARTEZEIT_MS * versuch));
     }
   }
