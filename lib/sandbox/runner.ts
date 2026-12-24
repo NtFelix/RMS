@@ -71,7 +71,7 @@ export async function sandboxRpc(rpcName: string, params: Record<string, unknown
     throw new Error(`Supabase RPC Error in ${rpcName}: ${error.message}`);
   }
 
-  console.warn(`[sandboxRpc] RPC function '${rpcName}' not found in database. Executing direct table fallback...`, { rpcName, orgId });
+  console.warn('[sandboxRpc] RPC function %s not found in database. Executing direct table fallback...', rpcName, { orgId });
 
   if (!userJwt && !orgId) {
     throw new Error(`[sandboxRpc] Cannot execute table fallback for '${rpcName}' without active orgId when using service role client`);
