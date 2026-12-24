@@ -34,11 +34,19 @@ export function AIChatLauncher() {
 
   if (!isAIAgentEnabled || !hydrated) return null
   // The sidebar renders its own floating button; stays mounted after the first open (closing animation, messages)
-  if (loaded || isOpen) return <AIChatSidebar />
+  // On phones `data-ai-button` keeps the height of the button free below the page (dashboard-layout-classes.ts). Both
+  // returns share the same root element: if the marker vanished while the chat loads or is open, the page would jump.
+  if (loaded || isOpen) {
+    return (
+      <div data-ai-button="" className="contents">
+        <AIChatSidebar />
+      </div>
+    )
+  }
 
   const isDark = (theme === "system" ? resolvedTheme : theme) === "dark"
   return (
-    <div className="contents" onPointerEnter={preloadSidebar} onFocus={preloadSidebar}>
+    <div data-ai-button="" className="contents" onPointerEnter={preloadSidebar} onFocus={preloadSidebar}>
       <SidebarFloatingButton
         isOpen={false}
         isDark={isDark}

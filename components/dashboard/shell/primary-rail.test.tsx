@@ -1,9 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
-import { SidebarFloatingButton } from '@/components/ai-chat/ai-chat-floating-button'
 import { DASHBOARD_MAIN_CLASS, DASHBOARD_ROOT_CLASS } from '../dashboard-layout-classes'
 import { SidebarUserData } from '@/lib/server/user-data'
 import { useRailLabelsStore } from '@/hooks/use-rail-labels-store'
@@ -275,16 +274,10 @@ describe('PrimaryRail', () => {
       expect(DASHBOARD_MAIN_CLASS.split(' ')).toContain('max-md:pb-(--mobile-bottom-space)')
     })
 
-    it('adds the height of the AI button to the free space only while that button is shown', () => {
+    it('adds the height of the AI button to the free space for users who have it', () => {
       const root = DASHBOARD_ROOT_CLASS.split(' ')
       expect(root).toContain('max-md:[--mobile-bottom-space:var(--mobile-nav-space)]')
       expect(root).toContain('max-md:[body:has([data-ai-button])_&]:[--mobile-bottom-space:calc(var(--mobile-nav-space)+4.5rem)]')
-
-      // The marker the condition looks for: there with the button, gone while the chat is open
-      const { container, rerender } = render(<SidebarFloatingButton isOpen={false} isDark={false} onToggle={() => {}} />)
-      expect(container.querySelector('[data-ai-button]')).toHaveClass('fixed')
-      rerender(<SidebarFloatingButton isOpen isDark={false} onToggle={() => {}} />)
-      return waitFor(() => expect(container.querySelector('[data-ai-button]')).toBeNull())
     })
 
     it('marks the current tab with the capsule around the entry instead of the tile', () => {

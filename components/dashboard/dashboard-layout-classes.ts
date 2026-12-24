@@ -10,7 +10,7 @@ export const DASHBOARD_ROOT_CLASS = "flex h-dvh w-full max-w-full overflow-hidde
 // Below `md` the rail floats over the bottom edge (same element, laid out as a row): a glass pill with the tabs and a round
 // glass button with the user menu next to it. The page scrolls underneath; `--mobile-nav-space` (root) is the height it
 // covers. <main> and everything sticky at the bottom keep `--mobile-bottom-space`: the same height plus the AI button above
-// it, as long as that one is shown (it is a sibling of the root, hence the `body:has`). Otherwise the button would lie on the
+// it, for users who have it (it is a sibling of the root, hence the `body:has`). Otherwise the button would lie on the
 // actions of the selection pill and on the ⋮ of the last row. z-20: below the drawer of the secondary rail.
 export const DASHBOARD_RAIL_CLASS =
   "flex h-full w-[60px] shrink-0 flex-col items-center py-2.5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:h-auto max-md:w-full max-md:flex-row max-md:justify-center max-md:gap-2 max-md:bg-linear-to-t max-md:from-surface-container/80 max-md:to-transparent max-md:px-3 max-md:pt-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:items-center max-[22.5rem]:gap-1 max-[22.5rem]:px-2"
