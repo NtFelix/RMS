@@ -54,8 +54,9 @@ export const DASHBOARD_RAIL_NAV_SIZES = {
 
 export const DASHBOARD_RAIL_NAV_LABEL_CLASS = "w-full truncate text-center text-[10px] leading-tight max-[22.5rem]:text-[9px] max-[22.5rem]:tracking-tight"
 
-// Label of the rail without labels: only for screen readers, on phones too
-export const DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS = "sr-only"
+// Label of the rail without labels: only for screen readers. Not rendered on phones, where the aria-label of the entry
+// names it: iOS uses the box of a visually hidden text as the VoiceOver target, and that box lay over the next entry.
+export const DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS = "sr-only max-md:hidden"
 
 // Scroll area and list of the entries: a column in the rail, a row in the pill. With labels the pill and the round user
 // button are 4px higher; `--mobile-nav-space` is made for that height and leaves 4px more air without labels.

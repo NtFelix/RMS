@@ -138,6 +138,7 @@ function RailLink({
   openCommandMenu: (open: boolean) => void
 }) {
   const sizes = DASHBOARD_RAIL_NAV_SIZES[showLabel ? "withLabels" : "iconsOnly"]
+  const label = item.railLabel ?? item.title
   return (
     <Link
       href={item.href}
@@ -145,6 +146,7 @@ function RailLink({
       prefetch={item.href === ROUTES.SEARCH ? false : undefined}
       id={getNavItemId(item.href)}
       title={item.title}
+      aria-label={showLabel ? undefined : label}
       aria-current={isActive ? "page" : undefined}
       data-active={isActive}
       onClick={(e) => handleNavItemClick(e, item.href, openCommandMenu)}
@@ -171,7 +173,7 @@ function RailLink({
             : "font-medium text-muted-foreground transition-colors duration-200 group-hover:text-foreground",
         )}
       >
-        {item.railLabel ?? item.title}
+        {label}
       </span>
     </Link>
   )

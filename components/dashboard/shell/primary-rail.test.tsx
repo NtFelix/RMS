@@ -287,9 +287,9 @@ describe('PrimaryRail', () => {
       const labelOf = (name: string) => screen.getByRole('link', { name }).querySelector('span:not([data-slot])')
       const more = () => screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })
       const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
-      // Nothing may bring the label back below md; the name stays for screen readers
-      expect(labelOf('Häuser')?.className).not.toContain('not-sr-only')
-      expect(labelOf('Häuser')).toHaveClass('sr-only')
+      // Gone below md (a hidden text would give VoiceOver a misplaced target there), so the link itself carries the name
+      expect(labelOf('Häuser')).toHaveClass('sr-only', 'max-md:hidden')
+      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('aria-label', 'Häuser')
       expect(more()).not.toHaveTextContent('Mehr')
       expect(more().querySelector('svg')).toHaveClass('max-md:size-6')
       expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveClass('max-md:h-14')
@@ -298,6 +298,7 @@ describe('PrimaryRail', () => {
       useRailLabelsStore.setState({ showLabels: true })
       render(<PrimaryRail sidebarData={sidebarData} />)
       expect(labelOf('Häuser')).not.toHaveClass('sr-only')
+      expect(screen.getByRole('link', { name: 'Häuser' })).not.toHaveAttribute('aria-label')
       expect(more()).toHaveTextContent('Mehr')
       const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
       expect(nav).toHaveClass('max-md:h-15')
