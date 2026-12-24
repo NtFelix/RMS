@@ -219,7 +219,7 @@ export async function flushSpans(): Promise<void> {
     });
     if (!res.ok) {
       const errorBody = await res.text().catch(() => 'Could not read body');
-      console.error(`[Tracing] Failed to send traces to PostHog: ${res.status} ${res.statusText}`, errorBody);
+      console.error('[Tracing] Failed to send traces to PostHog: %s %s', res.status, res.statusText, errorBody);
     }
   } catch (err) {
     console.error('[Tracing] Failed to send traces to PostHog', err);

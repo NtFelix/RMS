@@ -86,7 +86,20 @@ export type AbrechnungModalData = {
   readings: ZaehlerAblesung[];     // From Zaehler_Ablesungen table (generic)
   actualPayments?: Finanzen[];    // Actual financial entries if in IST mode
   houseApartments?: HouseApartment[]; // All apartments of the house, vacant ones included
+  ladefehler?: AbrechnungLadefehler[]; // Tenancy data that is missing in this calculation (only set when something failed)
 };
+
+/**
+ * Why the tenancy data of an Abrechnung (shared tenancies, contract areas) is missing or incomplete. The calculation still
+ * runs without it, so the UI must show it: the amounts can be wrong. Texts: `ladefehlerHinweise`.
+ */
+export type AbrechnungLadefehler =
+  | "ZEITRAUM_UNGUELTIG"
+  | "ZUORDNUNG_NICHT_GELADEN"
+  | "FLAECHE_NICHT_GELADEN"
+  | "RESTFLAECHE_NICHT_GELADEN"
+  | "GRUPPIERUNG_FEHLER"
+  | "CLIENT";
 
 /** An apartment of the house, as needed for vacancy costs */
 export type HouseApartment = {
