@@ -74,7 +74,7 @@ function SelectionPillFrame({
       : undefined
 
   return (
-    <div className={cn("pointer-events-none sticky bottom-0 z-20 mt-auto flex justify-center px-4 pb-4", className)}>
+    <div className={cn("pointer-events-none sticky bottom-0 z-20 mt-auto flex justify-center px-4 pb-4 max-md:pb-0", className)}>
       <div
         role="toolbar"
         aria-label="Aktionen für die Auswahl"
