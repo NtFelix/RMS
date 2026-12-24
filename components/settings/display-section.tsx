@@ -2,12 +2,11 @@
 
 import { useState, useEffect } from "react"
 import { useFeatureFlagEnabled } from 'posthog-js/react'
-import { Info, Monitor, PanelLeft, PanelLeftDashed, Play, Maximize2 } from "lucide-react";
+import { Info, Monitor, PanelLeftDashed, Play, Maximize2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { getCookie, setCookie } from "@/utils/cookies";
 import { BETRIEBSKOSTEN_GUIDE_COOKIE, BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED } from "@/constants/guide";
 import { ThemeSwitcherCards } from "@/components/common/theme-switcher-cards";
-import { SidebarSwitcherCards } from "@/components/common/sidebar-switcher-cards";
 import { cn } from "@/lib/utils"
 import { SWITCH_TOUCH_CLASS, SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
@@ -51,23 +50,6 @@ const DisplaySection = () => {
             </div>
           </SettingsCard>
         )}
-
-        <SettingsCard>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <PanelLeft className="size-4 text-muted-foreground" />
-                <span className="text-sm font-medium leading-none">
-                  Navigationsleiste
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Wählen Sie, ob die Seitenleiste standardmäßig ausgeklappt, eingeklappt bleibt oder sich automatisch beim Drüberfahren (Hover) erweitert.
-              </p>
-            </div>
-            <SidebarSwitcherCards />
-          </div>
-        </SettingsCard>
 
         <SettingsCard className="@container">
           <div className={SWITCH_ROW_CLASS}>
