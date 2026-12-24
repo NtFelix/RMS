@@ -58,3 +58,15 @@
   outline: 3px solid var(--fokus);
   outline-offset: 2px;
 }
+
+/* Kontrastmodus: Der Browser ersetzt dort alle Farben, nur Systemfarben bleiben. Was gewählt ist, zeigt deshalb ein Rahmen */
+@media (forced-colors: active) {
+  .welt button[aria-pressed='true'] {
+    outline: 4px solid Highlight;
+    outline-offset: -4px;
+  }
+
+  .welt button[aria-pressed='true']:focus-visible {
+    outline: 9px double Highlight;
+  }
+}
