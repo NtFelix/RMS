@@ -123,7 +123,8 @@ export function UserSettings({
     <>
       <CustomDropdown
         align={collapsed ? "start" : "end"}
-        className="w-56"
+        // Handy: Der Auslöser sitzt am rechten Rand, ohne Abstand klebte das Menü am Bildschirmrand
+        className="w-56 max-md:mr-2"
         trigger={
           <div
             // Plain div: `m` without LazyMotion applied none of its variants (no inline styles, measured), so the
