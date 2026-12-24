@@ -53,6 +53,8 @@ import { isoToGermanDate } from "@/utils/date-calculations"; // New import for n
 
 import { analysiereWgVerteilung, computeWgFactorsByTenant, getApartmentOccupants, type WgVerteilungJeWohnung } from "@/utils/wg-cost-calculations";
 import { wgVerteilungHinweise } from "@/utils/vertragsflaeche-hinweise";
+import { AbrechnungLadefehlerHinweis } from "@/components/finance/abrechnung-ladefehler-hinweis";
+import type { AbrechnungLadefehler } from "@/types/optimized-betriebskosten";
 import { formatNumber, formatMonthlyPrepayment } from "@/utils/format"; // New import for number formatting
 import { roundToNearest5 } from "@/lib/utils";
 import { calculateCompleteTenantResult, findUnrecognisedBerechnungsarten, isAreaBasedBerechnungsart } from "@/utils/abrechnung-calculations";
@@ -208,6 +210,7 @@ interface AbrechnungModalProps {
   ownerName: string;
   ownerAddress: string;
   actualPayments?: any[]; // Actual financial entries
+  ladefehler: AbrechnungLadefehler[] | undefined; // Tenancy data missing in this calculation, shown as a warning; required so no caller forgets it
 }
 
 export function AbrechnungModal({
@@ -221,6 +224,7 @@ export function AbrechnungModal({
   ownerName,
   ownerAddress,
   actualPayments = [], // Default to empty array
+  ladefehler,
 }: AbrechnungModalProps) {
   const posthog = usePostHog();
   const { toast } = useToast();
@@ -713,6 +717,8 @@ export function AbrechnungModal({
             )}
           </DialogDescription>
         </DialogHeader>
+
+        <AbrechnungLadefehlerHinweis ladefehler={ladefehler} />
 
         {tenants && tenants.length > 0 && (
           <div className="mt-4 mb-4"> {/* Adjusted margin for consistency */}
