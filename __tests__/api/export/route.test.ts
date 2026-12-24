@@ -53,6 +53,7 @@ const zeitraumFilter = new Set<string>();
 const ALLES = {
   kategorien: ['objekte', 'mieter', 'finanzen', 'betriebskosten', 'zaehler', 'aufgaben'],
   format: 'csv',
+  zeitraumNach: 'eintrag',
   zuordnungen: false,
 };
 
@@ -103,6 +104,10 @@ beforeEach(() => {
       },
       gte: (spalte: string, wert: string) => {
         zeitraumFilter.add(`${tabelle}.${spalte} gte ${wert}`);
+        return query;
+      },
+      lt: (spalte: string, wert: string) => {
+        zeitraumFilter.add(`${tabelle}.${spalte} lt ${wert}`);
         return query;
       },
       lte: (spalte: string, wert: string) => {
@@ -360,6 +365,7 @@ describe('POST /api/export (Einstellungen)', () => {
     ['ohne Bereich', { ...ALLES, kategorien: [] }],
     ['unbekannter Bereich', { ...ALLES, kategorien: ['profiles'] }],
     ['unbekanntes Format', { ...ALLES, format: 'xml' }],
+    ['unbekannter Zeitraumbezug', { ...ALLES, zeitraumNach: 'geaendert_am' }],
     ['zusätzliches Feld', { ...ALLES, spalten: ['organisation_id'] }],
     ['kein echtes Datum', { ...ALLES, von: '2026-02-30' }],
     ['Filterausdruck statt Datum', { ...ALLES, bis: '2026-01-01,id.gt.0' }],
@@ -407,6 +413,23 @@ describe('POST /api/export (Einstellungen)', () => {
     zeitraumFilter.clear();
     await exportiere();
     expect(zeitraumFilter.size).toBe(0);
+    expect(selects.Rechnungen).not.toContain('!inner');
+  });
+
+  it('filtert auf Wunsch alle Tabellen nach Erstellungsdatum, den letzten Tag eingeschlossen', async () => {
+    await exportiere({ ...ALLES, zeitraumNach: 'erstellung', von: '2026-07-01', bis: '2026-12-31' });
+
+    const spalten = {
+      Aufgaben: 'erstellungsdatum', Finanzen: 'erstellt_am', Haeuser: 'erstellt_am', Mieter: 'erstellt_am',
+      Nebenkosten: 'erstellt_am', Rechnungen: 'erstellt_am', Wohnungen: 'erstellt_am',
+      Zaehler: 'erstellungsdatum', Zaehler_Ablesungen: 'erstellt_am',
+    };
+    expect([...zeitraumFilter].sort()).toEqual(
+      Object.entries(spalten).flatMap(([tabelle, spalte]) => [
+        `${tabelle}.${spalte} gte 2026-07-01 00:00 Europe/Berlin`,
+        `${tabelle}.${spalte} lt 2027-01-01 00:00 Europe/Berlin`,
+      ]).sort()
+    );
     expect(selects.Rechnungen).not.toContain('!inner');
   });
 
@@ -463,7 +486,7 @@ describe('POST /api/export (Einstellungen)', () => {
     const res = await exportiere({ ...ALLES, kategorien: ['finanzen', 'aufgaben'], format: 'json', bis: '2026-06-30' });
     const inhalt = await res.json();
 
-    expect(inhalt.zeitraum).toEqual({ von: null, bis: '2026-06-30' });
+    expect(inhalt.zeitraum).toEqual({ von: null, bis: '2026-06-30', nach: 'eintrag' });
     expect(inhalt.daten.Finanzen[0]).toMatchObject({ name: '=1+1', betrag: 12.5, tags: ['Miete'], notiz: null });
     expect(inhalt.daten.Aufgaben).toEqual([]);
   });

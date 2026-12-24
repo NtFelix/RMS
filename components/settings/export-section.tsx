@@ -15,8 +15,10 @@ import {
   EXPORT_FORMATE,
   EXPORT_KATEGORIE_IDS,
   EXPORT_KATEGORIEN,
+  EXPORT_ZEITRAUM_BEZUEGE,
   type ExportFormat,
   type ExportKategorieId,
+  type ExportZeitraumBezug,
 } from "@/lib/export/optionen";
 
 const alsIsoDatum = (datum: Date | undefined) => (datum ? formatDate(datum, "yyyy-MM-dd") : undefined);
@@ -27,6 +29,7 @@ const ExportSection = () => {
   const [format, setFormat] = useState<ExportFormat>("csv");
   const [von, setVon] = useState<Date>();
   const [bis, setBis] = useState<Date>();
+  const [zeitraumNach, setZeitraumNach] = useState<ExportZeitraumBezug>("eintrag");
   const [zuordnungen, setZuordnungen] = useState(true);
 
   const vonIso = alsIsoDatum(von);
@@ -99,9 +102,23 @@ const ExportSection = () => {
                   Das Enddatum liegt vor dem Startdatum.
                 </p>
               )}
+              <div className="space-y-2">
+                <Label htmlFor="export-zeitraum-nach">Zeitraum filtern nach</Label>
+                <Select value={zeitraumNach} onValueChange={(wert) => setZeitraumNach(wert as ExportZeitraumBezug)} disabled={isExporting}>
+                  <SelectTrigger id="export-zeitraum-nach" aria-describedby="export-zeitraum-hinweis">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXPORT_ZEITRAUM_BEZUEGE.map(({ id, label }) => (
+                      <SelectItem key={id} value={id}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <p id="export-zeitraum-hinweis" className="text-xs text-muted-foreground">
-                Der Zeitraum gilt für Finanzen, Betriebskosten und Zählerablesungen. Einträge ohne Datum fehlen dann.
-                Alle anderen Daten werden immer vollständig exportiert.
+                {zeitraumNach === "erstellung"
+                  ? "Der Zeitraum gilt für alle Bereiche. Bei Einträgen aus der Zeit vor Juni 2026 ist das Erstellungsdatum nicht bekannt, sie zählen zum Tag der damaligen Umstellung. Aufgaben und Zähler sind davon nicht betroffen."
+                  : "Der Zeitraum gilt für Finanzen, Betriebskosten und Zählerablesungen. Einträge ohne Datum fehlen dann. Alle anderen Daten werden immer vollständig exportiert."}
               </p>
             </div>
 
@@ -138,7 +155,7 @@ const ExportSection = () => {
 
             <div className="space-y-2">
               <Button
-                onClick={() => handleDataExport({ kategorien, format, von: vonIso, bis: bisIso, zuordnungen })}
+                onClick={() => handleDataExport({ kategorien, format, von: vonIso, bis: bisIso, zeitraumNach, zuordnungen })}
                 disabled={isExporting || kategorien.length === 0 || zeitraumUngueltig}
                 className="w-full sm:w-auto"
                 size="sm"

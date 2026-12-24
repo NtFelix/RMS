@@ -1,5 +1,8 @@
+import { addDays, format, parseISO } from 'date-fns';
 import type { createSupabaseServerClient } from '@/lib/supabase-server';
+import type { ExportZeitraumBezug } from '@/lib/export/optionen';
 import { EXPORT_TABELLEN, type ExportTabelle, type ExportTabellenName, type ExportZeile } from '@/lib/export/tabellen';
+import { APP_TIME_ZONE } from '@/utils/date-calculations';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -17,6 +20,7 @@ export interface ExportAuswahl {
   /** Grenzen eingeschlossen (YYYY-MM-DD) */
   von?: string;
   bis?: string;
+  zeitraumNach: ExportZeitraumBezug;
 }
 
 /** Fertige Tabelle für die Ausgabe: Spaltenreihenfolge und Zeilen */
@@ -93,6 +97,11 @@ async function ladeIdsZuWohnungen(
   return zeilen.map((zeile) => zeile.id as string);
 }
 
+/** Tagesbeginn in deutscher Zeit. Die Datenbank rechnet die Zeitzone samt Sommerzeit selbst um. */
+const tagesbeginn = (tag: string) => `${tag} 00:00 ${APP_TIME_ZONE}`;
+
+const folgetag = (tag: string) => format(addDays(parseISO(tag), 1), 'yyyy-MM-dd');
+
 /** Ausgabespalten einer Tabelle, mit Zuordnungen stehen deren Spalten hinten (die übrigen behalten ihre Position). */
 function ausgabeSpalten(tabelle: ExportTabelle, zuordnungen: boolean): string[] {
   return [...tabelle.spalten, ...((zuordnungen && tabelle.zuordnungen?.spalten) || [])];
@@ -114,7 +123,7 @@ export async function ladeExportdaten(
   auswahl: ExportAuswahl,
   scope: ExportScope
 ): Promise<ExportErgebnis[]> {
-  const { tabellen, zuordnungen, von, bis } = auswahl;
+  const { tabellen, zuordnungen, von, bis, zeitraumNach } = auswahl;
   const [mieterIds, zaehlerIds] = await Promise.all([
     tabellen.includes('Rechnungen') ? ladeIdsZuWohnungen(supabase, 'Mieter', scope.wohnungIds) : null,
     tabellen.includes('Zaehler_Ablesungen') ? ladeIdsZuWohnungen(supabase, 'Zaehler', scope.wohnungIds) : null,
@@ -126,7 +135,9 @@ export async function ladeExportdaten(
       const { name, spalten } = ergebnis;
       const tabelle: ExportTabelle = EXPORT_TABELLEN[name];
       const zuordnung = zuordnungen ? tabelle.zuordnungen : undefined;
-      const zeitraum = von || bis ? tabelle.zeitraum : undefined;
+      const nachErstellung = zeitraumNach === 'erstellung';
+      const zeitraum = !nachErstellung && (von || bis) ? tabelle.zeitraum : undefined;
+      const erstellung = nachErstellung ? (tabelle.erstellung ?? 'erstellt_am') : undefined;
       const filter = SCOPE_FILTER[name];
       const ids = filter ? erlaubteIds[filter.ids] : null;
       const select = ['id', tabelle.select ?? tabelle.spalten.join(','), zuordnung?.select, zeitraum?.select]
@@ -138,6 +149,9 @@ export async function ladeExportdaten(
         if (filter && ids !== null) abfrage = abfrage.in(filter.spalte, ids);
         if (zeitraum && von) abfrage = abfrage.gte(zeitraum.ende, von);
         if (zeitraum && bis) abfrage = abfrage.lte(zeitraum.beginn, bis);
+        if (erstellung && von) abfrage = abfrage.gte(erstellung, tagesbeginn(von));
+        // Zeitstempel: der letzte Tag zählt ganz, deshalb "vor dem Folgetag"
+        if (erstellung && bis) abfrage = abfrage.lt(erstellung, tagesbeginn(folgetag(bis)));
         if (nachId) abfrage = abfrage.gt('id', nachId);
         return abfrage.order('id').limit(SEITENGROESSE);
       });

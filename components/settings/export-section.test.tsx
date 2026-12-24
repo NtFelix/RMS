@@ -22,6 +22,7 @@ describe('ExportSection', () => {
       format: 'csv',
       von: undefined,
       bis: undefined,
+      zeitraumNach: 'eintrag',
       zuordnungen: true,
     });
   });
@@ -65,6 +66,18 @@ describe('ExportSection', () => {
     await waitFor(() => expect(herunterladen()).toBeEnabled());
     fireEvent.click(herunterladen());
     expect(handleDataExport.mock.calls[0][0]).toMatchObject({ von: '2026-03-01', bis: '2026-03-31' });
+  });
+
+  it('filtert auf Wunsch nach Erstellungsdatum und weist auf ungenaue Altdaten hin', () => {
+    render(<ExportSection />);
+    expect(screen.queryByText(/vor Juni 2026/)).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Zeitraum filtern nach' }), { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: 'Erstellungsdatum in Mietevo' }));
+
+    expect(screen.getByText(/vor Juni 2026/)).toBeInTheDocument();
+    fireEvent.click(herunterladen());
+    expect(handleDataExport.mock.calls[0][0]).toMatchObject({ zeitraumNach: 'erstellung' });
   });
 
   it('sperrt die Schaltfläche während des Exports', () => {

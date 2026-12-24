@@ -59,7 +59,7 @@ function dateiAntwort(inhalt: BodyInit, contentType: string, dateiname: string):
 /** Erzeugt die Download-Antwort im gewählten Format. */
 export async function exportDatei(
   ergebnisse: readonly ExportErgebnis[],
-  { format, von, bis }: Pick<ExportAnfrage, 'format' | 'von' | 'bis'>
+  { format, von, bis, zeitraumNach }: Pick<ExportAnfrage, 'format' | 'von' | 'bis' | 'zeitraumNach'>
 ): Promise<Response> {
   switch (format) {
     case 'csv': {
@@ -77,7 +77,7 @@ export async function exportDatei(
         JSON.stringify(
           {
             erstellt_am: new Date().toISOString(),
-            zeitraum: { von: von ?? null, bis: bis ?? null },
+            zeitraum: { von: von ?? null, bis: bis ?? null, nach: zeitraumNach },
             daten: Object.fromEntries(ergebnisse.map((e) => [e.name, e.zeilen])),
           },
           null,

@@ -24,8 +24,8 @@ export async function POST(request: Request) {
     if (!anfrage.success) {
       return NextResponse.json({ error: 'Ungültige Export-Einstellungen.' }, { status: 400, headers: NO_CACHE_HEADERS });
     }
-    const { kategorien, zuordnungen, von, bis } = anfrage.data;
-    const auswahl = { tabellen: tabellenZuKategorien(kategorien), zuordnungen, von, bis };
+    const { kategorien, zuordnungen, von, bis, zeitraumNach } = anfrage.data;
+    const auswahl = { tabellen: tabellenZuKategorien(kategorien), zuordnungen, von, bis, zeitraumNach };
 
     const { getAccessibleHaeuserIds, getAccessibleWohnungIds } = await import('@/lib/object-scope');
     const haeuserIds = await getAccessibleHaeuserIds();

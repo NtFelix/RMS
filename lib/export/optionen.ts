@@ -9,6 +9,14 @@ export const EXPORT_FORMATE = [
 
 export type ExportFormat = (typeof EXPORT_FORMATE)[number]['id'];
 
+/** Worauf sich der Zeitraum bezieht */
+export const EXPORT_ZEITRAUM_BEZUEGE = [
+  { id: 'eintrag', label: 'Buchungs-, Ablese- und Abrechnungsdatum' },
+  { id: 'erstellung', label: 'Erstellungsdatum in Mietevo' },
+] as const;
+
+export type ExportZeitraumBezug = (typeof EXPORT_ZEITRAUM_BEZUEGE)[number]['id'];
+
 interface ExportKategorie {
   id: string;
   label: string;
@@ -37,6 +45,7 @@ export const exportAnfrageSchema = z
     /** Zeitraum (YYYY-MM-DD, beide Grenzen eingeschlossen), jede Grenze ist einzeln möglich */
     von: z.iso.date().optional(),
     bis: z.iso.date().optional(),
+    zeitraumNach: z.enum(EXPORT_ZEITRAUM_BEZUEGE.map((bezug) => bezug.id)),
     /** Namen von Haus, Wohnung, Mieter und Zähler als zusätzliche Spalten */
     zuordnungen: z.boolean(),
   })

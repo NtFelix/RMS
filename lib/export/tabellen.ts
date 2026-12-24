@@ -18,10 +18,15 @@ export interface ExportTabelle {
     abbilden: (zeile: ExportZeile) => ExportZeile;
   };
   /**
-   * Spalten für den Zeitraumfilter: eine Zeile zählt, wenn `ende` >= von und `beginn` <= bis ist. Tabellen ohne diese
+   * Spalten für den Zeitraumfilter nach fachlichem Datum: eine Zeile zählt, wenn `ende` >= von und `beginn` <= bis ist. Tabellen ohne diese
    * Angabe werden immer vollständig exportiert. `select` bettet die Tabelle ein, aus der die Datumsspalten stammen.
    */
   zeitraum?: { beginn: string; ende: string; select?: string };
+  /**
+   * Spalte mit dem Erstellungsdatum, Standard "erstellt_am". Diese Spalte kam erst im Juni 2026 dazu, ältere Zeilen
+   * tragen dort den Zeitpunkt der Migration. Wo es ein älteres, echtes Erstellungsdatum gibt, wird dieses genutzt.
+   */
+  erstellung?: string;
 }
 
 interface MitName {
@@ -54,6 +59,7 @@ export const EXPORT_TABELLEN = {
   Aufgaben: {
     label: 'Aufgaben',
     spalten: ['ist_erledigt', 'name', 'beschreibung', 'faelligkeitsdatum', 'erstellungsdatum', 'aenderungsdatum'],
+    erstellung: 'erstellungsdatum',
   },
   Finanzen: {
     label: 'Finanzen',
@@ -109,6 +115,7 @@ export const EXPORT_TABELLEN = {
   Zaehler: {
     label: 'Zähler',
     spalten: ['custom_id', 'zaehler_typ', 'einheit', 'ist_aktiv', 'eichungsdatum', 'erstellungsdatum', 'kommentar'],
+    erstellung: 'erstellungsdatum',
     zuordnungen: ZUORDNUNG_WOHNUNG,
   },
   Zaehler_Ablesungen: {
