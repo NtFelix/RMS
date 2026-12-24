@@ -134,7 +134,10 @@
     "typescript-eslint": "^8.65.0"
   },
   "overrides": {
-    "test-exclude": "7.0.1",
+    "test-exclude": {
+      ".": "7.0.1",
+      "glob": "^14.0.6"
+    },
     "eslint-plugin-import": {
       "eslint": "$eslint"
     },
@@ -144,13 +147,23 @@
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
-    "minimatch": "10.2.5",
+    "minimatch": "^11.0.8",
     "axios": "1.15.2",
     "postcss": "8.5.35",
-    "brace-expansion": "5.0.6",
+    "brace-expansion": "^5.0.12",
     "protobufjs": "7.6.6",
     "@opentelemetry/resources": "$@opentelemetry/resources",
     "@opentelemetry/sdk-metrics": "$@opentelemetry/sdk-metrics",
-    "@opentelemetry/sdk-trace": "$@opentelemetry/sdk-trace"
+    "@opentelemetry/sdk-trace": "$@opentelemetry/sdk-trace",
+    "parse5": "^8.1.1",
+    "@jest/reporters": {
+      "glob": "^14.0.6"
+    },
+    "jest-config": {
+      "glob": "^14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.6"
+    }
   }
 }
