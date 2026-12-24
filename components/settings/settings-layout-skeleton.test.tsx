@@ -22,7 +22,7 @@ describe('SettingsLayoutSkeleton', () => {
     const { container } = render(<SettingsLayoutSkeleton />);
 
     expect(container.firstElementChild).toHaveClass(...SETTINGS_LAYOUT_CLASS.split(' '));
-    expect(container.querySelector(`.${CSS.escape('w-56')}`)).toHaveClass(...SETTINGS_SIDEBAR_CLASS.split(' '));
+    expect(container.querySelector(`.${CSS.escape('md:w-56')}`)).toHaveClass(...SETTINGS_SIDEBAR_CLASS.split(' '));
     expect(container.lastElementChild?.lastElementChild).toHaveClass(...SETTINGS_CONTENT_CLASS.split(' '));
   });
 
@@ -36,7 +36,7 @@ describe('SettingsLayoutSkeleton', () => {
 
   it('shows the six tabs that are always visible, without data-dependent ones', () => {
     const { container } = render(<SettingsLayoutSkeleton />);
-    const sidebar = container.querySelector(`.${CSS.escape('w-56')}`) as HTMLElement;
+    const sidebar = container.querySelector(`.${CSS.escape('md:w-56')}`) as HTMLElement;
 
     // search field + group label + six tab placeholders
     expect(sidebar.querySelectorAll('.h-9')).toHaveLength(1 + 6);
