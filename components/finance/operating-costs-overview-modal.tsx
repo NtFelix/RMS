@@ -15,6 +15,7 @@ import { toast } from "@/hooks/use-toast"
 import { usePostHog } from "posthog-js/react"
 import { useEffect, useMemo } from "react"
 import { getAbrechnungModalDataAction } from "@/app/betriebskosten-actions"
+import { AbrechnungLadefehlerHinweis } from "@/components/finance/abrechnung-ladefehler-hinweis"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
@@ -221,6 +222,8 @@ export function OperatingCostsOverviewModal({
             Detailansicht der Betriebskostenabrechnung für das Haus {nebenkosten.haus_name || 'N/A'} vom {isoToGermanDate(nebenkosten.startdatum)} bis {isoToGermanDate(nebenkosten.enddatum)}.
           </DialogDescription>
         </DialogHeader>
+
+        <AbrechnungLadefehlerHinweis ladefehler={abrechnungData?.ladefehler} />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
 
