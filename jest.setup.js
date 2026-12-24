@@ -299,8 +299,10 @@ afterEach(() => {
   });
   
   try {
+    // Erst sofort fällige Timer ausführen, dann den Rest verwerfen: React meldet seine Render-Durchläufe in jsdom
+    // über setTimeout(…, 0) an. Wird so ein Timer verworfen, rendert React für den Rest der Testdatei nichts mehr nach.
+    jest.advanceTimersByTime(10);
     jest.clearAllTimers();
-    jest.runOnlyPendingTimers();
   } catch (error) {
     // Silently ignore if fake timers aren't active
   } finally {
