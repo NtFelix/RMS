@@ -109,51 +109,31 @@ export interface SingleTenantPayload {
     tenantData: TenantData;
     nebenkostenItem: NebenkostenItem;
     ownerName?: string;
-    ownerAddress?: string;
     billingAddress?: {
-        line1?: string;
-        line2?: string;
-        city?: string;
-        postal_code?: string;
-    };
-    houseCity?: string;
+        line1?: string | null;
+        line2?: string | null;
+        city?: string | null;
+        postal_code?: string | null;
+    } | null;
 }
 
 export function generateSingleTenantPDF(doc: jsPDF, payload: SingleTenantPayload) {
-    const { tenantData, nebenkostenItem, ownerName, ownerAddress, billingAddress, houseCity } = payload;
+    const { tenantData, nebenkostenItem, ownerName, billingAddress } = payload;
     let startY = 20;
     const pageWidth = doc.internal.pageSize.getWidth();
     const tableWidth = pageWidth - 40;
 
-    let displayAddress = ownerAddress || '';
-    let displayCity = houseCity || '';
-
-    if (!displayCity && ownerAddress) {
-        const parts = ownerAddress.split(',').map((p: string) => p.trim());
-        const lastPart = parts[parts.length - 1] || '';
-        const cleanedCity = lastPart.replace(/^\d{5}\s*/, '').trim();
-        if (cleanedCity) {
-            displayCity = cleanedCity;
-        } else if (parts.length > 1) {
-            displayCity = parts[parts.length - 2];
-        }
-    }
-
-    if (billingAddress) {
-        const { line1, line2, city, postal_code } = billingAddress;
-        if (line1) {
-            displayAddress = `${line1}${line2 ? ' ' + line2 : ''}, ${postal_code || ''} ${city || ''}`.trim();
-        }
-        if (city) {
-            displayCity = city;
-        }
-    }
+    // Only the landlord's own address may appear as the sender. Without one, the address and the
+    // place stay empty: the address of the house (`Haeuser`) is the billed object, not the sender.
+    const strasse = [billingAddress?.line1, billingAddress?.line2].map(t => t?.trim()).filter(Boolean).join(' ');
+    const ort = billingAddress?.city?.trim() || '';
+    const plzOrt = [billingAddress?.postal_code?.trim(), ort].filter(Boolean).join(' ');
 
     // 1. Absender einzeilig links oben mit mehr Raum zum Atmen
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(40, 40, 40);
-    const senderLine = [ownerName, displayAddress].filter(Boolean).join(', ');
+    const senderLine = [ownerName, strasse, plzOrt].filter(Boolean).join(', ');
     doc.text(senderLine, 20, startY);
     startY += 18;
 
@@ -329,7 +309,7 @@ export function generateSingleTenantPDF(doc: jsPDF, payload: SingleTenantPayload
     const today = new Date();
     const formattedToday = today.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
     doc.setFont("helvetica", "normal");
-    doc.text(`${displayCity}, den ${formattedToday}`, col1Start, startY);
+    doc.text(ort ? `${ort}, den ${formattedToday}` : `Datum: ${formattedToday}`, col1Start, startY);
 }
 
 const ZAEHLER_CONFIG = {
