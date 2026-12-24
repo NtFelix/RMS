@@ -40,7 +40,7 @@ export async function ladeAlleZeilen(
   for (;;) {
     const { data, error } = await seite(nachId);
     if (error || !data) {
-      console.error(`Datenexport: Abfrage für ${label} fehlgeschlagen`, error?.code, error?.message);
+      console.error('Datenexport: Abfrage für %s fehlgeschlagen', label, error?.code, error?.message);
       throw new ExportLadeFehler(label);
     }
     if (data.length === 0) return zeilen;
