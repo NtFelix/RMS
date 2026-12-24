@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { HouseItem } from "./house-scope-section";
 import { PermissionsSummary } from "./helpers";
 import { hasAnyPermission, normalizePermissions } from "./permissions";
@@ -59,11 +60,16 @@ export function ApiKeyRequestCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("flex flex-wrap items-center gap-2", canApprove && "@max-xs:grid @max-xs:grid-cols-2")}>
         {canApprove ? (
           <>
             {hasPermissions && (
-              <Button size="sm" onClick={() => onApprove(k)} disabled={disabled || creatorInactive}>
+              <Button
+                size="sm"
+                onClick={() => onApprove(k)}
+                disabled={disabled || creatorInactive}
+                className="@max-xs:col-span-2"
+              >
                 {spinner("genehmigen")}
                 Genehmigen
               </Button>

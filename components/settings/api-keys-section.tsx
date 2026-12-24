@@ -262,7 +262,7 @@ export default function ApiKeysSection({
           title={`${canApprove ? "Offene Anträge" : "Ihre Anträge"} (${pending.length})`}
           description={canApprove ? "Genehmigen gibt den Schlüssel genau mit den gezeigten Rechten frei." : undefined}
         >
-          <SettingsCard className="divide-y divide-border/40">
+          <SettingsCard className="@container divide-y divide-border/40">
             {pending.map((k) => (
               <ApiKeyRequestCard
                 key={k.id}
