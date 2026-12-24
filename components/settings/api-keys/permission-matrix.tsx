@@ -95,7 +95,7 @@ export function PermissionMatrix({ permissions, onChange, limit, added, disabled
                 <th scope="row" className="p-0 text-left text-xs font-medium sm:text-sm">
                   <label
                     className={cn(
-                      "flex h-10 items-center gap-1.5 pl-2 pr-1 sm:gap-2.5 sm:px-4",
+                      "flex min-h-10 items-center gap-1.5 pl-2 pr-1 sm:gap-2.5 sm:px-4",
                       !disabled && "cursor-pointer hover:bg-hover-bg"
                     )}
                   >
@@ -108,7 +108,7 @@ export function PermissionMatrix({ permissions, onChange, limit, added, disabled
                     <span className="hidden rounded-lg bg-muted p-1.5 text-muted-foreground sm:block">
                       <Icon className="size-4" />
                     </span>
-                    <span className={cn(moduleState === false && "text-muted-foreground")}>{mod.label}</span>
+                    <span className={cn("max-sm:hyphens-auto", moduleState === false && "text-muted-foreground")}>{mod.label}</span>
                   </label>
                 </th>
                 {AVAILABLE_ACTIONS.map((action) => {
