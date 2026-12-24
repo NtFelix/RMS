@@ -208,7 +208,7 @@ describe('PrimaryRail', () => {
     // (zustand uses the initial state as server snapshot; a store without that would break this)
     useRailLabelsStore.setState({ showLabels: true })
     const html = renderToString(<PrimaryRail sidebarData={sidebarData} />)
-    expect(html).not.toContain('sm:w-[68px]')
+    expect(html).not.toContain('md:w-[68px]')
 
     const host = document.createElement('div')
     host.innerHTML = html
@@ -222,9 +222,43 @@ describe('PrimaryRail', () => {
     expect(recoverable).not.toHaveBeenCalled()
     expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0)
     // After hydration the preference applies: wider rail, visible labels
-    expect(host.querySelector('aside')).toHaveClass('sm:w-[68px]')
+    expect(host.querySelector('aside')).toHaveClass('md:w-[68px]')
     act(() => root?.unmount())
     host.remove()
     errors.mockRestore()
+  })
+
+  describe('tab bar on phones', () => {
+    const tabs = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('nav[aria-label="Hauptnavigation"] a'))
+        .filter((a) => !a.classList.contains('max-md:hidden'))
+        .map((a) => a.getAttribute('href'))
+
+    it('keeps four entries as tabs and offers all others under "Mehr"', () => {
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(tabs(container)).toEqual(['/dashboard', '/haeuser', '/mieter', '/finanzen'])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' }))
+      const more = Array.from(screen.getByRole('navigation', { name: 'Weitere Bereiche' }).querySelectorAll('a'))
+      expect(more.map((a) => a.getAttribute('href'))).toEqual([
+        '/suche', '/organisation', '/wohnungen', '/kontakte', '/betriebskosten', '/todos', '/dateien', '/mails', '/agenten',
+      ])
+      expect(screen.getByRole('button', { name: 'Benachrichtigungen' })).toBeInTheDocument()
+    })
+
+    it('fills the tabs with the entries the user may see', () => {
+      const { container } = render(
+        <PrimaryRail
+          sidebarData={{ ...sidebarData, isOrganisationHidden: true, modulePermissions: new Set(['wohnungen', 'aufgaben']) }}
+        />,
+      )
+      expect(new Set(tabs(container))).toEqual(new Set(['/dashboard', '/wohnungen', '/todos', '/suche']))
+    })
+
+    it('marks "Mehr" as active when the current page has no tab', () => {
+      mockUsePathname.mockReturnValue('/wohnungen')
+      render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'true')
+    })
   })
 })

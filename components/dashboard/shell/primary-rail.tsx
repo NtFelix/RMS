@@ -10,16 +10,21 @@ import { cn } from "@/lib/utils"
 import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-config"
 import {
   DASHBOARD_RAIL_CLASS,
+  DASHBOARD_RAIL_FOOTER_CLASS,
   DASHBOARD_RAIL_LABELS_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
   DASHBOARD_RAIL_LOGO_CLASS,
   DASHBOARD_RAIL_LOGO_TILE_CLASS,
+  DASHBOARD_RAIL_NAV_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
+  DASHBOARD_RAIL_NAV_LIST_CLASS,
   DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
+  MOBILE_TAB_COUNT,
+  MOBILE_TAB_PREFERENCE,
 } from "@/components/dashboard/dashboard-layout-classes"
 import {
   NOTIFICATIONS_POPOVER_CLASS,
@@ -30,6 +35,7 @@ import {
 } from "@/components/dashboard/sidebar-shared"
 import { getNavItemId, handleNavItemClick } from "@/components/dashboard/sidebar-utils"
 import { UserSettings } from "@/components/common/user-settings"
+import { MobileMoreMenu } from "@/components/dashboard/shell/mobile-more-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSidebarActiveState } from "@/hooks/use-active-state-manager"
@@ -43,7 +49,10 @@ const INACTIVE_ITEM_CLASS = "text-muted-foreground hover:bg-primary/5 hover:text
 // Navigation tile: the colours sit on the tile around the icon, the hover is triggered by the whole entry (label too)
 const INACTIVE_TILE_CLASS = "text-muted-foreground group-hover:bg-foreground/[0.07] group-hover:text-foreground"
 
-/** Global navigation as a narrow icon rail without container: organisation, navigation groups, utilities. */
+/**
+ * Global navigation as a narrow icon rail without container: organisation, navigation groups, utilities. On phones the
+ * same element is a tab bar at the bottom: four entries with their label, the others under "Mehr", the user menu last.
+ */
 export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const { isRouteActive } = useSidebarActiveState()
   const { setOpen: setCommandMenuOpen } = useCommandMenu()
@@ -55,6 +64,11 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const notificationCenterEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.NOTIFICATION_CENTER) && hydrated
   // Persisted preference: zustand renders the initial state (icons only) on the server and while hydrating
   const showLabels = useRailLabelsStore((state) => state.showLabels)
+
+  const items = navGroups.flatMap((group) => group.items)
+  const mobileTabs = new Set(
+    MOBILE_TAB_PREFERENCE.filter((href) => items.some((item) => item.href === href)).slice(0, MOBILE_TAB_COUNT),
+  )
 
   return (
     <TooltipProvider delayDuration={100} skipDelayDuration={300}>
@@ -73,25 +87,30 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
 
         <nav
           aria-label="Hauptnavigation"
-          className="mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={cn(DASHBOARD_RAIL_NAV_CLASS, "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
         >
           {/* Eine durchgehende Liste ohne Gruppen; ohne sichtbare Beschriftung (Standard) nennt der title den Eintrag */}
-          <div className={cn("flex flex-col items-center", DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].list)}>
-            {navGroups
-              .flatMap((group) => group.items)
-              .map((item) => (
-                <RailLink
-                  key={item.href}
-                  item={item}
-                  isActive={isRouteActive(item.href)}
-                  showLabel={showLabels}
-                  openCommandMenu={setCommandMenuOpen}
-                />
-              ))}
+          <div className={cn(DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].list, DASHBOARD_RAIL_NAV_LIST_CLASS)}>
+            {items.map((item) => (
+              <RailLink
+                key={item.href}
+                item={item}
+                isActive={isRouteActive(item.href)}
+                showLabel={showLabels}
+                hasMobileTab={mobileTabs.has(item.href)}
+                openCommandMenu={setCommandMenuOpen}
+              />
+            ))}
+            <MobileMoreMenu
+              items={items.filter((item) => !mobileTabs.has(item.href))}
+              isRouteActive={isRouteActive}
+              openCommandMenu={setCommandMenuOpen}
+              showNotifications={!!notificationCenterEnabled}
+            />
           </div>
         </nav>
 
-        <div className="flex w-full shrink-0 flex-col items-center gap-1 pt-2">
+        <div className={DASHBOARD_RAIL_FOOTER_CLASS}>
           {notificationCenterEnabled && <NotificationsButton />}
           <UserSettings collapsed initialData={sidebarData} organisations={organisations} currentOrgId={currentOrgId} />
         </div>
@@ -104,11 +123,14 @@ function RailLink({
   item,
   isActive,
   showLabel,
+  hasMobileTab,
   openCommandMenu,
 }: {
   item: SidebarNavItemType
   isActive: boolean
   showLabel: boolean
+  /** Shown in the tab bar on phones; the other entries are under "Mehr" there. */
+  hasMobileTab: boolean
   openCommandMenu: (open: boolean) => void
 }) {
   const sizes = DASHBOARD_RAIL_NAV_SIZES[showLabel ? "withLabels" : "iconsOnly"]
@@ -122,7 +144,7 @@ function RailLink({
       aria-current={isActive ? "page" : undefined}
       data-active={isActive}
       onClick={(e) => handleNavItemClick(e, item.href, openCommandMenu)}
-      className={cn(DASHBOARD_RAIL_NAV_ITEM_CLASS, showLabel && DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS, "cursor-pointer active:scale-95")}
+      className={cn(DASHBOARD_RAIL_NAV_ITEM_CLASS, showLabel && DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS, "cursor-pointer active:scale-95", !hasMobileTab && "max-md:hidden")}
     >
       <span
         data-slot="rail-tile"
@@ -164,6 +186,8 @@ function NotificationsButton() {
               aria-label="Benachrichtigungen öffnen"
               className={cn(
                 DASHBOARD_RAIL_ITEM_CLASS,
+                // On phones the notifications are under "Mehr"
+                "max-md:hidden",
                 "cursor-pointer transition-colors active:scale-95",
                 open ? ACTIVE_ITEM_CLASS : INACTIVE_ITEM_CLASS,
               )}
