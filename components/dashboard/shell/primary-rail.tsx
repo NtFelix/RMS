@@ -22,6 +22,7 @@ import {
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
   DASHBOARD_RAIL_NAV_LIST_CLASS,
   DASHBOARD_RAIL_NAV_SIZES,
+  DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
   MOBILE_TAB_COUNT,
   MOBILE_TAB_PREFERENCE,
@@ -51,7 +52,7 @@ const INACTIVE_TILE_CLASS = "text-muted-foreground group-hover:bg-foreground/[0.
 
 /**
  * Global navigation as a narrow icon rail without container: organisation, navigation groups, utilities. On phones the
- * same element is a tab bar at the bottom: four entries with their label, the others under "Mehr", the user menu last.
+ * same element floats at the bottom: a pill with four entries and "Mehr" for the others, next to it the user menu.
  */
 export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
   const { isRouteActive } = useSidebarActiveState()
@@ -154,7 +155,7 @@ function RailLink({
           // Colour changes are animated for the hover only: a transition on the active state made the previous entry
           // fade out (and the new one fade in) after a navigation, which looked like both being active for a moment.
           !isActive && "transition-colors duration-200",
-          isActive ? ACTIVE_ITEM_CLASS : INACTIVE_TILE_CLASS,
+          isActive ? DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS : INACTIVE_TILE_CLASS,
         )}
       >
         <item.icon className={cn("shrink-0", sizes.icon)} aria-hidden="true" />

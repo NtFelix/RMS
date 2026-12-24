@@ -9,6 +9,7 @@ import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-conf
 import {
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
+  DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
 } from "@/components/dashboard/dashboard-layout-classes"
 import { NotificationsPopoverBody } from "@/components/dashboard/sidebar-shared"
@@ -54,14 +55,14 @@ export function MobileMoreMenu({
         <button
           type="button"
           aria-label="Weitere Bereiche öffnen"
-          data-active={containsActive}
+          data-active={containsActive || open}
           className={cn(DASHBOARD_RAIL_NAV_ITEM_CLASS, "cursor-pointer active:scale-95 md:hidden")}
         >
           <span
             className={cn(
               DASHBOARD_RAIL_NAV_TILE_CLASS,
               containsActive || open
-                ? "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary-foreground"
+                ? DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS
                 : "text-muted-foreground",
             )}
           >
