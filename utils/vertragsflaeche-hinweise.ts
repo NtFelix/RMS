@@ -2,6 +2,7 @@
  * Notes on contract areas (GH-17, flat share with single contracts) for the tenant dialog and the Abrechnung. Pure functions,
  * no database access: the callers load the data. The notes only explain the split, they never change it.
  */
+import type { AbrechnungLadefehler } from "@/types/optimized-betriebskosten";
 import type { WgTagesArt, WgVerteilungJeWohnung } from "./wg-cost-calculations";
 
 /** A tenancy of an apartment with its contract period (ISO dates) and contract area (m², `null` if none). */
@@ -109,4 +110,24 @@ export function wgVerteilungHinweise(tage: WgVerteilungJeWohnung | undefined, re
   return (Object.keys(ABRECHNUNG_TEXTE) as WgTagesArt[])
     .filter(art => (tage[art] ?? 0) > 0)
     .map(art => ABRECHNUNG_TEXTE[art]!(einheit(tage[art]!)));
+}
+
+const OHNE_MIETVERHAELTNISSE =
+  "Mieter mit gemeinsamem Mietverhältnis werden einzeln abgerechnet, und erfasste Vertragsflächen sind nicht berücksichtigt (Verteilung gleich je Mitbewohner).";
+const MIETVERHAELTNISSE_NICHT_GELADEN = `Die Mietverhältnisse konnten nicht geladen werden. ${OHNE_MIETVERHAELTNISSE}`;
+
+const LADEFEHLER_TEXTE: Record<AbrechnungLadefehler, string> = {
+  ZEITRAUM_UNGUELTIG: `Der Abrechnungszeitraum fehlt oder ist ungültig und muss in den Betriebskosten korrigiert werden. ${OHNE_MIETVERHAELTNISSE}`,
+  ZUORDNUNG_NICHT_GELADEN: MIETVERHAELTNISSE_NICHT_GELADEN,
+  GRUPPIERUNG_FEHLER: MIETVERHAELTNISSE_NICHT_GELADEN,
+  CLIENT: MIETVERHAELTNISSE_NICHT_GELADEN,
+  FLAECHE_NICHT_GELADEN:
+    "Die Vertragsflächen konnten nicht geladen werden. Erfasste Vertragsflächen sind nicht berücksichtigt, die Wohnungskosten werden gleich je Mitbewohner verteilt.",
+  RESTFLAECHE_NICHT_GELADEN:
+    "Die Restflächen-Option der Wohnungen konnte nicht geladen werden. Eine eingeschaltete Option ist nicht berücksichtigt.",
+};
+
+/** German warnings for tenancy data missing in an Abrechnung (see `AbrechnungLadefehler`), each text once. Empty without errors. */
+export function ladefehlerHinweise(ladefehler: readonly AbrechnungLadefehler[] | undefined): string[] {
+  return Array.from(new Set((ladefehler ?? []).map(code => LADEFEHLER_TEXTE[code])));
 }

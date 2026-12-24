@@ -28,7 +28,7 @@ function req(body: Record<string, unknown>) {
   return { json: jest.fn().mockResolvedValue(body) } as unknown as NextRequest;
 }
 
-const CID = 'conv-789';
+const CID = '550e8400-e29b-41d4-a716-446655440001';
 
 describe('PATCH /api/conversations/[id] — archive', () => {
   beforeEach(() => {
