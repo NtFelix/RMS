@@ -131,7 +131,7 @@ export function UserSettings({
             className={cn(
               "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg focus-visible:ring-2 focus-visible:ring-ring rounded-xl",
               // Phones: fills the round glass button of the floating navigation, so its rim reacts too
-              collapsed ? "justify-center p-0 max-md:rounded-full max-md:p-2 max-[22.5rem]:p-1" : "pl-1 pr-2 p-1 w-full justify-start"
+              collapsed ? "justify-center p-0 max-md:size-full max-md:rounded-full" : "pl-1 pr-2 p-1 w-full justify-start"
             )}
             // div (not button) keeps the geometry above; role and tabIndex make it reachable by keyboard,
             // Radix' trigger handles Enter, Space and ArrowDown

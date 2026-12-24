@@ -17,7 +17,7 @@ export const DASHBOARD_RAIL_CLASS =
 const MOBILE_GLASS_CLASS =
   "max-md:pointer-events-auto max-md:rounded-full max-md:border max-md:border-black/[0.08] max-md:bg-popover/65 max-md:shadow-lg max-md:shadow-black/10 max-md:inset-shadow-2xs max-md:inset-shadow-white/60 max-md:backdrop-blur-lg max-md:backdrop-saturate-150 max-md:dark:border-white/15 max-md:dark:shadow-black/40 max-md:dark:inset-shadow-white/10 max-md:[@media(prefers-reduced-transparency:reduce)]:bg-popover"
 
-// Rail with labels is a bit wider (from md on; the tab bar on phones always shows its labels)
+// Rail with labels is a bit wider (from md on; on phones the pill gets higher instead, see the *_LABELS_CLASS below)
 export const DASHBOARD_RAIL_LABELS_CLASS = "md:w-[68px]"
 
 export const DASHBOARD_RAIL_ITEM_CLASS = "flex size-10 shrink-0 items-center justify-center rounded-xl"
@@ -48,22 +48,25 @@ export const DASHBOARD_RAIL_LOGO_TILE_CLASS =
 export const DASHBOARD_RAIL_LOGO_CLASS = "relative size-8 shrink-0 overflow-hidden rounded-[6px] shadow-2xs"
 
 export const DASHBOARD_RAIL_NAV_SIZES = {
-  iconsOnly: { list: "gap-1", tile: "size-11", icon: "size-[22px] max-md:size-5" },
+  iconsOnly: { list: "gap-1", tile: "size-11", icon: "size-[22px] max-md:size-6" },
   withLabels: { list: "gap-0.5", tile: "size-10", icon: "size-5" },
 } as const
 
 export const DASHBOARD_RAIL_NAV_LABEL_CLASS = "w-full truncate text-center text-[10px] leading-tight max-[22.5rem]:text-[9px] max-[22.5rem]:tracking-tight"
 
-// Label of the rail without labels: only for screen readers (the tab bar on phones shows it)
-export const DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS =
-  "sr-only max-md:not-sr-only max-md:w-full max-md:truncate max-md:text-center max-md:text-[10px] max-md:leading-tight max-[22.5rem]:text-[9px] max-[22.5rem]:tracking-tight"
+// Label of the rail without labels: only for screen readers. Not rendered on phones, where the aria-label of the entry
+// names it: iOS uses the box of a visually hidden text as the VoiceOver target, and that box lay over the next entry.
+export const DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS = "sr-only max-md:hidden"
 
-// Scroll area and list of the entries: a column in the rail, a row in the pill
+// Scroll area and list of the entries: a column in the rail, a row in the pill. With labels the pill and the round user
+// button are 4px higher; `--mobile-nav-space` is made for that height and leaves 4px more air without labels.
 export const DASHBOARD_RAIL_NAV_CLASS =
-  `mt-2 flex min-h-0 w-full flex-1 flex-col items-center max-md:mt-0 max-md:h-15 max-md:w-auto max-md:min-w-0 max-md:max-w-md max-md:flex-row max-md:p-1 ${MOBILE_GLASS_CLASS}`
+  `mt-2 flex min-h-0 w-full flex-1 flex-col items-center max-md:mt-0 max-md:h-14 max-md:w-auto max-md:min-w-0 max-md:max-w-md max-md:flex-row max-md:p-1 ${MOBILE_GLASS_CLASS}`
+export const DASHBOARD_RAIL_NAV_LABELS_CLASS = "max-md:h-15"
 export const DASHBOARD_RAIL_NAV_LIST_CLASS = "flex flex-col items-center max-md:h-full max-md:w-full max-md:flex-row max-md:gap-0"
 export const DASHBOARD_RAIL_FOOTER_CLASS =
-  `flex w-full shrink-0 flex-col items-center gap-1 pt-2 max-md:size-15 max-md:justify-center max-md:pt-0 max-[22.5rem]:size-13 ${MOBILE_GLASS_CLASS}`
+  `flex w-full shrink-0 flex-col items-center gap-1 pt-2 max-md:size-14 max-md:justify-center max-md:pt-0 ${MOBILE_GLASS_CLASS}`
+export const DASHBOARD_RAIL_FOOTER_LABELS_CLASS = "max-md:size-15 max-[22.5rem]:size-13"
 
 /** Entries of the tab bar on phones: the first four of these the user may see; all others are under "Mehr". */
 export const MOBILE_TAB_COUNT = 4

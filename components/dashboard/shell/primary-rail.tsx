@@ -11,6 +11,7 @@ import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-conf
 import {
   DASHBOARD_RAIL_CLASS,
   DASHBOARD_RAIL_FOOTER_CLASS,
+  DASHBOARD_RAIL_FOOTER_LABELS_CLASS,
   DASHBOARD_RAIL_LABELS_CLASS,
   DASHBOARD_RAIL_ITEM_CLASS,
   DASHBOARD_RAIL_LOGO_CLASS,
@@ -20,6 +21,7 @@ import {
   DASHBOARD_RAIL_NAV_ITEM_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
+  DASHBOARD_RAIL_NAV_LABELS_CLASS,
   DASHBOARD_RAIL_NAV_LIST_CLASS,
   DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_ACTIVE_CLASS,
@@ -88,7 +90,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
 
         <nav
           aria-label="Hauptnavigation"
-          className={cn(DASHBOARD_RAIL_NAV_CLASS, "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
+          className={cn(DASHBOARD_RAIL_NAV_CLASS, showLabels && DASHBOARD_RAIL_NAV_LABELS_CLASS, "overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden")}
         >
           {/* Eine durchgehende Liste ohne Gruppen; ohne sichtbare Beschriftung (Standard) nennt der title den Eintrag */}
           <div className={cn(DASHBOARD_RAIL_NAV_SIZES[showLabels ? "withLabels" : "iconsOnly"].list, DASHBOARD_RAIL_NAV_LIST_CLASS)}>
@@ -105,13 +107,14 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
             <MobileMoreMenu
               items={items.filter((item) => !mobileTabs.has(item.href))}
               isRouteActive={isRouteActive}
+              showLabel={showLabels}
               openCommandMenu={setCommandMenuOpen}
               showNotifications={!!notificationCenterEnabled}
             />
           </div>
         </nav>
 
-        <div className={DASHBOARD_RAIL_FOOTER_CLASS}>
+        <div className={cn(DASHBOARD_RAIL_FOOTER_CLASS, showLabels && DASHBOARD_RAIL_FOOTER_LABELS_CLASS)}>
           {notificationCenterEnabled && <NotificationsButton />}
           <UserSettings collapsed initialData={sidebarData} organisations={organisations} currentOrgId={currentOrgId} />
         </div>
@@ -135,6 +138,7 @@ function RailLink({
   openCommandMenu: (open: boolean) => void
 }) {
   const sizes = DASHBOARD_RAIL_NAV_SIZES[showLabel ? "withLabels" : "iconsOnly"]
+  const label = item.railLabel ?? item.title
   return (
     <Link
       href={item.href}
@@ -142,6 +146,7 @@ function RailLink({
       prefetch={item.href === ROUTES.SEARCH ? false : undefined}
       id={getNavItemId(item.href)}
       title={item.title}
+      aria-label={showLabel ? undefined : label}
       aria-current={isActive ? "page" : undefined}
       data-active={isActive}
       onClick={(e) => handleNavItemClick(e, item.href, openCommandMenu)}
@@ -168,7 +173,7 @@ function RailLink({
             : "font-medium text-muted-foreground transition-colors duration-200 group-hover:text-foreground",
         )}
       >
-        {item.railLabel ?? item.title}
+        {label}
       </span>
     </Link>
   )
