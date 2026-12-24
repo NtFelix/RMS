@@ -7,6 +7,7 @@ import { Nebenkosten, MeterReadingFormData, Mieter, Zaehler, ZaehlerAblesung, Wa
 import { roundToNearest5 } from "@/lib/utils";
 import { MIETER_PERSON_EMBED, mitPersonenfeldern } from "@/lib/personen";
 import { gruppiereNachMietverhaeltnisImZeitraum } from "@/lib/abrechnung-mietverhaeltnis-laden";
+import { ladefehlerHinweise } from "@/utils/vertragsflaeche-hinweise";
 import { logAction } from '@/lib/logging-middleware';
 import { withTiming } from '@/lib/posthog-metrics';
 import { type SupabaseClient } from "@supabase/supabase-js";
@@ -16,6 +17,7 @@ import {
   OptimizedNebenkosten,
   MeterModalData,
   AbrechnungModalData,
+  AbrechnungLadefehler,
   HouseApartment,
   OptimizedActionResponse,
   MeterModalResponse,
@@ -2161,6 +2163,8 @@ async function getAbrechnungModalDataActionImpl(
 ): Promise<OptimizedActionResponse<AbrechnungModalData>> {
   const result = await ladeAbrechnungModalData(nebenkostenId);
   if (!result.success || !result.data) return result;
+  // Without this data the Abrechnung still calculates, but possibly with other amounts: the UI shows these errors
+  const ladefehler: AbrechnungLadefehler[] = [];
   try {
     // The user was checked by ladeAbrechnungModalData; a plain server client (cookies, RLS of the user) avoids a second auth round trip.
     const supabase = await createSupabaseServerClient();
@@ -2169,15 +2173,23 @@ async function getAbrechnungModalDataActionImpl(
       supabase,
       { tenants: result.data.tenants as any[], rechnungen: result.data.rechnungen as any[] },
       { startdatum: nebenkostenDaten?.startdatum, enddatum: nebenkostenDaten?.enddatum },
-      code => logger.warn('Gruppierung nach Mietverhältnis nicht angewendet (je Mieter abgerechnet)', { code, nebenkostenId })
+      code => {
+        ladefehler.push(code);
+        logger.warn('Daten der Mietverhältnisse in der Abrechnung unvollständig', { code, nebenkostenId });
+      }
     );
     return {
       ...result,
-      data: { ...result.data, tenants: angepasst.tenants as any[], rechnungen: angepasst.rechnungen as any[] }
+      data: {
+        ...result.data,
+        tenants: angepasst.tenants as any[],
+        rechnungen: angepasst.rechnungen as any[],
+        ...(ladefehler.length > 0 ? { ladefehler } : {})
+      }
     };
   } catch {
     logger.warn('Gruppierung nach Mietverhältnis nicht angewendet (je Mieter abgerechnet)', { code: 'CLIENT', nebenkostenId });
-    return result;
+    return { ...result, data: { ...result.data, ladefehler: ['CLIENT'] } };
   }
 }
 
@@ -2715,7 +2727,7 @@ async function createAbrechnungCalculationActionImpl(
       };
     }
 
-    const { nebenkosten_data, tenants, rechnungen, meters, readings } = modalDataResult.data;
+    const { nebenkosten_data, tenants, rechnungen, meters, readings, ladefehler } = modalDataResult.data;
 
     // Validate that we have the necessary data
     if (!tenants || tenants.length === 0) {
@@ -2830,7 +2842,9 @@ async function createAbrechnungCalculationActionImpl(
     };
 
     // Detect tenants with missing prepayment schedule data and surface them as warnings
-    const calculationWarning = detectMissingPrepaymentSchedules(tenantCalculations, user.id, nebenkostenId);
+    const prepaymentWarning = detectMissingPrepaymentSchedules(tenantCalculations, user.id, nebenkostenId);
+    // Tenancy data that could not be loaded comes first: it can change the amounts
+    const calculationWarning = [...ladefehlerHinweise(ladefehler), prepaymentWarning].filter(Boolean).join(' ') || undefined;
 
     logger.info('Successfully completed Abrechnung calculations', {
       userId: user.id,

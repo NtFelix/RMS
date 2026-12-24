@@ -501,10 +501,6 @@ export function SupportPanel() {
     setIsAvailable,
     tickets,
     setTickets,
-    selectedTicketId: storeSelectedTicketId,
-    setSelectedTicketId: setStoreSelectedTicketId,
-    isComposingNew: storeIsComposingNew,
-    setIsComposingNew: setStoreIsComposingNew,
   } = useSupportStore()
 
   const isMobile = useMediaQuery("(max-width: 639px)")
@@ -584,40 +580,6 @@ export function SupportPanel() {
       }
     }
   }, [viewMode, visibleTicketId, visibleMessages.length, scrollToBottom])
-
-  // Sync external store selections (e.g. from the dropdown popover)
-  useEffect(() => {
-    let focusTimer: ReturnType<typeof setTimeout> | undefined
-    if (storeIsComposingNew) {
-      setIsComposingNewTicket(true)
-      setSelectedTicketId(null)
-      setCurrentTicketId(null)
-      setMessages([])
-      setDraft('')
-      setViewMode('chat')
-      setStoreIsComposingNew(false)
-      focusTimer = setTimeout(() => textareaRef.current?.focus(), 150)
-      return () => {
-        if (focusTimer) clearTimeout(focusTimer)
-      }
-    }
-
-    if (storeSelectedTicketId) {
-      setIsComposingNewTicket(false)
-      setSelectedTicketId(storeSelectedTicketId)
-      setCurrentTicketId(storeSelectedTicketId)
-      setViewMode('chat')
-      const cached = messagesCacheRef.current[storeSelectedTicketId]
-      if (cached && cached.length > 0) {
-        setMessages(cached)
-      }
-      setStoreSelectedTicketId(null)
-    }
-
-    return () => {
-      if (focusTimer) clearTimeout(focusTimer)
-    }
-  }, [storeSelectedTicketId, storeIsComposingNew, setStoreIsComposingNew, setStoreSelectedTicketId])
 
   // Robust, fast conversations initialization
   useEffect(() => {

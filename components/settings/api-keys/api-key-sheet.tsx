@@ -211,8 +211,10 @@ function ApiKeyForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto space-y-6 px-4 pb-6 pt-14 sm:max-w-[90%] sm:px-8">
+      {/* Auf dem Handy beginnt der Scrollbereich unter dem Schließen-Knopf, sonst läge dieser über den Rechten.
+          `block!`: Das `display: table` von Radix wüchse mit der Rechte-Tabelle über den Bildschirm hinaus. */}
+      <ScrollArea className="mt-14 flex-1 sm:mt-0 [&>[data-radix-scroll-area-viewport]>div]:block!">
+        <div className="mx-auto space-y-6 px-4 pb-6 sm:max-w-[90%] sm:px-8 sm:pt-14">
           <div className="space-y-3">
             <KeyRound className="h-8 w-8 text-primary/80 sm:h-10 sm:w-10" />
             <div className="space-y-1">

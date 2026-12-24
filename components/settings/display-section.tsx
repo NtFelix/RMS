@@ -8,11 +8,15 @@ import { getCookie, setCookie } from "@/utils/cookies";
 import { BETRIEBSKOSTEN_GUIDE_COOKIE, BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED } from "@/constants/guide";
 import { ThemeSwitcherCards } from "@/components/common/theme-switcher-cards";
 import { SidebarSwitcherCards } from "@/components/common/sidebar-switcher-cards";
-import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { cn } from "@/lib/utils"
+import { SWITCH_TOUCH_CLASS, SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { useRailLabelsStore } from "@/hooks/use-rail-labels-store";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
+
+/** Titel und Schalter in einer Zeile, der Text darunter. In schmalen Karten nutzt er auch die Breite unter dem Schalter. */
+const SWITCH_ROW_CLASS = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 @max-sm:gap-y-2 sm:gap-x-6"
 
 const DisplaySection = () => {
   const darkModeEnabled = useFeatureFlagEnabled('dark-mode')
@@ -65,65 +69,58 @@ const DisplaySection = () => {
           </div>
         </SettingsCard>
 
-        <SettingsCard>
-          <div className="flex items-start justify-between gap-6">
-            <div className="flex flex-col gap-1 flex-1">
-              <div className="flex items-center gap-2">
-                <PanelLeftDashed className="size-4 text-muted-foreground" />
-                <span className="text-sm font-medium leading-none">
-                  Beschriftung der Navigation
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Zeigt unter jedem Symbol der linken Navigationsleiste den Namen an. Ausgeschaltet bleiben nur die Symbole sichtbar, der Name erscheint beim Darüberfahren.
-              </p>
+        <SettingsCard className="@container">
+          <div className={SWITCH_ROW_CLASS}>
+            <div className="flex items-center gap-2">
+              <PanelLeftDashed className="size-4 shrink-0 text-muted-foreground" />
+              <span className="text-sm font-medium leading-none @max-sm:leading-tight">
+                Beschriftung der Navigation
+              </span>
             </div>
-            <div className="shrink-0">
-              <Switch
-                checked={showRailLabels}
-                onCheckedChange={setShowRailLabels}
-                aria-label="Beschriftung der Navigation anzeigen"
-                className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out"
-              />
+            <Switch
+              checked={showRailLabels}
+              onCheckedChange={setShowRailLabels}
+              aria-label="Beschriftung der Navigation anzeigen"
+              className={cn(SWITCH_TOUCH_CLASS, "@sm:row-span-2 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
+            />
+            <p className="text-xs text-muted-foreground @max-sm:col-span-2">
+              Zeigt unter jedem Symbol der linken Navigationsleiste den Namen an. Ausgeschaltet bleiben nur die Symbole sichtbar, der Name erscheint beim Darüberfahren.
+            </p>
+          </div>
+        </SettingsCard>
+
+        <SettingsCard className="@container">
+          <div className={SWITCH_ROW_CLASS}>
+            <div className="flex items-center gap-2">
+              <Info className="size-4 shrink-0 text-muted-foreground" />
+              <span className="text-sm font-medium leading-none @max-sm:leading-tight peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                Anleitung auf Betriebskosten-Seite
+              </span>
             </div>
+            <Switch
+              checked={betriebskostenGuideEnabled}
+              aria-label="Anleitung auf Betriebskosten-Seite anzeigen"
+              onCheckedChange={(checked) => {
+                setBetriebskostenGuideEnabled(checked);
+                setCookie(BETRIEBSKOSTEN_GUIDE_COOKIE, checked ? 'false' : 'true', 365);
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent(BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED, { detail: { hidden: !checked } }));
+                }
+              }}
+              className={cn(SWITCH_TOUCH_CLASS, "@sm:row-span-2 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out")}
+            />
+            <p className="text-xs text-muted-foreground @max-sm:col-span-2">
+              Blendet die Schritt-für-Schritt Anleitung für die Betriebskostenabrechnung ein oder aus.
+            </p>
           </div>
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-start justify-between gap-6">
-            <div className="flex flex-col gap-1 flex-1">
-              <div className="flex items-center gap-2">
-                <Info className="size-4 text-muted-foreground" />
-                <span className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                  Anleitung auf Betriebskosten-Seite
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Blendet die Schritt-für-Schritt Anleitung für die Betriebskostenabrechnung ein oder aus.
-              </p>
-            </div>
-            <div className="shrink-0">
-              <Switch
-                checked={betriebskostenGuideEnabled}
-                onCheckedChange={(checked) => {
-                  setBetriebskostenGuideEnabled(checked);
-                  setCookie(BETRIEBSKOSTEN_GUIDE_COOKIE, checked ? 'false' : 'true', 365);
-                  if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent(BETRIEBSKOSTEN_GUIDE_VISIBILITY_CHANGED, { detail: { hidden: !checked } }));
-                  }
-                }}
-                className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input hover:scale-105 transition-transform duration-150 ease-in-out"
-              />
-            </div>
-          </div>
-        </SettingsCard>
-
-        <SettingsCard>
-          <div className="flex items-center justify-between gap-6">
+          <div className="flex justify-between gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-3 sm:items-center">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <Play className="size-4 text-muted-foreground" />
-                <span className="text-sm font-medium leading-none">
+                <Play className="size-4 shrink-0 text-muted-foreground" />
+                <span className="text-sm font-medium leading-none max-sm:leading-tight">
                   Tutorial neu starten
                 </span>
               </div>
@@ -138,11 +135,11 @@ const DisplaySection = () => {
         </SettingsCard>
 
         <SettingsCard>
-          <div className="flex items-center justify-between gap-6">
+          <div className="flex justify-between gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-3 sm:items-center">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <Maximize2 className="size-4 text-muted-foreground" />
-                <span className="text-sm font-medium leading-none">
+                <Maximize2 className="size-4 shrink-0 text-muted-foreground" />
+                <span className="text-sm font-medium leading-none max-sm:leading-tight">
                   Größe der Seitenfenster zurücksetzen
                 </span>
               </div>

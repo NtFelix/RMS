@@ -42,7 +42,7 @@ export function OutlookConnectionCard({
                 </div>
             )}
 
-            <div className="flex flex-col items-center text-center space-y-4 py-2 min-w-0">
+            <div className="flex flex-col items-center @container text-center space-y-4 py-2 min-w-0">
                 {/* Icon */}
                 <div className={`p-4 rounded-full bg-blue-100 dark:bg-blue-900/20 ring-4 ring-blue-50 dark:ring-blue-900/10 transition-all ${syncStatus.isImporting ? 'animate-pulse' : ''}`}>
                     <Mail className="h-7 w-7 text-blue-600 dark:text-blue-400" />
@@ -75,13 +75,13 @@ export function OutlookConnectionCard({
                 {isLoadingOutlook ? (
                     <Skeleton className="h-9 w-full" />
                 ) : outlookConnection ? (
-                    <div className="flex flex-col sm:flex-row gap-2 w-full mt-2 min-w-0">
+                    <div className="flex flex-col @[13rem]:flex-row gap-2 w-full mt-2 min-w-0">
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={onSync}
                             disabled={isSyncingOutlook || isDisconnectingOutlook || syncStatus.isImporting}
-                            className="flex-1 min-w-0"
+                            className="@[13rem]:flex-1 min-w-0"
                         >
                             {isSyncingOutlook || syncStatus.isImporting ? (
                                 <>
@@ -97,7 +97,7 @@ export function OutlookConnectionCard({
                             size="sm"
                             onClick={onDisconnect}
                             disabled={isDisconnectingOutlook || isSyncingOutlook || syncStatus.isImporting}
-                            className="hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 hover:border-red-300 sm:w-auto min-w-0"
+                            className="hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 hover:border-red-300 @[13rem]:w-auto min-w-0"
                         >
                             {isDisconnectingOutlook ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -144,7 +144,7 @@ export function ComingSoonEmailCard({ title, description, colorClass }: ComingSo
                     Demnächst
                 </Badge>
             </div>
-            <div className="flex flex-col items-center text-center space-y-4 py-2 min-w-0">
+            <div className="flex flex-col items-center @container text-center space-y-4 py-2 min-w-0">
                 <div className={`p-4 rounded-full ${colorClass} ring-4 ring-opacity-50`}>
                     <Mail className="h-7 w-7" />
                 </div>

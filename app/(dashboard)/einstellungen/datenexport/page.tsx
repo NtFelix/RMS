@@ -5,7 +5,7 @@ import ExportSection from "@/components/settings/export-section"
 import { SettingsSectionSkeleton } from "@/components/settings/section-skeletons"
 
 export default async function DatenexportPage() {
-  // Convenience only: GET /api/export enforces owner/admin on the server
+  // Convenience only: POST /api/export enforces owner/admin on the server
   if (!(await isOrgAdminOrOwner())) {
     redirect("/einstellungen/profil")
   }

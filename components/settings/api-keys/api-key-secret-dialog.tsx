@@ -78,7 +78,7 @@ function SecretContent({ secret, onClose }: { secret: RevealedSecret; onClose: (
           onFocus={(e) => e.target.select()}
           onCopy={() => setCopied(true)}
           // ph-no-capture: Der Klartext darf nicht in Analyse-Aufzeichnungen landen.
-          className="ph-no-capture font-mono text-xs"
+          className="ph-no-capture font-mono text-base md:text-xs"
         />
         {secret.withheld && (
           <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
