@@ -1,9 +1,15 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import type { Mieter, Nebenkosten } from '@/lib/types';
 import type { AbrechnungLadefehler } from '@/types/optimized-betriebskosten';
+import { ladeVermieterAdresse } from '@/lib/vermieter-adresse';
+import { generatePDF, generatePdfZIP } from '@/lib/worker-client';
 import { AbrechnungModal } from './abrechnung-modal';
+
+jest.mock('@/lib/vermieter-adresse', () => ({ ladeVermieterAdresse: jest.fn() }));
+jest.mock('@/lib/worker-client', () => ({ generatePDF: jest.fn(), generatePdfZIP: jest.fn() }));
 
 // One stable toast function, as the real hook returns it
 jest.mock('@/hooks/use-toast', () => {
@@ -27,7 +33,7 @@ const zeige = (ladefehler?: AbrechnungLadefehler[]) =>
   render(
     <AbrechnungModal
       isOpen onClose={jest.fn()} nebenkostenItem={nebenkosten} tenants={tenants} rechnungen={leer} meters={leer} readings={leer} actualPayments={leer}
-      ownerName="Vermieter" ownerAddress="Adresse" ladefehler={ladefehler}
+      ownerName="Vermieter" ladefehler={ladefehler}
     />
   );
 
@@ -43,5 +49,76 @@ describe('AbrechnungModal: tenancy data that could not be loaded', () => {
     zeige();
     expect(screen.getByText('Mieter auswählen')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('AbrechnungModal: sender address of the export', () => {
+  const adresse = { line1: 'Vermieterweg 5', line2: null, city: 'Musterstadt', postal_code: '12345' };
+  const lade = jest.mocked(ladeVermieterAdresse);
+  const pdf = jest.mocked(generatePDF);
+  const zip = jest.mocked(generatePdfZIP);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    const datei = { headers: new Headers(), blob: async () => new Blob() } as Response;
+    pdf.mockResolvedValue(datei);
+    zip.mockResolvedValue(datei);
+    window.URL.createObjectURL = jest.fn(() => 'blob:test');
+    window.URL.revokeObjectURL = jest.fn();
+    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    // Current Chrome returns a promise here; as the return value of an effect it crashes the page
+    Element.prototype.scrollIntoView = jest.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView'];
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const exportiere = async (art: RegExp) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    zeige();
+    await user.click(screen.getByRole('button', { name: /Exportieren/ }));
+    await user.click(await screen.findByRole('menuitem', { name: art }));
+    return user;
+  };
+
+  it('sends only the address of the landlord to the PDF service', async () => {
+    lade.mockResolvedValue({ status: 'ok', adresse });
+    await exportiere(/Als PDF/);
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+    expect(pdf.mock.calls[0][0].billingAddress).toEqual(adresse);
+    expect(pdf.mock.calls[0][0]).not.toHaveProperty('ownerAddress');
+    expect(pdf.mock.calls[0][0]).not.toHaveProperty('houseCity');
+  });
+
+  it('exports without an address and without a warning when none is stored', async () => {
+    lade.mockResolvedValue({ status: 'ok', adresse: null });
+    await exportiere(/Als PDF/);
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+    expect(pdf.mock.calls[0][0].billingAddress).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stops the export after an error and exports once the retry succeeds', async () => {
+    lade.mockResolvedValueOnce({ status: 'fehler' }).mockResolvedValueOnce({ status: 'ok', adresse });
+    const user = await exportiere(/Als PDF/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ihre Absenderadresse konnte nicht geladen werden');
+    expect(pdf).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+    expect(pdf.mock.calls[0][0].billingAddress).toEqual(adresse);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('continues the stopped ZIP export without an address when the user decides so', async () => {
+    lade.mockResolvedValue({ status: 'fehler' });
+    const user = await exportiere(/ZIP/);
+    await screen.findByRole('alert');
+    expect(zip).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Ohne Adresse exportieren' }));
+    await waitFor(() => expect(zip).toHaveBeenCalledTimes(1));
+    expect(zip.mock.calls[0][0][0].data.billingAddress).toBeNull();
+    expect(lade).toHaveBeenCalledTimes(1);
+    expect(pdf).not.toHaveBeenCalled();
   });
 });

@@ -88,20 +88,18 @@ type PdfNebenkostenItem = {
     rechenbasis?: Rechenbasis;
 };
 
-/** The customer billing address, as read by the worker (falls back to ownerAddress/houseCity when absent) */
-type PdfBillingAddress = {
-    line1?: string;
-    line2?: string;
-    city?: string;
-    postal_code?: string;
+/** The landlord's address from Stripe, as read by the worker. Without it the PDF names no sender address */
+export type PdfBillingAddress = {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    postal_code?: string | null;
 };
 
 export type SingleTenantPdfPayload = {
     tenantData: PdfTenantData;
     nebenkostenItem: PdfNebenkostenItem;
     ownerName: string;
-    ownerAddress: string;
-    houseCity?: string;
     billingAddress?: PdfBillingAddress | null;
     filename?: string;
 };

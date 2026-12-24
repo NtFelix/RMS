@@ -13,7 +13,6 @@ import {
   ContextMenuItem,
   ContextMenuSeparator
 } from "@/components/ui/context-menu"
-import type { Haus } from "@/lib/types";
 import { OptimizedNebenkosten, AbrechnungModalData } from "@/types/optimized-betriebskosten"; // Removed WasserzaehlerModalData
 import { isoToGermanDate } from "@/utils/date-calculations"
 import { isRechenbasis360 } from "@/utils/rechentage"
@@ -29,7 +28,6 @@ import { toast } from "@/hooks/use-toast"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
-import { formatPlzOrt } from "@/lib/address"
 import {
   OPERATING_COSTS_TABLE_COLUMNS,
   OPERATING_COSTS_TABLE_HAUS_MIN,
@@ -52,7 +50,6 @@ interface OperatingCostsTableProps {
   onEdit?: (item: OptimizedNebenkosten) => void;
   onDeleteItem: (id: string) => void;
   ownerName: string;
-  allHaeuser: Haus[];
   selectedItems?: Set<string>;
   onSelectionChange?: (selected: Set<string>) => void;
   /** Sortierung von außen (Toolbar): gesteuert nur, wenn alle drei Props gesetzt sind, sonst hält die Tabelle sie selbst. */
@@ -111,7 +108,6 @@ export function OperatingCostsTable({
   onEdit,
   onDeleteItem,
   ownerName,
-  allHaeuser,
   selectedItems: externalSelectedItems,
   onSelectionChange,
   sortKey: controlledSortKey,
@@ -562,15 +558,6 @@ export function OperatingCostsTable({
           actualPayments={abrechnungModalData.actualPayments ?? []}
           ladefehler={abrechnungModalData.ladefehler}
           ownerName={ownerName}
-          ownerAddress={(() => {
-            const selectedHaus = allHaeuser.find(h => h.id === selectedNebenkostenForAbrechnung.haeuser_id);
-            if (!selectedHaus) {
-              return "Platzhalter Adresse";
-            }
-            const plzOrt = formatPlzOrt(selectedHaus.plz, selectedHaus.ort);
-            const addressParts = [selectedHaus.strasse, plzOrt].filter(Boolean);
-            return addressParts.length > 0 ? addressParts.join(', ') : "Platzhalter Adresse";
-          })()}
         />
       )}
 
