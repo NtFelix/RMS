@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
+import { DASHBOARD_MAIN_CLASS, DASHBOARD_ROOT_CLASS } from '../dashboard-layout-classes'
 import { SidebarUserData } from '@/lib/server/user-data'
 import { useRailLabelsStore } from '@/hooks/use-rail-labels-store'
 
@@ -259,6 +260,27 @@ describe('PrimaryRail', () => {
       mockUsePathname.mockReturnValue('/wohnungen')
       render(<PrimaryRail sidebarData={sidebarData} />)
       expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'true')
+    })
+
+    it('floats over the page without swallowing taps next to the pill, and <main> keeps the covered height free', () => {
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      const aside = container.querySelector('aside')!
+      const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
+      // The fade around the pill must let taps through; only the pill and the user button take them
+      expect(aside).toHaveClass('max-md:absolute', 'max-md:pointer-events-none')
+      expect(nav).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
+      expect(nav.nextElementSibling).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
+      expect(DASHBOARD_ROOT_CLASS).toContain('max-md:[--mobile-nav-space:')
+      expect(DASHBOARD_MAIN_CLASS.split(' ')).toContain('max-md:pb-(--mobile-nav-space)')
+    })
+
+    it('marks the current tab with the capsule around the entry instead of the tile', () => {
+      mockUsePathname.mockReturnValue('/haeuser')
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      const active = container.querySelector('a[href="/haeuser"]')!
+      expect(active).toHaveAttribute('data-active', 'true')
+      expect(active).toHaveClass('max-md:data-[active=true]:bg-foreground/[0.08]')
+      expect(active.querySelector('[data-slot="rail-tile"]')).toHaveClass('max-md:bg-transparent')
     })
   })
 })
