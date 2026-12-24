@@ -898,3 +898,66 @@ describe('Abrechnung actions — nach Rechnung', () => {
     expect(JSON.stringify(warnAufrufe)).not.toMatch(/tenantName/);
   });
 });
+
+describe('Abrechnung actions — tenancy data that cannot be loaded', () => {
+  // Flat share: a (45 m²) and b (25 m²) with own tenancies in one apartment of 70 m²
+  const wg = tenants.map(t => ({ ...t, wohnung_id: 'wa', Wohnungen: { name: 'WA', groesse: 70, haus_id: 'h1' } }));
+  const proFlaeche = { ...nebenkosten, berechnungsart: ['pro Fläche'], gesamtFlaeche: 70, anzahlWohnungen: 1 };
+  const zuordnungen = {
+    data: [
+      { mieter_id: 'a', mietverhaeltnis_id: 'mv-a', gueltig_ab: '2020-01-01', gueltig_bis: null },
+      { mieter_id: 'b', mietverhaeltnis_id: 'mv-b', gueltig_ab: '2020-01-01', gueltig_bis: null }
+    ],
+    error: null
+  };
+  const flaechen = { data: [{ id: 'mv-a', flaeche: 45 }, { id: 'mv-b', flaeche: 25 }], error: null };
+  const fehler = { data: null, error: { code: '57014', message: 'timeout' } };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (safeRpcCall as jest.Mock).mockResolvedValue({
+      success: true,
+      data: [{ nebenkosten_data: proFlaeche, tenants: wg, rechnungen: [], meters: [], readings: [] }]
+    });
+  });
+
+  it('reports nothing when everything was loaded', async () => {
+    mockSupabaseWithTables({ Mieter_Mietverhaeltnis_Zuordnungen: zuordnungen, Mieter_Mietverhaeltnisse: flaechen });
+
+    const modal = await getAbrechnungModalDataAction('nk1');
+    const berechnung = await createAbrechnungCalculationAction('nk1');
+
+    expect(modal.data).not.toHaveProperty('ladefehler');
+    expect(sharesByTenant(berechnung).a).toBeCloseTo(300 * 45 / 70, 2);
+    expect(berechnung.message ?? '').not.toContain('konnten nicht geladen werden');
+  });
+
+  it('reports failed contract areas, which otherwise only show up as other amounts', async () => {
+    mockSupabaseWithTables({ Mieter_Mietverhaeltnis_Zuordnungen: zuordnungen, Mieter_Mietverhaeltnisse: fehler });
+
+    const modal = await getAbrechnungModalDataAction('nk1');
+    const berechnung = await createAbrechnungCalculationAction('nk1');
+
+    expect(modal.success).toBe(true);
+    expect(modal.data?.ladefehler).toEqual(['FLAECHE_NICHT_GELADEN']);
+    expect(sharesByTenant(berechnung).a).toBeCloseTo(150, 2);
+    expect(berechnung.message).toContain('Die Vertragsflächen konnten nicht geladen werden.');
+  });
+
+  it('reports a failed assignment history', async () => {
+    mockSupabaseWithTables({ Mieter_Mietverhaeltnis_Zuordnungen: fehler, Mieter_Mietverhaeltnisse: flaechen });
+
+    expect((await getAbrechnungModalDataAction('nk1')).data?.ladefehler).toEqual(['ZUORDNUNG_NICHT_GELADEN']);
+  });
+
+  it('reports a client that cannot be created for the tenancy data', async () => {
+    const supabase = mockSupabaseWithTables({});
+    // The first client loads the Abrechnung, the second one the tenancy data
+    (createSupabaseServerClient as jest.Mock).mockReset().mockResolvedValueOnce(supabase).mockRejectedValue(new Error('cookies'));
+
+    const result = await getAbrechnungModalDataAction('nk1');
+
+    expect(result.success).toBe(true);
+    expect(result.data?.ladefehler).toEqual(['CLIENT']);
+  });
+});

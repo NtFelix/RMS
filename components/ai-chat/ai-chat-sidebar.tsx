@@ -470,7 +470,7 @@ export function AIChatSidebar() {
           return;
         }
 
-        console.log("[AIChatSidebar] SSE Event:", data.type, data);
+        console.log("[AIChatSidebar] SSE Event:", data.type);
 
         if (data.type === "step_start") {
           if (currentStepId) {
@@ -504,7 +504,6 @@ export function AIChatSidebar() {
               model: selectedModel,
             });
           }
-          console.log(`[AIChatSidebar] Token (length=${textContent.length}, totalLength=${accumulatedText.length}):`, textContent);
           if (isMountedRef.current) {
             setMessages(prev => {
               const exists = prev.some(m => m.id === aiMessageId);
