@@ -1,7 +1,7 @@
 /**
  * Notes on contract areas (GH-17). Synthetic data only.
  */
-import { flaechenHinweise, flaechenHinweisText, wgVerteilungHinweise, type VertragMitFlaeche } from "./vertragsflaeche-hinweise";
+import { flaechenHinweise, flaechenHinweisText, ladefehlerHinweise, wgVerteilungHinweise, type VertragMitFlaeche } from "./vertragsflaeche-hinweise";
 
 const v = (id: string, flaeche: number | null, beginn = "2024-01-01", ende: string | null = null): VertragMitFlaeche => ({ id, flaeche, beginn, ende });
 
@@ -64,5 +64,22 @@ describe("wgVerteilungHinweise", () => {
     expect(texte[1]).toContain("An 1 Tag ");
     expect(wgVerteilungHinweise({ restflaeche: 360 }, true)[0]).toContain("An 360 Rechentagen");
     expect(wgVerteilungHinweise({ restflaeche: 360 }, true)[0]).toContain("rechtlich zu klären");
+  });
+});
+
+describe("ladefehlerHinweise", () => {
+  it("is empty without errors", () => {
+    expect(ladefehlerHinweise(undefined)).toEqual([]);
+    expect(ladefehlerHinweise([])).toEqual([]);
+  });
+
+  it("has a German text for every kind and shows the same text once", () => {
+    expect(ladefehlerHinweise(["FLAECHE_NICHT_GELADEN"])[0]).toContain("gleich je Mitbewohner");
+    expect(ladefehlerHinweise(["RESTFLAECHE_NICHT_GELADEN"])[0]).toContain("Restflächen-Option");
+    // Opening the dialog again does not help here, so the text names the way out
+    expect(ladefehlerHinweise(["ZEITRAUM_UNGUELTIG"])[0]).toContain("muss in den Betriebskosten korrigiert werden");
+    const gleich = ladefehlerHinweise(["ZUORDNUNG_NICHT_GELADEN", "GRUPPIERUNG_FEHLER", "CLIENT"]);
+    expect(gleich).toHaveLength(1);
+    expect(gleich[0]).toContain("Die Mietverhältnisse konnten nicht geladen werden.");
   });
 });
