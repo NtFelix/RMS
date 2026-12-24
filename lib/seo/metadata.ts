@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import { BASE_URL, BRAND_NAME, OG_IMAGE_URL, EXTERNAL_LINKS } from '@/lib/constants'
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase'
 
 /**
  * Default metadata for the entire application.
@@ -11,7 +12,7 @@ export const defaultMetadata: Metadata = {
         default: `${BRAND_NAME} | Hausverwaltungssoftware für Vermieter`,
         template: `%s | ${BRAND_NAME}`,
     },
-    description: 'Mit Mietevo verwalten Sie Ihre Mietobjekte professionell. Automatische Betriebskostenabrechnungen, Mieterverwaltung und Finanzen - alles in einer Software. 14 Tage kostenlos testen!',
+    description: `Mit Mietevo verwalten Sie Ihre Mietobjekte professionell. Automatische Betriebskostenabrechnungen, Mieterverwaltung und Finanzen - alles in einer Software. ${PREVIEW_PHASE_COPY.seo}`,
     keywords: [
         'Hausverwaltungssoftware',
         'Nebenkostenabrechnung Software',
@@ -122,7 +123,7 @@ export const pageMetadata = {
     // Homepage
     home: {
         title: 'Hausverwaltungssoftware für Vermieter | Betriebskostenabrechnung einfach gemacht',
-        description: 'Mit Mietevo verwalten Sie Ihre Mietobjekte professionell. Automatische Betriebskostenabrechnungen, Mieterverwaltung und Finanzen - alles in einer Software. 14 Tage kostenlos testen!',
+        description: `Mit Mietevo verwalten Sie Ihre Mietobjekte professionell. Automatische Betriebskostenabrechnungen, Mieterverwaltung und Finanzen - alles in einer Software. ${PREVIEW_PHASE_COPY.seo}`,
         keywords: [
             'Hausverwaltungssoftware',
             'Nebenkostenabrechnung erstellen',
@@ -145,7 +146,7 @@ export const pageMetadata = {
     // Preise (Pricing)
     preise: {
         title: 'Preise & Tarife | Hausverwaltungssoftware',
-        description: 'Transparente Preismodelle für Privatvermieter und Hausverwaltungen. Keine versteckten Kosten. 14 Tage kostenlos testen. Jetzt Tarif wählen!',
+        description: `Alle Tarife für Privatvermieter und Hausverwaltungen im Vergleich. Der Preis richtet sich nach der Zahl der Wohnungen. ${PREVIEW_PHASE_COPY.seo}`,
         keywords: [
             'Hausverwaltungssoftware Kosten',
             'Mietverwaltung Preise',
@@ -184,6 +185,47 @@ export const pageMetadata = {
         },
         alternates: {
             canonical: '/funktionen/betriebskosten',
+        },
+    } satisfies Metadata,
+
+    // Funktionen - MCP-Server
+    funktionenMcpServer: {
+        title: 'MCP-Server für die Hausverwaltung | Claude, ChatGPT und Cursor verbinden',
+        description: 'Verbinden Sie Ihren KI-Assistenten mit Mietevo. Sie legen je Bereich fest, ob er Immobilien, Mieter, Finanzen und Zähler sehen oder ändern darf.',
+        keywords: [
+            'MCP-Server Hausverwaltung',
+            'KI Hausverwaltung',
+            'Claude Hausverwaltung',
+            'ChatGPT Vermieter',
+            'KI-Assistent Vermietung',
+        ],
+        openGraph: {
+            title: 'MCP-Server | Mietevo',
+            description: 'Claude, ChatGPT oder Cursor arbeiten mit Ihren Mietevo-Daten. Sie bestimmen, was der Assistent sieht.',
+            url: `${BASE_URL}/funktionen/mcp-server`,
+        },
+        alternates: {
+            canonical: '/funktionen/mcp-server',
+        },
+    } satisfies Metadata,
+
+    // Funktionen - API
+    funktionenApi: {
+        title: 'API für die Hausverwaltung | REST-Schnittstelle',
+        description: 'Lesen und schreiben Sie Häuser, Wohnungen, Mieter, Finanzen, Aufgaben und Zählerstände über die Mietevo-API. REST, JSON und Schlüssel mit einzelnen Rechten.',
+        keywords: [
+            'Hausverwaltung API',
+            'Immobilienverwaltung Schnittstelle',
+            'REST API Hausverwaltung',
+            'Zählerstände API',
+        ],
+        openGraph: {
+            title: 'API | Mietevo',
+            description: 'Sieben Endpunkte für Ihre eigenen Programme, mit Schlüsseln und einzelnen Rechten.',
+            url: `${BASE_URL}/funktionen/api`,
+        },
+        alternates: {
+            canonical: '/funktionen/api',
         },
     } satisfies Metadata,
 

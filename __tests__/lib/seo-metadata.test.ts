@@ -26,6 +26,23 @@ describe('SEO & Metadata Configuration', () => {
         })
     })
 
+    describe('pageMetadata for the MCP and API pages', () => {
+        it.each([
+            ['MCP-Server', pageMetadata.funktionenMcpServer, '/funktionen/mcp-server'],
+            ['API', pageMetadata.funktionenApi, '/funktionen/api'],
+        ])('should define title and canonical for %s', (name, metadata, canonical) => {
+            expect(metadata.title).toContain(name)
+            expect(metadata.alternates?.canonical).toBe(canonical)
+        })
+    })
+
+    it('should not promise a 14-day trial for home and pricing during the preview phase', () => {
+        for (const { description } of [pageMetadata.home, pageMetadata.preise]) {
+            expect(description).toContain('Aktuell kostenlos nutzbar')
+            expect(description).not.toContain('14 Tage')
+        }
+    })
+
     describe('privateNoindexMetadata', () => {
         it('should have index: false and follow: false', () => {
             expect(privateNoindexMetadata.robots).toEqual(

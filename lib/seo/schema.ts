@@ -6,6 +6,7 @@
  */
 
 import { BASE_URL, BRAND_NAME, SUPPORT_EMAIL, FAVICON_URL, OG_IMAGE_URL } from '@/lib/constants'
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase'
 
 /**
  * Organization Schema
@@ -103,7 +104,7 @@ export function getSoftwareApplicationSchema() {
             '@type': 'Offer',
             price: '0',
             priceCurrency: 'EUR',
-            description: '14 Tage kostenlos testen',
+            description: PREVIEW_PHASE_COPY.seo,
             availability: 'https://schema.org/OnlineOnly',
         },
         provider: {

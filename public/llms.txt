@@ -7,10 +7,12 @@
 - [Betriebskostenabrechnung](https://mietevo.de/funktionen/betriebskosten): Nebenkostenabrechnung erstellen
 - [Wohnungsverwaltung](https://mietevo.de/funktionen/wohnungsverwaltung): Digitale Verwaltung von Objekten, Einheiten und Mietern
 - [Finanzverwaltung](https://mietevo.de/funktionen/finanzverwaltung): Überwachung von Mieteingängen und Ausgaben
+- [MCP-Server](https://mietevo.de/funktionen/mcp-server): KI-Assistenten wie Claude, ChatGPT oder Cursor mit Mietevo verbinden
+- [API](https://mietevo.de/funktionen/api): REST-Schnittstelle für eigene Programme, Freischaltung auf Anfrage
 - [Preise & Pakete](https://mietevo.de/preise): Übersicht der Preismodelle und enthaltenen Funktionen
 
 ## Hilfe & Ressourcen
-- [Kostenlos testen](https://mietevo.de/auth/register): 14 Tage kostenlos testen, keine Kreditkarte erforderlich
+- [Kostenlos nutzen](https://mietevo.de/auth/register): Kostenloses Konto anlegen, keine Kreditkarte erforderlich
 - [Login](https://mietevo.de/auth/login): Anmeldung für bestehende Nutzer
 - [Handbuch & Dokumentation](https://docs.mietevo.de): Übersicht aller Hilfethemen
 
