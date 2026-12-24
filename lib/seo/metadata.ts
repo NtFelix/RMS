@@ -191,7 +191,7 @@ export const pageMetadata = {
     // Funktionen - MCP-Server
     funktionenMcpServer: {
         title: 'MCP-Server für die Hausverwaltung | Claude, ChatGPT und Cursor verbinden',
-        description: 'Verbinden Sie Ihren KI-Assistenten mit Mietevo. Sie legen je Bereich fest, ob er Immobilien, Mieter, Finanzen und Zähler sehen oder ändern darf.',
+        description: 'Verbinden Sie Ihren KI-Assistenten mit Mietevo. Für Immobilien, Mieter, Finanzen und Zähler legen Sie einzeln fest, was er darf.',
         keywords: [
             'MCP-Server Hausverwaltung',
             'KI Hausverwaltung',
