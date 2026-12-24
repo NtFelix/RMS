@@ -40,6 +40,13 @@ const from = jest.fn();
 const rpc = jest.fn();
 const getUser = jest.fn();
 
+let tabellen: Record<string, Record<string, unknown>[]> = {};
+let fehlerTabelle: string | null = null;
+let maxRows = 1000;
+let nachJederSeite: (tabelle: string) => void = () => {};
+const selects: Record<string, string> = {};
+const filter: [string, string, string[]][] = [];
+
 /**
  * Fake of the database functions: current_organisation_id returns the active organisation (null = personal account),
  * is_org_admin_or_owner is true only for the roles owner and admin
@@ -54,6 +61,7 @@ function setRole(rolle: Rolle, organisationId: string | null = 'org-1') {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  filter.length = 0;
   jest.spyOn(console, 'error').mockImplementation();
 
   const supabase = { auth: { getUser }, rpc, from };
@@ -63,12 +71,42 @@ beforeEach(() => {
   mockCheckPermission.mockResolvedValue('allowed');
   mockHaeuserIds.mockResolvedValue(null);
   mockWohnungIds.mockResolvedValue(null);
-  // every table query would return one synthetic row
-  from.mockImplementation(() => {
+  // every table holds one synthetic row unless a test sets its own rows
+  tabellen = {};
+  fehlerTabelle = null;
+  maxRows = 1000;
+  nachJederSeite = () => {};
+  from.mockImplementation((tabelle: string) => {
+    let nachId = '';
+    let limit = Infinity;
     const query: any = {
-      select: () => query,
-      in: () => query,
-      then: (resolve: (v: unknown) => void) => resolve({ data: [{ name: 'Beispiel' }], error: null }),
+      select: (spalten: string) => {
+        selects[tabelle] = spalten;
+        return query;
+      },
+      in: (spalte: string, ids: string[]) => {
+        filter.push([tabelle, spalte, ids]);
+        return query;
+      },
+      order: () => query,
+      gt: (_spalte: string, id: string) => {
+        nachId = id;
+        return query;
+      },
+      limit: (anzahl: number) => {
+        limit = anzahl;
+        return query;
+      },
+      then: (resolve: (v: unknown) => void) => {
+        if (tabelle === fehlerTabelle) return resolve({ data: null, error: { message: 'column does not exist', code: '42703' } });
+        // ids are assigned once, so they stay with their row when a test deletes another one
+        tabellen[tabelle] ??= [{ name: 'Beispiel' }];
+        tabellen[tabelle].forEach((zeile, i) => { zeile.id ??= String(i).padStart(6, '0'); });
+        const zeilen = tabellen[tabelle].filter((zeile) => (zeile.id as string) > nachId);
+        // like PostgREST: never more than max_rows, without any hint that rows are missing
+        resolve({ data: zeilen.slice(0, Math.min(limit, maxRows)), error: null });
+        nachJederSeite(tabelle);
+      },
     };
     return query;
   });
@@ -172,5 +210,116 @@ describe('GET /api/export (nur Inhaber/Administratoren)', () => {
 
     expect(res.status).toBe(403);
     expect(mockCheckPermission).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/export (Vollständigkeit)', () => {
+  const csvDaten = () => mockGenerateZIP.mock.calls[0][0] as Record<string, Record<string, unknown>[]>;
+
+  it('exportiert alle Zeilen, auch wenn die Datenbank je Abfrage nur max_rows Zeilen liefert', async () => {
+    tabellen.Finanzen = Array.from({ length: 2500 }, (_, i) => ({ name: `Buchung ${i}`, betrag: i }));
+    // smaller than the page size of the route: a short page must not be mistaken for the last one
+    maxRows = 400;
+
+    const res = await GET();
+
+    expect(res.status).toBe(200);
+    expect(csvDaten().Finanzen).toHaveLength(2500);
+    expect(new Set(csvDaten().Finanzen.map((zeile) => zeile.name)).size).toBe(2500);
+  });
+
+  it('überspringt keine Zeile, wenn während des Exports eine bereits gelesene gelöscht wird', async () => {
+    maxRows = 2;
+    tabellen.Finanzen = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name }));
+    let geloescht = false;
+    nachJederSeite = (tabelle) => {
+      if (tabelle !== 'Finanzen' || geloescht) return;
+      geloescht = true;
+      tabellen.Finanzen.shift();
+    };
+
+    await GET();
+
+    expect(csvDaten().Finanzen.map((zeile) => zeile.name)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(csvDaten().Finanzen[0]).not.toHaveProperty('id');
+  });
+
+  it('bricht ab und nennt die Tabelle, statt ein unvollständiges ZIP zu liefern', async () => {
+    fehlerTabelle = 'Nebenkosten';
+
+    const res = await GET();
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain('Nebenkosten');
+    expect(mockGenerateZIP).not.toHaveBeenCalled();
+  });
+
+  it('fragt bei Nebenkosten keine entfernten Spalten ab', async () => {
+    await GET();
+
+    expect(selects.Nebenkosten.split(',')).toEqual(expect.arrayContaining(['startdatum', 'enddatum', 'zaehlerkosten']));
+    expect(selects.Nebenkosten).not.toMatch(/jahr|wasserkosten|wasserverbrauch/);
+  });
+
+  it('schreibt Listen und Objekte als JSON statt als "[object Object]"', async () => {
+    tabellen.Mieter = [{ nebenkosten: [{ date: '2026-01-01', amount: '150' }], person: { vorname: 'Erika', nachname: 'Beispiel' } }];
+
+    await GET();
+
+    expect(csvDaten().Mieter[0]).toMatchObject({
+      name: 'Erika Beispiel',
+      nebenkosten: '[{"date":"2026-01-01","amount":"150"}]',
+    });
+  });
+
+  it('entschärft Formeln in Texten, lässt negative Beträge aber unverändert', async () => {
+    tabellen.Finanzen = [{ name: '=HYPERLINK("http://example.test")', betrag: -50.5, ist_einnahmen: false }];
+
+    await GET();
+
+    expect(csvDaten().Finanzen[0]).toMatchObject({
+      name: `'=HYPERLINK("http://example.test")`,
+      betrag: -50.5,
+      ist_einnahmen: false,
+    });
+  });
+
+  it('behält bei leeren Tabellen die Kopfzeile', async () => {
+    tabellen.Aufgaben = [];
+
+    await GET();
+
+    expect(csvDaten().Aufgaben).toHaveLength(1);
+    expect(Object.keys(csvDaten().Aufgaben[0])).toContain('beschreibung');
+  });
+
+  it('schränkt jede Tabelle mit Objektbezug auf die erlaubten Objekte ein', async () => {
+    mockHaeuserIds.mockResolvedValue(['haus-1']);
+    mockWohnungIds.mockResolvedValue(['wohnung-1']);
+    tabellen.Mieter = [{ id: 'mieter-1' }];
+    tabellen.Zaehler = [{ id: 'zaehler-1' }];
+
+    await GET();
+
+    expect(filter).toEqual(expect.arrayContaining([
+      ['Haeuser', 'id', ['haus-1']],
+      ['Wohnungen', 'haus_id', ['haus-1']],
+      ['Nebenkosten', 'haeuser_id', ['haus-1']],
+      ['Mieter', 'wohnung_id', ['wohnung-1']],
+      ['Finanzen', 'wohnung_id', ['wohnung-1']],
+      ['Zaehler', 'wohnung_id', ['wohnung-1']],
+      ['Zaehler_Ablesungen', 'zaehler_id', ['zaehler-1']],
+      ['Rechnungen', 'mieter_id', ['mieter-1']],
+    ]));
+  });
+
+  it('liest ohne erlaubtes Haus keine Tabelle', async () => {
+    mockHaeuserIds.mockResolvedValue([]);
+    mockWohnungIds.mockResolvedValue([]);
+
+    const res = await GET();
+
+    expect(res.status).toBe(200);
+    expect(from).not.toHaveBeenCalled();
   });
 });
