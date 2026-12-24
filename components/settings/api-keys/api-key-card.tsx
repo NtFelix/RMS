@@ -1,243 +1,119 @@
 "use client";
 
-import {
-  Key,
-  Trash2,
-  XCircle,
-  Play,
-  Pause,
-  AlertTriangle,
-  Calendar,
-  User,
-  Shield,
-  Activity,
-  CheckCircle2,
-} from "lucide-react";
+import { Ban, Loader2, MoreHorizontal, Pause, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  ApiKeyItem,
-  formatUserName,
-  formatDateDeterministic,
-  formatDateTimeDeterministic,
-} from "./types";
-import {
-  StatusBadge,
-  PermissionsSummary,
-} from "./helpers";
+import { CustomDropdown, CustomDropdownItem } from "@/components/ui/custom-dropdown";
+import type { HouseItem } from "./house-scope-section";
+import { PermissionsSummary, StatusBadge } from "./helpers";
+import { formatDateDeterministic, formatDateTimeDeterministic, formatUserName, type ApiKeyItem } from "./types";
 
 interface ApiKeyCardProps {
   apiKey: ApiKeyItem;
-  onApprove: (key: ApiKeyItem) => void;
-  onReject: (id: string) => void;
-  onPause: (id: string) => void;
-  onResume: (id: string) => void;
-  onRevoke: (id: string) => void;
-  onDelete: (id: string) => void;
+  houses: HouseItem[];
+  /** Fremde Schlüssel sieht nur, wer genehmigen darf; dort ist der Antragsteller eine nützliche Angabe. */
+  showCreator: boolean;
+  /** Widerrufen darf nur, wer genehmigen darf; Pausieren und Fortsetzen auch der Antragsteller selbst. */
+  canRevoke: boolean;
+  busy: boolean;
+  onPause: (key: ApiKeyItem) => void;
+  onResume: (key: ApiKeyItem) => void;
+  onRevoke: (key: ApiKeyItem) => void;
+  onDelete: (key: ApiKeyItem) => void;
+}
+
+function describeExpiry(expiresAt: string | null): { text: string; warn: boolean } {
+  if (!expiresAt) return { text: "unbegrenzt gültig", warn: false };
+  const daysLeft = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86_400_000);
+  if (daysLeft <= 0) return { text: `abgelaufen am ${formatDateDeterministic(expiresAt)}`, warn: true };
+  if (daysLeft <= 14) return { text: `läuft in ${daysLeft === 1 ? "1 Tag" : `${daysLeft} Tagen`} ab`, warn: true };
+  return { text: `gültig bis ${formatDateDeterministic(expiresAt)}`, warn: false };
 }
 
 export function ApiKeyCard({
   apiKey: k,
-  onApprove,
-  onReject,
+  houses,
+  showCreator,
+  canRevoke,
+  busy,
   onPause,
   onResume,
   onRevoke,
   onDelete,
 }: ApiKeyCardProps) {
-  const creatorDisplayName = formatUserName(k.ersteller_first_name, k.ersteller_last_name, k.ersteller_email);
-  const approverDisplayName = formatUserName(k.genehmigt_von_first_name, k.genehmigt_von_last_name, k.genehmigt_von_email);
+  const usable = k.status === "aktiv" || k.status === "pausiert";
+  const pausedByCreator = k.status === "pausiert" && k.pausiert_grund === "ersteller_deaktiviert";
+  const resumeBlocked = pausedByCreator && (!canRevoke || k.ersteller_status !== "aktiv");
+  const expiry = describeExpiry(k.expires_at);
 
   return (
-    <div className="py-5 space-y-3">
-      {/* Header line: Name, Badges & Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-          <div className="h-7 w-7 rounded-md bg-muted/80 flex items-center justify-center text-muted-foreground">
-            <Key className="h-3.5 w-3.5" />
-          </div>
-          <span className="font-semibold text-sm truncate">{k.name}</span>
+    <div className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-sm font-semibold">{k.name}</span>
           <StatusBadge status={k.status} pausiertGrund={k.pausiert_grund} />
-          <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
-            {k.environment}
-          </Badge>
-          <span className="font-mono text-[11px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded border border-border/40">
-            {k.key_prefix || "mie_••••••••••••"}
-          </span>
+          {k.key_prefix && <span className="font-mono text-xs text-muted-foreground">{k.key_prefix}…</span>}
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
-          {k.status === "ausstehend" && (
+        <p className="text-xs text-muted-foreground">
+          {showCreator && `${formatUserName(k.ersteller_first_name, k.ersteller_last_name, k.ersteller_email)} · `}
+          {usable && (
             <>
-              <Button
-                size="sm"
-                variant="default"
-                onClick={() => onApprove(k)}
-                className="h-8 text-xs font-medium"
-              >
-                Genehmigen
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onReject(k.id)}
-                className="h-8 text-xs text-destructive hover:bg-destructive/10"
-              >
-                Ablehnen
-              </Button>
+              {k.last_used_at ? `zuletzt verwendet ${formatDateTimeDeterministic(k.last_used_at)}` : "noch nie verwendet"} ·{" "}
+              <span className={expiry.warn ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{expiry.text}</span>
             </>
           )}
+          {!usable && `${k.status === "abgelehnt" ? "abgelehnt" : "widerrufen"} am ${formatDateDeterministic(k.geaendert_am)}`}
+        </p>
 
-          {k.status === "aktiv" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onPause(k.id)}
-              className="h-8 text-xs gap-1.5 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 border-orange-500/30"
-            >
-              <Pause className="h-3.5 w-3.5" />
-              Deaktivieren
-            </Button>
-          )}
+        {usable && <PermissionsSummary berechtigungen={k.berechtigungen} houses={houses} />}
 
-          {k.status === "pausiert" && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onResume(k.id)}
-              className="h-8 text-xs gap-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border-emerald-500/30"
-            >
-              <Play className="h-3.5 w-3.5" />
-              Aktivieren
-            </Button>
-          )}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
-                aria-label={`Aktionen für API-Schlüssel ${k.name}`}
-              >
-                •••
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {(k.status === "aktiv" || k.status === "pausiert") && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    if (window.confirm(`Möchten Sie den API-Schlüssel "${k.name}" wirklich endgültig widerrufen? Dieser Vorgang kann nicht rückgängig gemacht werden.`)) {
-                      onRevoke(k.id);
-                    }
-                  }}
-                  className="text-destructive gap-2 cursor-pointer"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Endgültig widerrufen
-                </DropdownMenuItem>
-              )}
-              {(k.status === "abgelehnt" || k.status === "widerrufen") && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    if (window.confirm(`Möchten Sie den API-Schlüssel "${k.name}" wirklich löschen?`)) {
-                      onDelete(k.id);
-                    }
-                  }}
-                  className="text-destructive gap-2 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Löschen
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {resumeBlocked && (
+          <p className="text-xs text-amber-700 dark:text-amber-400">
+            Automatisch pausiert, weil das Mitgliedskonto des Antragstellers deaktiviert ist. Fortsetzen ist erst nach dessen
+            Reaktivierung möglich.
+          </p>
+        )}
       </div>
 
-      {/* Paused alert info if applicable */}
-      {k.status === "pausiert" && (
-        <div className="p-2.5 rounded-md bg-orange-500/10 border border-orange-500/20 text-xs text-orange-800 dark:text-orange-300 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-orange-600 dark:text-orange-400" />
-          <div>
-            {k.pausiert_grund === "ersteller_deaktiviert" ? (
-              <span>
-                <strong>Automatisch pausiert:</strong> Das Mitgliedskonto des Antragstellers ist inaktiv/deaktiviert. Der Schlüssel kann erst nach Reaktivierung des Erstellers fortgesetzt werden.
-              </span>
-            ) : (
-              <span>
-                <strong>Schlüssel ist deaktiviert:</strong> Eingehende API-Anfragen mit diesem Schlüssel werden abgewiesen. Klicken Sie auf „Aktivieren“, um den Zugriff wieder freizuschalten.
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Metadata Grid: Creator, Approver, Usage & Permissions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-muted/20 border border-border/40 rounded-lg p-3">
-        {/* Left: Antragsteller & Genehmigung */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-foreground">
-            <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="font-medium">Beantragt von:</span>
-            <span className="text-muted-foreground truncate">{creatorDisplayName}</span>
-            {k.ersteller_status && k.ersteller_status !== "aktiv" && (
-              <Badge variant="outline" className="text-[10px] text-destructive border-destructive/30 h-4 px-1.5">
-                {k.ersteller_status}
-              </Badge>
-            )}
-          </div>
-          <div className="text-muted-foreground pl-5 text-[11px]">
-            Beantragt am: {formatDateDeterministic(k.erstellt_am)}
-          </div>
-
-          {k.genehmigt_am && (
-            <div className="flex items-center gap-1.5 text-foreground pt-1">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-              <span className="font-medium">Genehmigt von:</span>
-              <span className="text-muted-foreground truncate">{approverDisplayName}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Right: Verwendung & Gültigkeit */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-foreground">
-            <Activity className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="font-medium">Zuletzt aktiv:</span>
-            <span className="text-muted-foreground">
-              {k.last_used_at
-                ? formatDateTimeDeterministic(k.last_used_at)
-                : "Noch nie verwendet"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-foreground">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="font-medium">Gültig bis:</span>
-            <span className="text-muted-foreground">
-              {k.expires_at ? formatDateDeterministic(k.expires_at) : "Unbegrenzt gültig"}
-            </span>
-          </div>
-        </div>
-
-        {/* Full width: Permissions Summary */}
-        <div className="md:col-span-2 pt-2 border-t border-border/40">
-          <div className="flex items-center gap-1.5 text-foreground mb-1">
-            <Shield className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="font-medium">
-              {k.status === "ausstehend" ? "Angefragte Berechtigungen:" : "Aktive Berechtigungen:"}
-            </span>
-          </div>
-          <PermissionsSummary berechtigungen={k.status === "ausstehend" ? k.angefragte_berechtigungen : k.berechtigungen} />
-        </div>
-      </div>
+      <CustomDropdown
+        modal={false}
+        trigger={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            disabled={busy}
+            aria-label={`Aktionen für API-Schlüssel ${k.name}`}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
+          </Button>
+        }
+      >
+        {k.status === "aktiv" && (
+          <CustomDropdownItem onClick={() => onPause(k)}>
+            <Pause className="mr-2 size-4" />
+            Pausieren
+          </CustomDropdownItem>
+        )}
+        {k.status === "pausiert" && (
+          <CustomDropdownItem onClick={() => onResume(k)} disabled={resumeBlocked}>
+            <Play className="mr-2 size-4" />
+            Fortsetzen
+          </CustomDropdownItem>
+        )}
+        {usable && canRevoke && (
+          <CustomDropdownItem onClick={() => onRevoke(k)} className="text-red-600 focus:text-red-600">
+            <Ban className="mr-2 size-4" />
+            Endgültig widerrufen
+          </CustomDropdownItem>
+        )}
+        {!usable && (
+          <CustomDropdownItem onClick={() => onDelete(k)} className="text-red-600 focus:text-red-600">
+            <Trash2 className="mr-2 size-4" />
+            Aus der Liste löschen
+          </CustomDropdownItem>
+        )}
+      </CustomDropdown>
     </div>
   );
 }
