@@ -127,6 +127,22 @@ const nextConfig = {
       ],
     };
   },
+  async redirects() {
+    // Interne Dokumentation wurde durch Mintlify (docs.mietevo.de) abgelöst.
+    // Permanente Weiterleitungen verhindern 404-Fehler für alte Links und Bookmarks.
+    return [
+      {
+        source: '/hilfe/dokumentation',
+        destination: 'https://docs.mietevo.de/',
+        permanent: true,
+      },
+      {
+        source: '/hilfe/dokumentation/:path*',
+        destination: 'https://docs.mietevo.de/',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     // Basis-Sicherheits-Header fuer alle Routen (auch oeffentliche Seiten, /api/*, statische Dateien,
     // die der Proxy-Matcher nicht abdeckt) plus X-Robots-Tag, wenn die Indexierung deaktiviert ist.
