@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import { usePathname } from 'next/navigation'
 import { PrimaryRail } from './primary-rail'
+import { DASHBOARD_MAIN_CLASS, DASHBOARD_ROOT_CLASS } from '../dashboard-layout-classes'
 import { SidebarUserData } from '@/lib/server/user-data'
 import { useRailLabelsStore } from '@/hooks/use-rail-labels-store'
 
@@ -208,7 +209,7 @@ describe('PrimaryRail', () => {
     // (zustand uses the initial state as server snapshot; a store without that would break this)
     useRailLabelsStore.setState({ showLabels: true })
     const html = renderToString(<PrimaryRail sidebarData={sidebarData} />)
-    expect(html).not.toContain('sm:w-[68px]')
+    expect(html).not.toContain('md:w-[68px]')
 
     const host = document.createElement('div')
     host.innerHTML = html
@@ -222,9 +223,86 @@ describe('PrimaryRail', () => {
     expect(recoverable).not.toHaveBeenCalled()
     expect(errors.mock.calls.filter((c) => /hydrat|did not match/i.test(String(c[0])))).toHaveLength(0)
     // After hydration the preference applies: wider rail, visible labels
-    expect(host.querySelector('aside')).toHaveClass('sm:w-[68px]')
+    expect(host.querySelector('aside')).toHaveClass('md:w-[68px]')
     act(() => root?.unmount())
     host.remove()
     errors.mockRestore()
+  })
+
+  describe('tab bar on phones', () => {
+    const tabs = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('nav[aria-label="Hauptnavigation"] a'))
+        .filter((a) => !a.classList.contains('max-md:hidden'))
+        .map((a) => a.getAttribute('href'))
+
+    it('keeps four entries as tabs and offers all others under "Mehr"', () => {
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(tabs(container)).toEqual(['/dashboard', '/haeuser', '/mieter', '/finanzen'])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' }))
+      const more = Array.from(screen.getByRole('navigation', { name: 'Weitere Bereiche' }).querySelectorAll('a'))
+      expect(more.map((a) => a.getAttribute('href'))).toEqual([
+        '/suche', '/organisation', '/wohnungen', '/kontakte', '/betriebskosten', '/todos', '/dateien', '/mails', '/agenten',
+      ])
+      expect(screen.getByRole('button', { name: 'Benachrichtigungen' })).toBeInTheDocument()
+    })
+
+    it('fills the tabs with the entries the user may see', () => {
+      const { container } = render(
+        <PrimaryRail
+          sidebarData={{ ...sidebarData, isOrganisationHidden: true, modulePermissions: new Set(['wohnungen', 'aufgaben']) }}
+        />,
+      )
+      expect(new Set(tabs(container))).toEqual(new Set(['/dashboard', '/wohnungen', '/todos', '/suche']))
+    })
+
+    it('marks "Mehr" as active when the current page has no tab', () => {
+      mockUsePathname.mockReturnValue('/wohnungen')
+      render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'true')
+    })
+
+    it('floats over the page without swallowing taps next to the pill, and <main> keeps the covered height free', () => {
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      const aside = container.querySelector('aside')!
+      const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
+      // The fade around the pill must let taps through; only the pill and the user button take them
+      expect(aside).toHaveClass('max-md:absolute', 'max-md:pointer-events-none')
+      expect(nav).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
+      expect(nav.nextElementSibling).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
+      expect(DASHBOARD_ROOT_CLASS).toContain('max-md:[--mobile-nav-space:')
+      expect(DASHBOARD_MAIN_CLASS.split(' ')).toContain('max-md:pb-(--mobile-nav-space)')
+    })
+
+    it('marks the current tab with the capsule around the entry instead of the tile', () => {
+      mockUsePathname.mockReturnValue('/haeuser')
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      const active = container.querySelector('a[href="/haeuser"]')!
+      expect(active).toHaveAttribute('data-active', 'true')
+      expect(active).toHaveClass('max-md:data-[active=true]:bg-foreground/[0.08]')
+      expect(active.querySelector('[data-slot="rail-tile"]')).toHaveClass('max-md:bg-transparent')
+    })
+
+    it('shows only icons in the pill by default and the labels, "Mehr" included, when the user turns them on', () => {
+      const labelOf = (name: string) => screen.getByRole('link', { name }).querySelector('span:not([data-slot])')
+      const more = () => screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })
+      const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
+      // Gone below md (a hidden text would give VoiceOver a misplaced target there), so the link itself carries the name
+      expect(labelOf('Häuser')).toHaveClass('sr-only', 'max-md:hidden')
+      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('aria-label', 'Häuser')
+      expect(more()).not.toHaveTextContent('Mehr')
+      expect(more().querySelector('svg')).toHaveClass('max-md:size-6')
+      expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveClass('max-md:h-14')
+      unmount()
+
+      useRailLabelsStore.setState({ showLabels: true })
+      render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(labelOf('Häuser')).not.toHaveClass('sr-only')
+      expect(screen.getByRole('link', { name: 'Häuser' })).not.toHaveAttribute('aria-label')
+      expect(more()).toHaveTextContent('Mehr')
+      const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
+      expect(nav).toHaveClass('max-md:h-15')
+      expect(nav).not.toHaveClass('max-md:h-14')
+    })
   })
 })
