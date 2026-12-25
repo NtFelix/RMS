@@ -62,7 +62,7 @@ export function NebenkostenChart({ nebenkostenData, year }: NebenkostenChartProp
 
   return (
     <Card className="h-full flex flex-col bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-      <CardHeader className="shrink-0 pb-2">
+      <CardHeader className="shrink-0 pb-2 max-md:p-4 max-md:pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg">Nebenkosten nach Kategorie</CardTitle>
         </div>

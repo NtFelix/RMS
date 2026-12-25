@@ -254,7 +254,7 @@ describe('Layout Changes Integration Tests', () => {
 
       // Auf dem Handy nur das Icon, ab sm bestimmt das Label die Breite
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('px-3.5', 'max-sm:w-8');
+      expect(addButton).toHaveClass('px-3.5', 'max-sm:size-10');
     });
   });
 

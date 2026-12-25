@@ -216,15 +216,15 @@ export function AgentBuilder({ agentId, onClose, onSuccess }: AgentBuilderProps)
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6 max-md:space-y-3">
       <div className="flex items-center justify-between">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose} className="gap-2 text-xs">
+        <Button type="button" variant="ghost" size="sm" onClick={onClose} className="gap-2 text-xs max-md:h-10">
           <ArrowLeft className="w-4 h-4" /> Zurück zur Übersicht
         </Button>
         <span className="text-xs font-semibold text-muted-foreground">Schritt {currentStep} von 7</span>
       </div>
 
-      <div className="border rounded-xl p-6 bg-card shadow-sm space-y-6">
+      <div className="border rounded-xl p-6 bg-card shadow-sm space-y-6 max-md:p-4">
         {currentStep === 1 && (
           <Step1BasicInfo
             name={name}

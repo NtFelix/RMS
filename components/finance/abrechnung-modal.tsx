@@ -687,9 +687,10 @@ export function AbrechnungModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-4xl md:max-w-5xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="sm:max-w-4xl md:max-w-5xl max-h-[90vh] overflow-y-auto max-md:grid-cols-[minmax(0,1fr)]">
+        {/* max-md: die Rasterspalte darf nicht breiter als der Schirm werden; Platz für den Schließen-Knopf */}
+        <DialogHeader className="max-md:px-8">
+          <DialogTitle className="max-md:leading-snug">
             Betriebskostenabrechnung {isoToGermanDate(nebenkostenItem.startdatum)} bis {isoToGermanDate(nebenkostenItem.enddatum)}{periodSuffix} - Haus: {nebenkostenItem.Haeuser?.name || 'N/A'}
           </DialogTitle>
           <DialogDescription>
@@ -724,7 +725,7 @@ export function AbrechnungModal({
             <label htmlFor="tenant-combobox-trigger" className="block text-sm font-medium text-foreground mb-1">
               Mieter auswählen
             </label>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:space-x-0">
               <CustomCombobox
                 options={tenantOptions}
                 value={selectedTenantId}
@@ -804,7 +805,7 @@ export function AbrechnungModal({
           )}
 
           {calculatedTenantData.map((tenantData) => (
-            <div key={tenantData.tenantId} className="mb-6 p-4 border rounded-lg shadow-xs">
+            <div key={tenantData.tenantId} className="mb-6 p-4 border rounded-lg shadow-xs max-md:p-3">
               <h3 className="text-xl font-semibold mb-3 text-foreground">
                 Mieter: <span className="font-bold">{tenantData.tenantName}</span>
               </h3>
@@ -848,7 +849,7 @@ export function AbrechnungModal({
                           </p>
                           <div className="mt-2 space-y-1">
                             {roommates.map(rm => (
-                              <div key={rm.id} className="flex justify-between items-center text-sm">
+                              <div key={rm.id} className="flex justify-between items-center text-sm max-md:gap-3">
                                 <span className={rm.id === tenantData.tenantId ? "font-medium text-primary" : "text-muted-foreground"}>
                                   {rm.name} {rm.id === tenantData.tenantId && "(Sie)"}
                                 </span>
@@ -872,7 +873,7 @@ export function AbrechnungModal({
 
               {/* Occupancy Progress Bar and Text */}
               <div className="my-3">
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-1 max-md:gap-3">
                   <span className="text-sm font-medium text-foreground">
                     Anwesenheit im Abrechnungszeitraum ({is360
                       ? `${tenantData.daysOccupied} von ${tenantData.daysInBillingPeriod} Rechentagen`
@@ -1022,10 +1023,10 @@ export function AbrechnungModal({
                   );
                 })()}
               </div>
-              <Table>
+              <Table data-mobile-cards>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-foreground">Kostenart</TableHead>
+                    <TableHead data-mobile="title" className="text-foreground">Kostenart</TableHead>
                     <TableHead className="text-foreground">Abrechnungsart</TableHead>
                     <TableHead className="text-foreground">Preis/qm</TableHead> {/* New Header */}
                     <TableHead className="text-right text-foreground">Anteil Mieter</TableHead>
@@ -1033,19 +1034,19 @@ export function AbrechnungModal({
                 </TableHeader>
                 <TableBody>
                   {tenantData.costItems.map((item, index) => (
-                    <TableRow key={index} className={`${index % 2 === 0 ? "bg-muted/30" : ""} h-8`}>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.costName}</TableCell>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.calculationType}</TableCell>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.pricePerSqm ? formatCurrency(item.pricePerSqm) : '-'}</TableCell> {/* New Cell */}
-                      <TableCell className="text-right py-0.5 px-3 align-top h-8">{formatCurrency(item.tenantShare)}</TableCell>
+                    <TableRow key={index} className={`${index % 2 === 0 ? "bg-muted/30" : ""} h-8 max-md:!h-auto max-md:!min-h-0`}>
+                      <TableCell data-mobile="title" className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.costName}</TableCell>
+                      <TableCell data-mobile={item.calculationType ? "meta" : "hide"} className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.calculationType}</TableCell>
+                      <TableCell data-mobile={item.pricePerSqm ? "meta" : "hide"} data-mobile-label="Preis/qm" className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.pricePerSqm ? formatCurrency(item.pricePerSqm) : '-'}</TableCell> {/* New Cell */}
+                      <TableCell data-mobile="value" className="text-right py-0.5 px-3 align-top h-8 max-md:h-auto">{formatCurrency(item.tenantShare)}</TableCell>
                     </TableRow>
                   ))}
                   {/* Wasserkosten row removed from here */}
-                  <TableRow className="font-semibold bg-primary/10 border-t-2 border-border h-10">
-                    <TableCell className="py-0.5 px-3 text-primary h-10">Gesamtkosten Mieter</TableCell>
-                    <TableCell className="py-0.5 px-3 text-primary h-10"></TableCell> {/* For Abrechnungsart */}
-                    <TableCell className="py-0.5 px-3 text-primary h-10"></TableCell> {/* New empty cell for Preis/qm */}
-                    <TableCell className="text-right py-0.5 px-3 text-primary h-10">{formatCurrency(tenantData.totalTenantCost)}</TableCell>
+                  <TableRow className="font-semibold bg-primary/10 border-t-2 border-border h-10 max-md:!h-auto max-md:!min-h-0">
+                    <TableCell data-mobile="title" className="py-0.5 px-3 text-primary h-10 max-md:h-auto">Gesamtkosten Mieter</TableCell>
+                    <TableCell data-mobile="hide" className="py-0.5 px-3 text-primary h-10"></TableCell> {/* For Abrechnungsart */}
+                    <TableCell data-mobile="hide" className="py-0.5 px-3 text-primary h-10"></TableCell> {/* New empty cell for Preis/qm */}
+                    <TableCell data-mobile="value" className="text-right py-0.5 px-3 text-primary h-10 max-md:h-auto">{formatCurrency(tenantData.totalTenantCost)}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>

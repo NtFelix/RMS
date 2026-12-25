@@ -114,18 +114,18 @@ export function LastTransactionsContainer() {
 
   return (
     <Card className="h-full flex flex-col bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-      <CardHeader className="shrink-0 pb-3">
-        <div className="flex items-center justify-between">
-          <div>
+      <CardHeader className="shrink-0 pb-3 max-md:p-4 max-md:pb-2">
+        <div className="flex items-center justify-between max-md:gap-2">
+          <div className="max-md:min-w-0">
             <CardTitle className="text-lg">Letzte Transaktionen</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
               {loading ? "Lade Daten..." : `${transactions.length} neueste Einträge`}
             </p>
           </div>
           <Link href="/finanzen">
-            <Button variant="outline" size="sm" className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="flex items-center gap-2 max-md:h-10 max-md:min-w-10">
               <Eye className="h-4 w-4" />
-              Alle anzeigen
+              <span className="max-sm:sr-only">Alle anzeigen</span>
             </Button>
           </Link>
         </div>
@@ -136,14 +136,14 @@ export function LastTransactionsContainer() {
             <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary" />
           </div>
         ) : (
-          <div className="space-y-2 overflow-y-auto h-full pr-2">
+          <div className="space-y-2 overflow-y-auto h-full pr-2 max-md:pr-0">
             {transactions.length > 0 ? (
               transactions.map((transaction) => (
                 <div
                   key={transaction.id}
-                  className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 dark:table-row-hover transition-colors"
+                  className="flex items-center justify-between p-3 max-md:p-2.5 max-md:gap-2 rounded-lg border bg-card hover:bg-muted/50 dark:table-row-hover transition-colors"
                 >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className="flex items-center gap-3 max-md:gap-2 flex-1 min-w-0">
                     <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
                       transaction.ist_einnahmen 
                         ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' 
@@ -156,7 +156,7 @@ export function LastTransactionsContainer() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
+                      <p className="text-sm font-medium truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words max-md:hyphens-auto">
                         {transaction.name}
                       </p>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">

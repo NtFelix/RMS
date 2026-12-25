@@ -40,12 +40,14 @@ export function PageTopBar({
   className?: string
 }) {
   const { hasRail, drawerOpen, setDrawerOpen } = useSecondaryRail()
+  // Below sm the tools leave no room for the breadcrumb: the toggle of the rail names the page instead
+  const mobileTitle = tools ? breadcrumbs[breadcrumbs.length - 1]?.label : undefined
 
   return (
     <header
       className={cn(
         SHELL_BAR_CLASS,
-        "sticky top-0 z-10 bg-surface-container",
+        "group/topbar sticky top-0 z-10 bg-surface-container",
         className,
       )}
     >
@@ -53,24 +55,38 @@ export function PageTopBar({
         <Button
           variant="ghost"
           size="icon"
-          className="-ml-2 size-8 shrink-0 cursor-pointer rounded-full lg:hidden"
+          className={cn(
+            "-ml-2 size-8 shrink-0 cursor-pointer rounded-full max-md:size-10 lg:hidden",
+            mobileTitle && "max-sm:w-auto max-sm:min-w-10 max-sm:shrink max-sm:justify-start max-sm:gap-2 max-sm:px-3",
+          )}
           aria-label="Navigation öffnen"
           aria-expanded={drawerOpen}
           aria-controls={SECONDARY_RAIL_ID}
           onClick={() => setDrawerOpen(!drawerOpen)}
         >
           <PanelLeft className="size-4" />
+          {/* Weicht dem aufgeklappten Suchfeld */}
+          {mobileTitle && (
+            <span
+              aria-hidden="true"
+              className="min-w-0 truncate text-sm font-medium group-has-[input[type=search]]/topbar:hidden sm:hidden"
+            >
+              {mobileTitle}
+            </span>
+          )}
         </Button>
       )}
 
-      {/* Below sm the tools take the space; the rail drawer names the page */}
+      {/* Below sm the tools take the space; the toggle next to it names the page */}
       <Breadcrumb className={cn("min-w-0", tools && "max-sm:hidden")}>
         <BreadcrumbList className="flex-nowrap gap-1.5 sm:gap-1.5">
           {breadcrumbs.map((crumb, index) => {
             const isLast = index === breadcrumbs.length - 1
+            // Below sm only the page and its parent fit
+            const isDistant = index < breadcrumbs.length - 2
             return (
               <Fragment key={crumb.href ?? crumb.label}>
-                <BreadcrumbItem className="min-w-0">
+                <BreadcrumbItem className={cn("min-w-0", isDistant && "max-sm:hidden")}>
                   {isLast ? (
                     <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>
                   ) : crumb.href ? (
@@ -81,15 +97,15 @@ export function PageTopBar({
                     <span className="truncate">{crumb.label}</span>
                   )}
                 </BreadcrumbItem>
-                {!isLast && <BreadcrumbSeparator />}
+                {!isLast && <BreadcrumbSeparator className={cn(isDistant && "max-sm:hidden")} />}
               </Fragment>
             )
           })}
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="ml-auto flex min-w-0 items-center justify-end gap-2 max-sm:flex-1">
-        {tools && <div className="flex min-w-0 items-center justify-end gap-0.5 max-sm:flex-1">{tools}</div>}
+      <div className="ml-auto flex min-w-0 items-center justify-end gap-2 max-sm:min-w-min max-sm:flex-1 max-sm:group-has-[input[type=search]]/topbar:min-w-0">
+        {tools && <div className="flex min-w-0 items-center justify-end gap-0.5 max-sm:min-w-min max-sm:flex-1 max-sm:group-has-[input[type=search]]/topbar:min-w-0">{tools}</div>}
         {actions}
       </div>
     </header>

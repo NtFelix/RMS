@@ -274,7 +274,7 @@ export function AufgabeEditModal({
                     mode="single"
                     selected={faelligkeitsdatum}
                     onSelect={handleDateChange}
-                    initialFocus
+                    autoFocus
                   />
                 </PopoverContent>
               </Popover>
