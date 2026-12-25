@@ -82,6 +82,16 @@ describe('Pricing Component', () => {
     });
   });
 
+  it('renders heading and FAQ immediately while plans are still loading (SSR)', () => {
+    global.fetch = jest.fn(() => new Promise(() => {})) as jest.Mock;
+
+    render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
+
+    expect(screen.getByTestId('pricing-skeleton')).toBeInTheDocument();
+    expect(screen.getByText('Einfache, transparente Preise')).toBeInTheDocument();
+    expect(screen.getByText('FAQ')).toBeInTheDocument();
+  });
+
   it('renders plan names after loading', async () => {
     render(<Pricing onSelectPlan={jest.fn()} userProfile={null} />);
     

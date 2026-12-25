@@ -593,56 +593,61 @@ export default function Pricing({
 
   if (isLoadingPlans) {
     return (
-      <section className="py-16 px-4" data-testid="pricing-skeleton">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <Skeleton className="h-10 w-64 mx-auto mb-4" />
-            <Skeleton className="h-6 w-96 mx-auto" />
+      <>
+        <section className="py-16 px-4" data-testid="pricing-skeleton">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl font-bold mb-4">Einfache, transparente Preise</h2>
+              <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+                Wählen Sie den perfekten Plan für Ihre Bedürfnisse. Jederzeit erweiter- oder herabstufbar.
+              </p>
+            </div>
+
+            <div className="flex justify-center mb-12">
+              <Skeleton className="h-10 w-64 rounded-full" />
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+              {[0, 1, 2].map((i) => (
+                <Card
+                  key={i}
+                  className={`relative flex flex-col rounded-[2.5rem] ${i === 1 ? "border-primary shadow-lg scale-105" : "border-border"
+                    }`}
+                >
+                  {i === 1 && (
+                    <Badge className="absolute -top-3 left-1/2 transform -translate-x-1/2">Am beliebtesten</Badge>
+                  )}
+
+                  <CardHeader className="text-center pb-8">
+                    <Skeleton className="h-8 w-32 mx-auto mb-4" />
+                    <div className="mt-4 flex justify-center items-baseline gap-1">
+                      <Skeleton className="h-10 w-24" />
+                      <Skeleton className="h-4 w-12" />
+                    </div>
+                    <Skeleton className="h-4 w-48 mx-auto mt-4" />
+                  </CardHeader>
+
+                  <CardContent className="grow">
+                    <div className="space-y-3">
+                      {[1, 2, 3, 4].map((j) => (
+                        <div key={j} className="flex items-center gap-3">
+                          <Skeleton className="h-4 w-4 rounded-full" />
+                          <Skeleton className="h-4 w-full" />
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+
+                  <CardFooter className="mt-auto py-6">
+                    <Skeleton className="h-12 w-full rounded-xl" />
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
           </div>
-
-          <div className="flex justify-center mb-12">
-            <Skeleton className="h-10 w-64 rounded-full" />
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            {[0, 1, 2].map((i) => (
-              <Card
-                key={i}
-                className={`relative flex flex-col rounded-[2.5rem] ${i === 1 ? "border-primary shadow-lg scale-105" : "border-border"
-                  }`}
-              >
-                {i === 1 && (
-                  <Badge className="absolute -top-3 left-1/2 transform -translate-x-1/2">Am beliebtesten</Badge>
-                )}
-
-                <CardHeader className="text-center pb-8">
-                  <Skeleton className="h-8 w-32 mx-auto mb-4" />
-                  <div className="mt-4 flex justify-center items-baseline gap-1">
-                    <Skeleton className="h-10 w-24" />
-                    <Skeleton className="h-4 w-12" />
-                  </div>
-                  <Skeleton className="h-4 w-48 mx-auto mt-4" />
-                </CardHeader>
-
-                <CardContent className="grow">
-                  <div className="space-y-3">
-                    {[1, 2, 3, 4].map((j) => (
-                      <div key={j} className="flex items-center gap-3">
-                        <Skeleton className="h-4 w-4 rounded-full" />
-                        <Skeleton className="h-4 w-full" />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-
-                <CardFooter className="mt-auto py-6">
-                  <Skeleton className="h-12 w-full rounded-xl" />
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+        <FAQ />
+      </>
     );
   }
 
