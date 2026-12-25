@@ -198,7 +198,7 @@ export function DatePicker({
             locale={de as unknown as Parameters<typeof Calendar>[0]['locale']}
             fromYear={fromYear}
             toYear={toYear}
-            initialFocus
+            autoFocus
           />
           {showClearButton && selectedDate && (
             <div className="px-4 py-3 border-t bg-muted/30">
