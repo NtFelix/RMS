@@ -12,19 +12,24 @@ import {
   DASHBOARD_FRAME_CLASS,
   DASHBOARD_MAIN_CLASS,
   DASHBOARD_RAIL_CLASS,
+  DASHBOARD_RAIL_FOOTER_CLASS,
   DASHBOARD_RAIL_LOGO_CLASS,
   DASHBOARD_RAIL_LOGO_TILE_CLASS,
+  DASHBOARD_RAIL_NAV_CLASS,
   DASHBOARD_RAIL_NAV_ITEM_CLASS,
   DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS,
+  DASHBOARD_RAIL_NAV_LIST_CLASS,
   DASHBOARD_RAIL_NAV_SIZES,
   DASHBOARD_RAIL_NAV_TILE_CLASS,
   DASHBOARD_ROOT_CLASS,
+  MOBILE_TAB_COUNT,
+  MOBILE_TAB_PREFERENCE,
 } from "@/components/dashboard/dashboard-layout-classes"
 
 // Static skeleton of the dashboard shell: icon rail (organisation, navigation groups, user), the rounded
 // container and a placeholder page. It needs no request data and no client state, so it can be prerendered as the
-// Suspense fallback of the dashboard layout (DashboardLayout itself no longer renders it while hydrating). The geometry
-// is the same on every viewport (the rail stays visible on phones), so it needs no responsive switching.
+// Suspense fallback of the dashboard layout (DashboardLayout itself no longer renders it while hydrating). The rail turns
+// into the tab bar on phones by CSS only (shared classes), so it needs no switching in JavaScript.
 // The secondary rail column (and the top bar) are only rendered on routes known to have a rail (rail-routes.ts).
 
 // Only the leading entries every user sees (no module permission, no feature flag, not the organisation page):
@@ -36,6 +41,10 @@ const isUnconditional = (href: string) =>
 const ALL_ITEMS = sidebarNavGroups.flatMap((group) => group.items)
 const firstConditional = ALL_ITEMS.findIndex((item) => !isUnconditional(item.href))
 const NAV_ITEMS = firstConditional === -1 ? ALL_ITEMS : ALL_ITEMS.slice(0, firstConditional)
+// "Suche" only gets a tab for users who may see little else, so it is not among the certain ones
+const SKELETON_TABS = new Set(
+  NAV_ITEMS.map((item) => item.href).filter((href) => MOBILE_TAB_PREFERENCE.slice(0, MOBILE_TAB_COUNT).includes(href)),
+)
 
 export function DashboardLayoutSkeleton() {
   return (
@@ -48,22 +57,26 @@ export function DashboardLayoutSkeleton() {
           </div>
         </div>
 
-        <div className="mt-2 flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
+        <div className={`${DASHBOARD_RAIL_NAV_CLASS} overflow-hidden`}>
           {/* Default of the rail: icons only (the static skeleton cannot know the label preference) */}
-          <div className={`flex flex-col items-center ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.list}`}>
+          <div className={`${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.list} ${DASHBOARD_RAIL_NAV_LIST_CLASS}`}>
             {NAV_ITEMS.map((item) => (
-              <div key={item.href} className={`${DASHBOARD_RAIL_NAV_ITEM_CLASS} text-muted-foreground`}>
+              <div key={item.href} className={`${DASHBOARD_RAIL_NAV_ITEM_CLASS} text-muted-foreground ${SKELETON_TABS.has(item.href) ? "" : "max-md:hidden"}`}>
                 <span className={`${DASHBOARD_RAIL_NAV_TILE_CLASS} ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.tile}`}>
                   <item.icon className={`shrink-0 ${DASHBOARD_RAIL_NAV_SIZES.iconsOnly.icon}`} aria-hidden="true" />
                 </span>
                 <span className={`${DASHBOARD_RAIL_NAV_LABEL_HIDDEN_CLASS} font-medium`}>{item.railLabel ?? item.title}</span>
               </div>
             ))}
+            {/* Tab bar on phones: empty places for the tabs that depend on the user, and "Mehr" */}
+            {Array.from({ length: MOBILE_TAB_COUNT + 1 - SKELETON_TABS.size }, (_, i) => (
+              <div key={i} className={`${DASHBOARD_RAIL_NAV_ITEM_CLASS} md:hidden`} />
+            ))}
           </div>
         </div>
 
         {/* User menu: avatar */}
-        <div className="flex w-full shrink-0 flex-col items-center pt-2">
+        <div className={DASHBOARD_RAIL_FOOTER_CLASS}>
           <div className="size-10 rounded-full bg-muted animate-pulse" />
         </div>
       </aside>

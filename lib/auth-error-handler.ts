@@ -1,4 +1,4 @@
-import type { AuthError } from "@supabase/supabase-js"
+type AuthErrorLike = { code?: string; message: string }
 
 /**
  * Centralized authentication error handler for Supabase Auth errors.
@@ -26,7 +26,7 @@ export const URL_ERROR_MESSAGES: Record<string, string> = {
 /**
  * Default error message when no specific error is identified.
  */
-const DEFAULT_ERROR_MESSAGE = "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut."
+export const DEFAULT_ERROR_MESSAGE = "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut."
 
 /**
  * Mapping of Supabase error codes to German error messages.
@@ -56,6 +56,21 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
     // OTP errors
     "otp_expired": "Der Bestätigungscode ist abgelaufen. Bitte fordern Sie einen neuen an.",
     "otp_disabled": "Einmalpasswörter sind deaktiviert.",
+
+    // Account state
+    "phone_not_confirmed": "Ihre Telefonnummer wurde noch nicht bestätigt.",
+    "user_banned": "Ihr Konto ist gesperrt. Bitte wenden Sie sich an den Support.",
+
+    // Passkey / WebAuthn errors, see https://supabase.com/docs/guides/auth/passkeys#error-codes
+    "insufficient_aal": "Bitte bestätigen Sie zuerst Ihre Anmeldung mit dem zweiten Faktor.",
+    "passkey_disabled": "Die Anmeldung mit Passkeys ist derzeit nicht verfügbar.",
+    "too_many_passkeys": "Sie haben die maximale Anzahl an Passkeys erreicht. Bitte löschen Sie zuerst einen vorhandenen.",
+    "webauthn_credential_exists": "Dieser Passkey wurde bereits registriert.",
+    "webauthn_credential_not_found": "Dieser Passkey ist nicht mit Ihrem Konto verknüpft.",
+    "webauthn_challenge_not_found": "Die Anfrage ist abgelaufen. Bitte versuchen Sie es erneut.",
+    "webauthn_challenge_expired": "Die Anfrage ist abgelaufen. Bitte versuchen Sie es erneut.",
+    // The server also answers with this code if the passkey was deleted in the settings but is still on the device.
+    "webauthn_verification_failed": "Der Passkey konnte nicht bestätigt werden. Falls er gelöscht wurde, melden Sie sich bitte auf einem anderen Weg an.",
 } as const
 
 /**
@@ -98,9 +113,9 @@ const MESSAGE_PATTERNS: Array<{ pattern: string; message: string }> = [
  * @param error - The Supabase AuthError object
  * @returns A German error message suitable for display to users
  */
-export function getAuthErrorMessage(error: AuthError): string {
+export function getAuthErrorMessage(error: AuthErrorLike): string {
     // Strategy 1: Use error code if available (preferred, more stable)
-    if (error.code && error.code in ERROR_CODE_MESSAGES) {
+    if (error.code && Object.hasOwn(ERROR_CODE_MESSAGES, error.code)) {
         return ERROR_CODE_MESSAGES[error.code]
     }
 
