@@ -42,22 +42,22 @@ export function Step1BasicInfo({ name, beschreibung, icon, onChange }: Step1Prop
           <Label htmlFor="agent-icon" className="text-sm font-medium">
             Icon (Emoji)
           </Label>
-          <div className="flex items-center gap-3 mt-1">
+          <div className="flex items-center gap-3 mt-1 max-md:flex-col max-md:items-start">
             <Input
               id="agent-icon"
               placeholder="🤖"
               value={icon}
               onChange={(e) => onChange({ icon: e.target.value })}
-              className="w-20 text-center text-xl"
+              className="w-20 text-center text-xl max-md:h-11"
               maxLength={4}
             />
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 max-md:grid max-md:w-full max-md:grid-cols-5">
               {EMOJI_SUGGESTIONS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
                   onClick={() => onChange({ icon: emoji })}
-                  className={`px-2.5 py-1 rounded text-lg transition-colors hover:bg-accent ${
+                  className={`px-2.5 py-1 max-md:h-11 max-md:px-0 rounded text-lg transition-colors hover:bg-accent ${
                     icon === emoji ? 'bg-accent ring-2 ring-primary' : 'bg-background border'
                   }`}
                 >

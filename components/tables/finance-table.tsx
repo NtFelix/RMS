@@ -174,7 +174,9 @@ export function FinanceTable({
 
   // Infinite scroll observer
   const observer = useRef<IntersectionObserver | null>(null)
-  const lastTransactionElementRef = useCallback((node: HTMLTableRowElement) => {
+  const lastTransactionElementRef = useCallback((node: HTMLTableRowElement | null) => {
+    // Auch die letzte Zeile braucht ihren Eintrag, sonst öffnet ihr ⋮-Knopf kein Menü
+    if (node?.dataset.financeId) contextMenuRefs.current.set(node.dataset.financeId, node)
     if (isLoading) return
     if (observer.current) observer.current.disconnect()
     observer.current = new IntersectionObserver(entries => {
@@ -416,7 +418,7 @@ export function FinanceTable({
         <div className="min-w-full align-middle">
           {/* table-fixed mit festem Spaltenraster (<colgroup>, finance-table-columns.ts): nur die Bezeichnung nimmt den Rest.
               Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-          <Table className="table-fixed" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
+          <Table data-mobile-cards className="table-fixed" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
             <colgroup>
               <col style={{ width: FINANCE_TABLE_COLUMNS.select }} />
               <col />
@@ -429,7 +431,7 @@ export function FinanceTable({
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead data-mobile="select" className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Transaktionen auswählen"
@@ -450,28 +452,28 @@ export function FinanceTable({
               {isFilterLoading && (
                 Array.from({ length: 10 }).map((_, i) => (
                   <TableRow key={`skeleton-${i}`}>
-                    <TableCell className="py-4">
+                    <TableCell data-mobile="select" className="py-4">
                       <Skeleton className="h-4 w-4 rounded" />
                     </TableCell>
-                    <TableCell className="py-4 px-3 md:px-3">
+                    <TableCell data-mobile="title" className="py-4 px-3 md:px-3">
                       <div className="flex items-center gap-3">
                         <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
                         <Skeleton className="h-4 w-32 max-w-full" />
                       </div>
                     </TableCell>
-                    <TableCell className="py-4 px-3 md:px-3">
+                    <TableCell data-mobile="value" className="py-4 px-3 md:px-3">
                       <Skeleton className="h-4 w-4/5" />
                     </TableCell>
-                    <TableCell className="py-4 px-3 md:px-3">
+                    <TableCell data-mobile="meta" className="py-4 px-3 md:px-3">
                       <Skeleton className="h-4 w-4/5" />
                     </TableCell>
-                    <TableCell className="py-4 px-3 md:px-3">
+                    <TableCell data-mobile="meta" className="py-4 px-3 md:px-3">
                       <Skeleton className="h-4 w-3/5" />
                     </TableCell>
-                    <TableCell className="py-4 px-3 md:px-3">
+                    <TableCell data-mobile="hide" className="py-4 px-3 md:px-3">
                       <Skeleton className="h-6 w-4/5 rounded-full" />
                     </TableCell>
-                    <TableCell className="py-4 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right">
+                    <TableCell data-mobile="hide" className="py-4 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right">
                       <Skeleton className="h-8 w-24 ml-auto rounded-full" />
                     </TableCell>
                   </TableRow>
@@ -535,6 +537,7 @@ export function FinanceTable({
                         }}
                       >
                         <TableCell
+                          data-mobile="select"
                           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                           onClick={(event) => event.stopPropagation()}
                         >
@@ -550,15 +553,15 @@ export function FinanceTable({
                         {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
                         {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element): bei table-fixed bestimmen
                             allein die <col>-Breiten das Raster. data-hover-anchor markiert, wo die Hover-Karte andocken darf. */}
-                        <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <TableCell data-mobile="title" className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
                           <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
+                            <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground max-md:hidden">
                               <AvatarImage src="" alt={finance.name} />
                               <AvatarFallback className="bg-primary text-primary-foreground">
                                 {getInitials(finance.name)}
                               </AvatarFallback>
                             </Avatar>
-                            <span className="block min-w-0 truncate" data-hover-anchor="name">{finance.name}</span>
+                            <span className="block min-w-0 truncate max-md:whitespace-normal max-md:break-words max-md:hyphens-auto" data-hover-anchor="name">{finance.name}</span>
                             {finance.dokument_id && (
                               <span title="Dokument angehängt">
                                 <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -566,20 +569,23 @@ export function FinanceTable({
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        {/* Mobil: Wohnung steht hinter dem Datum */}
+                        <TableCell data-mobile={finance.Wohnungen?.name ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6] max-md:!order-4`}>
                           <span className="block truncate" data-hover-anchor="wohnung">
                             {finance.Wohnungen?.name || '-'}
                           </span>
                         </TableCell>
-                        <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <TableCell data-mobile={formatDate(finance.datum) !== "-" ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
                           <span className="block truncate">{formatDate(finance.datum)}</span>
                         </TableCell>
-                        <TableCell className={`py-4 px-3 md:px-3`}>
-                          <span className={`block truncate ${finance.ist_einnahmen ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                        <TableCell data-mobile="value" className={`py-4 px-3 md:px-3`}>
+                          {/* Mobil ersetzt das Vorzeichen die Typ-Spalte */}
+                          <span className={`block truncate ${finance.ist_einnahmen ? `text-green-600 dark:text-green-400 ${finance.betrag >= 0 ? "max-md:before:content-['+']" : ""}` : `text-red-600 dark:text-red-400 ${finance.betrag >= 0 ? "max-md:before:content-['−']" : ""}`}`}>
                             {formatCurrency(finance.betrag)}
                           </span>
                         </TableCell>
-                        <TableCell className={`py-4 px-3 md:px-3`}>
+                        {/* Mobil unsichtbar, für Screenreader weiter vorhanden */}
+                        <TableCell className={`py-4 px-3 md:px-3 max-md:!sr-only`}>
                           <Badge
                             variant="outline"
                             className={finance.ist_einnahmen
@@ -591,6 +597,7 @@ export function FinanceTable({
                           </Badge>
                         </TableCell>
                         <TableCell
+                          data-mobile="actions"
                           // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Buttons ragten aus der Spalte)
                           className={`py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                           onClick={(event) => event.stopPropagation()}

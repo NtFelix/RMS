@@ -15,7 +15,7 @@ export function SidebarFloatingButton({ isOpen, isDark, onToggle }: { isOpen: bo
           exit={{ scale: 0.95, opacity: 0, y: 20 }}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="fixed bottom-6 right-6 z-40 group"
+          className="fixed bottom-6 right-6 z-40 group max-md:bottom-24"
         >
           <div className="absolute -inset-1 bg-primary rounded-full blur opacity-10 group-hover:opacity-30 transition duration-500"></div>
           <Button

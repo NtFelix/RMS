@@ -442,20 +442,21 @@ export function CloudStorageItemCard({
                 {/* Selection checkbox */}
                 {onSelect && (
                   <div className={cn(
-                    "absolute top-2 left-2 transition-opacity",
+                    "absolute top-2 left-2 transition-opacity max-md:opacity-100",
                     isSelected || isHovered ? "opacity-100" : "opacity-0"
                   )}>
                     <Checkbox
                       checked={isSelected}
                       onCheckedChange={onSelect}
                       onClick={(e) => e.stopPropagation()}
+                      className="max-md:relative max-md:after:absolute max-md:after:-inset-3"
                     />
                   </div>
                 )}
 
                 {/* Actions dropdown */}
                 <div className={cn(
-                  "absolute top-2 right-2 transition-opacity",
+                  "absolute top-2 right-2 transition-opacity max-md:top-1 max-md:right-1 max-md:opacity-100",
                   isHovered ? "opacity-100" : "opacity-0"
                 )}>
                   <DropdownMenu open={isDropdownOpen} onOpenChange={handleDropdownOpenChange}>
@@ -463,7 +464,7 @@ export function CloudStorageItemCard({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-8 w-8 p-0"
+                        className="h-8 w-8 p-0 max-md:size-10"
                         onClick={(e) => {
                           e.stopPropagation()
                           e.preventDefault()
@@ -616,7 +617,7 @@ export function CloudStorageItemCard({
                   {/* Content */}
                   <div className="w-full space-y-1">
                     <p
-                      className="font-medium text-sm truncate leading-tight"
+                      className="font-medium text-sm truncate leading-tight max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
                       title={displayName}
                     >
                       {displayName}
@@ -648,7 +649,7 @@ export function CloudStorageItemCard({
         <ContextMenuTrigger>
           <div
             className={cn(
-              "flex items-center p-3 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors group",
+              "flex items-center p-3 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors group max-md:flex-wrap max-md:px-1",
               isSelected && "bg-muted",
               className
             )}
@@ -663,6 +664,7 @@ export function CloudStorageItemCard({
                   checked={isSelected}
                   onCheckedChange={onSelect}
                   onClick={(e) => e.stopPropagation()}
+                  className="max-md:relative max-md:after:absolute max-md:after:-inset-3"
                 />
               </div>
             )}
@@ -674,9 +676,9 @@ export function CloudStorageItemCard({
 
             {/* Content */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center space-x-2">
-                <p className="font-medium truncate">{displayName}</p>
-                <Badge variant={typeBadge.variant} className="text-xs">
+              <div className="flex items-center space-x-2 max-md:flex-wrap">
+                <p className="font-medium truncate max-md:basis-full">{displayName}</p>
+                <Badge variant={typeBadge.variant} className="text-xs max-md:ml-0">
                   {typeBadge.label}
                 </Badge>
               </div>
@@ -687,7 +689,9 @@ export function CloudStorageItemCard({
 
             {/* Actions */}
             <div className={cn(
-              "flex items-center space-x-1 transition-opacity",
+              "flex items-center space-x-1 transition-opacity max-md:opacity-100 max-md:[&>button]:size-10",
+              // Dateien haben bis zu drei Knöpfe: auf dem Handy unter dem Namen
+              type === 'file' && "max-md:w-full max-md:justify-end",
               isHovered ? "opacity-100" : "opacity-0"
             )}>
               {type === 'file' && onDownload && (
