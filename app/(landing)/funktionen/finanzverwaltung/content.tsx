@@ -528,7 +528,7 @@ export default function FinanceManagementPage() {
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
+            transition={{ duration: 0.8 }}
             viewport={{ once: true }}
             className="grid md:grid-cols-2 gap-12 items-start mb-24"
           >
@@ -536,7 +536,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
               viewport={{ once: true }}
               className="bg-card border rounded-2xl overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.3),0_0_100px_rgba(0,0,0,0.1)]"
             >
@@ -581,7 +581,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, x: 50 }}
               whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 0.6 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
               viewport={{ once: true }}
               className="space-y-6"
             >
@@ -618,7 +618,7 @@ export default function FinanceManagementPage() {
           <motion.div
             initial={{ opacity: 0, y: 50 }}
             whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.6 }}
+            transition={{ duration: 0.8 }}
             viewport={{ once: true }}
             className="grid md:grid-cols-2 gap-12 items-start mb-24"
           >
@@ -626,7 +626,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, x: -50 }}
               whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 0.6 }}
+              transition={{ duration: 0.8, delay: 0.1 }}
               viewport={{ once: true }}
               className="space-y-6"
             >
@@ -669,7 +669,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 0.8 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
               viewport={{ once: true }}
               className="bg-card border rounded-2xl overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.3),0_0_100px_rgba(0,0,0,0.1)]"
             >
@@ -738,7 +738,7 @@ export default function FinanceManagementPage() {
           <motion.div
             initial={{ opacity: 0, y: 50 }}
             whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 1.0 }}
+            transition={{ duration: 0.8 }}
             viewport={{ once: true }}
             className="grid md:grid-cols-2 gap-12 items-start mb-24"
           >
@@ -746,7 +746,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 1.2 }}
+              transition={{ duration: 0.6, delay: 0.1 }}
               viewport={{ once: true }}
             >
               <MacWindow className="w-full shadow-none dark:shadow-none">
@@ -755,7 +755,7 @@ export default function FinanceManagementPage() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: 1.2 }}
+                    transition={{ duration: 0.6, delay: 0.1 }}
                     viewport={{ once: true }}
                   >
                     <SummaryCard
@@ -770,7 +770,7 @@ export default function FinanceManagementPage() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: 1.3 }}
+                    transition={{ duration: 0.6, delay: 0.15 }}
                     viewport={{ once: true }}
                   >
                     <SummaryCard
@@ -785,7 +785,7 @@ export default function FinanceManagementPage() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: 1.4 }}
+                    transition={{ duration: 0.6, delay: 0.2 }}
                     viewport={{ once: true }}
                   >
                     <SummaryCard
@@ -800,7 +800,7 @@ export default function FinanceManagementPage() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: 1.5 }}
+                    transition={{ duration: 0.6, delay: 0.25 }}
                     viewport={{ once: true }}
                   >
                     <SummaryCard
@@ -818,7 +818,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, x: 50 }}
               whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 1.0 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
               viewport={{ once: true }}
               className="space-y-6"
             >
@@ -862,7 +862,7 @@ export default function FinanceManagementPage() {
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             whileInView={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
+            transition={{ duration: 0.8 }}
             viewport={{ once: true }}
             className="grid md:grid-cols-2 gap-12 items-start mb-24"
           >
@@ -870,7 +870,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, x: 50 }}
               whileInView={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, delay: 1.2 }}
+              transition={{ duration: 0.8, delay: 0.1 }}
               viewport={{ once: true }}
               className="space-y-6"
             >
@@ -906,7 +906,7 @@ export default function FinanceManagementPage() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 1.0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
               viewport={{ once: true }}
               className="bg-card border rounded-2xl overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.3),0_0_100px_rgba(0,0,0,0.1)]"
             >
