@@ -271,7 +271,13 @@ describe('PrimaryRail', () => {
       expect(nav).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
       expect(nav.nextElementSibling).toHaveClass('max-md:pointer-events-auto', 'max-md:rounded-full')
       expect(DASHBOARD_ROOT_CLASS).toContain('max-md:[--mobile-nav-space:')
-      expect(DASHBOARD_MAIN_CLASS.split(' ')).toContain('max-md:pb-(--mobile-nav-space)')
+      expect(DASHBOARD_MAIN_CLASS.split(' ')).toContain('max-md:pb-(--mobile-bottom-space)')
+    })
+
+    it('adds the height of the AI button to the free space for users who have it', () => {
+      const root = DASHBOARD_ROOT_CLASS.split(' ')
+      expect(root).toContain('max-md:[--mobile-bottom-space:var(--mobile-nav-space)]')
+      expect(root).toContain('max-md:[body:has([data-ai-button])_&]:[--mobile-bottom-space:calc(var(--mobile-nav-space)+4.5rem)]')
     })
 
     it('marks the current tab with the capsule around the entry instead of the tile', () => {

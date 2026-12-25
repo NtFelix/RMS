@@ -5,11 +5,13 @@
 // Shell: `surface-outer` background, icon rail without a container on the left, and one rounded container
 // (secondary rail + main area) next to it. The viewport does not scroll, only the parts inside the container do.
 
-export const DASHBOARD_ROOT_CLASS = "flex h-dvh w-full max-w-full overflow-hidden bg-surface-outer max-md:relative max-md:flex-col max-md:[--mobile-nav-space:calc(4.5rem+max(0.75rem,env(safe-area-inset-bottom)))]"
+export const DASHBOARD_ROOT_CLASS = "flex h-dvh w-full max-w-full overflow-hidden bg-surface-outer max-md:relative max-md:flex-col max-md:[--mobile-nav-space:calc(4.5rem+max(0.75rem,env(safe-area-inset-bottom)))] max-md:[--mobile-bottom-space:var(--mobile-nav-space)] max-md:[body:has([data-ai-button])_&]:[--mobile-bottom-space:calc(var(--mobile-nav-space)+4.5rem)]"
 
 // Below `md` the rail floats over the bottom edge (same element, laid out as a row): a glass pill with the tabs and a round
 // glass button with the user menu next to it. The page scrolls underneath; `--mobile-nav-space` (root) is the height it
-// covers, <main> and everything sticky at the bottom keep that distance. z-20: below the drawer of the secondary rail.
+// covers. <main> and everything sticky at the bottom keep `--mobile-bottom-space`: the same height plus the AI button above
+// it, for users who have it (it is a sibling of the root, hence the `body:has`). Otherwise the button would lie on the
+// actions of the selection pill and on the ⋮ of the last row. z-20: below the drawer of the secondary rail.
 export const DASHBOARD_RAIL_CLASS =
   "flex h-full w-[60px] shrink-0 flex-col items-center py-2.5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:h-auto max-md:w-full max-md:flex-row max-md:justify-center max-md:gap-2 max-md:bg-linear-to-t max-md:from-surface-container/80 max-md:to-transparent max-md:px-3 max-md:pt-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:items-center max-[22.5rem]:gap-1 max-[22.5rem]:px-2"
 
@@ -86,7 +88,7 @@ export const DASHBOARD_CONTAINER_CLASS =
 export const SHELL_BAR_CLASS =
   "box-content flex h-shell-bar shrink-0 items-center gap-2 border-b border-border-subtle pl-4 pr-shell-bar-inset"
 
-export const DASHBOARD_MAIN_CLASS = "mobile-smooth-scroll relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden max-md:scroll-pb-(--mobile-nav-space) max-md:pb-(--mobile-nav-space)"
+export const DASHBOARD_MAIN_CLASS = "mobile-smooth-scroll relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden max-md:scroll-pb-(--mobile-bottom-space) max-md:pb-(--mobile-bottom-space)"
 
 // RailStat layout="stacked" and its skeleton row. Lives here, not in secondary-rail.tsx: that file is "use client", and
 // a value imported from it into a server file (loading.tsx, skeleton.tsx) is a client reference, not the string.
