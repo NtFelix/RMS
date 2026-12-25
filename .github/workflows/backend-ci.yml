@@ -94,7 +94,7 @@ jobs:
 
       - name: Cache node_modules
         id: cache-node-modules
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: workers/mietevo-backend/node_modules
           key: ${{ runner.os }}-node-${{ env.NODE_VERSION }}-backend-node-modules-${{ steps.deps-hash.outputs.hash }}
