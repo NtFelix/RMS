@@ -76,6 +76,23 @@ async function triggerScrollAnimations(page: Page) {
   });
 }
 
+/**
+ * Waits until every entry animation has finished.
+ * framer-motion fades sections in through the Web Animations API, which `disableAnimations` does not reach
+ * (`animation: none` only stops CSS animations). Without this wait the screenshot catches sections half faded in, or
+ * misses those whose delay has not passed yet, and PostHog reports a visual change depending on the runner's speed.
+ * Endless and scroll-driven animations (hero on /funktionen/betriebskosten) never finish and are ignored.
+ */
+async function waitForEntryAnimations(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every(animation => {
+      const endless = animation.effect?.getComputedTiming().endTime === Infinity;
+      const scrollDriven = animation.timeline !== document.timeline;
+      return endless || scrollDriven || animation.playState !== 'running';
+    }),
+  undefined, { timeout: 10000 });
+}
+
 // Highest viewport the screenshots may grow to; browsers cap a single capture at around 16k px.
 const MAX_SCREENSHOT_HEIGHT = 15000;
 
@@ -216,7 +233,7 @@ for (const theme of themes) {
         await page.waitForLoadState('networkidle');
         // Wait for footer as a signal that the long page has rendered
         await page.locator('footer').first().waitFor({ state: 'visible' }).catch(() => {});
-
+        await waitForEntryAnimations(page);
 
         // Capture screenshot for PostHog Visual Review
         // We use page.screenshot instead of expect().toHaveScreenshot to avoid 
