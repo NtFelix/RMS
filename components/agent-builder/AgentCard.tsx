@@ -72,7 +72,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
           variant="outline"
           onClick={() => onRun(agent.id)}
           disabled={agent.status !== 'aktiv' || isTriggering}
-          className="gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+          className="gap-1.5 text-xs max-md:h-10 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
         >
           <Play className="w-3.5 h-3.5 fill-current" /> Ausführen
         </Button>
@@ -84,7 +84,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
             variant="ghost"
             onClick={() => onEdit(agent)}
             aria-label={`Agent ${agent.name} bearbeiten`}
-            className="w-8 h-8 text-muted-foreground hover:text-foreground"
+            className="w-8 h-8 max-md:w-10 max-md:h-10 text-muted-foreground hover:text-foreground"
           >
             <Edit3 className="w-4 h-4" />
           </Button>
@@ -94,7 +94,7 @@ export function AgentCard({ agent, onEdit, onDelete, onRun, isTriggering }: Agen
             variant="ghost"
             onClick={() => onDelete(agent.id)}
             aria-label={`Agent ${agent.name} löschen`}
-            className="w-8 h-8 text-destructive/80 hover:text-destructive"
+            className="w-8 h-8 max-md:w-10 max-md:h-10 text-destructive/80 hover:text-destructive"
           >
             <Trash2 className="w-4 h-4" />
           </Button>

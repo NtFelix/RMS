@@ -64,7 +64,7 @@ export function TaskDayModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
+                    <DialogTitle className="flex items-center gap-2 max-md:pr-8 max-md:text-left max-md:text-base">
                         <Calendar className="h-5 w-5 text-primary" />
                         <span className="capitalize">{formattedDate}</span>
                     </DialogTitle>
@@ -85,7 +85,7 @@ export function TaskDayModal({
                             onOpenChange(false);
                             onAddTask(date);
                         }}
-                        className="gap-1"
+                        className="gap-1 max-md:h-10 max-md:min-w-10"
                         disabled={!canCreate}
                     >
                         <Plus className="h-4 w-4" />
@@ -226,11 +226,11 @@ function TaskDayItem({
                 )}
             </div>
 
-            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity max-md:flex-col max-md:opacity-100">
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7"
+                    className="h-7 w-7 max-md:h-10 max-md:w-10"
                     disabled={!canEdit}
                     onClick={() => {
                         onClose();
@@ -242,7 +242,7 @@ function TaskDayItem({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 text-destructive hover:text-destructive"
+                    className="h-7 w-7 max-md:h-10 max-md:w-10 text-destructive hover:text-destructive"
                     disabled={!canDelete}
                     onClick={() => onTaskDelete(task.id)}
                 >

@@ -119,14 +119,14 @@ export function OccupancyChart() {
 
   return (
     <Card className="h-full flex flex-col bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-      <CardHeader className="shrink-0 pb-2">
+      <CardHeader className="shrink-0 pb-2 max-md:p-4 max-md:pb-2">
         <CardTitle className="text-lg">Belegung</CardTitle>
         <CardDescription>Wohnungsbelegung nach Monat</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 p-2 min-h-0" ref={containerRef}>
         <div className="w-full h-full" role="figure" aria-label="Wohnungsbelegung Liniendiagramm der letzten 12 Monate">
           <ChartContainer
-          className="w-full h-full"
+          className="w-full h-full max-md:[&_.recharts-responsive-container]:!min-h-0"
           minHeight={300}
           config={{
             vermietet: { label: "Vermietet", color: "hsl(var(--chart-1))" },

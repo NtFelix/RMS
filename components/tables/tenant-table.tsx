@@ -338,7 +338,7 @@ function TenantTableContent({
       <div className="min-w-full align-middle">
         {/* table-fixed mit festem Spaltenraster (<colgroup>): in jeder Ansicht und bei jeder Breite gleich, nur Name
             (Anteil), E-Mail und Wohnung (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-        <Table className="table-fixed" style={{ minWidth: TENANT_TABLE_MIN_WIDTH }}>
+        <Table data-mobile-cards className="table-fixed" style={{ minWidth: TENANT_TABLE_MIN_WIDTH }}>
           <colgroup>
             <col style={{ width: TENANT_TABLE_COLUMNS.select }} />
             <col style={{ width: `${TENANT_TABLE_NAME_SHARE}%` }} />
@@ -351,7 +351,7 @@ function TenantTableContent({
           <TableHeader>
             {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
             <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-              <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+              <TableHead data-mobile="select" className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                 <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
                   <Checkbox
                     aria-label="Alle Mieter auswählen"
@@ -401,13 +401,15 @@ function TenantTableContent({
                           contextMenuRefs.current.delete(tenant.id)
                         }
                       }}
-                      className={`relative cursor-pointer transition-colors duration-200 ease-out ${isSelected
+                      // Mobil: neben dem Menüknopf bleibt "Zur E-Mail" sichtbar und braucht Platz
+                      className={`relative cursor-pointer transition-colors duration-200 ease-out max-md:has-[button[aria-label='Zur_E-Mail']]:!pr-[6.5rem] ${isSelected
                         ? `bg-primary/10 dark:bg-primary/20 ${isLastRow ? 'rounded-b-lg' : ''}`
                         : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                       }`}
                       onClick={() => canEdit ? onEdit?.(tenant) : undefined}
                     >
                       <TableCell
+                        data-mobile="select"
                         className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                         onClick={(event) => event.stopPropagation()}
                       >
@@ -422,10 +424,10 @@ function TenantTableContent({
                       </TableCell>
                       {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
                           bestimmen allein die <col>-Breiten das Raster. data-hover-anchor markiert, wo die Hover-Karte andocken darf. */}
-                      <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                      <TableCell data-mobile="title" className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
                         {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile */}
                         <div className="flex min-w-0 items-center gap-3">
-                          <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground">
+                          <Avatar className="h-9 w-9 shrink-0 bg-primary text-primary-foreground max-md:hidden">
                             <AvatarImage src="" alt={tenant.name} />
                             <AvatarFallback className="bg-primary text-primary-foreground">
                               {getInitials(tenant.name)}
@@ -434,18 +436,24 @@ function TenantTableContent({
                           <span className="min-w-0 truncate" data-hover-anchor="name">{tenant.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-                        <span className="block truncate" data-hover-anchor="email">{tenant.email}</span>
+                      <TableCell data-mobile={tenant.email ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6] max-md:!order-5`}>
+                        <span className="block truncate max-md:min-w-0" data-hover-anchor="email">{tenant.email}</span>
                       </TableCell>
-                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-                        <span className="block truncate" data-hover-anchor="telefon">{tenant.telefonnummer}</span>
+                      <TableCell data-mobile={tenant.telefonnummer ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6] max-md:!order-4`}>
+                        <span className="block truncate max-md:min-w-0" data-hover-anchor="telefon">{tenant.telefonnummer}</span>
                       </TableCell>
-                      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-                        <span className="block truncate" data-hover-anchor="wohnung">
+                      <TableCell data-mobile={tenant.wohnung_id && wohnungsMap[tenant.wohnung_id] ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                        <span className="block truncate max-md:min-w-0" data-hover-anchor="wohnung">
                           {tenant.wohnung_id ? wohnungsMap[tenant.wohnung_id] || '-' : '-'}
                         </span>
                       </TableCell>
-                      <TableCell className={`py-4 px-3 md:px-3`}>
+                      <TableCell
+                        data-mobile={mode === 'applicants'
+                          ? (tenant.bewerbung_score !== undefined ? "status" : "hide")
+                          : (tenant.nebenkosten?.length ? "meta" : "hide")}
+                        data-mobile-label={mode === 'applicants' ? "Score" : "NK"}
+                        className={`py-4 px-3 md:px-3 max-md:!order-6`}
+                      >
                         {mode === 'applicants' ? (
                           <div className="flex items-center gap-2">
                             <div className="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
@@ -462,7 +470,7 @@ function TenantTableContent({
                           </div>
                         ) : (
                           // Mehr als drei Einträge sind mit "..." gekürzt: die Karte zeigt sie alle
-                          <span className="block truncate" data-hover-anchor="nebenkosten" data-hover-force={(tenant.nebenkosten?.length ?? 0) > 3 ? 'true' : undefined}>
+                          <span className="block truncate max-md:min-w-0" data-hover-anchor="nebenkosten" data-hover-force={(tenant.nebenkosten?.length ?? 0) > 3 ? 'true' : undefined}>
                             {tenant.nebenkosten && tenant.nebenkosten.length > 0
                               ? tenant.nebenkosten
                                 .slice(0, 3)
@@ -473,6 +481,7 @@ function TenantTableContent({
                         )}
                       </TableCell>
                       <TableCell
+                        data-mobile="actions"
                         className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                         onClick={(event) => event.stopPropagation()}
                       >
@@ -542,9 +551,11 @@ function TenantTableContent({
                           ]}
                           shape="pill"
                           visibility="always"
+                          // Alle rendern, ab md bleiben es drei: mobil ist so der Menüknopf (⋮) immer der letzte
+                          maxActions={5}
                           // Rechtsbündig, feste Spaltenbreite: mehr Buttons (Bewerber mit Datenblatt und E-Mail) wachsen nach links
                           // in die freie Fläche der Score-Spalte, statt die Spalte zu verbreitern
-                          className="ml-auto flex w-fit"
+                          className="ml-auto flex w-fit md:[&>button:nth-child(n+4)]:hidden max-md:[&>button[aria-label='Zur_E-Mail']]:!inline-flex max-md:[&>button[aria-label='Zur_E-Mail']]:size-11"
                         />
                       </TableCell>
                     </TableRow>
