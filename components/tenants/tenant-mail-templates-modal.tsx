@@ -351,13 +351,13 @@ export function TenantMailTemplatesModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-3xl md:max-w-4xl h-[80vh] flex flex-col">
         <DialogHeader className="shrink-0">
-          <DialogTitle className="flex items-center gap-2 text-foreground">
+          <DialogTitle className="flex items-center gap-2 text-foreground max-md:flex-wrap max-md:px-8 max-md:justify-center max-md:sm:justify-start max-md:sm:pl-0">
             <div className="rounded-md bg-primary/10 p-1.5">
               <Mail className="h-4 w-4 text-primary" />
             </div>
             Mail-Vorlagen
             {mieterName && (
-              <span className="text-muted-foreground font-normal">
+              <span className="text-muted-foreground font-normal max-md:basis-full max-md:text-base max-md:break-words max-md:leading-snug">
                 für {mieterName}
                 {mieterEmail && (
                   <span className="text-xs text-green-600 dark:text-green-400 ml-2">

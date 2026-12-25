@@ -125,7 +125,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('Häuser page adapts to mobile layout', () => {
@@ -138,7 +138,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('Mieter page adapts to mobile layout', () => {
@@ -156,7 +156,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Mieter hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('Finanzen page adapts to mobile layout', () => {
@@ -174,7 +174,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Transaktion hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('Betriebskosten page adapts to mobile layout', () => {
@@ -192,7 +192,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt als Text für Screenreader erhalten
       const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('Todos page adapts to mobile layout', () => {
@@ -205,7 +205,7 @@ describe('Responsive Layout Tests', () => {
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Aufgabe hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
   });
 
@@ -229,7 +229,7 @@ describe('Responsive Layout Tests', () => {
 
       // Top-Bar: Aktion rechts neben den Werkzeugen, ab sm mit Label
       expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: /Wohnung hinzufügen/i }));
-      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toHaveClass('px-3.5', 'max-sm:w-8');
+      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toHaveClass('px-3.5', 'max-sm:size-10');
     });
 
     it('Finanzen keeps the rail layout on tablet', () => {
@@ -264,7 +264,7 @@ describe('Responsive Layout Tests', () => {
 
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
       // Ab dem sm-Breakpoint wird die Pill-Breite vom Label bestimmt, nur darunter ist sie auf das Icon begrenzt
-      expect(addButton).toHaveClass('px-3.5', 'max-sm:w-8');
+      expect(addButton).toHaveClass('px-3.5', 'max-sm:size-10');
     });
   });
 
@@ -444,7 +444,7 @@ describe('Responsive Layout Tests', () => {
       const { rerender } = render(<HaeuserClientView {...props} />);
       let addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
       expect(addButton).toBeInTheDocument();
-      expect(addButton).toHaveClass('max-sm:w-8');
+      expect(addButton).toHaveClass('max-sm:size-10');
 
       // Test on tablet
       setViewportSize(768, 1024);

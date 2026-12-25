@@ -83,12 +83,12 @@ test.describe('Settings Pages PPR & Navigation', () => {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height + 8);
       await expect(guide).not.toHaveAttribute('aria-checked', before!);
 
-      // Nebeneinander wären die Optionen auf dem Handy zu schmal
-      const [expanded, collapsed] = await Promise.all(
-        ['Ausgeklappt', 'Eingeklappt'].map((label) => content.getByRole('button').filter({ hasText: label }).boundingBox()),
-      );
-      // Halbe Höhe als Grenze: Die Karte unter dem Mauszeiger ist leicht vergrößert
-      expect(collapsed!.y).toBeGreaterThan(expanded!.y + expanded!.height / 2);
+      // Neben dem Knopf wäre der Text auf dem Handy zu schmal
+      const [text, restart] = await Promise.all([
+        content.getByText('Startet die interaktive Einführungstour erneut.').boundingBox(),
+        content.getByRole('button', { name: 'Neustart' }).boundingBox(),
+      ]);
+      expect(restart!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
     });
   });
 });

@@ -518,8 +518,8 @@ export default function BetriebskostenClientView({
             {/* Instruction Guide */}
             {showGuide && (
               <Card className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-                <CardHeader className="pb-4">
-                  <div className="flex items-start justify-between">
+                <CardHeader className="pb-4 max-md:px-4 max-md:pt-4">
+                  <div className="flex items-start justify-between max-md:flex-col-reverse max-md:items-stretch">
                     <div>
                       <CardTitle className="text-lg">Anleitung: Betriebskostenabrechnung</CardTitle>
                       <p className="text-sm text-muted-foreground mt-1">
@@ -530,13 +530,13 @@ export default function BetriebskostenClientView({
                       variant="ghost"
                       size="sm"
                       onClick={handleDismissGuide}
-                      className="text-muted-foreground -mt-1"
+                      className="text-muted-foreground -mt-1 max-md:-mr-2 max-md:h-10 max-md:self-end"
                     >
                       <X className="size-4 mr-1" /> Ausblenden
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="max-md:px-4 max-md:pb-4">
                   <div className="flex flex-col gap-4">
                     {instructionSteps.map((step, index) => (
                       <div key={step.id} className="flex gap-4">
@@ -550,12 +550,12 @@ export default function BetriebskostenClientView({
                       </div>
                     ))}
                   </div>
-                  <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 flex gap-3">
+                  <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 flex gap-3 max-md:flex-col">
                     <CreateAbrechnungDropdown
                       onBlankClick={handleOpenBlankModal}
                       onPreviousClick={handleOpenPreviousTemplateModal}
                       onTemplateClick={handleOpenDefaultTemplateModal}
-                      className="flex-1"
+                      className="flex-1 max-md:h-auto max-md:min-h-10 max-md:w-full max-md:flex-none max-md:whitespace-normal"
                       buttonText="Neue Abrechnung erstellen"
                       canCreate={canCreate}
                       triggerId={null}
@@ -563,7 +563,7 @@ export default function BetriebskostenClientView({
                     <Button
                       variant="outline"
                       onClick={scrollToTable}
-                      className="flex-1"
+                      className="flex-1 max-md:w-full max-md:flex-none"
                     >
                       Zur Tabelle springen
                     </Button>

@@ -60,6 +60,16 @@ describe("AIChatLauncher", () => {
     expect(screen.queryByTestId("dyn:ai-chat-floating-button")).toBeNull()
   })
 
+  it("hält den Platz des Knopfs auf dem Handy durchgehend frei, sonst springt die Seite beim Öffnen", () => {
+    const { container } = render(<AIChatLauncher />)
+    const marker = container.querySelector("[data-ai-button]")
+    expect(marker).toBeInTheDocument()
+    act(() => useAIChatStore.setState({ isOpen: true }))
+    expect(container.querySelector("[data-ai-button]")).toBe(marker)
+    act(() => useAIChatStore.setState({ isOpen: false }))
+    expect(container.querySelector("[data-ai-button]")).toBe(marker)
+  })
+
   it("hängt die Sidebar sofort ein, wenn der Chat aus der letzten Sitzung offen ist", () => {
     useAIChatStore.setState({ isOpen: true })
     render(<AIChatLauncher />)
