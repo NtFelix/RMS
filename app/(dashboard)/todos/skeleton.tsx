@@ -53,14 +53,14 @@ export function TodosSkeleton() {
         <div className="relative min-h-0 flex-1" aria-hidden="true">
           <div className="absolute inset-0 flex flex-col overflow-hidden p-4 sm:p-6">
             {/* Wie der Kalender-Kopf (task-calendar.tsx): ab sm eine Zeile, darunter gestapelt; Ansichtswahl 216 x 42 px */}
-            <div className="mb-6 flex shrink-0 flex-col items-center justify-between gap-4 px-1 sm:flex-row">
-              <div className="flex h-10 w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-                <Skeleton className="h-9 w-[66px] rounded-md" />
-                <Skeleton className="size-8 rounded-md" />
-                <Skeleton className="size-8 rounded-md" />
-                <Skeleton className="h-6 w-36" />
+            <div className="mb-6 flex shrink-0 flex-col items-center justify-between gap-4 px-1 sm:flex-row max-md:mb-2 max-md:gap-2 max-md:px-0">
+              <div className="flex h-10 w-full items-center justify-between gap-2 sm:w-auto sm:justify-start max-sm:gap-1">
+                <Skeleton className="h-9 w-[66px] rounded-md max-md:h-10" />
+                <Skeleton className="size-8 rounded-md max-md:size-10 max-[22.5rem]:size-9" />
+                <Skeleton className="size-8 rounded-md max-md:size-10 max-[22.5rem]:size-9" />
+                <Skeleton className="h-6 w-36 max-sm:w-28" />
               </div>
-              <Skeleton className="h-[42px] w-[216px] rounded-full" />
+              <Skeleton className="h-[42px] w-[216px] rounded-full max-md:h-[50px] max-md:w-[240px]" />
             </div>
             <div className="mb-2 grid shrink-0 grid-cols-7 gap-1">
               {Array.from({ length: 7 }).map((_, i) => (

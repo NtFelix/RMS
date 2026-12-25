@@ -214,7 +214,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
 
       // Auf dem Handy nur das Icon
       const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
-      expect(addButton).toHaveClass('rounded-full', 'max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('rounded-full', 'max-sm:size-10', 'max-sm:px-0');
       expect(addButton).toHaveAttribute('id', 'create-utility-bill-btn');
     });
   });
@@ -239,7 +239,7 @@ describe('BetriebskostenClientView - Layout Changes', () => {
       render(<BetriebskostenClientView {...defaultProps} />);
 
       const addButton = screen.getByRole('button', { name: /^Neue Abrechnung$/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
   });
 

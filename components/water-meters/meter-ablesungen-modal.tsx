@@ -278,8 +278,8 @@ export function MeterAblesungenModal({
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="sm:max-w-[650px] md:max-w-[750px] max-h-[85vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>
+          <DialogHeader className="max-md:px-8">
+            <DialogTitle className="max-md:leading-snug">
               Zähler für {hausName} - {isoToGermanDate(startdatum)} bis {isoToGermanDate(enddatum)}
             </DialogTitle>
             <DialogDescription>
@@ -295,14 +295,14 @@ export function MeterAblesungenModal({
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 py-4">
             {tenantView === 'check-failed' && <TenantCheckFailedNotice onReload={loadData} isReloading={isLoading} />}
             {meterList.length > 0 && (
-              <div className="flex gap-2 items-center">
+              <div className="flex gap-2 items-center max-md:flex-col max-md:items-stretch">
                 <SearchInput
                   placeholder={tenantAccess ? "Wohnung, Mieter, Zähler-ID oder Typ suchen..." : "Wohnung, Zähler-ID oder Typ suchen..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClear={() => setSearchQuery("")}
                   mode="modal"
-                  className="flex-1"
+                  className="flex-1 max-md:flex-none"
                 />
                 <Button
                   variant="outline"
@@ -330,7 +330,7 @@ export function MeterAblesungenModal({
               ) : (
                 groupedEntries.map(([wohnungName, entries]) => (
                   <Card key={wohnungName} className="border border-gray-100 dark:border-[#3C4251] shadow-xs rounded-3xl overflow-hidden bg-white dark:bg-[#22272e]">
-                    <div className="p-5 bg-gray-50/50 dark:bg-zinc-800/30 border-b border-gray-100 dark:border-zinc-800/50">
+                    <div className="p-5 max-md:p-3 bg-gray-50/50 dark:bg-zinc-800/30 border-b border-gray-100 dark:border-zinc-800/50">
                       <div className="flex justify-between items-center">
                         <div className="flex items-center gap-3">
                           <div className="h-10 w-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
@@ -353,7 +353,7 @@ export function MeterAblesungenModal({
                       </div>
                     </div>
 
-                    <div className="p-5 space-y-3">
+                    <div className="p-5 space-y-3 max-md:p-2">
                       {entries.map((entry) => {
                         const consumptionChange = entry.latest_reading && entry.previous_reading
                           ? ((entry.latest_reading.verbrauch - entry.previous_reading.verbrauch) / entry.previous_reading.verbrauch) * 100
@@ -364,10 +364,10 @@ export function MeterAblesungenModal({
                             key={entry.zaehler_id}
                             className="bg-linear-to-br from-gray-50 to-gray-100/50 dark:from-zinc-800/50 dark:to-zinc-900/50 border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[1.5rem] overflow-hidden hover:shadow-md hover:border-primary/50 transition-all duration-300"
                           >
-                            <CardContent className="p-4">
-                              <div className="flex items-start justify-between gap-4">
+                            <CardContent className="p-4 max-md:p-3">
+                              <div className="flex items-start justify-between gap-4 max-md:gap-2">
                                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                                  <div className={`h-12 w-12 rounded-xl flex items-center justify-center shrink-0 border border-primary/10 ${getMeterBgColor(entry.zaehler_typ)}`}>
+                                  <div className={`h-12 w-12 max-md:h-9 max-md:w-9 rounded-xl flex items-center justify-center shrink-0 border border-primary/10 ${getMeterBgColor(entry.zaehler_typ)}`}>
                                     {getMeterIcon(entry.zaehler_typ, "h-6 w-6")}
                                   </div>
                                   <div className="flex-1 min-w-0">
@@ -392,7 +392,7 @@ export function MeterAblesungenModal({
                                       )}
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-2 mb-3">
+                                    <div className="grid grid-cols-2 gap-2 mb-3 max-md:flex max-md:flex-wrap max-md:gap-x-3">
                                       <div className="flex items-center gap-1.5">
                                         <Activity className="h-3.5 w-3.5 text-muted-foreground" />
                                         <span className="text-xs text-muted-foreground">
@@ -446,7 +446,7 @@ export function MeterAblesungenModal({
                                 <Button
                                   size="sm"
                                   onClick={() => handleOpenAblesenModal(entry)}
-                                  className="gap-2 shrink-0"
+                                  className="gap-2 shrink-0 max-md:h-10 max-md:w-10"
                                 >
                                   {getMeterIcon(entry.zaehler_typ, "h-4 w-4")}
                                   <span className="hidden sm:inline">Verwalten</span>

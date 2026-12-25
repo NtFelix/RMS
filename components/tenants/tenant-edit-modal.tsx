@@ -584,14 +584,14 @@ function FormActions({
           variant="ghost"
           onClick={onCancel}
           disabled={isSubmitting}
-          className="flex-1 rounded-xl h-11 text-muted-foreground hover:text-foreground hover:scale-[1.005] active:scale-[0.995] hover:shadow-none"
+          className="flex-1 max-md:min-w-0 max-md:flex-auto max-md:px-2 max-[22.5rem]:whitespace-normal max-[22.5rem]:leading-tight rounded-xl h-11 text-muted-foreground hover:text-foreground hover:scale-[1.005] active:scale-[0.995] hover:shadow-none"
         >
           Abbrechen
         </Button>
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="flex-1 rounded-xl h-11 shadow-sm font-semibold hover:scale-[1.005] active:scale-[0.995] hover:shadow-sm"
+          className="flex-1 max-md:min-w-0 max-md:flex-auto max-md:px-2 max-[22.5rem]:whitespace-normal max-[22.5rem]:leading-tight rounded-xl h-11 shadow-sm font-semibold hover:scale-[1.005] active:scale-[0.995] hover:shadow-sm"
         >
           {isSubmitting ? (
             <span className="flex items-center gap-2">

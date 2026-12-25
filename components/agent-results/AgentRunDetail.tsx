@@ -151,7 +151,7 @@ export function AgentRunDetail({ runDetails, isLoading }: AgentRunDetailProps) {
                     {msg.latenz_ms !== undefined && <span>{msg.latenz_ms}ms</span>}
                   </div>
                 </div>
-                <p className="whitespace-pre-wrap text-foreground font-sans">{msg.inhalt}</p>
+                <p className="whitespace-pre-wrap text-foreground font-sans max-md:break-words">{msg.inhalt}</p>
               </div>
             ))}
           </div>
