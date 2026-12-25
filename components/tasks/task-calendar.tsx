@@ -176,7 +176,7 @@ export function TaskCalendar({
                                 mode="single"
                                 selected={currentMonth}
                                 onSelect={handleDateSelect}
-                                initialFocus
+                                autoFocus
                             />
                         </PopoverContent>
                     </Popover>
