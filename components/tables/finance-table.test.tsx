@@ -167,6 +167,20 @@ describe('FinanceTable', () => {
     expect(onSelectionChange).toHaveBeenLastCalledWith(new Set(['1', '2', '3']));
   });
 
+  it('⋮ öffnet das Kontextmenü in jeder Zeile, auch in der letzten', async () => {
+    const user = userEvent.setup();
+    const onContextMenu = jest.fn();
+    render(
+      <div onContextMenu={(e) => onContextMenu((e.target as HTMLElement).dataset.financeId)}>
+        <FinanceTable finances={finances} wohnungen={wohnungen} filter="Alle Transaktionen" searchQuery="" hasMore={false} />
+      </div>
+    );
+
+    for (const button of screen.getAllByRole('button', { name: 'Mehr Optionen' })) await user.click(button);
+
+    expect(onContextMenu.mock.calls.flat()).toEqual(['3', '1', '2']);
+  });
+
   it('zeigt den Leerzustand ohne Transaktionen', () => {
     render(<FinanceTable finances={[]} wohnungen={wohnungen} filter="Alle Transaktionen" searchQuery="" hasMore={false} />);
 
