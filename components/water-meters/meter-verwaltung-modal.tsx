@@ -138,7 +138,7 @@ export function MeterVerwaltungModal({
                   className="bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-3xl overflow-hidden hover:shadow-md transition-all duration-300"
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-3">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
                           <Home className="h-5 w-5 text-primary" />
@@ -161,7 +161,7 @@ export function MeterVerwaltungModal({
                       <Button
                         size="sm"
                         onClick={() => handleOpenMeterModal(wohnung)}
-                        className="gap-2"
+                        className="gap-2 max-md:h-10 max-md:w-full"
                       >
                         <Droplet className="h-4 w-4" />
                         Zähler verwalten

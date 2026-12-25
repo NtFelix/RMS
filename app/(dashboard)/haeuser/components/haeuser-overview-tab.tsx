@@ -72,12 +72,12 @@ export function OverviewTab({
 
 function PropertyDistributionCard({ enrichedHaeuser, summary }: { enrichedHaeuser: House[]; summary: { totalSize: number; totalRent: number } }) {
   return (
-    <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6">
+    <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4">
       <CardHeader className="px-0 pt-0">
         <CardTitle className="text-base font-semibold">Objektverteilung & Flächen</CardTitle>
       </CardHeader>
       <CardContent className="px-0 pb-0 space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1 max-sm:gap-2">
           <div className="p-4 rounded-2xl bg-primary/5 border border-gray-200 dark:border-gray-800">
             <span className="text-xs text-muted-foreground block mb-1">Fläche Gesamt</span>
             <span className="text-xl font-bold">{numberFormatter.format(summary.totalSize)} m²</span>
@@ -118,12 +118,12 @@ function PropertyDistributionCard({ enrichedHaeuser, summary }: { enrichedHaeuse
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:justify-end">
-                  <div className="flex items-center gap-1 text-muted-foreground min-w-[70px]">
+                  <div className="flex items-center gap-1 text-muted-foreground min-w-[70px] max-md:min-w-0">
                     <span className="font-medium text-zinc-700 dark:text-zinc-300">{h.size}</span>
                     <span className="text-[10px]">m²</span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 min-w-[90px]">
+                  <div className="flex items-center gap-1.5 min-w-[90px] max-md:min-w-0">
                     <Home className="size-3.5 text-muted-foreground shrink-0" />
                     <span className="text-zinc-700 dark:text-zinc-300 font-medium">
                       {occupied}/{total}
@@ -131,7 +131,7 @@ function PropertyDistributionCard({ enrichedHaeuser, summary }: { enrichedHaeuse
                     <span className="text-[10px] text-muted-foreground">belegt</span>
                   </div>
 
-                  <div className="shrink-0 min-w-[90px] flex justify-end">
+                  <div className="shrink-0 min-w-[90px] flex justify-end max-md:min-w-0">
                     <Badge
                       variant="outline"
                       className={cn(
@@ -155,7 +155,7 @@ function PropertyDistributionCard({ enrichedHaeuser, summary }: { enrichedHaeuse
 
 function RentChartCard({ enrichedHaeuser }: { enrichedHaeuser: House[] }) {
   return (
-    <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+    <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
       <CardHeader className="px-0 pt-0 pb-2">
         <CardTitle className="text-base font-semibold">Mietertrag pro Haus</CardTitle>
         <CardDescription className="text-xs text-muted-foreground mt-0.5">Monatliche Soll-Miete nach Objekten</CardDescription>
@@ -169,7 +169,7 @@ function RentChartCard({ enrichedHaeuser }: { enrichedHaeuser: House[] }) {
 
 function FinancialAnalysisCard({ financialMetrics }: { financialMetrics: FinancialMetrics }) {
   return (
-    <Card className="lg:col-span-4 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+    <Card className="lg:col-span-4 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
       <CardHeader className="px-0 pt-0">
         <CardTitle className="text-base font-semibold">
           Rendite- & Leerstands-Analyse
@@ -247,23 +247,23 @@ function FinancialAnalysisCard({ financialMetrics }: { financialMetrics: Financi
 
 function EfficiencyCard({ efficiencyMetrics }: { efficiencyMetrics: EfficiencyMetrics }) {
   return (
-    <Card className="lg:col-span-8 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col gap-4">
+    <Card className="lg:col-span-8 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col gap-4">
       <CardHeader className="px-0 pt-0 pb-2">
         <CardTitle className="text-base font-semibold">
           Mietpreis- & Flächeneffizienz
         </CardTitle>
       </CardHeader>
       <CardContent className="px-0 pb-0 flex-1 flex flex-col gap-4 min-h-0">
-        <div className="grid grid-cols-2 gap-4 p-4 rounded-2xl bg-primary/5 border border-zinc-200/50 dark:border-zinc-800/30">
-          <div className="text-left border-r border-zinc-200/60 dark:border-zinc-800/80 pr-4">
+        <div className="grid grid-cols-2 gap-4 p-4 rounded-2xl bg-primary/5 border border-zinc-200/50 dark:border-zinc-800/30 max-md:p-3">
+          <div className="text-left border-r border-zinc-200/60 dark:border-zinc-800/80 pr-4 max-md:pr-2">
             <span className="text-[10px] sm:text-xs text-muted-foreground block mb-1">Ø Quadratmeter-Miete</span>
-            <span className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100">
+            <span className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 max-md:whitespace-nowrap">
               {decimalFormatter.format(efficiencyMetrics.portfolioAvg)} €/m²
             </span>
           </div>
-          <div className="text-left pl-4 flex flex-col justify-center">
+          <div className="text-left pl-4 flex flex-col justify-center max-md:pl-0">
             <span className="text-[10px] sm:text-xs text-muted-foreground block mb-0.5">Spitzenreiter (€/m²)</span>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block truncate max-w-[130px] sm:max-w-[200px]">
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 block truncate max-w-[130px] sm:max-w-[200px] max-md:whitespace-normal max-md:break-words max-md:max-w-full max-md:sm:max-w-full">
               {efficiencyMetrics.highestHouse.name}
             </span>
             <span className="text-[10px] text-muted-foreground block">
@@ -289,8 +289,8 @@ function EfficiencyCard({ efficiencyMetrics }: { efficiencyMetrics: EfficiencyMe
                       <Building2 className="size-4" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-zinc-800 dark:text-zinc-200 font-semibold truncate block group-hover:text-accent transition-colors duration-200">{item.name}</span>
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-normal mt-0.5">
+                      <span className="text-zinc-800 dark:text-zinc-200 font-semibold truncate max-md:whitespace-normal max-md:break-words block group-hover:text-accent transition-colors duration-200">{item.name}</span>
+                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-normal mt-0.5 max-md:flex-wrap max-md:gap-y-0">
                         {item.ort && (
                           <span className="flex items-center gap-0.5">
                             <MapPin className="size-3 shrink-0" />

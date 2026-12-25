@@ -199,7 +199,7 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
       />
 
       <div className={`${AGENT_RESULTS_GRID_CLASS} p-4 sm:p-6`}>
-        <div className="xl:col-span-4">
+        <div className="max-md:min-w-0 xl:col-span-4">
           <AgentRunList
             runs={runs}
             selectedRunId={selectedRunId}
@@ -208,7 +208,7 @@ export function AgentResultsView({ initialAgentId }: AgentResultsViewProps) {
           />
         </div>
 
-        <div className="xl:col-span-8">
+        <div className="max-md:min-w-0 xl:col-span-8">
           <AgentRunDetail
             runDetails={selectedRunDetails}
             isLoading={isLoadingDetails || (isLoadingRuns && selectedRunDetails === null)}
