@@ -1,9 +1,9 @@
 import { Metadata } from 'next'
 import { pageMetadata } from '@/lib/seo/metadata'
-import FinanceManagementPage from './content'
+import FinanzGeschichte from '@/app/modern/components/finanz-geschichte'
 
 export const metadata: Metadata = pageMetadata.funktionenFinanzverwaltung
 
 export default function Page() {
-  return <FinanceManagementPage />
+  return <FinanzGeschichte />
 }
