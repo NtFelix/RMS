@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { STRIPE_CONFIG } from './constants/stripe';
 import { isTestEnv, isStripeMocked } from './test-utils';
+import { cacheLife, cacheTag } from 'next/cache';
 
 /**
  * Values that indicate no storage is included in the plan.
@@ -71,37 +72,26 @@ export interface PlanDetails {
   storageLimit: number; // bytes, 0 for no storage
 }
 
-// Simple in-memory cache. Stored on globalThis so it survives module re-evaluation (HMR in dev).
-// In serverless/edge environments it is per isolate/container, so it is best-effort only.
-interface CacheEntry {
-  data: PlanDetails | null; // null = price not found (negative cache)
-  expiresAt: number;
-}
+// Plan details are cached with `use cache` (Cache Components). They contain no user data: the key is the price id
+// (plus build id and function id); the Stripe secret is read inside and is not part of the key. The project runs as
+// `output: 'standalone'` (self-hosted Node, see Dockerfile), where the default in-memory cache handler keeps entries
+// across requests (per instance, like the former Map) and lets concurrent misses for the same key wait for one fill.
+// Thrown errors are not cached. Each caller receives its own deserialized copy, so callers cannot mutate the entry.
+// Not used for anything user-specific (see Welle 3 plan: no `use cache` on auth, permission or tenant data).
+// To drop entries early (e.g. from a future Stripe webhook route): revalidateTag(PLAN_CACHE_TAG, 'max').
+export const PLAN_CACHE_TAG = 'stripe-plan';
+const planCacheTag = (priceId: string) => `${PLAN_CACHE_TAG}:${priceId}`;
 
-const globalForCache = globalThis as unknown as {
-  __planDetailsCache?: Map<string, CacheEntry>;
-  __planDetailsInflight?: Map<string, Promise<PlanDetails | null>>;
-};
-const planCache = (globalForCache.__planDetailsCache ??= new Map<string, CacheEntry>());
-const inflight = (globalForCache.__planDetailsInflight ??= new Map<string, Promise<PlanDetails | null>>());
-const CACHE_TTL_MS = 3600 * 1000; // 1 hour
-const NEGATIVE_CACHE_TTL_MS = 60 * 1000; // 1 minute
+/** Lifetimes as before: found plans 1 hour, unknown prices (negative cache) 1 minute. */
+const PLAN_CACHE_LIFE = { stale: 300, revalidate: 3600, expire: 3600 };
+const NOT_FOUND_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 60 };
 
-const planCacheKey = (priceId: string) => `plan-details-${priceId}`;
-
-/**
- * Drops cached plan details for one price (or all prices when omitted).
- * Not called outside tests: the Stripe webhook lives in the Supabase Edge Function (mietevo-db),
- * so changed prices/products only show up after the cache TTL expires.
- */
-export function clearPlanDetailsCache(priceId?: string) {
-  if (priceId === undefined) {
-    planCache.clear();
-    inflight.clear();
-    return;
-  }
-  planCache.delete(planCacheKey(priceId));
-  inflight.delete(planCacheKey(priceId));
+async function getCachedPlanDetails(priceId: string): Promise<PlanDetails | null> {
+  'use cache';
+  cacheTag(PLAN_CACHE_TAG, planCacheTag(priceId));
+  const data = await fetchPlanDetails(priceId);
+  cacheLife(data ? PLAN_CACHE_LIFE : NOT_FOUND_CACHE_LIFE);
+  return data;
 }
 
 export async function getPlanDetails(priceId: string): Promise<PlanDetails | null> {
@@ -125,41 +115,8 @@ export async function getPlanDetails(priceId: string): Promise<PlanDetails | nul
     throw new Error('STRIPE_SECRET_KEY is not set');
   }
 
-  // Check cache (mock responses above are intentionally never cached)
-  const cacheKey = planCacheKey(priceId);
-  const cached = planCache.get(cacheKey);
-  if (cached) {
-    if (Date.now() < cached.expiresAt) {
-      // Return a copy so callers can't mutate the shared cache entry
-      return cached.data && structuredClone(cached.data);
-    }
-    planCache.delete(cacheKey);
-  }
-
-  // Collapse concurrent cache misses for the same price into one Stripe request
-  let request = inflight.get(cacheKey);
-  if (!request) {
-    const created: Promise<PlanDetails | null> = fetchPlanDetails(priceId)
-      .then((data) => {
-        if (inflight.get(cacheKey) === created) {
-          planCache.set(cacheKey, {
-            data,
-            expiresAt: Date.now() + (data ? CACHE_TTL_MS : NEGATIVE_CACHE_TTL_MS),
-          });
-        }
-        return data;
-      })
-      .finally(() => {
-        if (inflight.get(cacheKey) === created) {
-          inflight.delete(cacheKey);
-        }
-      });
-    inflight.set(cacheKey, created);
-    request = created;
-  }
-
-  const data = await request;
-  return data && structuredClone(data);
+  // Mock responses above are intentionally never cached
+  return getCachedPlanDetails(priceId);
 }
 
 async function fetchPlanDetails(priceId: string): Promise<PlanDetails | null> {
