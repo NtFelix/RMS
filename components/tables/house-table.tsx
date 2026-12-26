@@ -402,6 +402,7 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
         onClick={flags.canEdit ? () => onEdit(house) : undefined}
       >
         <TableCell
+          data-mobile="select"
           className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
           onClick={(event) => event.stopPropagation()}
         >
@@ -414,12 +415,12 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
             />
           </div>
         </TableCell>
-        <TableCell className={`font-medium py-4 dark:text-[#f3f4f6]`}>{house.name}</TableCell>
-        <TableCell className={`py-4 dark:text-[#f3f4f6]`}><HouseAddressCell house={house} /></TableCell>
-        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.size ? `${house.size} m²` : "-"}</TableCell>
-        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.rent ? `${house.rent} €` : "-"}</TableCell>
-        <TableCell className={`py-4 dark:text-[#f3f4f6]`}>{house.pricePerSqm ? `${house.pricePerSqm} €/m²` : "-"}</TableCell>
-        <TableCell className={`py-4`}>
+        <TableCell data-mobile="title" className={`font-medium py-4 dark:text-[#f3f4f6]`}>{house.name}</TableCell>
+        <TableCell data-mobile="meta" className={`py-4 dark:text-[#f3f4f6]`}><HouseAddressCell house={house} /></TableCell>
+        <TableCell data-mobile={house.size ? "meta" : "hide"} className={`py-4 dark:text-[#f3f4f6]`}>{house.size ? `${house.size} m²` : "-"}</TableCell>
+        <TableCell data-mobile={house.rent ? "meta" : "hide"} data-mobile-label="Miete" className={`py-4 dark:text-[#f3f4f6]`}>{house.rent ? `${house.rent} €` : "-"}</TableCell>
+        <TableCell data-mobile={house.pricePerSqm ? "meta" : "hide"} className={`py-4 dark:text-[#f3f4f6]`}>{house.pricePerSqm ? `${house.pricePerSqm} €/m²` : "-"}</TableCell>
+        <TableCell data-mobile="status" className={`py-4`}>
           {(house.totalApartments ?? 0) === 0 ? (
             <Badge variant="outline" className="bg-gray-50 text-gray-700 hover:bg-gray-50 dark:bg-gray-800/50 dark:text-gray-300">
               Keine Wohnungen
@@ -438,6 +439,7 @@ function HouseTableRow({ house, isLastRow, isSelected, selectedHouses, onSelectH
           )}
         </TableCell>
         <TableCell
+          data-mobile="actions"
           className={`py-2 pr-2 text-right w-[130px] ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
           onClick={(event) => event.stopPropagation()}
         >
@@ -515,11 +517,11 @@ function HouseTableContent({
   return (
     <div className="overflow-x-auto -mx-4 sm:mx-0">
       <div className="inline-block min-w-full align-middle">
-        <Table className="min-w-full">
+        <Table data-mobile-cards className="min-w-full">
           <TableHeader>
             {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
             <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-              <TableHead className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+              <TableHead data-mobile="select" className="h-10 w-12 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                 <div className="flex items-center justify-start w-6 h-6 rounded-md transition-transform duration-100">
                   <Checkbox
                     aria-label="Alle Häuser auswählen"

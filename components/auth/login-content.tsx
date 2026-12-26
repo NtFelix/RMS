@@ -22,6 +22,8 @@ import { GoogleIcon } from "@/components/icons/google-icon"
 import { MicrosoftIcon } from "@/components/icons/microsoft-icon"
 import { getSafeAuthRedirect } from "@/lib/auth-redirects"
 import { syncSupportIdentity } from "@/lib/posthog-support"
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in"
+import { PasskeyLoginButton } from "@/components/auth/passkey-login-button"
 
 export default function LoginContent() {
   const searchParams = useSearchParams()
@@ -55,6 +57,11 @@ export default function LoginContent() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const passkey = usePasskeySignIn({
+    onStart: () => setError(null),
+    onSuccess: () => window.location.assign(getSafeAuthRedirect(redirectParam, window.location.origin)),
+    onError: setError,
+  })
 
   useEffect(() => {
     setMounted(true)
@@ -326,7 +333,7 @@ export default function LoginContent() {
               <Button
                 type="submit"
                 className="w-full h-12 rounded-xl text-base font-semibold"
-                disabled={isLoading}
+                disabled={isLoading || passkey.pending}
               >
                 {isLoading ? (
                   <>
@@ -368,7 +375,7 @@ export default function LoginContent() {
                             setSocialLoading(null)
                           }
                         }}
-                        disabled={isLoading || socialLoading !== null}
+                        disabled={isLoading || socialLoading !== null || passkey.pending}
                       >
                         {socialLoading === provider.id ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -379,6 +386,14 @@ export default function LoginContent() {
                       </Button>
                     ))}
                   </div>
+                  {passkey.enabled && (
+                    <PasskeyLoginButton
+                      pending={passkey.pending}
+                      disabled={isLoading || socialLoading !== null}
+                      onClick={passkey.signIn}
+                      className="h-12 rounded-xl text-base"
+                    />
+                  )}
                 </div>
               )}
 

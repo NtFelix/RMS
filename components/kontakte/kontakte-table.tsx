@@ -106,7 +106,7 @@ function TextZelle({ wert, anker }: { wert: string | null | undefined; anker: st
   const text = wert?.trim() ?? "";
   if (!text) return <span className="text-muted-foreground">-</span>;
   return (
-    <span className="block truncate" data-hover-anchor={anker}>
+    <span className="block truncate max-md:min-w-0" data-hover-anchor={anker}>
       {text}
     </span>
   );
@@ -152,7 +152,7 @@ export function KontakteTable({
       <div className="min-w-full align-middle">
         {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und für jede Datenlage gleich, nur Name und
             Ort (Anteil) und E-Mail (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-        <Table className="table-fixed" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
+        <Table data-mobile-cards className="table-fixed" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
           <colgroup>
             <col style={{ width: `${KONTAKT_TABLE_NAME_SHARE}%` }} />
             <col className={KONTAKT_ANREDE_COL_CLASS} style={{ width: KONTAKT_TABLE_COLUMNS.anrede }} />
@@ -202,7 +202,7 @@ export function KontakteTable({
               <TableRow
                 key={kontakt.id}
                 data-kontakt-id={kontakt.id}
-                className={cn("h-[65px] hover:bg-gray-50 dark:hover:bg-gray-800/50", canEdit && "cursor-pointer")}
+                className={cn("h-[65px] max-md:h-auto hover:bg-gray-50 dark:hover:bg-gray-800/50", canEdit && "cursor-pointer", canEdit && canDelete && "max-md:!pr-24")}
                 onClick={canEdit ? () => onEdit(kontakt) : undefined}
                 // Die Zeile selbst ist per Tastatur erreichbar; Enter in den Aktions-Buttons löst sie nicht zusätzlich aus
                 tabIndex={canEdit ? 0 : undefined}
@@ -214,24 +214,24 @@ export function KontakteTable({
                     : undefined
                 }
               >
-                <TableCell className="font-medium px-3 md:px-3">
+                <TableCell data-mobile="title" className="font-medium px-3 md:px-3">
                   <TextZelle wert={kontakt.anzeigename} anker="name" />
                 </TableCell>
-                <TableCell className={cn("px-3 md:px-3", KONTAKT_ANREDE_CELL_CLASS)}>
+                <TableCell data-mobile="hide" className={cn("px-3 md:px-3", KONTAKT_ANREDE_CELL_CLASS)}>
                   <span className="block truncate" data-hover-anchor="anrede">
                     {ANREDE_LABEL.get(kontakt.anrede) ?? "-"}
                   </span>
                 </TableCell>
-                <TableCell className="px-3 md:px-3">
+                <TableCell data-mobile={kontakt.email?.trim() ? "meta" : "hide"} className="px-3 md:px-3">
                   <TextZelle wert={kontakt.email} anker="email" />
                 </TableCell>
-                <TableCell className="px-3 md:px-3">
+                <TableCell data-mobile={kontakt.telefon?.trim() ? "meta" : "hide"} className="px-3 md:px-3">
                   <TextZelle wert={kontakt.telefon} anker="telefon" />
                 </TableCell>
-                <TableCell className="px-3 md:px-3">
+                <TableCell data-mobile={kontakt.ort?.trim() ? "meta" : "hide"} className="px-3 md:px-3">
                   <TextZelle wert={kontakt.ort} anker="ort" />
                 </TableCell>
-                <TableCell className="px-3 md:px-3">
+                <TableCell data-mobile={kontakt.istMieter || kontakt.istBewerber ? "status" : "hide"} className="px-3 md:px-3">
                   {/* Flex im inneren Element: display:flex auf dem <td> bricht die Tabellen-Ausrichtung der Zeile. Passen
                       beide Badges nicht in die Spalte, werden sie abgeschnitten (die Karte nennt dann alle Rollen). */}
                   <div className="flex items-center gap-1 overflow-hidden" data-hover-anchor="rollen">
@@ -242,6 +242,7 @@ export function KontakteTable({
                 </TableCell>
                 {zeigeAktionen && (
                   <TableCell
+                    data-mobile="actions"
                     // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Knöpfe ragten aus der Spalte)
                     className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right"
                     onClick={(event) => event.stopPropagation()}>
@@ -250,7 +251,7 @@ export function KontakteTable({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-8 rounded-full"
+                          className="size-8 rounded-full max-md:size-10"
                           aria-label="Person bearbeiten"
                           onClick={() => onEdit(kontakt)}
                         >
@@ -261,7 +262,7 @@ export function KontakteTable({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-8 rounded-full"
+                          className="size-8 rounded-full max-md:size-10"
                           aria-label="Person löschen"
                           onClick={() => onDelete(kontakt)}
                         >
