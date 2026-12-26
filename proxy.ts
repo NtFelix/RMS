@@ -246,6 +246,20 @@ export async function proxy(request: NextRequest) {
   // Set CSP on response headers so the browser enforces it
   finalResponse.headers.set('Content-Security-Policy', csp);
 
+  // Prevent search engines from indexing parameterized auth redirect URLs (e.g. /auth/login?redirect=/finanzen)
+  // while keeping clean /auth/login and /auth/register pages static and indexable.
+  if (
+    (pathname === '/auth/login' || pathname === '/auth/register') &&
+    request.nextUrl.searchParams.has('redirect')
+  ) {
+    const existingRobotsTag = finalResponse.headers.get('X-Robots-Tag')?.toLowerCase() ?? ''
+    const alreadyHasNoindexNofollow =
+      existingRobotsTag.includes('noindex') && existingRobotsTag.includes('nofollow')
+    if (!alreadyHasNoindexNofollow) {
+      finalResponse.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    }
+  }
+
   return finalResponse
 }
 
