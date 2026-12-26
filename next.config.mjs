@@ -141,6 +141,35 @@ const nextConfig = {
         destination: 'https://docs.mietevo.de/',
         permanent: true,
       },
+      // Kanonische Domain ohne www und /home auf die Startseite konsolidieren (GSC-Signale).
+      // Spezifische /home-Regel für www verhindert eine 2-Hop-Kette (www/home -> apex/home -> apex/).
+      {
+        source: '/home',
+        has: [
+          {
+            type: 'host',
+            value: 'www.mietevo.de',
+          },
+        ],
+        destination: 'https://mietevo.de/',
+        permanent: true,
+      },
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.mietevo.de',
+          },
+        ],
+        destination: 'https://mietevo.de/:path*',
+        permanent: true,
+      },
+      {
+        source: '/home',
+        destination: '/',
+        permanent: true,
+      },
     ];
   },
   async headers() {

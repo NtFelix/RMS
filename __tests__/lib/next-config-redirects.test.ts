@@ -4,10 +4,18 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 
+interface NextRedirectHas {
+    type: 'header' | 'cookie' | 'host' | 'query'
+    key?: string
+    value?: string
+}
+
 interface NextRedirect {
     source: string
     destination: string
     permanent: boolean
+    has?: NextRedirectHas[]
+    missing?: NextRedirectHas[]
 }
 
 function loadRedirects(): NextRedirect[] {
@@ -47,6 +55,77 @@ describe('next.config.mjs redirects', () => {
                 },
             ])
         )
+    })
+
+    it('permanently redirects /home to /', () => {
+        const redirects = loadRedirects()
+
+        expect(redirects).toEqual(
+            expect.arrayContaining([
+                {
+                    source: '/home',
+                    destination: '/',
+                    permanent: true,
+                },
+            ])
+        )
+    })
+
+    it('permanently redirects www.mietevo.de to https://mietevo.de', () => {
+        const redirects = loadRedirects()
+
+        expect(redirects).toEqual(
+            expect.arrayContaining([
+                {
+                    source: '/:path*',
+                    has: [
+                        {
+                            type: 'host',
+                            value: 'www.mietevo.de',
+                        },
+                    ],
+                    destination: 'https://mietevo.de/:path*',
+                    permanent: true,
+                },
+            ])
+        )
+    })
+
+    it('redirects www.mietevo.de/home directly to https://mietevo.de/ in a single hop without loops', () => {
+        const redirects = loadRedirects()
+
+        const wwwHomeIndex = redirects.findIndex(
+            (rule) =>
+                rule.source === '/home' &&
+                rule.destination === 'https://mietevo.de/' &&
+                rule.permanent === true &&
+                rule.has?.some((condition) => condition.type === 'host' && condition.value === 'www.mietevo.de')
+        )
+        const wwwCatchAllIndex = redirects.findIndex(
+            (rule) =>
+                rule.source === '/:path*' &&
+                rule.destination === 'https://mietevo.de/:path*' &&
+                rule.permanent === true &&
+                rule.has?.some((condition) => condition.type === 'host' && condition.value === 'www.mietevo.de')
+        )
+        const homeIndex = redirects.findIndex(
+            (rule) =>
+                rule.source === '/home' &&
+                rule.destination === '/' &&
+                rule.permanent === true &&
+                !rule.has
+        )
+
+        expect(wwwHomeIndex).toBeGreaterThanOrEqual(0)
+        expect(wwwCatchAllIndex).toBeGreaterThanOrEqual(0)
+        expect(homeIndex).toBeGreaterThanOrEqual(0)
+        expect(wwwHomeIndex).toBeLessThan(wwwCatchAllIndex)
+        expect(wwwHomeIndex).toBeLessThan(homeIndex)
+        expect(wwwCatchAllIndex).toBeLessThan(homeIndex)
+
+        for (const rule of redirects) {
+            expect(rule.destination).not.toContain('www.mietevo.de')
+        }
     })
 
     it('uses only HTTPS destinations for external redirects', () => {
