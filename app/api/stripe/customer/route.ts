@@ -66,9 +66,15 @@ export async function GET() {
       .from('profiles')
       .select('stripe_customer_id')
       .eq('id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (profileError || !profile?.stripe_customer_id) {
+    // Not a 404: the caller must be able to tell "could not be read" from "has no customer"
+    if (profileError) {
+      console.error('Error loading profile for customer data:', profileError);
+      return NextResponse.json({ error: 'Failed to load profile' }, { status: 500, headers: NO_CACHE_HEADERS });
+    }
+
+    if (!profile?.stripe_customer_id) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404, headers: NO_CACHE_HEADERS });
     }
 

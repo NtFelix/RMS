@@ -578,7 +578,6 @@ export default function BetriebskostenClientView({
                 onEdit={handleOpenEditModal}
                 onDeleteItem={openDeleteAlert}
                 ownerName={ownerName}
-                allHaeuser={initialHaeuser}
                 selectedItems={selectedItems}
                 onSelectionChange={setSelectedItems}
                 sortKey={sortKey}
