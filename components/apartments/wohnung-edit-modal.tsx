@@ -35,6 +35,7 @@ import { loescheWohnung } from "@/app/(dashboard)/wohnungen/actions";
 import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
+import { WohnungZimmerSection } from "@/components/apartments/wohnung-zimmer-section";
 
 interface Haus {
   id: string;
@@ -531,6 +532,8 @@ export function WohnungEditModal(props: WohnungEditModalProps) {
                   </div>
                 </div>
               </div>
+
+              {wohnungInitialData?.id && <WohnungZimmerSection wohnungId={wohnungInitialData.id} />}
 
               {contextualSaveMessage && (
                 <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-sm text-red-600 dark:text-red-400">
