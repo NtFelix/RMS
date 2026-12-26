@@ -16,8 +16,8 @@ function KontakteTableSkeleton({ mitAktionen }: { mitAktionen: boolean }) {
   const grid = kontaktTableGridStyle(mitAktionen);
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0">
-      <div className="flex flex-col" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
-        <div className={`grid h-10 items-center border-b border-foreground/15 md:h-12 ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
+      <div className="flex flex-col max-md:!min-w-0" style={{ minWidth: KONTAKT_TABLE_MIN_WIDTH }}>
+        <div className={`grid h-10 items-center border-b border-foreground/15 md:h-12 max-md:!flex max-md:px-1 max-md:[&>div:nth-child(n+2)]:hidden ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
           <div className="px-3"><Skeleton className="h-3.5 w-14" /></div>
           <div className={`px-3 ${KONTAKT_ANREDE_SKELETON_CLASS}`}><Skeleton className="h-3.5 w-14" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-16" /></div>
@@ -27,7 +27,7 @@ function KontakteTableSkeleton({ mitAktionen }: { mitAktionen: boolean }) {
           {mitAktionen && <div className="flex justify-end px-3"><Skeleton className="h-3.5 w-14" /></div>}
         </div>
         {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-          <div key={i} className={`grid h-[65px] items-center border-b ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
+          <div key={i} className={`grid h-[65px] items-center border-b max-md:!flex max-md:px-1 max-md:[&>div:nth-child(n+2):not(:nth-child(7))]:hidden max-md:[&>div:first-child]:flex-1 ${KONTAKT_TABLE_GRID_CLASS}`} style={grid}>
             <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>
             <div className={`px-3 ${KONTAKT_ANREDE_SKELETON_CLASS}`}><Skeleton className="h-4 w-4/5" /></div>
             <div className="px-3"><Skeleton className="h-4 w-3/4" /></div>

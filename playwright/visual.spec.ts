@@ -76,6 +76,51 @@ async function triggerScrollAnimations(page: Page) {
   });
 }
 
+/**
+ * Waits until every entry animation has finished.
+ * framer-motion fades sections in through the Web Animations API, which `disableAnimations` does not reach
+ * (`animation: none` only stops CSS animations). Without this wait the screenshot catches sections half faded in, or
+ * misses those whose delay has not passed yet, and PostHog reports a visual change depending on the runner's speed.
+ * Endless and scroll-driven animations (hero on /funktionen/betriebskosten) never finish and are ignored.
+ */
+async function waitForEntryAnimations(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every(animation => {
+      const endless = animation.effect?.getComputedTiming().endTime === Infinity;
+      const scrollDriven = animation.timeline !== document.timeline;
+      return endless || scrollDriven || animation.playState !== 'running';
+    }),
+  undefined, { timeout: 10000 });
+}
+
+/**
+ * Waits until all visible images are loaded, including CSS backgrounds.
+ * `waitForLoadState('networkidle')` does not cover this: it resolves immediately once the page has been idle before,
+ * so a slow image that starts loading late would be missing in the screenshot. An image that never loads fails the
+ * test instead of ending up as an empty area in a snapshot someone might approve.
+ */
+async function waitForImages(page: Page) {
+  // The predicate must stay synchronous: waitForFunction treats a returned promise as truthy
+  await page.waitForFunction(() =>
+    [...document.images]
+      .filter(image => image.getClientRects().length > 0)
+      .every(image => image.complete && image.naturalWidth > 0),
+  undefined, { timeout: 15000 });
+
+  // CSS backgrounds report no loading state; decoding the same URL waits for the pending request. Rejects if it fails.
+  await page.evaluate(async () => {
+    const urls = [...document.querySelectorAll('*')]
+      .filter(element => element.getClientRects().length > 0)
+      .flatMap(element => [...getComputedStyle(element).backgroundImage.matchAll(/url\("([^"]+)"\)/g)])
+      .map(([, url]) => url);
+    await Promise.all([...new Set(urls)].map(url => {
+      const image = new Image();
+      image.src = url;
+      return image.decode();
+    }));
+  });
+}
+
 // Highest viewport the screenshots may grow to; browsers cap a single capture at around 16k px.
 const MAX_SCREENSHOT_HEIGHT = 15000;
 
@@ -216,7 +261,8 @@ for (const theme of themes) {
         await page.waitForLoadState('networkidle');
         // Wait for footer as a signal that the long page has rendered
         await page.locator('footer').first().waitFor({ state: 'visible' }).catch(() => {});
-
+        await waitForImages(page);
+        await waitForEntryAnimations(page);
 
         // Capture screenshot for PostHog Visual Review
         // We use page.screenshot instead of expect().toHaveScreenshot to avoid 
