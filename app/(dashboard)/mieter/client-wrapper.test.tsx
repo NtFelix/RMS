@@ -499,7 +499,7 @@ describe('MieterClientView - Layout Changes', () => {
     it('collapses to the icon on narrow viewports', () => {
       render(<MieterClientView {...defaultProps} />);
 
-      expect(screen.getByRole('button', { name: 'Mieter hinzufügen' })).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(screen.getByRole('button', { name: 'Mieter hinzufügen' })).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('is disabled without permission, shows the tooltip and does not open the modal', async () => {

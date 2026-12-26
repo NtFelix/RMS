@@ -11,8 +11,8 @@ function FinanzenTableSkeleton() {
   const grid = { gridTemplateColumns: FINANCE_TABLE_GRID_TEMPLATE }
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0">
-      <div className="flex flex-col" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
-        <div className="grid h-10 items-center border-b border-foreground/15 md:h-12" style={grid}>
+      <div className="flex flex-col max-md:!min-w-0" style={{ minWidth: FINANCE_TABLE_MIN_WIDTH }}>
+        <div className="grid h-10 items-center border-b border-foreground/15 md:h-12 max-md:!grid-cols-[3rem_1fr] max-md:[&>div:nth-child(n+3)]:hidden max-md:[&>div:first-child]:pl-4" style={grid}>
           <div><Skeleton className="size-4 rounded" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-24" /></div>
           <div className="px-3"><Skeleton className="h-3.5 w-16" /></div>
@@ -22,10 +22,10 @@ function FinanzenTableSkeleton() {
           <div className="flex justify-end px-3"><Skeleton className="h-3.5 w-14" /></div>
         </div>
         {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-          <div key={i} className="grid h-[69px] items-center border-b md:h-[71px]" style={grid}>
-            <div className="pl-2 md:pl-4"><Skeleton className="size-4 rounded" /></div>
+          <div key={i} className="grid h-[69px] items-center border-b md:h-[71px] max-md:!grid-cols-[3rem_1fr_6rem] max-md:[&>div:nth-child(n+3):not(:nth-child(5))]:hidden" style={grid}>
+            <div className="pl-2 max-md:pl-4 md:pl-4"><Skeleton className="size-4 rounded" /></div>
             <div className="flex items-center gap-3 px-3">
-              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="size-9 shrink-0 rounded-full max-md:hidden" />
               <Skeleton className="h-4 w-3/5" />
             </div>
             <div className="px-3"><Skeleton className="h-4 w-4/5" /></div>

@@ -46,17 +46,17 @@ export function Step7Access({ accessRights = {}, onChange, mitglieder = [] }: St
             const currentLevel = accessRights[member.id] || 'none';
 
             return (
-              <div key={member.id} className="grid grid-cols-12 items-center py-2 border-b last:border-0 text-sm">
-                <div className="col-span-6 truncate font-medium text-foreground">
+              <div key={member.id} className="grid grid-cols-12 items-center py-2 border-b last:border-0 text-sm max-sm:gap-y-1.5">
+                <div className="col-span-6 truncate font-medium text-foreground max-sm:col-span-12">
                   {memberName}
                   {member.email && <span className="text-xs text-muted-foreground block truncate">{member.email}</span>}
                 </div>
-                <div className="col-span-6 flex justify-end">
+                <div className="col-span-6 flex justify-end max-sm:col-span-12">
                   <Select
                     value={currentLevel}
                     onValueChange={(val) => handleLevelChange(member.id, val as any)}
                   >
-                    <SelectTrigger className="w-[160px] text-xs h-8">
+                    <SelectTrigger className="w-[160px] text-xs h-8 max-sm:w-full max-md:h-10">
                       <SelectValue placeholder="Kein Zugriff" />
                     </SelectTrigger>
                     <SelectContent>

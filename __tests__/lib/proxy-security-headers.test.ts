@@ -31,8 +31,15 @@ jest.mock("next/server", () => {
       return this.map.get(name.toLowerCase())?.values ?? []
     }
   }
+  let presetResponseRobotsTag: string | null = null
   const NextResponse = {
-    next: () => ({ headers: new FakeHeaders(), cookies: { set: jest.fn() } }),
+    next: () => {
+      const headers = new FakeHeaders()
+      if (presetResponseRobotsTag) {
+        headers.set("X-Robots-Tag", presetResponseRobotsTag)
+      }
+      return { headers, cookies: { set: jest.fn() } }
+    },
     redirect: () => ({ headers: new FakeHeaders() }),
   }
   const makeRequest = (url: string) => {
@@ -43,7 +50,13 @@ jest.mock("next/server", () => {
       cookies: { get: () => undefined, getAll: () => [], set: jest.fn() },
     }
   }
-  return { NextResponse, __makeRequest: makeRequest }
+  return {
+    NextResponse,
+    __makeRequest: makeRequest,
+    __setPresetResponseRobotsTag: (value: string | null) => {
+      presetResponseRobotsTag = value
+    },
+  }
 })
 
 jest.mock("@/utils/supabase/middleware", () => ({
@@ -62,6 +75,8 @@ import type { NextRequest } from "next/server"
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const makeRequest = (url: string) => (require("next/server").__makeRequest(url) as unknown) as NextRequest
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const setPresetResponseRobotsTag = (value: string | null) => require("next/server").__setPresetResponseRobotsTag(value)
 
 describe("proxy.ts Sicherheits-Header", () => {
   const originalSecret = process.env.USER_HEADER_SECRET
@@ -69,6 +84,7 @@ describe("proxy.ts Sicherheits-Header", () => {
   beforeEach(() => {
     mockUpdateSession.mockReset()
     mockUpdateSession.mockResolvedValue(null)
+    setPresetResponseRobotsTag(null)
     delete process.env.USER_HEADER_SECRET
   })
 
@@ -140,5 +156,39 @@ describe("proxy.ts Sicherheits-Header", () => {
     expect(proxyConfig.matcher).toContain("/agenten")
     expect(proxyConfig.matcher).toContain("/agenten/:path*")
     expect(proxyConfig.matcher).toContain("/api/:path*")
+  })
+
+  describe("X-Robots-Tag auf parametrisierten Auth-Redirect-URLs", () => {
+    it.each([
+      "/auth/login?redirect=/finanzen",
+      "/auth/register?redirect=/dashboard",
+      "/auth/login?redirect=",
+      "/auth/register?redirect=",
+    ])("setzt X-Robots-Tag: noindex, nofollow auf %s", async (pathWithQuery) => {
+      const response = await proxy(makeRequest(`https://app.example.test${pathWithQuery}`))
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow")
+    })
+
+    it.each([
+      "/auth/login",
+      "/auth/register",
+      "/auth/login?source=header",
+      "/dashboard?redirect=/finanzen",
+    ])("setzt keinen X-Robots-Tag auf %s", async (pathWithQuery) => {
+      const response = await proxy(makeRequest(`https://app.example.test${pathWithQuery}`))
+      expect(response.headers.get("X-Robots-Tag")).toBeNull()
+    })
+
+    it("ueberschreibt keinen bereits gesetzten strengeren X-Robots-Tag", async () => {
+      setPresetResponseRobotsTag("noindex, nofollow, noarchive")
+      const response = await proxy(makeRequest("https://app.example.test/auth/login?redirect=/finanzen"))
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive")
+    })
+
+    it("erweitert ein bestehendes noindex ohne nofollow auf noindex, nofollow", async () => {
+      setPresetResponseRobotsTag("noindex")
+      const response = await proxy(makeRequest("https://app.example.test/auth/login?redirect=/finanzen"))
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow")
+    })
   })
 })
