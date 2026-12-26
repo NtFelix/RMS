@@ -80,7 +80,7 @@ export function Step5Actions({ aktionen = [], onChange }: Step5Props) {
                         placeholder="team@beispiel.de"
                         value={config.recipient || ''}
                         onChange={(e) => updateActionConfig(action.id, 'recipient', e.target.value)}
-                        className="mt-1 text-xs"
+                        className="mt-1 text-xs max-md:text-base"
                       />
                     </div>
                   )}
@@ -92,7 +92,7 @@ export function Step5Actions({ aktionen = [], onChange }: Step5Props) {
                         placeholder="[Agent-Aufgabe]"
                         value={config.title_prefix || ''}
                         onChange={(e) => updateActionConfig(action.id, 'title_prefix', e.target.value)}
-                        className="mt-1 text-xs"
+                        className="mt-1 text-xs max-md:text-base"
                       />
                     </div>
                   )}
@@ -104,7 +104,7 @@ export function Step5Actions({ aktionen = [], onChange }: Step5Props) {
                         placeholder="https://api.beispiel.de/webhook"
                         value={config.target_url || ''}
                         onChange={(e) => updateActionConfig(action.id, 'target_url', e.target.value)}
-                        className="mt-1 text-xs font-mono"
+                        className="mt-1 text-xs font-mono max-md:text-base"
                       />
                     </div>
                   )}

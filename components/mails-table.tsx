@@ -145,7 +145,7 @@ function SortIcon({ currentSortKey, sortKey, sortDirection }: { currentSortKey: 
   )
 }
 
-function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, className = '', icon: Icon, sortable = true, onSort }: {
+function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, className = '', icon: Icon, sortable = true, onSort, mobile }: {
   sortKey: MailSortKey
   currentSortKey: string
   sortDirection: SortDirection
@@ -154,9 +154,12 @@ function TableHeaderCell({ sortKey, currentSortKey, sortDirection, children, cla
   icon: React.ElementType
   sortable?: boolean
   onSort: (key: MailSortKey) => void
+  /** Rolle der Spalte in der Kartenansicht (styles/mobile-table-cards.css) */
+  mobile?: 'title' | 'hide'
 }) {
   return (
     <TableHead
+      data-mobile={mobile}
       className={`${className} group/header h-10 whitespace-nowrap px-3 md:px-3 text-[13px] font-semibold text-foreground hover:bg-transparent dark:hover:bg-transparent`}
       aria-sort={sortable && currentSortKey === sortKey ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
     >
@@ -278,7 +281,7 @@ export function MailsTable({
         <div className="min-w-full align-middle">
           {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite gleich, nur Absender (Anteil) und Betreff
               (Rest) sind flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-          <Table className="table-fixed" style={{ minWidth: MAILS_TABLE_MIN_WIDTH }}>
+          <Table data-mobile-cards className="table-fixed" style={{ minWidth: MAILS_TABLE_MIN_WIDTH }}>
             <colgroup>
               <col style={{ width: MAILS_TABLE_COLUMNS.select }} />
               <col style={{ width: MAILS_TABLE_COLUMNS.status }} />
@@ -291,7 +294,7 @@ export function MailsTable({
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead data-mobile="select" className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle E-Mails auswählen"
@@ -300,10 +303,10 @@ export function MailsTable({
                     />
                   </div>
                 </TableHead>
-                <TableHeaderCell {...headerProps} sortKey="status" icon={Mail} sortable={false}>
+                <TableHeaderCell {...headerProps} sortKey="status" icon={Mail} sortable={false} mobile="hide">
                   <span className="sr-only">Status</span>
                 </TableHeaderCell>
-                <TableHeaderCell {...headerProps} sortKey="sender" icon={User}>Absender</TableHeaderCell>
+                <TableHeaderCell {...headerProps} sortKey="sender" icon={User} mobile="title">Absender</TableHeaderCell>
                 <TableHeaderCell {...headerProps} sortKey="subject" icon={FileText}>Betreff</TableHeaderCell>
                 <TableHeaderCell {...headerProps} sortKey="date" icon={Calendar}>Datum</TableHeaderCell>
                 <TableHeaderCell {...headerProps} sortKey="source" icon={Inbox} sortable={false}>Quelle</TableHeaderCell>
@@ -351,7 +354,7 @@ export function MailsTable({
                           }
                         }}
                         tabIndex={0}
-                        className={`relative h-[65px] cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${!mail.read ? 'font-medium' : ''
+                        className={`relative h-[65px] max-md:h-auto max-md:gap-x-2! cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${!mail.read ? 'font-medium' : ''
                           } ${isSelected
                             ? 'bg-primary/10 dark:bg-primary/20'
                             : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
@@ -367,6 +370,7 @@ export function MailsTable({
                         }}
                       >
                         <TableCell
+                          data-mobile="select"
                           className="py-4"
                           onClick={(event) => event.stopPropagation()}
                         >
@@ -380,15 +384,15 @@ export function MailsTable({
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 px-3 md:px-3">
+                        <TableCell data-mobile="status" className="py-4 px-3 md:px-3 max-md:[&>div]:p-1">
                           <StatusIcon mail={mail} />
                         </TableCell>
 
                         {/* Alle Textzellen einzeilig mit Ellipsis (truncate mit min-w-0 im Flex-Element): bei table-fixed
                             bestimmen allein die <col>-Breiten das Raster; der volle Text steht im title. */}
-                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                        <TableCell data-mobile="title" className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
                           <div className="flex min-w-0 items-center gap-3">
-                            <Avatar className="size-8 shrink-0">
+                            <Avatar className="size-8 shrink-0 max-md:hidden">
                               <AvatarImage src="" alt="" />
                               <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                                 {getInitials(mail.sender)}
@@ -400,7 +404,8 @@ export function MailsTable({
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6]">
+                        {/* Handy: eigene Zeile unter Absender und Datum, ungelesen in Textfarbe */}
+                        <TableCell data-mobile="meta" className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6] max-md:basis-full max-md:[&>div]:flex-1 ${!mail.read ? 'max-md:text-foreground!' : ''}`}>
                           <div className="flex min-w-0 items-center gap-2">
                             <span title={mail.subject} className={`min-w-0 truncate ${!mail.read ? 'font-semibold' : ''}`}>
                               {mail.subject}
@@ -420,17 +425,19 @@ export function MailsTable({
                           </div>
                         </TableCell>
 
-                        <TableCell className="py-4 px-3 md:px-3 dark:text-[#f3f4f6] text-sm text-muted-foreground whitespace-nowrap">
+                        <TableCell data-mobile="value" className="py-4 px-3 md:px-3 dark:text-[#f3f4f6] text-sm text-muted-foreground whitespace-nowrap max-md:text-xs! max-md:font-normal!">
                           {formatDate(mail.date)}
                         </TableCell>
 
-                        <TableCell className="py-4 px-3 md:px-3">
+                        <TableCell data-mobile="status" className="py-4 px-3 md:px-3">
                           <SourceBadge source={mail.source} />
                         </TableCell>
 
                         <TableCell
                           // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt
-                          className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right"
+                          // Handy: alle vier Aktionen bleiben sichtbar (kein ⋮-Knopf, daher nicht data-mobile="actions")
+                          data-mobile="status"
+                          className="py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right max-md:ml-auto"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <ActionMenu
@@ -467,7 +474,7 @@ export function MailsTable({
                             maxActions={4}
                             shape="pill"
                             visibility="always"
-                            className="inline-flex"
+                            className="inline-flex max-md:gap-0 max-md:border-transparent max-md:bg-transparent max-md:p-0 max-md:shadow-none max-md:[&>button]:size-10 max-md:[&>button>svg]:size-4!"
                           />
                         </TableCell>
                       </TableRow>

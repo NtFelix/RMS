@@ -40,7 +40,7 @@ export const ToolbarIconButton = forwardRef<HTMLButtonElement, ToolbarIconButton
             type="button"
             aria-label={label}
             className={cn(
-              "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
+              "relative flex size-8 max-sm:size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary-foreground"
@@ -109,14 +109,14 @@ export function ToolbarSearch({
     // Die Breite wächst über flex-basis (Desktop 2rem → 13rem) bzw. flex-grow (Handy: füllt die Zeile), beides animierbar
     <div
       className={cn(
-        "flex h-8 basis-8 items-center overflow-hidden rounded-full",
+        "flex h-8 basis-8 max-sm:h-9 max-sm:basis-9 items-center overflow-hidden rounded-full",
         "transition-[flex-basis,flex-grow,background-color] duration-[280ms] ease-smooth motion-reduce:transition-none",
         expanded ? "min-w-0 grow bg-muted sm:grow-0 sm:basis-52" : "shrink-0 grow-0 bg-transparent",
       )}
     >
       {expanded ? (
         // Gleiche Box wie der Icon-Button, damit die Lupe beim Aufklappen an ihrer Stelle bleibt
-        <span className="flex size-8 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true">
+        <span className="flex size-8 max-sm:size-9 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true">
           <Search className="size-4" />
         </span>
       ) : (
@@ -141,7 +141,7 @@ export function ToolbarSearch({
             aria-label={placeholder}
             data-testid={testId}
             className={cn(
-              "min-w-0 flex-1 bg-transparent pr-3 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden",
+              "min-w-0 flex-1 bg-transparent pr-3 text-sm max-sm:text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden",
               "transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
               expanded ? "opacity-100 delay-75" : "opacity-0",
             )}
@@ -150,7 +150,7 @@ export function ToolbarSearch({
             <button
               type="button"
               aria-label="Suche leeren"
-              className="mr-2 shrink-0 cursor-pointer rounded-full p-0.5 text-muted-foreground transition-colors hover:text-foreground animate-in fade-in-0 zoom-in-75 duration-150"
+              className="mr-2 max-sm:mr-0.5 shrink-0 cursor-pointer rounded-full p-0.5 max-sm:p-2 text-muted-foreground transition-colors hover:text-foreground animate-in fade-in-0 zoom-in-75 duration-150"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 onChange("")
@@ -286,7 +286,7 @@ export const ToolbarPrimaryButton = forwardRef<
   return (
     <Button
       ref={ref}
-      className={cn("h-8 shrink-0 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm max-sm:w-8 max-sm:px-0", className)}
+      className={cn("h-8 shrink-0 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm max-sm:size-10 max-sm:px-0", className)}
       {...rest}
     >
       {Icon && <Icon className="size-4" aria-hidden="true" />}

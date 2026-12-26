@@ -94,7 +94,7 @@ export function Step4Trigger({ trigger, onChange }: Step4Props) {
                   placeholder="0 8 * * *"
                   value={config.cron_expression || ''}
                   onChange={(e) => updateConfig('cron_expression', e.target.value)}
-                  className="mt-1 font-mono text-sm"
+                  className="mt-1 font-mono text-sm max-md:text-base"
                 />
                 <p className="text-[11px] text-muted-foreground mt-1">z.B. 0 8 * * * (Jeden Tag um 08:00 Uhr)</p>
               </div>
@@ -131,7 +131,7 @@ export function Step4Trigger({ trigger, onChange }: Step4Props) {
                 id="wh-secret"
                 readOnly
                 value={config.secret || ''}
-                className="mt-1 font-mono text-xs bg-muted"
+                className="mt-1 font-mono text-xs bg-muted max-md:text-base"
               />
             </div>
             <p className="text-xs text-muted-foreground">

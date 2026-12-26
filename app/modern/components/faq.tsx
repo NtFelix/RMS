@@ -5,28 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { BRAND_NAME } from '@/lib/constants';
-import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { trackFAQQuestionExpanded } from '@/lib/posthog-landing-events';
+import { faqItems } from './faq-items';
 
-// Export FAQ items for SEO schema markup (FAQPage structured data)
-export const faqItems = [
-    {
-        question: "Kann ich meinen Plan jederzeit ändern?",
-        answer: "Ja, Sie können Ihren Plan jederzeit anpassen. Upgrades werden sofort wirksam und erhöhen Ihre Limits direkt. Downgrades werden zum Ende des aktuellen Abrechnungszeitraums wirksam."
-    },
-    {
-        question: "Gibt es eine kostenlose Testphase?",
-        answer: PREVIEW_PHASE_COPY.faq.trial
-    },
-    {
-        question: "Welche Zahlungsmethoden werden akzeptiert?",
-        answer: PREVIEW_PHASE_COPY.faq.payment
-    },
-    {
-        question: "Was passiert, wenn ich das Limit für Wohneinheiten erreiche?",
-        answer: PREVIEW_PHASE_COPY.faq.unitLimit
-    }
-];
+export { faqItems };
 
 export function FAQ() {
     const [openIndex, setOpenIndex] = useState<number | null>(null);

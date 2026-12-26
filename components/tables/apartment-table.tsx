@@ -318,6 +318,7 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
       } : undefined}
     >
       <TableCell
+        data-mobile="select"
         className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
         onClick={(event) => event.stopPropagation()}
       >
@@ -334,25 +335,26 @@ const ApartmentTableRowItem = React.memo(({ apt, index, isSelected, isLastRow, o
       {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element): bei table-fixed bestimmen allein die
           <col>-Breiten das Raster. Wohnung und Haus sind die einzigen Spalten, die kürzen können; der volle Text steht im
           title (native Hover-Beschriftung), eine eigene Hover-Karte würde nichts Weiteres zeigen. */}
-      <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-        <span className="block truncate" title={apt.name}>{apt.name}</span>
+      <TableCell data-mobile="title" className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate max-md:whitespace-normal max-md:break-words" title={apt.name}>{apt.name}</span>
       </TableCell>
-      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+      <TableCell data-mobile={apt.groesse ? "meta" : "hide"} className={`py-4 px-3 md:px-3 max-md:!order-4 dark:text-[#f3f4f6]`}>
         <span className="block truncate">{formatNumber(apt.groesse)} m²</span>
       </TableCell>
-      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+      <TableCell data-mobile={apt.miete != null ? "meta" : "hide"} data-mobile-label="Miete" className={`py-4 px-3 md:px-3 max-md:!order-4 dark:text-[#f3f4f6]`}>
         <span className="block truncate">{formatNumber(apt.miete)} €</span>
       </TableCell>
-      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+      <TableCell data-mobile={apt.groesse ? "meta" : "hide"} className={`py-4 px-3 md:px-3 max-md:!order-4 dark:text-[#f3f4f6]`}>
         <span className="block truncate">{formatNumber(apt.miete / apt.groesse)} €/m²</span>
       </TableCell>
-      <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-        <span className="block truncate" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
+      <TableCell data-mobile={apt.Haeuser?.name ? "meta" : "hide"} className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+        <span className="block truncate max-md:whitespace-normal" title={apt.Haeuser?.name || undefined}>{apt.Haeuser?.name || '-'}</span>
       </TableCell>
-      <TableCell className={`py-4 px-3 md:px-3`}>
+      <TableCell data-mobile="status" className={`py-4 px-3 md:px-3`}>
         <ApartmentStatusBadge status={apt.status} />
       </TableCell>
       <TableCell
+        data-mobile="actions"
         // md:-Varianten nötig: TableCell setzt ab md `md:p-4`, das pl-0/pr-2 sonst überstimmt (die Buttons ragten aus der Spalte)
         className={`py-2 pl-0 pr-2 md:py-4 md:pl-0 md:pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
         onClick={(event) => event.stopPropagation()}
@@ -560,7 +562,7 @@ export function ApartmentTable({
         <div className="min-w-full align-middle">
           {/* table-fixed mit festem Spaltenraster (<colgroup>, apartment-table-columns.ts): nur Wohnung und Haus sind flexibel.
               Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-          <Table className="table-fixed" style={{ minWidth: APARTMENT_TABLE_MIN_WIDTH }}>
+          <Table data-mobile-cards className="table-fixed" style={{ minWidth: APARTMENT_TABLE_MIN_WIDTH }}>
             <colgroup>
               <col style={{ width: APARTMENT_TABLE_COLUMNS.select }} />
               <col />
@@ -574,7 +576,7 @@ export function ApartmentTable({
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead data-mobile="select" className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Wohnungen auswählen"
