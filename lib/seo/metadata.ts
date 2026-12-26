@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import { BASE_URL, BRAND_NAME, OG_IMAGE_URL, EXTERNAL_LINKS } from '@/lib/constants'
+import { IS_PREVIEW_PHASE, PREVIEW_FREE_UNIT_LIMIT } from '@/lib/constants/preview-phase'
 
 /**
  * Default metadata for the entire application.
@@ -165,21 +166,27 @@ export const pageMetadata = {
 
     // Funktionen - Betriebskosten
     funktionenBetriebskosten: {
-        title: 'Betriebskostenabrechnung erstellen | Nebenkostenabrechnung Software',
-        description: 'Erstellen Sie professionelle Betriebskostenabrechnungen in Minuten. Automatische Verteilung nach Umlageschlüssel. Zählerstände erfassen. PDF-Export für Mieter.',
+        title: 'Betriebskostenabrechnung Software – Zähler & PDF',
+        description: IS_PREVIEW_PHASE
+            ? `Betriebskostenabrechnung in Minuten: Umlageschlüssel, Zählerverwaltung, Leerstand & PDF-Export. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+            : 'Betriebskostenabrechnung in Minuten: Umlageschlüssel, Zählerverwaltung, Leerstand & PDF-Export. 14 Tage kostenlos testen – keine Kreditkarte.',
         keywords: [
-            'Nebenkostenabrechnung erstellen',
             'Betriebskostenabrechnung Software',
-            'Nebenkostenabrechnung Vorlage',
+            'Nebenkostenabrechnung erstellen',
+            'Zählerverwaltung',
+            'Zählerdatenerfassung',
+            'Zählerstände erfassen',
             'Betriebskosten abrechnen',
             'Nebenkostenabrechnung Programm',
-            //'Heizkostenabrechnung',
+            'Nebenkostenabrechnung Vorlage',
             'Wasserkostenabrechnung',
             'Umlageschlüssel berechnen',
         ],
         openGraph: {
-            title: 'Betriebskostenabrechnung erstellen | Mietevo',
-            description: 'Erstellen Sie professionelle Betriebskostenabrechnungen in Minuten. Automatische Verteilung, Zählerstände, PDF-Export.',
+            title: 'Betriebskostenabrechnung Software – Zähler & PDF | Mietevo',
+            description: IS_PREVIEW_PHASE
+                ? `Betriebskostenabrechnung in Minuten: Umlageschlüssel, Zählerverwaltung, Leerstand & PDF-Export. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+                : 'Betriebskostenabrechnung in Minuten: Umlageschlüssel, Zählerverwaltung, Leerstand & PDF-Export. 14 Tage kostenlos testen – keine Kreditkarte.',
             url: `${BASE_URL}/funktionen/betriebskosten`,
         },
         alternates: {
@@ -189,20 +196,33 @@ export const pageMetadata = {
 
     // Funktionen - Wohnungsverwaltung
     funktionenWohnungsverwaltung: {
-        title: 'Wohnungsverwaltung Software | Immobilienverwaltung online',
-        description: 'Verwalten Sie Ihre Mietwohnungen zentral. Mieter, Mietverträge, Dokumente und Übergabeprotokolle - alles an einem Ort. Für Privatvermieter und Hausverwaltungen.',
+        title: IS_PREVIEW_PHASE
+            ? 'Wohnungsverwaltung Software – digital & kostenlos'
+            : 'Wohnungsverwaltung Software – einfach & digital',
+        description: IS_PREVIEW_PHASE
+            ? `Digitale Immobilienverwaltung Software: Wohnungen, Mieter, Mietverträge, Kautionen & Dokumente. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+            : 'Digitale Immobilienverwaltung Software: Wohnungen, Mieter, Mietverträge, Kautionen & Dokumente. 14 Tage kostenlos testen – keine Kreditkarte.',
         keywords: [
+            'Wohnungsverwaltung',
             'Wohnungsverwaltung Software',
+            'Immobilienverwaltung Software',
+            'Immobilienverwaltung Software kostenlos',
+            'Software für Immobilienverwaltung',
             'Immobilienverwaltung online',
             'Mietobjekte verwalten',
             'Hausverwaltung digital',
             'Wohnungen verwalten Software',
             'Mietvertragsverwaltung',
+            'Kautionen verwalten',
             'Dokumentenverwaltung Immobilien',
         ],
         openGraph: {
-            title: 'Wohnungsverwaltung Software | Mietevo',
-            description: 'Verwalten Sie Ihre Mietwohnungen zentral. Mieter, Verträge, Dokumente - alles an einem Ort.',
+            title: IS_PREVIEW_PHASE
+                ? 'Wohnungsverwaltung Software – digital & kostenlos | Mietevo'
+                : 'Wohnungsverwaltung Software – einfach & digital | Mietevo',
+            description: IS_PREVIEW_PHASE
+                ? `Digitale Immobilienverwaltung Software: Wohnungen, Mieter, Mietverträge, Kautionen & Dokumente. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+                : 'Digitale Immobilienverwaltung Software: Wohnungen, Mieter, Mietverträge, Kautionen & Dokumente. 14 Tage kostenlos testen – keine Kreditkarte.',
             url: `${BASE_URL}/funktionen/wohnungsverwaltung`,
         },
         alternates: {
@@ -212,20 +232,31 @@ export const pageMetadata = {
 
     // Funktionen - Finanzverwaltung
     funktionenFinanzverwaltung: {
-        title: 'Finanzverwaltung für Vermieter | Mieteinnahmen & Ausgaben',
-        description: 'Behalten Sie Ihre Mieteinnahmen und Ausgaben im Blick. Automatische Buchungen, Finanzberichte und steuerrelevante Auswertungen für Ihre Immobilien.',
+        title: IS_PREVIEW_PHASE
+            ? 'Finanzverwaltung für Vermieter – kostenlos starten'
+            : 'Finanzverwaltung für Vermieter – Mieten & Cashflow',
+        description: IS_PREVIEW_PHASE
+            ? `Mieteinnahmen, Ausgaben & Cashflow im Blick: Diagramme, Jahresprognose & CSV-Export für die Steuer. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+            : 'Mieteinnahmen, Ausgaben & Cashflow im Blick: Diagramme, Jahresprognose & CSV-Export für die Steuer. 14 Tage kostenlos testen – keine Kreditkarte.',
         keywords: [
             'Finanzverwaltung Vermieter',
             'Mieteinnahmen verwalten',
+            'Mietzahlungen verwalten',
             'Immobilien Buchhaltung',
+            'Cashflow Immobilie',
             'Vermieter Steuererklärung',
             'Mieteinnahmen erfassen',
             'Ausgaben Immobilien',
+            'CSV Export Vermieter',
             'Rendite Berechnung Immobilie',
         ],
         openGraph: {
-            title: 'Finanzverwaltung für Vermieter | Mietevo',
-            description: 'Behalten Sie Ihre Mieteinnahmen und Ausgaben im Blick. Automatische Buchungen und Finanzberichte.',
+            title: IS_PREVIEW_PHASE
+                ? 'Finanzverwaltung für Vermieter – kostenlos starten | Mietevo'
+                : 'Finanzverwaltung für Vermieter – Mieten & Cashflow | Mietevo',
+            description: IS_PREVIEW_PHASE
+                ? `Mieteinnahmen, Ausgaben & Cashflow im Blick: Diagramme, Jahresprognose & CSV-Export für die Steuer. Aktuell bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos – keine Kreditkarte.`
+                : 'Mieteinnahmen, Ausgaben & Cashflow im Blick: Diagramme, Jahresprognose & CSV-Export für die Steuer. 14 Tage kostenlos testen – keine Kreditkarte.',
             url: `${BASE_URL}/funktionen/finanzverwaltung`,
         },
         alternates: {
