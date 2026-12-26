@@ -106,6 +106,7 @@ export const ROUTES = {
   FEATURES_WOHNUNGSVERWALTUNG: '/funktionen/wohnungsverwaltung',
   FEATURES_FINANZVERWALTUNG: '/funktionen/finanzverwaltung',
   FEATURES_BETRIEBSKOSTEN: '/funktionen/betriebskosten',
+  TOOLS_BETRIEBSKOSTENRECHNER: '/tools/betriebskostenrechner',
   // Legal & Resources
   DOCUMENTATION: '/hilfe/dokumentation',
   PRIVACY: '/datenschutz',

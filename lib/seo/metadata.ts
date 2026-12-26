@@ -447,5 +447,29 @@ export const pageMetadata = {
         ...privateNoindexMetadata,
         title: 'Einladung annehmen',
     } satisfies Metadata,
+
+    // Tools - Betriebskostenrechner
+    toolsBetriebskostenrechner: {
+        title: 'Betriebskostenrechner kostenlos | Nebenkosten berechnen',
+        description: 'Berechnen Sie Betriebskosten, Umlageschlüssel, Vorauszahlungen sowie Nachzahlung oder Guthaben kostenlos online – ohne Anmeldung, direkt im Browser.',
+        keywords: [
+            'Betriebskostenrechner',
+            'Betriebskostenrechner Wohnung',
+            'Betriebskosten berechnen',
+            'Berechnung der Betriebskosten',
+            'Betriebskosten Wohnung berechnen',
+            'Nebenkostenrechner',
+            'Umlageschlüssel berechnen',
+            'Betriebskostenabrechnung Rechner',
+        ],
+        openGraph: {
+            title: 'Betriebskostenrechner kostenlos | Mietevo',
+            description: 'Betriebskosten für Wohnungen nach BetrKV berechnen: Umlageschlüssel, anteilige Nutzungsdauer, Vorauszahlungen und Nachzahlung oder Guthaben sofort im Blick.',
+            url: `${BASE_URL}/tools/betriebskostenrechner`,
+        },
+        alternates: {
+            canonical: '/tools/betriebskostenrechner',
+        },
+    } satisfies Metadata,
 }
 
