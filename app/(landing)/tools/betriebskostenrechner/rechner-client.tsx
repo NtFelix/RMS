@@ -17,7 +17,8 @@ import {
   type ObjektWohnungInput,
   type Umlageschluessel,
 } from '@/lib/tools/betriebskosten-rechner';
-import { StepperNav, type WizardStepId } from './components/stepper-nav';
+import { StepperNav } from './components/stepper-nav';
+import type { WizardStepId } from './components/wizard-steps';
 import { StepObjekt, type ZeitraumDraft } from './components/step-objekt';
 import { StepKosten } from './components/step-kosten';
 import { StepVorauszahlungen } from './components/step-vorauszahlungen';
@@ -135,32 +136,29 @@ export function RechnerClient() {
   };
 
   const handleZeitraumChange = (patch: Partial<ZeitraumDraft>) => {
-    setZeitraum((prev) => {
-      const next: ZeitraumDraft = { ...prev, ...patch };
-      const abrechnungsTage = berechneTageInklusive(next.abrechnungVon, next.abrechnungBis);
-      const nutzungsTage = next.abweichendeNutzung
-        ? berechneTageInklusive(next.nutzungVon, next.nutzungBis)
-        : abrechnungsTage;
+    const next: ZeitraumDraft = { ...zeitraum, ...patch };
+    const abrechnungsTage = berechneTageInklusive(next.abrechnungVon, next.abrechnungBis);
+    const nutzungsTage = next.abweichendeNutzung
+      ? berechneTageInklusive(next.nutzungVon, next.nutzungBis)
+      : abrechnungsTage;
 
-      setInput((prevInput) => ({
-        ...prevInput,
-        objekt: {
-          ...prevInput.objekt,
-          abrechnungszeitraumTage: abrechnungsTage,
-          nutzungstage: nutzungsTage,
-        },
-      }));
-      setDraft((prevDraft) => ({
-        ...prevDraft,
-        objekt: {
-          ...prevDraft.objekt,
-          abrechnungszeitraumTage: toDraftNumber(abrechnungsTage),
-          nutzungstage: toDraftNumber(nutzungsTage),
-        },
-      }));
-
-      return next;
-    });
+    setZeitraum(next);
+    setInput((prevInput) => ({
+      ...prevInput,
+      objekt: {
+        ...prevInput.objekt,
+        abrechnungszeitraumTage: abrechnungsTage,
+        nutzungstage: nutzungsTage,
+      },
+    }));
+    setDraft((prevDraft) => ({
+      ...prevDraft,
+      objekt: {
+        ...prevDraft.objekt,
+        abrechnungszeitraumTage: toDraftNumber(abrechnungsTage),
+        nutzungstage: toDraftNumber(nutzungsTage),
+      },
+    }));
   };
 
   const handleKostenChange = (id: KostenartId, rawValue: string) => {
