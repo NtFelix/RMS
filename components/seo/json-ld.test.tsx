@@ -28,6 +28,8 @@ jest.mock('@/app/(landing)/landing-content', () => ({
 
 import LandingLayout from '@/app/(landing)/layout'
 import LandingHomePage from '@/app/(landing)/page'
+import PreiseLayout from '@/app/(landing)/preise/layout'
+import { faqItems } from '@/app/modern/components/faq-items'
 import {
     FeaturePageJsonLd,
     FeatureSubPageJsonLd,
@@ -142,5 +144,30 @@ describe('JSON-LD components and landing deduplication', () => {
         expect(countType(types, 'WebSite')).toBe(0)
         expect(countType(types, 'SoftwareApplication')).toBe(1)
         expect(countType(types, 'BreadcrumbList')).toBe(1)
+    })
+
+    it('imports faqItems on /preise from a server-safe module and renders FAQPage entries', () => {
+        const faqItemsPath = path.join(process.cwd(), 'app/modern/components/faq-items.ts')
+        const faqItemsSource = fs.readFileSync(faqItemsPath, 'utf-8')
+        expect(faqItemsSource).not.toMatch(/^\s*['"]use client['"]/m)
+
+        const preiseLayoutPath = path.join(process.cwd(), 'app/(landing)/preise/layout.tsx')
+        const preiseLayoutSource = fs.readFileSync(preiseLayoutPath, 'utf-8')
+        expect(preiseLayoutSource).toContain('@/app/modern/components/faq-items')
+
+        const { container } = render(
+            <LandingLayout>
+                <PreiseLayout>
+                    <div>Preise</div>
+                </PreiseLayout>
+            </LandingLayout>
+        )
+
+        const scripts = Array.from(container.querySelectorAll('script[type="application/ld+json"]'))
+        const parsed = scripts.map((s) => JSON.parse(s.textContent || '{}') as { '@type'?: string; mainEntity?: unknown[] })
+        const faqSchema = parsed.find((entry) => entry['@type'] === 'FAQPage')
+        expect(faqSchema).toBeDefined()
+        expect(faqSchema?.mainEntity).toHaveLength(faqItems.length)
+        expect(parsed.filter((entry) => entry['@type'] === 'Organization')).toHaveLength(1)
     })
 })
