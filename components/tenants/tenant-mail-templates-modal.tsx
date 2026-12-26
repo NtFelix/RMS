@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useTemplates } from '@/hooks/use-templates';
 import { Template } from '@/types/template';
+import { buildMailtoUrl, openMailto } from '@/lib/mail/mailto';
 import type { TenantMailTemplatesMieter } from '@/hooks/use-modal-store';
 import { vorlageZuText } from '@/lib/vorlagen/rendern';
 import type { VorlagenKontext } from '@/lib/vorlagen/variablen';
@@ -103,83 +104,21 @@ function TemplateCard({ template, mieter }: TemplateCardProps) {
           }
         : null,
       // Ohne Namen kein Kontext: dann erscheint [Vermieter Name] statt einer leeren Signatur.
-      vermieter: vermieterName ? { name: vermieterName } : null,
+      vermieter: vermieterName
+        ? {
+            name: vermieterName,
+            vorname: user?.user_metadata?.first_name || undefined,
+            nachname: user?.user_metadata?.last_name || undefined,
+          }
+        : null,
       heute: new Date(),
     };
 
     return content ? vorlageZuText(content, kontext) : '';
   };
 
-  // Detect platform and mail client for optimal encoding
-  const detectPlatformAndClient = () => {
-    const userAgent = navigator.userAgent.toLowerCase();
-    const platform = navigator.platform.toLowerCase();
-
-    // Detect platform
-    const isMac = platform.includes('mac') || userAgent.includes('mac');
-    const isWindows = platform.includes('win') || userAgent.includes('win');
-    const isLinux = platform.includes('linux') || userAgent.includes('linux');
-
-    // Detect potential mail clients based on common patterns
-    const hasOutlook = userAgent.includes('outlook') || userAgent.includes('office');
-    const hasThunderbird = userAgent.includes('thunderbird');
-    const isChrome = userAgent.includes('chrome') && !userAgent.includes('edge');
-    const isSafari = userAgent.includes('safari') && !userAgent.includes('chrome');
-    const isFirefox = userAgent.includes('firefox');
-
-    return {
-      platform: isMac ? 'mac' : isWindows ? 'windows' : isLinux ? 'linux' : 'unknown',
-      isMac,
-      isWindows,
-      isLinux,
-      hasOutlook,
-      hasThunderbird,
-      isChrome,
-      isSafari,
-      isFirefox
-    };
-  };
-
-  // Handle template click to open mail app
   const handleTemplateClick = () => {
-    const emailContent = getFullEmailContent(template.inhalt);
-    const subject = template.titel;
-    const recipient = mieter?.email || '';
-
-    // Detect platform and client
-    const clientInfo = detectPlatformAndClient();
-
-    let formattedContent: string;
-    let encodingStrategy: string;
-
-    // Choose encoding strategy based on platform and client
-    if (clientInfo.isMac || clientInfo.hasThunderbird || clientInfo.isFirefox) {
-      // These clients handle LF well, no conversion needed
-      formattedContent = emailContent;
-      encodingStrategy = 'lf';
-    } else {
-      // Default to CRLF for better compatibility (Windows, Outlook, etc.)
-      formattedContent = emailContent.replace(/\n/g, '\r\n');
-      encodingStrategy = 'crlf';
-    }
-
-    // Encode the content
-    const encodedContent = encodeURIComponent(formattedContent);
-
-    // For some clients, we might need to try alternative encoding
-    let mailtoUrl: string;
-
-    if (clientInfo.isSafari) {
-      // Safari sometimes has issues with standard encoding, try simpler approach
-      // LF statt CRLF, aber vollständig kodiert: Mieterdaten können +, &, # oder % enthalten.
-      const simpleContent = encodeURIComponent(emailContent);
-      mailtoUrl = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${simpleContent}`;
-    } else {
-      mailtoUrl = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodedContent}`;
-    }
-
-    // Open mail app
-    window.location.href = mailtoUrl;
+    openMailto(buildMailtoUrl({ to: mieter?.email, subject: template.titel, body: getFullEmailContent(template.inhalt) }));
   };
 
   // Highlight mentions/variables in the preview text
@@ -206,8 +145,16 @@ function TemplateCard({ template, mieter }: TemplateCardProps) {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={handleTemplateClick}
-      className="border border-border rounded-lg p-4 hover:bg-muted/50 hover:border-border/80 hover:shadow-xs dark:hover:bg-muted/30 transition-all duration-200 cursor-pointer group bg-card"
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          handleTemplateClick();
+        }
+      }}
+      className="border border-border rounded-lg p-4 hover:bg-muted/50 hover:border-border/80 hover:shadow-xs dark:hover:bg-muted/30 transition-all duration-200 cursor-pointer group bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-start justify-between mb-3">
         <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors leading-tight">

@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { ensureAuth } from "@/lib/auth-utils";
 import { revalidatePath } from "next/cache";
 import { Mieter } from "../lib/data-fetching";
+import type { NebenkostenEntry } from "@/types/Tenant";
 import { MIETER_LESE_SELECT, bewerberEingabeAusMieterEingabe, fehlerAusRpc, type Roh } from "@/lib/mieter-schreibpfad";
 import { mitPersonenfeldern, personEingabeAusFormData, hatNamen, type Person, type PersonEingabe } from "@/lib/personen";
 import { stripDbCodePrefix } from "@/lib/bulk-delete-summary";
@@ -11,6 +12,8 @@ import { logAction } from '@/lib/logging-middleware';
 import { getPostHogServer } from '@/app/posthog-server.mjs';
 import { logger } from '@/utils/logger';
 import { posthogLogger } from '@/lib/posthog-logger';
+import { upsertNebenkostenScheduleEntry, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
+import { isIsoDateOnly } from '@/utils/date-calculations';
 import { ermittleWohnungswechselFehler } from '@/lib/mietverhaeltnis-errors';
 
 /** Server-Client wie in ensureAuth geliefert. */
@@ -440,3 +443,145 @@ export async function updateTenantApartment(tenantId: string, apartmentId: strin
   }
 }
 
+export interface VorauszahlungPlanItem {
+  tenantId: string;
+  /** New monthly Nebenkosten prepayment */
+  amount: number;
+  /** ISO date (YYYY-MM-DD) from which it applies */
+  date: string;
+}
+
+export interface VorauszahlungPlanResult {
+  tenantId: string;
+  success: boolean;
+  error?: string;
+}
+
+const MAX_VORAUSZAHLUNG_PLAN_ITEMS = 500;
+const MAX_VORAUSZAHLUNG_AMOUNT = 100_000;
+
+/** YYYY-MM-DD and an existing day (no 2026-02-31) */
+const isValidCalendarDate = (date: unknown): date is string => {
+  if (typeof date !== 'string' || !isIsoDateOnly(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+};
+
+/**
+ * Saves announced Vorauszahlungserhöhungen (Abrechnung-Versand, GH-23): adds `{amount, date}` to each tenant's
+ * prepayment schedule (Mieter.nebenkosten), the Soll the Abrechnung and the missed-payment check read from
+ * that date on. A date within a month counts from the next first. An entry with the same date is replaced, so a repeated call changes nothing.
+ * Results are reported per tenant; one failing tenant does not stop the others.
+ */
+export async function planNebenkostenVorauszahlungenAction(
+  items: VorauszahlungPlanItem[]
+): Promise<{ success: boolean; results: VorauszahlungPlanResult[]; error?: { message: string } }> {
+  const actionName = 'planNebenkostenVorauszahlungen';
+
+  let user, supabase;
+  try {
+    ({ user, supabase } = await ensureAuth());
+  } catch (authError: unknown) {
+    const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
+    return { success: false, results: [], error: { message: errorMessage } };
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return { success: false, results: [], error: { message: "Keine Vorauszahlungen zum Übernehmen." } };
+  }
+  if (items.length > MAX_VORAUSZAHLUNG_PLAN_ITEMS) {
+    return { success: false, results: [], error: { message: "Zu viele Mieter auf einmal." } };
+  }
+
+  const { hasPermission } = await import("@/lib/permissions");
+  const { getAccessibleWohnungIds } = await import("@/lib/object-scope");
+
+  const [darfBearbeiten, wohnungIds] = await Promise.all([hasPermission('mieter', 'bearbeiten'), getAccessibleWohnungIds()]);
+  if (!darfBearbeiten) {
+    logAction(actionName, 'error', { error_message: "Keine Berechtigung" });
+    return { success: false, results: [], error: { message: "Keine Berechtigung" } };
+  }
+
+  // One entry per tenant (the last one wins); invalid entries are reported, not saved
+  const byTenant = new Map<string, VorauszahlungPlanItem>();
+  const results: VorauszahlungPlanResult[] = [];
+  for (const item of items) {
+    if (!item || typeof item.tenantId !== 'string' || !item.tenantId) {
+      continue;
+    }
+    const amount = Number(item.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_VORAUSZAHLUNG_AMOUNT) {
+      results.push({ tenantId: item.tenantId, success: false, error: "Ungültiger Betrag." });
+      continue;
+    }
+    if (!isValidCalendarDate(item.date)) {
+      results.push({ tenantId: item.tenantId, success: false, error: "Ungültiges Datum." });
+      continue;
+    }
+    byTenant.set(item.tenantId, { tenantId: item.tenantId, amount: Math.round(amount * 100) / 100, date: vorauszahlungWirksamAb(item.date) });
+  }
+
+  const tenantIds = [...byTenant.keys()];
+  if (tenantIds.length > 0) {
+    const { data: tenants, error: fetchError } = await supabase
+      .from("Mieter")
+      .select("id, wohnung_id, nebenkosten")
+      .in("id", tenantIds);
+
+    if (fetchError) {
+      logAction(actionName, 'error', { error_message: fetchError.message });
+      return { success: false, results, error: { message: "Die Mieter konnten nicht geladen werden." } };
+    }
+
+    const accessibleWohnungen = wohnungIds === null ? null : new Set(wohnungIds);
+    const tenantById = new Map((tenants || []).map((tenant: { id: string; wohnung_id: string | null; nebenkosten: NebenkostenEntry[] | null }) => [tenant.id, tenant]));
+
+    const settled = await Promise.all(tenantIds.map(async (tenantId): Promise<VorauszahlungPlanResult> => {
+      const tenant = tenantById.get(tenantId);
+      if (!tenant) {
+        return { tenantId, success: false, error: "Mieter nicht gefunden." };
+      }
+      if (accessibleWohnungen && (!tenant.wohnung_id || !accessibleWohnungen.has(tenant.wohnung_id))) {
+        return { tenantId, success: false, error: "Zugriff auf diesen Mieter verweigert." };
+      }
+      const planned = byTenant.get(tenantId)!;
+      const nebenkosten = upsertNebenkostenScheduleEntry(tenant.nebenkosten, planned, crypto.randomUUID());
+      // Without a returned row nothing was saved (e.g. blocked by RLS): that is a failure, not a success
+      const { data: saved, error } = await supabase
+        .from("Mieter")
+        .update({ nebenkosten })
+        .eq("id", tenantId)
+        .select("id")
+        .maybeSingle();
+      return error || !saved ? { tenantId, success: false, error: "Speichern fehlgeschlagen." } : { tenantId, success: true };
+    }));
+    results.push(...settled);
+  }
+
+  const savedCount = results.filter(result => result.success).length;
+  if (savedCount > 0) {
+    revalidatePath('/mieter');
+    revalidatePath('/betriebskosten');
+  }
+  // Counts only: no names or amounts in logs and analytics
+  logAction(actionName, savedCount === results.length ? 'success' : 'error', {
+    saved_count: savedCount,
+    failed_count: results.length - savedCount,
+  });
+
+  try {
+    const posthog = getPostHogServer();
+    if (user) {
+      await posthog.capture({
+        distinctId: user.id,
+        event: 'nebenkosten_vorauszahlung_planned',
+        properties: { saved_count: savedCount, failed_count: results.length - savedCount, source: 'abrechnung_versand' },
+      });
+      await posthog.flush();
+    }
+  } catch (phError) {
+    logger.error('Failed to capture PostHog event:', phError instanceof Error ? phError : new Error(String(phError)));
+  }
+
+  return { success: savedCount > 0 && savedCount === results.length, results };
+}

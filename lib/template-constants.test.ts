@@ -11,7 +11,10 @@ import {
   getAvailableCategories,
   searchMentionVariables,
   getVariableIcon,
-  isValidMentionVariable
+  isValidMentionVariable,
+  getMentionVariablesForTemplateCategory,
+  getBedingungVariablesForTemplateCategory,
+  TEMPLATE_TYPE_CONFIGS
 } from './template-constants';
 
 describe('Template Constants', () => {
@@ -20,10 +23,11 @@ describe('Template Constants', () => {
       expect(TEMPLATE_CATEGORIES).toContain('Mail');
       expect(TEMPLATE_CATEGORIES).toContain('Dokumente');
       expect(TEMPLATE_CATEGORIES).toContain('Sonstiges');
+      expect(TEMPLATE_CATEGORIES).toContain('Betriebskostenabrechnung');
     });
 
     it('has correct length', () => {
-      expect(TEMPLATE_CATEGORIES).toHaveLength(3);
+      expect(TEMPLATE_CATEGORIES).toHaveLength(4);
     });
 
     it('is a readonly array', () => {
@@ -321,6 +325,41 @@ describe('Template Constants', () => {
         icon: 'TestIcon'
       };
       expect(isValidMentionVariable(validVariable)).toBe(true);
+    });
+  });
+
+  describe('Betriebskostenabrechnung variables', () => {
+    const ids = (variables: { id: string }[]) => variables.map(v => v.id);
+
+    it('offers the Abrechnung and Vorauszahlung variables only in Betriebskostenabrechnung templates', () => {
+      const abrechnung = ids(getMentionVariablesForTemplateCategory('Betriebskostenabrechnung'));
+      expect(abrechnung).toEqual(expect.arrayContaining(['abrechnung.zeitraum', 'abrechnung.nachzahlung', 'vorauszahlung.neuer_betrag', 'mieter.name']));
+
+      for (const category of ['Mail', 'Dokumente', 'Sonstiges', null, undefined]) {
+        const other = ids(getMentionVariablesForTemplateCategory(category));
+        expect(other).toContain('mieter.name');
+        expect(other.some(id => id.startsWith('abrechnung.') || id.startsWith('vorauszahlung.'))).toBe(false);
+      }
+    });
+
+    it('offers conditions only on variables the mail of that category resolves', () => {
+      const mail = ids(getBedingungVariablesForTemplateCategory('Mail'));
+      const abrechnung = ids(getBedingungVariablesForTemplateCategory('Betriebskostenabrechnung'));
+      expect(mail).toContain('mieter.anrede');
+      expect(mail).not.toContain('vorauszahlung.neuer_betrag');
+      expect(mail).not.toContain('wohnung.bezeichnung');
+      expect(abrechnung).toEqual(expect.arrayContaining([...mail, 'vorauszahlung.neuer_betrag', 'abrechnung.guthaben', 'wohnung.bezeichnung']));
+      expect(abrechnung).not.toContain('wohnung.adresse');
+    });
+
+    it('has a type config for every category', () => {
+      for (const category of TEMPLATE_CATEGORIES) {
+        expect(TEMPLATE_TYPE_CONFIGS[category]).toBeDefined();
+      }
+    });
+
+    it('keeps variable ids unique', () => {
+      expect(new Set(ids(MENTION_VARIABLES)).size).toBe(MENTION_VARIABLES.length);
     });
   });
 });

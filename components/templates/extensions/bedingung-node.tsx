@@ -13,8 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { MENTION_VARIABLES } from '@/lib/template-constants';
-import { AUFLOESBARE_VARIABLEN } from '@/lib/vorlagen/variablen';
+import { getBedingungVariablesForTemplateCategory, type MentionVariable } from '@/lib/template-constants';
 import {
   BEDINGUNG_NODE_NAME,
   BEDINGUNG_OPERATOREN,
@@ -36,9 +35,15 @@ declare module '@tiptap/core' {
   }
 }
 
+interface BedingungOptions {
+  /** Variablen, die zur Auswahl stehen; als Funktion, weil die Kategorie der Vorlage bei offenem Editor wechseln kann. */
+  getVariablen: () => MentionVariable[];
+}
+
 const STANDARD_ATTRS: BedingungAttrs = { variable: '', operator: 'ausgefuellt', wert: null };
 
-function BedingungNodeView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+function BedingungNodeView({ node, updateAttributes, editor, getPos, extension }: NodeViewProps) {
+  const variablen = (extension.options as BedingungOptions).getVariablen();
   const attrs = node.attrs as BedingungAttrs;
   const editierbar = editor.isEditable;
   const brauchtWert = bedingungBrauchtWert(attrs.operator);
@@ -70,7 +75,7 @@ function BedingungNodeView({ node, updateAttributes, editor, getPos }: NodeViewP
             <SelectValue placeholder="Variable wählen" />
           </SelectTrigger>
           <SelectContent>
-            {MENTION_VARIABLES.filter((variable) => AUFLOESBARE_VARIABLEN.has(variable.id)).map((variable) => (
+            {variablen.map((variable) => (
               <SelectItem key={variable.id} value={variable.id}>
                 {variable.label}
               </SelectItem>
@@ -133,11 +138,15 @@ const bedingungRenderer = ReactNodeViewRenderer(BedingungNodeView);
  * (Auswertung in lib/vorlagen/bedingungen.ts). Die Extension ist immer registriert, damit gespeicherte Vorlagen
  * mit Bedingung auch öffnen, wenn das Feature-Flag ausgeschaltet ist.
  */
-export const BedingungNode = Node.create({
+export const BedingungNode = Node.create<BedingungOptions>({
   name: BEDINGUNG_NODE_NAME,
   group: 'block',
   content: 'block+',
   defining: true,
+
+  addOptions() {
+    return { getVariablen: () => getBedingungVariablesForTemplateCategory() };
+  },
 
   addAttributes() {
     return {

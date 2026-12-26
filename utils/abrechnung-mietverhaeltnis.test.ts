@@ -338,6 +338,17 @@ describe('fasseGemeinsameMietverhaeltnisseZusammen', () => {
   });
 
   describe('merge rules', () => {
+    it('keeps name and address of every person, so the Abrechnung mail reaches all of them', () => {
+      const a1 = zeileA('a1', 'mv-a', '2023-01-01', null, []);
+      const a2 = zeileA('a2', 'mv-a', '2023-01-01', null, []);
+      const { tenants } = fasseGemeinsameMietverhaeltnisseZusammen([{ ...a1, email: 'a1@example.test' }, { ...a2, email: null }, mieterB()]);
+      expect(tenants.find(t => t.id === 'a1')?.mietparteien).toEqual([
+        expect.objectContaining({ name: a1.name, email: 'a1@example.test' }),
+        expect.objectContaining({ name: a2.name, email: null }),
+      ]);
+      expect(tenants.find(t => t.id === 'b1')?.mietparteien).toBeUndefined();
+    });
+
     it('keeps the original rows untouched (no mutation)', () => {
       const eingabe = [zeileA('a1', 'mv-a', '2023-01-01', null, [['2025-01-01', '100']]), zeileA('a2', 'mv-a', '2023-01-01', null, [['2025-01-01', '50']])];
       const kopie = JSON.parse(JSON.stringify(eingabe));

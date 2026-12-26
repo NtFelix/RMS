@@ -99,3 +99,13 @@ export function formatBedingungPraefix(attrs: Partial<BedingungAttrs>, variablen
   const wertText = operator && bedingungBrauchtWert(operator) && attrs.wert ? ` „${attrs.wert}“` : '';
   return `[Wenn ${variablenLabel} ${operatorText}${wertText}] `.replace(/\s+\]/, ']');
 }
+
+/**
+ * Ob eine der Variablen außerhalb jedes Bedingungsblocks steht. Für Variablen, die oft leer sind (z. B. die neue
+ * Vorauszahlung): ungeschützt bliebe im Text der Mail eine Lücke.
+ */
+export function stehtOhneBedingung(node: JSONContent | null | undefined, variablenIds: ReadonlySet<string>): boolean {
+  if (!node || node.type === BEDINGUNG_NODE_NAME) return false;
+  if (node.type === 'mention' && variablenIds.has(String(node.attrs?.id ?? ''))) return true;
+  return node.content?.some(kind => stehtOhneBedingung(kind, variablenIds)) ?? false;
+}

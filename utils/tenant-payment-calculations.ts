@@ -1,33 +1,43 @@
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
-import { getCurrentMonthRange, getMonthDateRange } from "@/utils/date-calculations"
+import { getCurrentMonthRange, getMonthDateRange, getTodayISOString, toIsoDateOnly } from "@/utils/date-calculations"
 import { mieteImMonat, mieteZumDatum } from "@/utils/miete-zum-datum"
 import type { MietEintragKurz } from "@/types/Mietverhaeltnis"
 
-export const getLatestNebenkostenAmount = (entries?: any[] | null): number => {
+/**
+ * Monthly Nebenkosten prepayment (Soll) that applies on the given date: the newest entry dated on or before it.
+ * An entry dated later (e.g. an announced increase from 1 January) does not apply yet. If no entry applies yet
+ * (tenant moving in later), the earliest upcoming one is used, so such tenants keep their planned amount.
+ * Entries without a date count as the oldest ones; entries without a positive amount are ignored.
+ */
+export const getNebenkostenAmountAt = (entries: any[] | null | undefined, isoDate: string): number => {
     if (!Array.isArray(entries)) return 0
 
     const parsedEntries = entries
         .map(entry => {
             const amount = typeof entry.amount === 'number' ? entry.amount : Number(entry.amount)
-            const dateValue = entry.date ? new Date(entry.date) : null
             return {
                 amount: !Number.isNaN(amount) ? amount : 0,
-                dateValue,
+                iso: entry.date ? toIsoDateOnly(entry.date) : '',
             }
         })
         .filter(entry => entry.amount > 0)
 
     if (!parsedEntries.length) return 0
 
-    parsedEntries.sort((a, b) => {
-        if (!a.dateValue && !b.dateValue) return 0
-        if (!a.dateValue) return 1
-        if (!b.dateValue) return -1
-        return b.dateValue.getTime() - a.dateValue.getTime()
-    })
+    const applicable = parsedEntries
+        .filter(entry => !entry.iso || entry.iso <= isoDate)
+        // Newest dated entry first, undated entries last
+        .sort((a, b) => b.iso.localeCompare(a.iso))
+    if (applicable.length) return applicable[0].amount
 
-    return parsedEntries[0]?.amount ?? 0
+    // Nothing applies yet, so every entry is dated: the earliest one comes first
+    parsedEntries.sort((a, b) => a.iso.localeCompare(b.iso))
+    return parsedEntries[0].amount
 }
+
+/** The monthly Nebenkosten prepayment that applies today */
+export const getLatestNebenkostenAmount = (entries?: any[] | null): number =>
+    getNebenkostenAmountAt(entries, getTodayISOString())
 
 /**
  * @param mietHistorie Rent history of the tenancy. Without history (undefined, null, []) the apartment rent
@@ -40,7 +50,6 @@ export const calculateMissedPayments = (
     mietHistorie?: MietEintragKurz[] | null
 ) => {
     const mieteRaw = Number(tenant.Wohnungen?.miete) || 0
-    const nebenkostenRaw = getLatestNebenkostenAmount(tenant.nebenkosten)
 
     // Filter finances for this tenant's apartment and ensure they belong to this tenant
     const tenantFinances = finances.filter((finance: any) => {
@@ -98,8 +107,11 @@ export const calculateMissedPayments = (
             const mieteMonat = isMoveInMonth
                 ? mieteZumDatum(mietHistorie, moveInDate, mieteRaw)
                 : mieteImMonat(mietHistorie, year, month, mieteRaw)
+            // Prepayment that applied at the start of this month (move-in month: on the move-in day), so a later increase
+            // never turns fully paid earlier months into arrears
+            const nebenkostenMonat = getNebenkostenAmountAt(tenant.nebenkosten, isMoveInMonth ? einzugStr : monthStart)
             let expectedRent = mieteMonat
-            let expectedNebenkosten = nebenkostenRaw
+            let expectedNebenkosten = nebenkostenMonat
             let paymentDate = monthStart
 
             if (isMoveInMonth) {
@@ -110,7 +122,7 @@ export const calculateMissedPayments = (
                     const factor = occupiedDays / daysInMonth
 
                     expectedRent = Math.round(mieteMonat * factor * 100) / 100
-                    expectedNebenkosten = Math.round(nebenkostenRaw * factor * 100) / 100
+                    expectedNebenkosten = Math.round(nebenkostenMonat * factor * 100) / 100
 
                     // Set payment date to move-in date for the first month
                     paymentDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(moveInDay).padStart(2, '0')}`
@@ -173,4 +185,45 @@ export const calculateMissedPayments = (
         totalAmount: totalMissedAmount,
         details: includeDetails ? details : undefined
     }
+}
+
+/** First day of the month after `isoDate` (YYYY-MM-DD) */
+export const ersterDesFolgemonats = (isoDate: string): string => {
+    const [year, month] = isoDate.split('-').map(Number)
+    return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
+/**
+ * Date from which a changed prepayment counts: always the first of a month, any other day moves to the next month.
+ * The missed-payment check reads the amount at the start of a month, the Abrechnung at its end; a change within a
+ * month would make them expect different amounts for that month.
+ */
+export const vorauszahlungWirksamAb = (isoDate: string): string =>
+    isoDate.endsWith('-01') ? isoDate : ersterDesFolgemonats(isoDate)
+
+type NebenkostenScheduleEntry = { id: string; amount: string; date: string }
+
+/**
+ * Adds a planned prepayment `{amount, date}` to a tenant's schedule (Mieter.nebenkosten). An entry with the same
+ * date is replaced instead of duplicated, so saving the same increase twice changes nothing.
+ */
+export const upsertNebenkostenScheduleEntry = (
+    entries: any[] | null | undefined,
+    planned: { amount: number; date: string },
+    newId: string
+): NebenkostenScheduleEntry[] => {
+    const schedule: NebenkostenScheduleEntry[] = (Array.isArray(entries) ? entries : []).map(entry => ({
+        ...entry,
+        id: String(entry.id ?? ''),
+        amount: entry.amount === null || entry.amount === undefined ? '' : String(entry.amount),
+        date: entry.date ?? '',
+    }))
+    const plannedIso = toIsoDateOnly(planned.date)
+    const amount = String(planned.amount)
+    const existing = schedule.findIndex(entry => entry.date && toIsoDateOnly(entry.date) === plannedIso)
+    if (existing >= 0) {
+        schedule[existing] = { ...schedule[existing], amount }
+        return schedule
+    }
+    return [...schedule, { id: newId, amount, date: plannedIso }]
 }

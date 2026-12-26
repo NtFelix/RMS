@@ -198,3 +198,23 @@ describe('validateMentionVariables', () => {
     });
   });
 });
+
+describe('Variablen je Vorlagen-Kategorie', () => {
+  const mitVariable = (id: string) => ({ type: 'doc', content: [absatz({ type: 'mention', attrs: { id, label: id } })] });
+  const mitBedingung = (variable: string) => ({
+    type: 'doc',
+    content: [{ type: 'bedingung', attrs: { variable, operator: 'ausgefuellt', wert: null }, content: [absatz({ type: 'text', text: 'x' })] }],
+  });
+
+  it('erlaubt Abrechnungs-Variablen nur in Vorlagen vom Typ Betriebskostenabrechnung', () => {
+    expect(validateMentionVariables(mitVariable('abrechnung.guthaben'), 'Betriebskostenabrechnung').isValid).toBe(true);
+    expect(validateMentionVariables(mitVariable('abrechnung.guthaben'), 'Mail').isValid).toBe(false);
+    expect(validateMentionVariables(mitVariable('mieter.name'), 'Mail').isValid).toBe(true);
+  });
+
+  it('erlaubt Bedingungen auf die Erhöhung nur dort, wo der Versand sie auflöst', () => {
+    expect(validateBedingungen(mitBedingung('vorauszahlung.neuer_betrag'), 'Betriebskostenabrechnung').isValid).toBe(true);
+    expect(validateBedingungen(mitBedingung('vorauszahlung.neuer_betrag'), 'Mail').isValid).toBe(false);
+    expect(validateBedingungen(mitBedingung('vorauszahlung.neuer_betrag')).isValid).toBe(false);
+  });
+});

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useFeatureFlagEnabled } from 'posthog-js/react';
 
 import { z } from 'zod';
 import { JSONContent } from '@tiptap/react';
@@ -35,7 +36,16 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { TemplateEditor } from '@/components/templates/template-editor';
-import { TEMPLATE_CATEGORIES, TemplateCategory, TEMPLATE_TYPE_CONFIGS, TEMPLATE_ICON_MAP } from '@/lib/template-constants';
+import {
+  TEMPLATE_CATEGORIES,
+  TemplateCategory,
+  TEMPLATE_TYPE_CONFIGS,
+  TEMPLATE_ICON_MAP,
+  BETRIEBSKOSTENABRECHNUNG_CATEGORY,
+  ERHOEHUNG_VARIABLE_IDS,
+} from '@/lib/template-constants';
+import { POSTHOG_FEATURE_FLAGS } from '@/lib/constants';
+import { stehtOhneBedingung } from '@/lib/vorlagen/bedingungen';
 import { ARIA_LABELS, KEYBOARD_SHORTCUTS } from '@/lib/accessibility-constants';
 import { TemplateEditorModalProps } from '@/types/template';
 import { validateTemplate, validateMentionVariables, validateBedingungen, isEmptyTipTapContent } from '@/lib/template-validation';
@@ -110,6 +120,20 @@ export function TemplateEditorModal({
   const [editorContent, setEditorContent] = useState<JSONContent | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+
+  const abrechnungVersandEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.ABRECHNUNG_VERSAND_ENABLED);
+  // The Betriebskostenabrechnung type is offered behind its flag; a template that already has it keeps it
+  const availableCategories = useMemo(
+    () =>
+      TEMPLATE_CATEGORIES.filter(
+        category =>
+          category !== BETRIEBSKOSTENABRECHNUNG_CATEGORY ||
+          abrechnungVersandEnabled ||
+          template?.kategorie === BETRIEBSKOSTENABRECHNUNG_CATEGORY
+      ),
+    [abrechnungVersandEnabled, template?.kategorie]
+  );
+  const isBetriebskostenabrechnung = selectedCategory === BETRIEBSKOSTENABRECHNUNG_CATEGORY;
 
   const {
     setTemplateEditorModalDirty,
@@ -248,8 +272,8 @@ export function TemplateEditorModal({
         return;
       }
 
-      // Validate mention variables
-      const mentionValidation = validateMentionVariables(editorContent);
+      // Validate mention variables (the Abrechnung variables only exist in Betriebskostenabrechnung templates)
+      const mentionValidation = validateMentionVariables(editorContent, data.kategorie);
       if (!mentionValidation.isValid) {
         const mentionErrors = mentionValidation.errors.map(error => error.message);
         setValidationErrors(mentionErrors);
@@ -267,7 +291,7 @@ export function TemplateEditorModal({
       }
 
       // Bedingungsblöcke getrennt prüfen, damit die genaue Meldung (z. B. "Bitte eine Variable auswählen") ankommt.
-      const bedingungsValidation = validateBedingungen(editorContent);
+      const bedingungsValidation = validateBedingungen(editorContent, data.kategorie);
       if (!bedingungsValidation.isValid) {
         setValidationErrors(bedingungsValidation.errors.map(error => error.message));
         templateForm.setError('inhalt', {
@@ -454,7 +478,7 @@ export function TemplateEditorModal({
                             <SelectValue placeholder="Kategorie wählen" />
                           </SelectTrigger>
                           <SelectContent>
-                            {TEMPLATE_CATEGORIES.map((cat) => {
+                            {availableCategories.map((cat) => {
                               const meta = TEMPLATE_TYPE_CONFIGS[cat];
                               const Icon = TEMPLATE_ICON_MAP[meta.icon];
                               return (
@@ -507,8 +531,11 @@ export function TemplateEditorModal({
                         name="kategorie"
                         render={({ field }) => (
                           <FormItem>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                              {TEMPLATE_CATEGORIES.map((category) => {
+                            <div className={cn(
+                              "grid grid-cols-1 gap-6",
+                              availableCategories.length > 3 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+                            )}>
+                              {availableCategories.map((category) => {
                                 const meta = TEMPLATE_TYPE_CONFIGS[category];
                                 const Icon = TEMPLATE_ICON_MAP[meta.icon];
                                 const isSelected = field.value === category;
@@ -538,7 +565,7 @@ export function TemplateEditorModal({
 
                                       <div className="space-y-2">
                                         <h4 className={cn(
-                                          "font-bold text-xl tracking-tight",
+                                          "font-bold text-xl tracking-tight hyphens-manual",
                                           isSelected ? "text-primary" : "text-foreground/80"
                                         )}>{meta.label}</h4>
                                         <p className="text-sm text-muted-foreground leading-relaxed">
@@ -599,6 +626,7 @@ export function TemplateEditorModal({
                           <TemplateEditor
                             content={editorContent}
                             onChange={handleEditorChange}
+                            category={selectedCategory}
                             placeholder="Beginnen Sie mit der Eingabe... Verwenden Sie @ für Variablen wie @Mieter.Name"
                             className="flex-1 border-0 focus-within:ring-0 rounded-none h-full"
                           />
@@ -613,6 +641,22 @@ export function TemplateEditorModal({
                         </div>
                       )}
                     />
+
+                    {/* Betriebskostenabrechnung: the increase is optional, so its variables belong in a conditional block */}
+                    {isBetriebskostenabrechnung && (
+                      <div className="shrink-0 border-t bg-muted/10 px-6 py-3 text-xs">
+                        {stehtOhneBedingung(editorContent, ERHOEHUNG_VARIABLE_IDS) ? (
+                          <p role="status" className="text-amber-700 dark:text-amber-400 flex items-start gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
+                            Neuer Betrag und Datum der Vorauszahlung stehen außerhalb eines bedingten Blocks. Ändert sich die Vorauszahlung nicht, bleibt dort eine Lücke im Text.
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground">
+                            Text zur neuen Vorauszahlung in einen bedingten Block setzen: „Wenn Vorauszahlung.Neuer_Betrag ist ausgefüllt“. Er erscheint dann nur in Mails mit neuer Vorauszahlung.
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Row 2: Footer with Save & Abort */}
                     <footer className="shrink-0 flex items-center justify-end gap-3 px-6 pb-4 pt-4 bg-transparent border-t">

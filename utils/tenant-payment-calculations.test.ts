@@ -1,5 +1,6 @@
 
-import { getLatestNebenkostenAmount, calculateMissedPayments } from '@/utils/tenant-payment-calculations';
+import { getLatestNebenkostenAmount, getNebenkostenAmountAt, calculateMissedPayments, upsertNebenkostenScheduleEntry, vorauszahlungWirksamAb } from '@/utils/tenant-payment-calculations';
+import { calculatePrepayments } from "@/utils/abrechnung-calculations"
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 
 // Mock constants if needed, but they are imported directly.
@@ -40,6 +41,35 @@ describe('Tenant Payment Calculations', () => {
                 { amount: "150", date: '2023-01-01' }
             ];
             expect(getLatestNebenkostenAmount(entries)).toBe(150);
+        });
+
+        it('ignores an announced increase that does not apply yet', () => {
+            const entries = [
+                { amount: 80, date: '2000-01-01' },
+                { amount: 95, date: '2999-01-01' }
+            ];
+            expect(getLatestNebenkostenAmount(entries)).toBe(80);
+        });
+    });
+
+    describe('getNebenkostenAmountAt', () => {
+        const entries = [
+            { amount: 80, date: '2025-01-01' },
+            { amount: 95, date: '2026-01-01' }
+        ];
+
+        it('returns the entry that applies on the date', () => {
+            expect(getNebenkostenAmountAt(entries, '2025-12-31')).toBe(80);
+            expect(getNebenkostenAmountAt(entries, '2026-01-01')).toBe(95);
+            expect(getNebenkostenAmountAt(entries, '2027-06-30')).toBe(95);
+        });
+
+        it('falls back to the earliest upcoming entry before the first one applies', () => {
+            expect(getNebenkostenAmountAt(entries, '2024-06-30')).toBe(80);
+        });
+
+        it('compares German and timestamped dates by day', () => {
+            expect(getNebenkostenAmountAt([{ amount: 70, date: '1.1.2025' }, { amount: 90, date: '2026-01-01T00:00:00Z' }], '2025-12-31')).toBe(70);
         });
     });
 
@@ -242,5 +272,79 @@ describe('calculateMissedPayments mit Miethistorie', () => {
 
         expect(result.details?.[0]).toEqual({ date: '2023-01-15', type: 'rent', amount: 658.06 });
         expect(result.details?.[1]).toEqual(expect.objectContaining({ type: 'rent', amount: 1200 }));
+    });
+});
+
+describe('vorauszahlungWirksamAb', () => {
+    it('keeps the first of a month and moves every other day to the next one', () => {
+        expect(vorauszahlungWirksamAb('2026-03-01')).toBe('2026-03-01')
+        expect(vorauszahlungWirksamAb('2026-03-02')).toBe('2026-04-01')
+        expect(vorauszahlungWirksamAb('2026-09-30')).toBe('2026-10-01')
+        expect(vorauszahlungWirksamAb('2026-12-31')).toBe('2027-01-01')
+    })
+
+    it('makes the missed-payment check and the Abrechnung expect the same amount in every month', () => {
+        const nebenkosten = upsertNebenkostenScheduleEntry(
+            [{ id: 'a', amount: '100', date: '2026-01-01' }],
+            { amount: 120, date: vorauszahlungWirksamAb('2026-03-15') },
+            'new'
+        )
+        const { monthlyPayments } = calculatePrepayments(
+            { id: 't1', einzug: '2026-01-01', auszug: null, nebenkosten } as unknown as Parameters<typeof calculatePrepayments>[0],
+            '2026-01-01',
+            '2026-12-31'
+        )
+        expect(monthlyPayments.slice(1, 5).map(month => month.amount)).toEqual([100, 100, 120, 120])
+        for (const { month, amount } of monthlyPayments) {
+            expect(getNebenkostenAmountAt(nebenkosten, `${month}-01`)).toBe(amount)
+        }
+    })
+})
+
+describe('upsertNebenkostenScheduleEntry', () => {
+    it('appends a new dated entry', () => {
+        expect(upsertNebenkostenScheduleEntry([{ id: 'a', amount: '80', date: '2025-01-01' }], { amount: 95, date: '2026-01-01' }, 'new'))
+            .toEqual([{ id: 'a', amount: '80', date: '2025-01-01' }, { id: 'new', amount: '95', date: '2026-01-01' }])
+    })
+
+    it('replaces the amount of an entry with the same day', () => {
+        expect(upsertNebenkostenScheduleEntry([{ id: 'a', amount: 80, date: '2026-01-01T00:00:00Z' }], { amount: 95, date: '2026-01-01' }, 'new'))
+            .toEqual([{ id: 'a', amount: '95', date: '2026-01-01T00:00:00Z' }])
+    })
+
+    it('starts a schedule for a tenant without one', () => {
+        expect(upsertNebenkostenScheduleEntry(null, { amount: 60, date: '2026-01-01' }, 'new'))
+            .toEqual([{ id: 'new', amount: '60', date: '2026-01-01' }])
+    })
+})
+
+describe('calculateMissedPayments mit geänderter Vorauszahlung (GH-23)', () => {
+    const tenant = {
+        name: 'Erika Beispiel',
+        wohnung_id: 'w1',
+        einzug: '2026-01-01',
+        Wohnungen: { id: 'w1', miete: 0 },
+        nebenkosten: [{ amount: '200', date: '2026-01-01' }, { amount: '250', date: '2027-01-01' }],
+    };
+    const paid = (monat: string, betrag: number) => ({ wohnung_id: 'w1', betrag, name: 'Nebenkosten', datum: `${monat}-03`, notiz: null });
+    const jahr2026 = Array.from({ length: 12 }, (_, i) => paid(`2026-${String(i + 1).padStart(2, '0')}`, 200));
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2027-02-15T12:00:00Z'));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('macht bezahlte Monate vor der Erhöhung nicht zu Rückständen', () => {
+        const result = calculateMissedPayments(tenant, [...jahr2026, paid('2027-01', 250), paid('2027-02', 250)], true);
+        expect(result).toEqual({ rentMonths: 0, nebenkostenMonths: 0, totalAmount: 0, details: [] });
+    });
+
+    it('verlangt ab der Erhöhung den neuen Betrag', () => {
+        const result = calculateMissedPayments(tenant, [...jahr2026, paid('2027-01', 200)], true);
+        expect(result.details).toEqual([
+            { date: '2027-01-01', type: 'nebenkosten', amount: 50 },
+            { date: '2027-02-01', type: 'nebenkosten', amount: 250 },
+        ]);
     });
 });

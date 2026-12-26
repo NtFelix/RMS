@@ -3,6 +3,7 @@ import {
   bedingungErfuellt,
   formatBedingungPraefix,
   pruefeBedingungen,
+  stehtOhneBedingung,
   type BedingungAttrs,
 } from '@/lib/vorlagen/bedingungen';
 
@@ -111,5 +112,22 @@ describe('formatBedingungPraefix', () => {
 
   it('bleibt bei fehlendem Operator lesbar', () => {
     expect(formatBedingungPraefix({}, 'Mieter.Name')).toBe('[Wenn Mieter.Name] ');
+  });
+});
+
+describe('stehtOhneBedingung', () => {
+  const ids = new Set(['vorauszahlung.neuer_betrag']);
+  const absatz = { type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'vorauszahlung.neuer_betrag' } }] };
+
+  it('findet die Variable außerhalb eines Blocks, auch in Listen', () => {
+    expect(stehtOhneBedingung({ type: 'doc', content: [absatz] }, ids)).toBe(true);
+    expect(stehtOhneBedingung({ type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [absatz] }] }] }, ids)).toBe(true);
+    expect(stehtOhneBedingung({ type: 'doc', content: [bedingung({}, [absatz]), absatz] }, ids)).toBe(true);
+  });
+
+  it('meldet nichts, wenn sie nur im Block steht oder fehlt', () => {
+    expect(stehtOhneBedingung({ type: 'doc', content: [bedingung({}, [absatz])] }, ids)).toBe(false);
+    expect(stehtOhneBedingung({ type: 'doc', content: [] }, ids)).toBe(false);
+    expect(stehtOhneBedingung(undefined, ids)).toBe(false);
   });
 });

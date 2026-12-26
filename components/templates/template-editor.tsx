@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Mention from '@tiptap/extension-mention';
 import tippy, { Instance as TippyInstance } from 'tippy.js';
 import { useCallback, useEffect, useRef, useMemo } from 'react';
-import { MENTION_VARIABLES } from '@/lib/template-constants';
+import { getBedingungVariablesForTemplateCategory, getMentionVariablesForTemplateCategory } from '@/lib/template-constants';
 import { filterMentionVariables } from '@/lib/mention-utils';
 import { MentionList } from './mention-list';
 import { BedingungNode } from './extensions/bedingung-node';
@@ -83,20 +83,31 @@ function debounce<T extends (...args: any[]) => any>(
   };
 }
 
+interface TemplateEditorComponentProps extends TemplateEditorProps {
+  /** Template category: decides which variables are offered; may change while the editor is open */
+  category?: string | null;
+}
+
 export function TemplateEditor({
   content,
   onChange,
   placeholder = 'Beginnen Sie mit der Eingabe... Verwenden Sie @ für Variablen',
   className,
   readOnly = false,
-}: TemplateEditorProps) {
+  category,
+}: TemplateEditorComponentProps) {
   const lastContentRef = useRef<string>('');
   const bedingungenAktiv = useVorlagenBedingungenFlag();
   const containerRef = useRef<HTMLDivElement>(null);
+  // The extensions are configured once with the editor, so they read the current category through a ref
+  const categoryRef = useRef(category);
+  useEffect(() => {
+    categoryRef.current = category;
+  }, [category]);
 
   const debouncedFilter = useMemo(() => 
     debounce((query: string, resolve: (val: any) => void) => {
-      const result = filterMentionVariables(MENTION_VARIABLES, query).slice(0, 10);
+      const result = filterMentionVariables(getMentionVariablesForTemplateCategory(categoryRef.current), query).slice(0, 10);
       resolve(result);
     }, 150), 
   []);
@@ -199,7 +210,9 @@ export function TemplateEditor({
         },
       }),
       // Immer registriert: gespeicherte Vorlagen mit bedingtem Block öffnen auch bei ausgeschaltetem Flag.
-      BedingungNode,
+      BedingungNode.configure({
+        getVariablen: () => getBedingungVariablesForTemplateCategory(categoryRef.current),
+      }),
     ],
     content: content || '',
     editable: !readOnly,

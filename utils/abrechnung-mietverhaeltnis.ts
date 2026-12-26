@@ -25,6 +25,7 @@
  *  - "pro Mieter" distributions count persons, not tenancies: the merged tenant keeps the stay of every row in
  *    `personen_zeitraeume`, and the distribution adds up the person-days of these rows. A couple with one contract
  *    therefore pays the same "pro Mieter" share as before the merge (two persons), and the other tenants too.
+ *  - `mietparteien`: name, salutation and e-mail of every row, so the Abrechnung mail reaches all of them.
  *
  * Rows without apartment, rows of different apartments and rows without a tenancy stay untouched. Security
  * relevant (money): not production ready until the maintainer has reviewed it.
@@ -116,6 +117,7 @@ function fasseZusammen(rows: Mieter[]): Mieter {
     auszug,
     nebenkosten: summiereVorauszahlungen(sortiert, erste.id),
     personen_zeitraeume: sortiert.map(row => ({ einzug: row.einzug, auszug: row.auszug })),
+    mietparteien: sortiert.map(({ name, anrede, vorname, nachname, email }) => ({ name, anrede, vorname, nachname, email })),
   };
 }
 

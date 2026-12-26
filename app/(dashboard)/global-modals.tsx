@@ -44,6 +44,8 @@ const TemplatesModal = dynamic(() => import('@/components/templates/templates-mo
 const TenantMailTemplatesModal = dynamic(() => import('@/components/tenants/tenant-mail-templates-modal').then(mod => mod.TenantMailTemplatesModal), { ssr: false })
 const OperatingCostsOverviewModal = dynamic(() => import('@/components/finance/operating-costs-overview-modal').then(mod => mod.OperatingCostsOverviewModal), { ssr: false })
 const TrashBinModal = dynamic(() => import('@/components/trash-bin/trash-bin-modal').then(mod => mod.TrashBinModal), { ssr: false })
+const AbrechnungVersandModal = dynamic(() => import('@/components/finance/abrechnung-versand-modal').then(mod => mod.AbrechnungVersandModal), { ssr: false })
+const VorauszahlungUebernehmenModal = dynamic(() => import('@/components/finance/vorauszahlung-uebernehmen-modal').then(mod => mod.VorauszahlungUebernehmenModal), { ssr: false })
 // Default exports
 const TenantPaymentEditModal = dynamic(() => import('@/components/tenants/tenant-payment-edit-modal'), { ssr: false })
 const TenantPaymentOverviewModal = dynamic(() => import('@/components/tenants/tenant-payment-overview-modal'), { ssr: false })
@@ -167,6 +169,17 @@ function OperatingCostsOverviewWindow() {
   )
   if (!open || !data) return null
   return <OperatingCostsOverviewModal isOpen={open} onClose={close} nebenkosten={data} />
+}
+
+// Abrechnung-Versand (GH-23): mounted only while open, so the templates load on demand and every Versand starts fresh
+function AbrechnungVersandWindow() {
+  const open = useModalStore((s) => s.isAbrechnungVersandModalOpen)
+  return open ? <AbrechnungVersandModal /> : null
+}
+
+function VorauszahlungUebernehmenWindow() {
+  const open = useModalStore((s) => s.isVorauszahlungUebernehmenModalOpen)
+  return open ? <VorauszahlungUebernehmenModal /> : null
 }
 
 function ConfirmationWindow() {
@@ -329,6 +342,9 @@ export function GlobalModals() {
       <OperatingCostsOverviewWindow />
       {/* Trash Bin Modal */}
       {isTrashBinModalOpen && <TrashBinModal />}
+      {/* Abrechnung per Mail versenden, darüber die Übernahme der neuen Vorauszahlungen */}
+      <AbrechnungVersandWindow />
+      <VorauszahlungUebernehmenWindow />
       {/* Global Confirmation Dialog */}
       <ConfirmationWindow />
     </>

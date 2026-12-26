@@ -68,6 +68,8 @@ export type Mieter = {
      * one contract still counts as two persons. Missing for tenants that were not merged.
      */
     personen_zeitraeume?: { einzug: string | null; auszug: string | null }[];
+    /** The persons of a merged tenancy, for addressing the Abrechnung mail (GH-23). Set like `personen_zeitraeume`. */
+    mietparteien?: Pick<Mieter, "name" | "anrede" | "vorname" | "nachname" | "email">[];
     Wohnungen?: {
         name: string;
         groesse: number;

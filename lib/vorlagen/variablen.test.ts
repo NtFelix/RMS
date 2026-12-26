@@ -1,4 +1,4 @@
-import { anredeVoll, loeseVariable, type VorlagenKontext } from './variablen';
+import { AUFLOESBARE_ABRECHNUNG_VARIABLEN, anredeVoll, loeseVariable, type VorlagenKontext } from './variablen';
 
 const musterMieterin: VorlagenKontext['mieter'] = {
   anrede: 'frau',
@@ -128,12 +128,63 @@ describe('loeseVariable', () => {
 
   it('liefert null für unbekannte und nicht unterstützte IDs', () => {
     expect(loeseVariable('wohnung.adresse', kontext)).toBeNull();
-    expect(loeseVariable('datum.monat', kontext)).toBeNull();
+    expect(loeseVariable('haus.name', kontext)).toBeNull();
     expect(loeseVariable('gibt.es.nicht', kontext)).toBeNull();
   });
 
   it('löst nicht über das Label auf', () => {
     expect(loeseVariable('Mieter.Name', kontext)).toBeNull();
     expect(loeseVariable('mieter.Name', kontext)).toBeNull();
+  });
+});
+
+describe('Variablen des Abrechnungsversands (GH-23)', () => {
+  const abrechnung = { startdatum: '2025-01-01', enddatum: '2025-12-31', ergebnis: 120.5 };
+  const vorauszahlung = { alterBetrag: 80, erhoehung: { neuerBetrag: 95, abDatum: '2026-06-01' } };
+  // Intl setzt ein geschütztes Leerzeichen vor das Eurozeichen
+  const wert = (id: string, k: Parameters<typeof loeseVariable>[1]) => loeseVariable(id, k)?.replace(/\u00a0/g, ' ') ?? null;
+
+  it('füllt genau eines von Nachzahlung und Guthaben, bei null Euro keines', () => {
+    expect(wert('abrechnung.nachzahlung', { abrechnung })).toBe('120,50 €');
+    expect(wert('abrechnung.guthaben', { abrechnung })).toBe('');
+    expect(wert('abrechnung.nachzahlung', { abrechnung: { ...abrechnung, ergebnis: -40 } })).toBe('');
+    expect(wert('abrechnung.guthaben', { abrechnung: { ...abrechnung, ergebnis: -40 } })).toBe('40,00 €');
+    for (const ergebnis of [0, 0.004, -0.004]) {
+      expect(wert('abrechnung.nachzahlung', { abrechnung: { ...abrechnung, ergebnis } })).toBe('');
+      expect(wert('abrechnung.guthaben', { abrechnung: { ...abrechnung, ergebnis } })).toBe('');
+    }
+  });
+
+  it('löst Zeitraum und Erhöhung auf; ohne Erhöhung sind Betrag und Datum leer', () => {
+    expect(wert('abrechnung.zeitraum', { abrechnung })).toBe('1.1.2025 – 31.12.2025');
+    expect(wert('vorauszahlung.alter_betrag', { vorauszahlung })).toBe('80,00 €');
+    expect(wert('vorauszahlung.neuer_betrag', { vorauszahlung })).toBe('95,00 €');
+    expect(wert('vorauszahlung.ab_datum', { vorauszahlung })).toBe('1.6.2026');
+    expect(wert('vorauszahlung.neuer_betrag', { vorauszahlung: { alterBetrag: 80 } })).toBe('');
+    expect(wert('vorauszahlung.ab_datum', { vorauszahlung: { alterBetrag: 80 } })).toBe('');
+  });
+
+  it('bleibt außerhalb des Abrechnungsversands ein sichtbarer Platzhalter', () => {
+    for (const id of ['abrechnung.zeitraum', 'abrechnung.nachzahlung', 'abrechnung.guthaben', 'vorauszahlung.alter_betrag', 'vorauszahlung.neuer_betrag', 'vorauszahlung.ab_datum', 'wohnung.bezeichnung', 'vermieter.adresse']) {
+      expect(loeseVariable(id, { mieter: { name: 'Erika Muster' }, vermieter: { name: 'V' } })).toBeNull();
+    }
+  });
+
+  it('löst jede Variable auf, die in Bedingungen erlaubt ist', () => {
+    const alles = {
+      mieter: { name: 'E', email: 'e@example.invalid' }, wohnung: { bezeichnung: 'EG' },
+      vermieter: { name: 'V', vorname: 'V', nachname: 'V', adresse: 'A' }, abrechnung, vorauszahlung,
+    };
+    for (const id of AUFLOESBARE_ABRECHNUNG_VARIABLEN) expect(loeseVariable(id, alles)).not.toBeNull();
+  });
+
+  it('spricht bei einem gemeinsamen Mietverhältnis alle Personen an', () => {
+    const paar = { mieter: { personen: [
+      { anrede: 'frau', vorname: 'Erika', nachname: 'Muster', name: 'Erika Muster' },
+      { anrede: 'herr', vorname: 'Otto', nachname: 'Beispiel', name: 'Otto Beispiel' },
+    ] } };
+    expect(loeseVariable('mieter.anrede_voll', paar)).toBe('Sehr geehrte Frau Muster, sehr geehrter Herr Beispiel');
+    expect(loeseVariable('mieter.name', paar)).toBe('Erika Muster, Otto Beispiel');
+    expect(loeseVariable('mieter.vorname', paar)).toBe('Erika, Otto');
   });
 });

@@ -1,6 +1,10 @@
 import { TemplatePayload } from '@/types/template';
-import { MENTION_VARIABLES, TEMPLATE_CATEGORIES } from '@/lib/template-constants';
-import { AUFLOESBARE_VARIABLEN } from '@/lib/vorlagen/variablen';
+import {
+  MENTION_VARIABLES,
+  TEMPLATE_CATEGORIES,
+  getBedingungVariablesForTemplateCategory,
+  getMentionVariablesForTemplateCategory,
+} from '@/lib/template-constants';
 import { pruefeBedingungen } from '@/lib/vorlagen/bedingungen';
 import { JSONContent } from '@tiptap/react';
 
@@ -208,12 +212,16 @@ export function getTemplatePreview(content: JSONContent, maxLength: number = 150
 }
 
 /**
- * Validate mention variables in template content
+ * Validate mention variables in template content.
+ * Without a category every known variable is accepted; with one, only the variables that category offers
+ * (the Abrechnung and Vorauszahlung variables belong to Betriebskostenabrechnung templates).
  */
-export function validateMentionVariables(content: JSONContent): ValidationResult {
+export function validateMentionVariables(content: JSONContent, category?: string | null): ValidationResult {
   const errors: ValidationError[] = [];
   // Gültige IDs ergeben sich aus der Variablen-Registry, nicht aus einer zweiten Liste.
-  const validMentionIds = new Set(MENTION_VARIABLES.map(variable => variable.id));
+  const validMentionIds = new Set(
+    (category === undefined ? MENTION_VARIABLES : getMentionVariablesForTemplateCategory(category)).map(variable => variable.id)
+  );
 
   function validateNode(node: any): void {
     if (node.type === 'mention' && node.attrs?.id) {
@@ -245,8 +253,9 @@ export function validateMentionVariables(content: JSONContent): ValidationResult
  * Nur Variablen, die beim Versand aufgelöst werden (sonst fällt der Block stillschweigend immer weg).
  * Getrennt von validateMentionVariables, damit die Oberfläche die Meldungen mit eigenem Titel zeigt.
  */
-export function validateBedingungen(content: JSONContent): ValidationResult {
-  const errors: ValidationError[] = pruefeBedingungen(content, AUFLOESBARE_VARIABLEN).map(message => ({
+export function validateBedingungen(content: JSONContent, category?: string | null): ValidationResult {
+  const gueltig = new Set(getBedingungVariablesForTemplateCategory(category).map(variable => variable.id));
+  const errors: ValidationError[] = pruefeBedingungen(content, gueltig).map(message => ({
     field: 'inhalt',
     message
   }));
