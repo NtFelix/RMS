@@ -1,5 +1,3 @@
-'use client'
-
 import {
     getOrganizationSchema,
     getSoftwareApplicationSchema,
@@ -30,7 +28,7 @@ export function JsonLd({ data }: JsonLdProps) {
 }
 
 /**
- * Organization JSON-LD - Use on all pages
+ * Organization JSON-LD - Rendered centrally in app/(landing)/layout.tsx
  */
 export function OrganizationJsonLd() {
     return <JsonLd data={getOrganizationSchema()} />
@@ -136,22 +134,25 @@ export function ProductJsonLd({
 
 /**
  * Combined Schema for Homepage
- * Includes Organization, Website, and SoftwareApplication schemas
+ * Includes Website and SoftwareApplication schemas.
+ * OrganizationJsonLd is rendered centrally in app/(landing)/layout.tsx.
  */
 export function HomePageJsonLd() {
     return (
         <>
-            <OrganizationJsonLd />
             <WebsiteJsonLd />
             <SoftwareApplicationJsonLd />
         </>
     )
 }
 
+/**
+ * Combined Schema for Feature overview pages
+ * OrganizationJsonLd is rendered centrally in app/(landing)/layout.tsx.
+ */
 export function FeaturePageJsonLd() {
     return (
         <>
-            <OrganizationJsonLd />
             <SoftwareApplicationJsonLd />
         </>
     )
@@ -159,7 +160,8 @@ export function FeaturePageJsonLd() {
 
 /**
  * Combined Schema for Pricing Page
- * Includes Organization, SoftwareApplication, FAQ, and Breadcrumb schemas
+ * Includes SoftwareApplication, FAQ, and Breadcrumb schemas.
+ * OrganizationJsonLd is rendered centrally in app/(landing)/layout.tsx.
  */
 interface PricingPageJsonLdProps {
     faqs: Array<{ question: string; answer: string }>
@@ -173,7 +175,6 @@ export function PricingPageJsonLd({ faqs }: PricingPageJsonLdProps) {
 
     return (
         <>
-            <OrganizationJsonLd />
             <SoftwareApplicationJsonLd />
             <FAQJsonLd faqs={faqs} />
             <BreadcrumbJsonLd items={breadcrumbItems} />
@@ -183,7 +184,8 @@ export function PricingPageJsonLd({ faqs }: PricingPageJsonLdProps) {
 
 /**
  * Schema for Feature sub-pages with breadcrumbs
- * Use on /funktionen/* pages
+ * Use on /funktionen/* pages.
+ * OrganizationJsonLd is rendered centrally in app/(landing)/layout.tsx.
  */
 interface FeatureSubPageJsonLdProps {
     pageName: string
@@ -199,7 +201,6 @@ export function FeatureSubPageJsonLd({ pageName, pageUrl }: FeatureSubPageJsonLd
 
     return (
         <>
-            <OrganizationJsonLd />
             <SoftwareApplicationJsonLd />
             <BreadcrumbJsonLd items={breadcrumbItems} />
         </>
@@ -208,7 +209,8 @@ export function FeatureSubPageJsonLd({ pageName, pageUrl }: FeatureSubPageJsonLd
 
 /**
  * Schema for Solutions sub-pages with breadcrumbs
- * Use on /loesungen/* pages
+ * Use on /loesungen/* pages.
+ * OrganizationJsonLd is rendered centrally in app/(landing)/layout.tsx.
  */
 interface SolutionSubPageJsonLdProps {
     pageName: string
@@ -224,7 +226,6 @@ export function SolutionSubPageJsonLd({ pageName, pageUrl }: SolutionSubPageJson
 
     return (
         <>
-            <OrganizationJsonLd />
             <SoftwareApplicationJsonLd />
             <BreadcrumbJsonLd items={breadcrumbItems} />
         </>

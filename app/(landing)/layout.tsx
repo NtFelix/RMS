@@ -2,7 +2,7 @@ import Navigation from '@/app/modern/components/navigation';
 import Footer from '@/app/modern/components/footer';
 import { Toaster } from '@/components/ui/toaster';
 import { ThemeProvider } from 'next-themes';
-import { HomePageJsonLd } from '@/components/seo/json-ld';
+import { OrganizationJsonLd } from '@/components/seo/json-ld';
 
 import { Suspense } from 'react';
 
@@ -18,7 +18,7 @@ export default function LandingLayout({
 }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-      <HomePageJsonLd />
+      <OrganizationJsonLd />
       <div className="min-h-screen flex flex-col">
         <Suspense fallback={null}>
           <Navigation />
