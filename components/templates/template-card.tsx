@@ -3,7 +3,7 @@
 import React, { useMemo, useCallback } from 'react';
 import { Template } from '@/types/template';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
-import { Edit, Trash2, FileText } from 'lucide-react';
+import { Edit, Eye, Trash2, FileText } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { ARIA_LABELS } from '@/lib/accessibility-constants';
@@ -17,10 +17,13 @@ import { ActionMenu } from '@/components/ui/action-menu';
 interface TemplateCardProps {
   template: Template;
   onEdit: (template: Template) => void;
-  onDelete: (templateId: string) => void;
+  /** Fehlt ohne Recht `vorlagen: loeschen`. */
+  onDelete?: (templateId: string) => void;
+  /** Ohne Recht `vorlagen: bearbeiten` öffnet die Karte die Vorlage nur zum Lesen. */
+  canEdit?: boolean;
 }
 
-export const TemplateCard = React.memo<TemplateCardProps>(({ template, onEdit, onDelete }) => {
+export const TemplateCard = React.memo<TemplateCardProps>(({ template, onEdit, onDelete, canEdit = true }) => {
   // Memoized last modified date
   const lastModified = useMemo(() => {
     return formatDistanceToNow(new Date(template.aktualisiert_am), {
@@ -35,7 +38,7 @@ export const TemplateCard = React.memo<TemplateCardProps>(({ template, onEdit, o
   }, [onEdit, template]);
 
   const handleDelete = useCallback(() => {
-    onDelete(template.id);
+    onDelete?.(template.id);
   }, [onDelete, template.id]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -95,20 +98,20 @@ export const TemplateCard = React.memo<TemplateCardProps>(({ template, onEdit, o
             actions={[
               {
                 id: `edit-${template.id}`,
-                icon: Edit,
-                label: ARIA_LABELS.editTemplateButton(template.titel),
+                icon: canEdit ? Edit : Eye,
+                label: canEdit ? ARIA_LABELS.editTemplateButton(template.titel) : `Vorlage ${template.titel} ansehen`,
                 onClick: handleEdit,
                 variant: 'primary',
                 dataAttributes: { 'data-template-card-action': 'true' },
               },
-              {
+              ...(onDelete ? [{
                 id: `delete-${template.id}`,
                 icon: Trash2,
                 label: ARIA_LABELS.deleteTemplateButton(template.titel),
                 onClick: handleDelete,
-                variant: 'destructive',
+                variant: 'destructive' as const,
                 dataAttributes: { 'data-template-card-action': 'true' },
-              },
+              }] : []),
             ]}
             shape="pill"
             visibility="hover"

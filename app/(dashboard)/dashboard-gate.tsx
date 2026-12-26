@@ -21,12 +21,14 @@
 import { headers } from "next/headers"
 import { CSPNonceSync } from "@/components/providers/csp-nonce-sync"
 import { KautionenRechtSync } from "@/components/kaution/kautionen-recht-sync"
+import { VorlagenRechtSync } from "@/components/templates/vorlagen-recht-sync"
 import DashboardInnerLayout from "./layout-inner"
 import { requireActiveSubscription } from "@/lib/server/route-access"
 import { AboUebergabeHinweis } from "@/components/dashboard/abo-uebergabe-hinweis"
 import { getEndeNachInhaberwechsel } from "@/lib/organisation-abo"
 import { getSidebarUserData } from "@/lib/server/user-data"
 import { canViewKautionen as ladeCanViewKautionen } from "@/lib/server/kautionen-recht"
+import { ladeVorlagenRechte } from "@/lib/server/vorlagen-recht"
 
 export async function DashboardGate({
   children,
@@ -41,9 +43,10 @@ export async function DashboardGate({
   // Modulrecht `kautionen: ansehen` (GH-6): nur UX für global gemountete Fenster (Menüpunkt "Kaution" im
   // Mieter-Bearbeiten-Fenster), unabhängig von der Seite. Der Kautionsdialog und die Datenbank prüfen erneut.
   // Bewusst nicht Teil von `getSidebarUserData` (das Modul hat keine Route und gehört nicht zu den Sidebar-Modulen).
-  const [sidebarData, canViewKautionen] = await Promise.all([
+  const [sidebarData, canViewKautionen, vorlagenRechte] = await Promise.all([
     getSidebarUserData(supabase, user, profile),
     ladeCanViewKautionen(),
+    ladeVorlagenRechte(),
   ])
 
   const nonce = (await headers()).get('x-nonce')
@@ -54,6 +57,7 @@ export async function DashboardGate({
       <CSPNonceSync nonce={nonce} />
       {/* Modulrecht "Kautionen" für global gemountete Fenster (Menüpunkt "Kaution" im Mieter-Bearbeiten-Fenster) */}
       <KautionenRechtSync canViewKautionen={canViewKautionen} userId={user.id} />
+      <VorlagenRechtSync rechte={vorlagenRechte} userId={user.id} />
       <DashboardInnerLayout
         sidebarData={sidebarData}
         hinweis={aboEndetAm ? <AboUebergabeHinweis endetAm={aboEndetAm} /> : undefined}

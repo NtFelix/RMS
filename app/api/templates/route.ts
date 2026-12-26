@@ -8,7 +8,7 @@ import {
 
 export async function GET() {
   try {
-    const auth = await requireAuthenticatedTemplateClient("GET /api/templates");
+    const auth = await requireAuthenticatedTemplateClient("GET /api/templates", "ansehen");
     if (auth.response) return auth.response;
 
     const { data, error } = await auth.supabase
@@ -36,7 +36,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuthenticatedTemplateClient("POST /api/templates");
+    const auth = await requireAuthenticatedTemplateClient("POST /api/templates", "erstellen");
     if (auth.response) return auth.response;
 
     const payload = await parseAndValidateTemplatePayload(request, "POST /api/templates");

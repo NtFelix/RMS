@@ -20,11 +20,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { toast } from "@/hooks/use-toast"
 import { useModalStore } from "@/hooks/use-modal-store"
+import { useVorlagenSichtbar } from "@/hooks/use-vorlagen-sichtbar"
 import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 import { cn } from "@/lib/utils"
 import { Tenant, NebenkostenEntry, TenantStatus } from "@/types/Tenant"
-import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useKautionenSichtbar } from "@/hooks/use-kaution-flag"
 import { useMietverhaeltnisSichtbar } from "@/hooks/use-mietverhaeltnis-flag"
 import { TenantMieteSection } from "@/components/tenants/tenant-miete-section"
@@ -909,7 +909,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
   }
 
   const isApplicant = formData.status === 'bewerber'
-  const templatesEnabled = useFeatureFlagEnabled('template-modal-enabled')
+  const templatesEnabled = useVorlagenSichtbar()
   // Kaution (GH-6): Modulrecht UND Feature Flag `advanced-kautionsmanagment` (siehe lib/kautionen-flag.ts).
   const canViewKautionen = useKautionenSichtbar(kautionsrecht)
   // Mietverhältnis (GH-17): der Modal-Store führt kein Modulrecht `mieter`. Deshalb nur das Flag; die Rechte prüft
@@ -1104,7 +1104,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
         <TopBar
           tenantInitialData={tenantInitialData}
           onDeleteRequest={handleDeleteStart}
-          actions={tenantInitialData ? getVisibleActions(tenantInitialData, { templatesEnabled: !!templatesEnabled, canViewKautionen }).flatMap((action) => {
+          actions={tenantInitialData ? getVisibleActions(tenantInitialData, { templatesEnabled, canViewKautionen }).flatMap((action) => {
             const handlerMap: Record<string, (() => void) | undefined> = {
               // Der Kautionsdialog lädt seine Daten selbst (getKautionDetailsAction): nur der Mieter wird übergeben.
               kaution: () => void oeffneKaution(

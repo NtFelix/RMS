@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Nebenkosten, Mieter, Wasserzaehler, MeterReadingFormData } from "@/lib/types";
 import { MeterModalData, OptimizedNebenkosten } from '@/types/optimized-betriebskosten';
 import { Tenant } from '@/types/Tenant';
-import { Template } from '@/types/template';
+import { Template, VorlagenRechte } from '@/types/template';
 import { ConfirmationDialogVariant } from '@/components/ui/confirmation-dialog';
 import { TenantBentoItem } from '@/types/tenant-payment';
 import { AIDocumentationContext } from '@/types/ai';
@@ -265,6 +265,9 @@ export interface ModalState {
   // seine Rechte autoritativ vom Server und die Datenbank prüft erneut.
   canViewKautionen: boolean;
   setCanViewKautionen: (canView: boolean) => void;
+  // Rechte im Modul `vorlagen` (Menüpunkte und Knöpfe im global gemounteten Vorlagen-Fenster). Nur UX.
+  vorlagenRechte: VorlagenRechte;
+  setVorlagenRechte: (rechte: VorlagenRechte) => void;
 
   // Löschen mit Kautionsübersicht (Haus/Wohnung/Mieter mit gebuchter Kaution)
   isLoeschUebersichtOpen: boolean;
@@ -567,6 +570,8 @@ const initialMarkdownEditorModalState = {
   markdownEditorData: undefined,
 };
 
+export const KEINE_VORLAGEN_RECHTE: VorlagenRechte = { ansehen: false, erstellen: false, bearbeiten: false, loeschen: false };
+
 const initialTemplatesModalState = {
   isTemplatesModalOpen: false,
   templatesModalInitialCategory: undefined,
@@ -626,6 +631,7 @@ const createInitialModalState = () => ({
   ...initialKautionModalState,
   ...initialKautionAuswahlState,
   canViewKautionen: false, // bewusst nicht in initialKautionModalState: bleibt beim Schließen des Dialogs erhalten
+  vorlagenRechte: KEINE_VORLAGEN_RECHTE, // ebenso
   ...initialLoeschUebersichtState,
   ...initialTenantPaymentOverviewModalState,
   ...initialUploadModalState,
@@ -836,6 +842,7 @@ export const useModalStore = create<ModalState>((set, get) => {
     }),
     closeKautionAuswahl: () => set(initialKautionAuswahlState),
     setCanViewKautionen: (canView) => set({ canViewKautionen: canView }),
+    setVorlagenRechte: (rechte) => set({ vorlagenRechte: rechte }),
 
     // Löschen mit Kautionsübersicht: Der Aufrufer wartet auf `onEntscheidung`; ein zweites Öffnen verwirft die erste Anfrage (= abgebrochen).
     openLoeschUebersicht: (config) => {

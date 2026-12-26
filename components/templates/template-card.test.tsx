@@ -35,3 +35,18 @@ describe('TemplateCard mit bedingtem Block', () => {
     expect(container.textContent).toContain('[Wenn Mieter.Email ist ausgefüllt] Bitte per E-Mail antworten.');
   });
 });
+
+describe('TemplateCard: Aktionen nach Recht', () => {
+  it('bietet mit allen Rechten Bearbeiten und Löschen an', () => {
+    render(<TemplateCard template={vorlage} onEdit={jest.fn()} onDelete={jest.fn()} />);
+    expect(screen.getByRole('button', { name: /bearbeiten/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /löschen/i })).toBeInTheDocument();
+  });
+
+  it('bietet nur mit Leserecht nur Ansehen an', () => {
+    render(<TemplateCard template={vorlage} onEdit={jest.fn()} canEdit={false} />);
+    expect(screen.getByRole('button', { name: 'Vorlage Mahnung ansehen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /bearbeiten/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /löschen/i })).not.toBeInTheDocument();
+  });
+});

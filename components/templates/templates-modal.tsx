@@ -62,6 +62,7 @@ export function TemplatesModal({ isOpen, onClose, initialCategory }: TemplatesMo
     templateEditorData,
     setTemplatesModalDirty,
     isTemplatesModalDirty,
+    vorlagenRechte,
   } = useModalStore();
 
   const {
@@ -367,14 +368,14 @@ export function TemplatesModal({ isOpen, onClose, initialCategory }: TemplatesMo
       <p className="text-muted-foreground mb-4">
         {searchQuery || (selectedCategory && selectedCategory !== 'all')
           ? 'Versuchen Sie andere Suchbegriffe oder Filter.'
-          : 'Erstellen Sie Ihre erste Vorlage, um loszulegen.'
+          : vorlagenRechte.erstellen ? 'Erstellen Sie Ihre erste Vorlage, um loszulegen.' : 'Ihnen fehlt das Recht, Vorlagen zu erstellen.'
         }
       </p>
       {searchQuery || (selectedCategory && selectedCategory !== 'all') ? (
         <Button onClick={handleClearFilters} variant="outline">
           Filter zurücksetzen
         </Button>
-      ) : (
+      ) : vorlagenRechte.erstellen && (
         <Button
           onClick={handleCreateTemplate}
           disabled={isCreating}
@@ -453,7 +454,8 @@ export function TemplatesModal({ isOpen, onClose, initialCategory }: TemplatesMo
                     <TemplateCard
                       template={template}
                       onEdit={handleEditTemplate}
-                      onDelete={handleDeleteTemplate}
+                      onDelete={vorlagenRechte.loeschen ? handleDeleteTemplate : undefined}
+                      canEdit={vorlagenRechte.bearbeiten}
                     />
                     {isDeleting === template.id && (
                       <div
@@ -555,31 +557,35 @@ export function TemplatesModal({ isOpen, onClose, initialCategory }: TemplatesMo
                 </div>
 
                 {/* Create Button - Fixed width */}
-                <Button
-                  data-create-template-button
-                  onClick={handleCreateTemplate}
-                  className="shrink-0 min-w-[100px] sm:min-w-[120px]"
-                  disabled={isCreating || loading}
-                  aria-label={ARIA_LABELS.createTemplateButton}
-                  aria-describedby={`${modalId}-create-help`}
-                >
-                  {isCreating ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-1 sm:mr-2 animate-spin" aria-hidden="true" />
-                      <span className="hidden sm:inline">Erstellt...</span>
-                      <span className="sm:hidden">Erstelle...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4 mr-1 sm:mr-2" aria-hidden="true" />
-                      <span className="hidden sm:inline">Neue Vorlage</span>
-                      <span className="sm:hidden">Neu</span>
-                    </>
-                  )}
-                </Button>
-                <div id={`${modalId}-create-help`} className="sr-only">
-                  Erstellt eine neue Dokumentvorlage mit dem Rich-Text-Editor
-                </div>
+                {vorlagenRechte.erstellen && (
+                  <>
+                    <Button
+                      data-create-template-button
+                      onClick={handleCreateTemplate}
+                      className="shrink-0 min-w-[100px] sm:min-w-[120px]"
+                      disabled={isCreating || loading}
+                      aria-label={ARIA_LABELS.createTemplateButton}
+                      aria-describedby={`${modalId}-create-help`}
+                    >
+                      {isCreating ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-1 sm:mr-2 animate-spin" aria-hidden="true" />
+                          <span className="hidden sm:inline">Erstellt...</span>
+                          <span className="sm:hidden">Erstelle...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-4 w-4 mr-1 sm:mr-2" aria-hidden="true" />
+                          <span className="hidden sm:inline">Neue Vorlage</span>
+                          <span className="sm:hidden">Neu</span>
+                        </>
+                      )}
+                    </Button>
+                    <div id={`${modalId}-create-help`} className="sr-only">
+                      Erstellt eine neue Dokumentvorlage mit dem Rich-Text-Editor
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Third Row: Active Filters */}

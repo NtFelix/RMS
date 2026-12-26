@@ -135,6 +135,7 @@ describe('Template Management E2E Workflow', () => {
       templateEditorData: null,
       setTemplatesModalDirty: jest.fn(),
       isTemplatesModalDirty: false,
+      vorlagenRechte: { ansehen: true, erstellen: true, bearbeiten: true, loeschen: true },
       setTemplateEditorModalDirty: jest.fn(),
       isTemplateEditorModalDirty: false,
     } as any);
@@ -563,6 +564,19 @@ describe('Template Management E2E Workflow', () => {
       await user.click(screen.getByText('Erneut versuchen'));
 
       expect(mockRefreshTemplates).toHaveBeenCalled();
+    });
+
+    it('bietet mit reinem Leserecht weder Anlegen noch Löschen an', () => {
+      mockUseModalStore.mockReturnValue({
+        ...mockUseModalStore(),
+        vorlagenRechte: { ansehen: true, erstellen: false, bearbeiten: false, loeschen: false },
+      } as any);
+
+      render(<TemplatesModal isOpen={true} onClose={jest.fn()} />);
+
+      expect(screen.getAllByRole('button', { name: /^Vorlage .* ansehen$/ })).toHaveLength(mockTemplates.length);
+      expect(screen.queryByText('Neue Vorlage')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /löschen/i })).not.toBeInTheDocument();
     });
 
     it('shows empty state when no templates exist', () => {

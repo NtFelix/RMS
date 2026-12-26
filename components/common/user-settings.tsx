@@ -13,6 +13,7 @@ import { useSupportStore } from "@/hooks/use-support-store"
 import { useUserProfile } from "@/hooks/use-user-profile"
 import { useApartmentUsage } from "@/hooks/use-apartment-usage"
 import { useModalStore } from "@/hooks/use-modal-store"
+import { useVorlagenSichtbar } from "@/hooks/use-vorlagen-sichtbar"
 import { ARIA_LABELS } from "@/lib/accessibility-constants"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
@@ -49,7 +50,7 @@ export function UserSettings({
   const supabase = createClient()
   const openTemplatesModal = useModalStore((s) => s.openTemplatesModal)
   const openTrashBinModal = useModalStore((s) => s.openTrashBinModal)
-  const templateModalEnabled = useFeatureFlagEnabled('template-modal-enabled')
+  const templateModalEnabled = useVorlagenSichtbar()
   const supportButtonEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SUPPORT_BUTTON)
   const openSupport = useSupportStore((state) => state.openSupport)
   const supportUnreadCount = useSupportStore((state) => state.unreadCount)

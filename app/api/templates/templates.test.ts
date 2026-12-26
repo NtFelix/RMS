@@ -25,6 +25,13 @@ jest.mock('@/lib/auth-utils', () => ({
   resolveUserAndOrg: jest.fn(),
 }));
 
+const mockCheckPermission = jest.fn<(modul: string, aktion: string) => Promise<string>>();
+jest.mock('@/lib/permissions', () => ({
+  __esModule: true,
+  checkPermission: (modul: string, aktion: string) => mockCheckPermission(modul, aktion),
+  checkOrgAdminOrOwner: jest.fn(),
+}));
+
 // Now import routes (jest.mock is hoisted so this runs after mock setup)
 let GET: any, POST: any;
 let GET_BY_ID: any, PUT_BY_ID: any, DELETE_BY_ID: any;
@@ -92,9 +99,38 @@ describe('/api/templates', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockCheckPermission.mockResolvedValue('allowed');
     mockSupabaseClient.auth.getUser.mockResolvedValue({
       data: { user: mockUser },
       error: null
+    });
+  });
+
+  describe('Modulrecht vorlagen', () => {
+    const params = { params: Promise.resolve({ id: 'template-1' }) };
+    const aufrufe: [string, string, () => Promise<Response>][] = [
+      ['GET Liste', 'ansehen', () => GET()],
+      ['GET einzeln', 'ansehen', () => GET_BY_ID(new Request('http://localhost/api/templates/template-1'), params)],
+      ['POST', 'erstellen', () => POST(createJsonRequest(validPayload))],
+      ['PUT', 'bearbeiten', () => PUT_BY_ID(createJsonRequest(validPayload, 'PUT'), params)],
+      ['DELETE', 'loeschen', () => DELETE_BY_ID(new Request('http://localhost/api/templates/template-1'), params)],
+    ];
+
+    it.each(aufrufe)('%s verlangt %s und fragt ohne das Recht keine Daten ab', async (_name, aktion, aufruf) => {
+      mockCheckPermission.mockImplementation(async (modul, a) => (modul === 'vorlagen' && a === aktion ? 'denied' : 'allowed'));
+      const response = await aufruf();
+      expect(response.status).toBe(403);
+      expect((await response.json()).code).toBe('ACCESS_DENIED');
+      expect(mockSupabaseClient.from).not.toHaveBeenCalled();
+      expect(mockSupabaseClient.rpc).not.toHaveBeenCalled();
+      expectNoCacheHeaders(response);
+    });
+
+    it('antwortet mit 503, wenn die Prüfung selbst scheitert', async () => {
+      mockCheckPermission.mockResolvedValue('error');
+      const response = await GET();
+      expect(response.status).toBe(503);
+      expect(mockSupabaseClient.from).not.toHaveBeenCalled();
     });
   });
 
