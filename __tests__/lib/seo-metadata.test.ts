@@ -1,5 +1,6 @@
 import robots from '@/app/robots'
 import { BASE_URL } from '@/lib/constants'
+import { IS_PREVIEW_PHASE, PREVIEW_FREE_UNIT_LIMIT } from '@/lib/constants/preview-phase'
 import {
     defaultMetadata,
     getBreadcrumbSchema,
@@ -11,6 +12,79 @@ describe('SEO & Metadata Configuration', () => {
     describe('defaultMetadata', () => {
         it('should NOT define a global default canonical to avoid false duplicates', () => {
             expect(defaultMetadata.alternates?.canonical).toBeUndefined()
+        })
+    })
+
+    describe('pageMetadata for feature pages', () => {
+        const featurePages = [
+            {
+                key: 'funktionenBetriebskosten',
+                meta: pageMetadata.funktionenBetriebskosten,
+                canonical: '/funktionen/betriebskosten',
+                expectedKeyword: 'Betriebskostenabrechnung Software',
+            },
+            {
+                key: 'funktionenWohnungsverwaltung',
+                meta: pageMetadata.funktionenWohnungsverwaltung,
+                canonical: '/funktionen/wohnungsverwaltung',
+                expectedKeyword: 'Wohnungsverwaltung Software',
+            },
+            {
+                key: 'funktionenFinanzverwaltung',
+                meta: pageMetadata.funktionenFinanzverwaltung,
+                canonical: '/funktionen/finanzverwaltung',
+                expectedKeyword: 'Finanzverwaltung',
+            },
+        ] as const
+
+        it.each(featurePages)(
+            'should define CTR-optimized title, description, OpenGraph, and unchanged canonical for $key',
+            ({ meta, canonical, expectedKeyword }) => {
+                expect(typeof meta.title).toBe('string')
+                expect(typeof meta.description).toBe('string')
+
+                const title = meta.title as string
+                const description = meta.description as string
+
+                expect(title).toContain(expectedKeyword)
+                expect(title.length).toBeGreaterThanOrEqual(30)
+                expect(title.length).toBeLessThan(60)
+                // With the " | Mietevo" layout template applied (10 chars)
+                expect(title.length + ' | Mietevo'.length).toBeLessThanOrEqual(65)
+
+                expect(description.length).toBeGreaterThanOrEqual(140)
+                expect(description.length).toBeLessThanOrEqual(160)
+
+                if (IS_PREVIEW_PHASE) {
+                    expect(description).toContain(`bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen kostenlos`)
+                    expect(description).toContain('keine Kreditkarte')
+                } else {
+                    expect(description).toContain('14 Tage kostenlos testen')
+                }
+
+                expect(meta.openGraph?.title).toBe(`${title} | Mietevo`)
+                expect(meta.openGraph?.description).toBe(description)
+                expect(meta.openGraph?.url).toBe(`${BASE_URL}${canonical}`)
+                expect(meta.alternates?.canonical).toBe(canonical)
+            }
+        )
+
+        it('should include key GSC keywords on feature pages', () => {
+            expect(pageMetadata.funktionenBetriebskosten.keywords).toEqual(
+                expect.arrayContaining(['Betriebskostenabrechnung Software', 'Zählerverwaltung', 'Zählerdatenerfassung'])
+            )
+            expect(pageMetadata.funktionenWohnungsverwaltung.keywords).toEqual(
+                expect.arrayContaining([
+                    'Wohnungsverwaltung',
+                    'Immobilienverwaltung Software',
+                    'Immobilienverwaltung Software kostenlos',
+                    'Mietvertragsverwaltung',
+                    'Kautionen verwalten',
+                ])
+            )
+            expect(pageMetadata.funktionenFinanzverwaltung.keywords).toEqual(
+                expect.arrayContaining(['Finanzverwaltung Vermieter', 'Mietzahlungen verwalten', 'Cashflow Immobilie', 'CSV Export Vermieter'])
+            )
         })
     })
 
