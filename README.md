@@ -6,19 +6,19 @@ Mietevo is a comprehensive property management SaaS application tailored for the
 
 The application is built with a modern stack emphasizing performance, type safety, and developer experience:
 
--   **Framework:** [Next.js 15 (App Router)](https://nextjs.org/)
+-   **Framework:** [Next.js 16 (App Router)](https://nextjs.org/)
 -   **Language:** [TypeScript](https://www.typescriptlang.org/) (Strict mode)
--   **Frontend:** [React 18](https://react.dev/), [Tailwind CSS](https://tailwindcss.com/), [Shadcn/ui](https://ui.shadcn.com/)
--   **Backend / Database:** [Supabase](https://supabase.com/) (PostgreSQL, Auth, Realtime, Storage)
+-   **Frontend:** [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [Shadcn/ui](https://ui.shadcn.com/) (Radix UI)
+-   **Backend / Database:** [Supabase](https://supabase.com/) (PostgreSQL, Auth, Realtime, Storage — schema & migrations maintained in the `mietevo-db` repository) and a [Cloudflare Workers](https://workers.cloudflare.com/) backend service (`workers/mietevo-backend`, `backend.mietevo.de`)
 -   **State Management:** [Zustand](https://github.com/pmndrs/zustand)
 -   **Validation:** [Zod](https://zod.dev/)
 -   **Payments:** [Stripe](https://stripe.com/)
--   **Analytics:** [PostHog](https://posthog.com/)
--   **Testing:** [Jest](https://jestjs.io/), [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/), [Playwright](https://playwright.dev/)
+-   **Analytics & Observability:** [PostHog](https://posthog.com/) and [OpenTelemetry](https://opentelemetry.io/) (traces, metrics, logs)
+-   **Testing:** [Jest](https://jestjs.io/), [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/), [Playwright](https://playwright.dev/), [Vitest](https://vitest.dev/) (`workers/mietevo-backend`)
 
 ## Prerequisites
 
--   Node.js (v20 or higher recommended)
+-   Node.js (v26, see `engines.node` in `package.json` and `Dockerfile`)
 -   npm
 
 ## Installation
@@ -36,7 +36,7 @@ The application is built with a modern stack emphasizing performance, type safet
 
 ## Environment Variables
 
-Create a `.env.local` file in the root directory. You will need credentials for Supabase, Stripe, and PostHog.
+Create a `.env.local` file in the root directory. See `.env.example` for the full list of supported variables (including Supabase, Stripe, PostHog, Resend, worker URL, and optional `USER_HEADER_SECRET`).
 
 ```env
 # Supabase
@@ -55,7 +55,7 @@ NEXT_PUBLIC_POSTHOG_UI_HOST=https://eu.posthog.com
 POSTHOG_API_KEY=phc_your_server_project_key
 POSTHOG_HOST=https://eu.i.posthog.com
 POSTHOG_PERSONAL_API_KEY=phx_your_personal_api_key
-# Optional: force the route-handler proxy if edge rewrites fail
+# Optional: force the route-handler proxy (app/assets/v2/[...path]) instead of Next.js rewrites
 # POSTHOG_PROXY_MODE=route
 ```
 
@@ -71,11 +71,12 @@ The application will be available at `http://localhost:3000`.
 
 ## Scripts
 
--   `npm run dev`: Starts the development server with TurboPack.
--   `npm run build`: Builds the application for production.
+-   `npm run dev`: Starts the Next.js development server.
+-   `npm run build`: Generates `llms.txt` (`scripts/generate-llms-txt.mjs`) and builds the application for production.
 -   `npm start`: Starts the production server.
 -   `npm run lint`: Runs ESLint to check for code quality issues.
 -   `npm test`: Runs the Jest test suite.
+-   `npm run test:e2e`: Runs the Playwright end-to-end test suite.
 
 ## Project Structure
 
@@ -84,11 +85,13 @@ The application will be available at `http://localhost:3000`.
     -   `app/[entity]-actions.ts`: Server Actions for business logic (e.g., `mieter-actions.ts`).
 -   **`components/`**: Reusable React components.
     -   `components/ui/`: Shadcn/ui primitives.
--   **`lib/`**: Backend utilities and service configurations (Supabase, Stripe).
+-   **`lib/`**: Backend utilities and service configurations (Supabase, Stripe, PostHog/OpenTelemetry).
 -   **`utils/`**: General utility functions (calculations, formatting).
 -   **`types/`**: TypeScript type definitions.
     -   `types/supabase.ts`: Generated database types.
--   **`supabase/`**: Database migrations and configuration.
+-   **`proxy.ts`**: Next.js request proxy for session refresh, route permission checks, CSP, and security headers.
+-   **`workers/mietevo-backend/`**: Cloudflare Workers backend service (`backend.mietevo.de`), tested with Vitest.
+-   **`supabase/`**: Legacy SQL/migration scripts (active database schema and migrations live in the `mietevo-db` repository).
 -   **`public/`**: Static assets.
 
 ## Architecture & Conventions
@@ -107,10 +110,8 @@ While the code and documentation are in English, the database schema and busines
 -   `Betriebskosten` (Operating Costs)
 
 ### Deployment
-The project is containerized using **Docker** and deployed to **Google Cloud Run**. 
-
-- **CI/CD:** GitHub Actions handles building the Docker image, pushing it to **Artifact Registry**, and deploying preview environments for pull requests.
-- **Production:** The `main` branch is automatically deployed to production upon passing CI checks.
+- **Web App (Google Cloud Run):** Containerized with **Docker** (`node:26.14.0-alpine`, Next.js `standalone` output) and deployed to **Google Cloud Run**. GitHub Actions builds the image, pushes it to **Artifact Registry**, deploys preview environments for pull requests, and deploys `main` to production upon passing CI checks.
+- **Backend Worker (Cloudflare Workers):** `workers/mietevo-backend` is deployed to **Cloudflare Workers** (`backend.mietevo.de`) via `.github/workflows/backend-ci.yml`.
 
 ### Docker Support
 You can build and run the application locally using Docker:
@@ -127,11 +128,15 @@ docker run -p 3000:3000 --env-file .env.local mietevo
 
 The project maintains a comprehensive test suite.
 
--   **Unit & Integration Tests**: Run via Jest.
+-   **Unit & Integration Tests (Next.js app)**: Run via Jest.
     ```bash
     npm test
     ```
--   **Frontend Verification**: Playwright scripts are used for end-to-end verification.
+-   **Backend Worker Tests**: Run via Vitest inside `workers/mietevo-backend`.
+    ```bash
+    cd workers/mietevo-backend && npm test
+    ```
+-   **End-to-End Tests**: Run via Playwright (`npm run test:e2e`; see `AGENTS.md` for smoke, full, and instant-navigation commands).
 
 ## License
 
