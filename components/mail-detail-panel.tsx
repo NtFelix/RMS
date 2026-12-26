@@ -307,7 +307,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
       {/* Panel */}
       <div
         ref={panelRef}
-        className="fixed right-0 top-0 h-screen bg-white dark:bg-[#22272e] border-l border-gray-200 dark:border-gray-700 shadow-2xl z-9999 flex flex-col origin-right"
+        className="fixed right-0 top-0 h-screen bg-white dark:bg-[#22272e] border-l border-gray-200 dark:border-gray-700 shadow-2xl z-9999 flex flex-col origin-right max-md:w-full! max-md:h-dvh max-md:overflow-y-auto max-md:overscroll-contain max-md:border-l-0"
         style={{
           width: `${panelWidth}%`,
           transform: isAnimating || isClosing
@@ -321,7 +321,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
       >
         {/* Resize Handle */}
         <div
-          className="absolute left-0 top-0 bottom-0 w-2 -ml-1 hover:w-3 bg-transparent hover:bg-primary/30 cursor-ew-resize transition-all group z-10 flex items-center justify-center"
+          className="absolute left-0 top-0 bottom-0 w-2 -ml-1 hover:w-3 bg-transparent hover:bg-primary/30 cursor-ew-resize transition-all group z-10 flex items-center justify-center max-md:hidden"
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
           onDoubleClick={handleDoubleClick}
@@ -332,7 +332,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
           </div>
         </div>
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700 max-md:sticky max-md:top-0 max-md:z-10 max-md:shrink-0 max-md:bg-inherit max-md:px-4 max-md:py-2">
           <div className="flex items-center gap-3">
             <Mail className="h-5 w-5 text-muted-foreground" />
             <h2 className="text-lg font-semibold dark:text-[#f3f4f6]">E-Mail Details</h2>
@@ -341,7 +341,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
             variant="ghost"
             size="icon"
             onClick={handleClose}
-            className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 max-md:size-10"
           >
             <X className="h-4 w-4" />
             <span className="sr-only">Schließen</span>
@@ -349,9 +349,9 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
         </div>
 
         {/* Mail Info */}
-        <div className="p-6 space-y-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
+        <div className="p-6 space-y-4 border-b border-gray-200 dark:border-gray-700 max-md:shrink-0 max-md:p-4">
+          <div className="flex items-start justify-between max-md:flex-col max-md:gap-2">
+            <div className="flex-1 max-md:w-full max-md:[overflow-wrap:anywhere]">
               {isLoadingMetadata ? (
                 <div className="space-y-2 mb-2">
                   <Skeleton className="h-7 w-3/4" />
@@ -364,7 +364,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
               ) : internalMail && (
                 <>
                   <h3 className="text-xl font-semibold dark:text-[#f3f4f6] mb-2">{internalMail.subject}</h3>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 max-md:flex-wrap">
                     {getStatusBadge(internalMail.status)}
                     <Badge variant="outline" className="dark:text-[#f3f4f6]">
                       {internalMail.type === 'inbox' ? 'Posteingang' : 'Postausgang'}
@@ -376,28 +376,31 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
                 </>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-md:-ml-2">
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label={isFavorite ? 'Favorit entfernen' : 'Als Favorit markieren'}
                 onClick={handleToggleFavorite}
-                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 max-md:size-10"
               >
                 <Star className={`h-4 w-4 ${isFavorite ? 'fill-yellow-400 text-yellow-400' : ''}`} />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label="Archivieren"
                 onClick={handleArchive}
-                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 max-md:size-10"
               >
                 <Archive className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label="In den Papierkorb verschieben"
                 onClick={handleDelete}
-                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="h-8 w-8 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 max-md:size-10"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -411,7 +414,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
               <User className="h-4 w-4 text-muted-foreground" />
               <span className="text-muted-foreground">Absender:</span>
               {isLoadingMetadata ? <Skeleton className="h-4 w-48" /> : (
-                <span className="font-medium dark:text-[#f3f4f6]">{internalMail?.sender || mail.sender}</span>
+                <span className="font-medium dark:text-[#f3f4f6] max-md:min-w-0 max-md:[overflow-wrap:anywhere]">{internalMail?.sender || mail.sender}</span>
               )}
             </div>
             <div className="flex items-center gap-3 text-sm">
@@ -428,7 +431,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
                   <span className="text-muted-foreground">Anhänge:</span>
                   {isLoadingAttachments && <Loader2 className="h-3 w-3 animate-spin" />}
                 </div>
-                <div className="ml-7 flex flex-col gap-2">
+                <div className="ml-7 flex flex-col gap-2 max-md:ml-0">
                   {attachments.length > 0 ? (
                     attachments.map((attachment) => (
                       <div
@@ -437,8 +440,8 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
                         className="flex items-center gap-2 p-2 rounded-lg bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition-colors"
                       >
                         <Paperclip className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium dark:text-[#f3f4f6]">{attachment.name}</span>
-                        <span className="text-xs text-muted-foreground ml-auto">
+                        <span className="text-sm font-medium dark:text-[#f3f4f6] max-md:min-w-0 max-md:[overflow-wrap:anywhere]">{attachment.name}</span>
+                        <span className="text-xs text-muted-foreground ml-auto max-md:shrink-0">
                           {(attachment.size / 1024).toFixed(1)} KB
                         </span>
                         <Download className="h-3 w-3 text-muted-foreground" />
@@ -454,7 +457,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
         </div>
 
         {/* Mail Content */}
-        <ScrollArea className="flex-1 p-6">
+        <ScrollArea className="flex-1 p-6 max-md:flex-[1_0_auto] max-md:p-4 max-md:[&_[data-radix-scroll-area-viewport]>div]:block!">
           {isLoadingBody ? (
             <div className="flex items-center justify-center h-32">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -466,6 +469,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
                   <Button
                     variant={showHtml ? "default" : "outline"}
                     size="sm"
+                    className="max-md:h-10"
                     onClick={() => setShowHtml(true)}
                   >
                     HTML
@@ -473,6 +477,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
                   <Button
                     variant={!showHtml ? "default" : "outline"}
                     size="sm"
+                    className="max-md:h-10"
                     onClick={() => setShowHtml(false)}
                   >
                     Text
@@ -481,11 +486,11 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
               )}
               {showHtml && sanitizedHtml ? (
                 <div
-                  className="prose prose-sm dark:prose-invert max-w-none dark:text-[#f3f4f6]"
+                  className="prose prose-sm dark:prose-invert max-w-none dark:text-[#f3f4f6] max-md:overflow-x-auto max-md:[overflow-wrap:anywhere] max-md:[&_img]:h-auto max-md:[&_img]:max-w-full"
                   dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
                 />
               ) : (
-                <div className="whitespace-pre-wrap font-mono text-sm dark:text-[#f3f4f6]">
+                <div className="whitespace-pre-wrap font-mono text-sm dark:text-[#f3f4f6] max-md:[overflow-wrap:anywhere]">
                   {emailBody.plain || 'Kein Inhalt verfügbar'}
                 </div>
               )}
@@ -508,7 +513,7 @@ export function MailDetailPanel({ mail, onClose, userId }: MailDetailPanelProps)
         </ScrollArea>
 
         {/* Action Buttons */}
-        <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex items-center gap-3">
+        <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex items-center gap-3 max-md:sticky max-md:bottom-0 max-md:shrink-0 max-md:bg-inherit max-md:p-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button className="flex-1">
             <Reply className="mr-2 h-4 w-4" />
             Antworten

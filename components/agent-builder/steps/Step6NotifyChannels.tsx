@@ -80,7 +80,7 @@ export function Step6NotifyChannels({ benachrichtigungsKanaele = [], onChange }:
                         placeholder="admin@mietevo.de, manager@mietevo.de"
                         value={config.recipients || ''}
                         onChange={(e) => updateChannelConfig(channel.id, 'recipients', e.target.value)}
-                        className="mt-1 text-xs"
+                        className="mt-1 text-xs max-md:text-base"
                       />
                     </div>
                   )}
@@ -92,7 +92,7 @@ export function Step6NotifyChannels({ benachrichtigungsKanaele = [], onChange }:
                         placeholder="https://hooks.slack.com/services/..."
                         value={config.url || ''}
                         onChange={(e) => updateChannelConfig(channel.id, 'url', e.target.value)}
-                        className="mt-1 text-xs font-mono"
+                        className="mt-1 text-xs font-mono max-md:text-base"
                       />
                     </div>
                   )}
