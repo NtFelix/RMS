@@ -7,21 +7,31 @@
  * that the settlement export can tell "no address stored" from "address could not be read".
  */
 
+import Stripe from 'stripe';
 import { GET } from './route';
 
 const mockRetrieve = jest.fn();
 const mockMaybeSingle = jest.fn();
+const mockGetUser = jest.fn();
 
 jest.mock('stripe', () => {
   const StripeMock = jest.fn().mockImplementation(() => ({ customers: { retrieve: mockRetrieve } }));
-  return Object.assign(StripeMock, { errors: { StripeError: class StripeError extends Error {} } });
+  return Object.assign(StripeMock, {
+    errors: {
+      StripeError: class StripeError extends Error {
+        constructor(raw: { message?: string } = {}) {
+          super(raw.message);
+        }
+      },
+    },
+  });
 });
 
 jest.mock('@/lib/test-utils', () => ({ isTestEnv: () => false, isStripeMocked: () => false }));
 
 jest.mock('@/lib/supabase-server', () => ({
   createSupabaseServerClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } }, error: null }) },
+    auth: { getUser: mockGetUser },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }) }),
   }),
 }));
@@ -30,16 +40,26 @@ describe('GET /api/stripe/customer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
     mockMaybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_1' }, error: null });
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('returns 401 with no-cache headers when unauthenticated', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+    const response = await GET();
+    expect(response.status).toBe(401);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(mockMaybeSingle).not.toHaveBeenCalled();
+  });
 
   it('returns the address of the customer', async () => {
     const address = { line1: 'Musterstraße 1', line2: null, city: 'Musterstadt', state: null, postal_code: '12345', country: 'DE' };
     mockRetrieve.mockResolvedValue({ id: 'cus_1', address });
     const response = await GET();
     expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
     expect((await response.json()).customer.address).toEqual(address);
   });
 
@@ -48,7 +68,9 @@ describe('GET /api/stripe/customer', () => {
     ['a profile without a customer', { stripe_customer_id: null }],
   ])('returns 404 for %s', async (_fall, data) => {
     mockMaybeSingle.mockResolvedValue({ data, error: null });
-    expect((await GET()).status).toBe(404);
+    const response = await GET();
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
     expect(mockRetrieve).not.toHaveBeenCalled();
   });
 
@@ -59,11 +81,16 @@ describe('GET /api/stripe/customer', () => {
 
   it('returns 500 when the profile could not be read', async () => {
     mockMaybeSingle.mockResolvedValue({ data: null, error: { message: 'timeout' } });
-    expect((await GET()).status).toBe(500);
+    const response = await GET();
+    expect(response.status).toBe(500);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
   });
 
-  it('returns 500 when Stripe fails', async () => {
-    mockRetrieve.mockRejectedValue(new Error('Stripe down'));
-    expect((await GET()).status).toBe(500);
+  it('returns 500 with a generic message when Stripe fails', async () => {
+    mockRetrieve.mockRejectedValue(new Stripe.errors.StripeError({ message: 'No such customer: cus_secret_123', type: 'invalid_request_error' }));
+    const response = await GET();
+    expect(response.status).toBe(500);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(await response.json()).toEqual({ error: 'Failed to fetch customer data' });
   });
 });

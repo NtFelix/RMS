@@ -121,4 +121,60 @@ describe('AbrechnungModal: sender address of the export', () => {
     expect(lade).toHaveBeenCalledTimes(1);
     expect(pdf).not.toHaveBeenCalled();
   });
+
+  it('clears the stopped-export alert when the modal closes or switches to another settlement', async () => {
+    lade.mockResolvedValue({ status: 'fehler' });
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { rerender } = render(
+      <AbrechnungModal
+        isOpen onClose={jest.fn()} nebenkostenItem={nebenkosten} tenants={tenants} rechnungen={leer} meters={leer} readings={leer} actualPayments={leer}
+        ownerName="Vermieter" ladefehler={undefined}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /Exportieren/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Als PDF/ }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    rerender(
+      <AbrechnungModal
+        isOpen={false} onClose={jest.fn()} nebenkostenItem={nebenkosten} tenants={tenants} rechnungen={leer} meters={leer} readings={leer} actualPayments={leer}
+        ownerName="Vermieter" ladefehler={undefined}
+      />
+    );
+    rerender(
+      <AbrechnungModal
+        isOpen onClose={jest.fn()} nebenkostenItem={nebenkosten} tenants={tenants} rechnungen={leer} meters={leer} readings={leer} actualPayments={leer}
+        ownerName="Vermieter" ladefehler={undefined}
+      />
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Exportieren/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Als PDF/ }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    rerender(
+      <AbrechnungModal
+        isOpen onClose={jest.fn()} nebenkostenItem={{ ...nebenkosten, id: 'nk-2' }} tenants={tenants} rechnungen={leer} meters={leer} readings={leer} actualPayments={leer}
+        ownerName="Vermieter" ladefehler={undefined}
+      />
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('disables retry and fallback buttons while an export is in flight', async () => {
+    let resolveRetry!: (value: { status: 'ok'; adresse: typeof adresse }) => void;
+    lade
+      .mockResolvedValueOnce({ status: 'fehler' })
+      .mockImplementationOnce(() => new Promise(resolve => { resolveRetry = resolve; }));
+    const user = await exportiere(/Als PDF/);
+    await screen.findByRole('alert');
+
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ohne Adresse exportieren' })).toBeDisabled();
+
+    resolveRetry({ status: 'ok', adresse });
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+  });
 });

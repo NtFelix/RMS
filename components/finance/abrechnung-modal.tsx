@@ -195,6 +195,10 @@ export function AbrechnungModal({
   // The export that was stopped because the landlord's address could not be read
   const [absenderFehlerBei, setAbsenderFehlerBei] = useState<Exportart | null>(null);
 
+  useEffect(() => {
+    setAbsenderFehlerBei(null);
+  }, [isOpen, nebenkostenItem?.id]);
+
   // Ref for dropdown trigger
   const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
 

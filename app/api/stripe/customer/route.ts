@@ -131,10 +131,6 @@ export async function GET() {
   } catch (error) {
     unstable_rethrow(error);
     console.error('Error fetching customer data:', error);
-    const errorMessage = error instanceof Stripe.errors.StripeError
-      ? error.message
-      : 'Failed to fetch customer data';
-
-    return NextResponse.json({ error: errorMessage }, { status: 500, headers: NO_CACHE_HEADERS });
+    return NextResponse.json({ error: 'Failed to fetch customer data' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
 }

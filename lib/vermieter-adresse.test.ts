@@ -31,6 +31,10 @@ describe('ladeVermieterAdresse', () => {
     fetchMock.mockResolvedValue(antwort(200, { customer: { address: adresse } }));
     expect(await lade()).toEqual({ status: 'ok', adresse });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/stripe/customer',
+      expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) })
+    );
   });
 
   it.each([
@@ -51,8 +55,36 @@ describe('ladeVermieterAdresse', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('reports an error after three failed attempts', async () => {
-    fetchMock.mockResolvedValue(antwort(500));
+  it.each([408, 429, 500, 503])('retries transient status %i and reports an error after three attempts', async (status) => {
+    fetchMock.mockResolvedValue(antwort(status));
+    expect(await lade()).toEqual({ status: 'fehler' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([400, 401, 403])('fails closed without retrying permanent status %i', async (status) => {
+    fetchMock.mockResolvedValue(antwort(status));
+    expect(await lade()).toEqual({ status: 'fehler' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['null body', null],
+    ['empty object', {}],
+    ['null customer', { customer: null }],
+    ['non-object address', { customer: { address: 'Hausstraße 10' } }],
+    ['array address', { customer: { address: ['Hausstraße 10'] } }],
+  ])('fails closed on malformed 200 payload: %s', async (_fall, body) => {
+    fetchMock.mockResolvedValue(antwort(200, body));
+    expect(await lade()).toEqual({ status: 'fehler' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('aborts a stalled request and retries until giving up', async () => {
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      })
+    );
     expect(await lade()).toEqual({ status: 'fehler' });
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });

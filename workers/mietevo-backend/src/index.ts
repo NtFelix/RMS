@@ -125,15 +125,20 @@ export function generateSingleTenantPDF(doc: jsPDF, payload: SingleTenantPayload
 
     // Only the landlord's own address may appear as the sender. Without one, the address and the
     // place stay empty: the address of the house (`Haeuser`) is the billed object, not the sender.
-    const strasse = [billingAddress?.line1, billingAddress?.line2].map(t => t?.trim()).filter(Boolean).join(' ');
-    const ort = billingAddress?.city?.trim() || '';
-    const plzOrt = [billingAddress?.postal_code?.trim(), ort].filter(Boolean).join(' ');
+    const adresse = billingAddress && typeof billingAddress === 'object' && !Array.isArray(billingAddress)
+        ? billingAddress
+        : null;
+    const bereinigeZeile = (wert: unknown): string =>
+        typeof wert === 'string' ? wert.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    const strasse = [adresse?.line1, adresse?.line2].map(bereinigeZeile).filter(Boolean).join(' ');
+    const ort = bereinigeZeile(adresse?.city);
+    const plzOrt = [bereinigeZeile(adresse?.postal_code), ort].filter(Boolean).join(' ');
 
     // 1. Absender einzeilig links oben mit mehr Raum zum Atmen
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(40, 40, 40);
-    const senderLine = [ownerName, strasse, plzOrt].filter(Boolean).join(', ');
+    const senderLine = [bereinigeZeile(ownerName), strasse, plzOrt].filter(Boolean).join(', ');
     doc.text(senderLine, 20, startY);
     startY += 18;
 

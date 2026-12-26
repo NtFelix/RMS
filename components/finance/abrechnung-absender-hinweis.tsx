@@ -31,8 +31,8 @@ export function AbrechnungAbsenderHinweis({ onErneutVersuchen, onOhneAdresse, di
           <p>Es wurde noch nichts exportiert. Ohne Adresse stehen in der Abrechnung nur Ihr Name und das Datum ohne Ort.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={onErneutVersuchen} disabled={disabled}>Erneut versuchen</Button>
-          <Button size="sm" variant="outline" onClick={onOhneAdresse} disabled={disabled}>Ohne Adresse exportieren</Button>
+          <Button type="button" size="sm" onClick={onErneutVersuchen} disabled={disabled}>Erneut versuchen</Button>
+          <Button type="button" size="sm" variant="outline" onClick={onOhneAdresse} disabled={disabled}>Ohne Adresse exportieren</Button>
         </div>
       </div>
     </div>
