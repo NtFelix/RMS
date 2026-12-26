@@ -22,6 +22,8 @@ import { handleGoogleSignIn, handleMicrosoftSignIn } from "@/lib/auth-helpers"
 import { GoogleIcon } from "@/components/icons/google-icon"
 import { MicrosoftIcon } from "@/components/icons/microsoft-icon"
 import { Loader2 } from "lucide-react"
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in"
+import { PasskeyLoginButton } from "@/components/auth/passkey-login-button"
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -57,6 +59,14 @@ export default function AuthModal({
   const [forgotPasswordSuccess, setForgotPasswordSuccess] = useState(false)
 
   const [socialLoading, setSocialLoading] = useState<string | null>(null) // 'google' | 'microsoft' | null
+  const passkey = usePasskeySignIn({
+    onStart: () => setLoginError(null),
+    onSuccess: () => {
+      onAuthenticated()
+      onClose()
+    },
+    onError: setLoginError,
+  })
 
   const socialProviders = [
     {
@@ -387,7 +397,7 @@ export default function AuthModal({
                     Passwort vergessen?
                   </Button>
                 </div>
-                <Button type="submit" className="w-full" disabled={loginIsLoading}>
+                <Button type="submit" className="w-full" disabled={loginIsLoading || passkey.pending}>
                   {loginIsLoading ? "Wird angemeldet..." : "Anmelden"}
                 </Button>
 
@@ -409,7 +419,7 @@ export default function AuthModal({
                         variant="outline"
                         className={`${enabledProvidersCount > 1 ? "flex-1 px-0" : "w-full"} h-10 rounded-lg text-sm font-medium border-border hover:bg-muted/50 transition-colors`}
                         onClick={() => handleSocialAuth(provider.id, 'login')}
-                        disabled={socialLoading !== null}
+                        disabled={socialLoading !== null || passkey.pending}
                       >
                         {socialLoading === provider.id ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -420,6 +430,14 @@ export default function AuthModal({
                       </Button>
                     ))}
                   </div>
+                  {passkey.enabled && (
+                    <PasskeyLoginButton
+                      pending={passkey.pending}
+                      disabled={loginIsLoading || socialLoading !== null}
+                      onClick={passkey.signIn}
+                      className="h-10 rounded-lg text-sm"
+                    />
+                  )}
                 </div>
               </AuthForm>
             </>

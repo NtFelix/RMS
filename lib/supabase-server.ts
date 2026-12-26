@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { io } from 'next/cache'
 import { getSupabasePublicEnv, getOrgCookieHeader } from '@/lib/supabase-env'
 
 export async function createSupabaseServerClient(orgIdOverride?: string) {
@@ -8,6 +9,11 @@ export async function createSupabaseServerClient(orgIdOverride?: string) {
   const globalHeaders = getOrgCookieHeader(rawOrgId, 'Supabase Server')
 
   const { url, anonKey } = getSupabasePublicEnv()
+
+  // The client starts loading the session from the cookies as soon as it is constructed, and auth-js reads
+  // `Date.now()` for that. A runtime prerender (link prefetch) resolves cookies() and would reach that read,
+  // which Next.js rejects. `io()` ends the prerender here and resolves immediately during real requests.
+  await io()
 
   return createServerClient(url, anonKey, {
     tracePropagation: true,

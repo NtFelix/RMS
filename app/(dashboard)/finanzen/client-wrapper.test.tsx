@@ -300,7 +300,7 @@ describe('FinanzenClientWrapper (Rail-Layout)', () => {
     it('auf dem Handy bleibt vom primären Button nur das Icon', () => {
       render(<FinanzenClientWrapper {...defaultProps} />);
 
-      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(screen.getByRole('button', { name: 'Transaktion hinzufügen' })).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
 
     it('zeigt die Auswahl-Pille mit den Massenaktionen, sobald Zeilen gewählt sind', async () => {

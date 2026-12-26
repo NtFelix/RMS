@@ -39,7 +39,7 @@ export function AgentList({
 
   if (agents.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 border rounded-lg border-dashed bg-muted/10 text-center">
+      <div className="flex flex-col items-center justify-center py-16 border rounded-lg border-dashed bg-muted/10 text-center max-md:px-4">
         <Bot className="w-12 h-12 text-muted-foreground mb-3" />
         <h3 className="text-base font-semibold text-foreground">Keine KI-Agenten gefunden</h3>
         <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
@@ -48,7 +48,7 @@ export function AgentList({
             : 'Erstelle deinen ersten benutzerdefinierten Agenten mit dem 7-Schritt-Wizard.'}
         </p>
         {!isFiltered && (
-          <Button type="button" size="sm" onClick={onCreateNew} className="gap-2 text-xs">
+          <Button type="button" size="sm" onClick={onCreateNew} className="gap-2 text-xs max-md:h-10">
             <Plus className="w-4 h-4" /> Agenten Erstellen
           </Button>
         )}

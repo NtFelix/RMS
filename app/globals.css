@@ -14,6 +14,9 @@
 /* Mobile Navigation Accessibility Styles */
 @import '../styles/mobile-navigation-accessibility.css' layer(base);
 
+/* Tabellen als Kartenliste auf dem Handy; bewusst ohne Layer, siehe Datei */
+@import '../styles/mobile-table-cards.css';
+
 @source '../**/*.{js,ts,jsx,tsx,mdx}';
 
 @custom-variant dark (&:is(.dark *));
