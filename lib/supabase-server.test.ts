@@ -83,11 +83,20 @@ describe('lib/supabase-server', () => {
 
       const pending = createSupabaseServerClient();
       await new Promise((resolve) => setImmediate(resolve));
+      expect(io).toHaveBeenCalledTimes(1);
       expect(mockCreateServerClient).not.toHaveBeenCalled();
 
       release();
       await pending;
       expect(mockCreateServerClient).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate io() errors without constructing the client', async () => {
+      const ioError = new Error('io() rejected');
+      (io as jest.Mock).mockRejectedValueOnce(ioError);
+
+      await expect(createSupabaseServerClient()).rejects.toThrow('io() rejected');
+      expect(mockCreateServerClient).not.toHaveBeenCalled();
     });
 
     it('should handle missing environment variables', async () => {
