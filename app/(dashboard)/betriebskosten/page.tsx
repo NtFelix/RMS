@@ -12,6 +12,7 @@ import { BetriebskostenSkeleton } from "./skeleton";
 import { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
 import { hasPermission } from "@/lib/permissions";
 import { redirect } from "next/navigation";
+import { istNebenkostenVorauszahlung } from "@/utils/finanz-tags";
 
 // The shell (rail column, top bar) and the skeleton stream first, the data follows: same pattern as /haeuser.
 export default function BetriebskostenPage() {
@@ -69,9 +70,9 @@ async function BetriebskostenContent() {
           .select('id, betrag, ist_einnahmen, tags, datum, wohnung_id')
           .eq('ist_einnahmen', true)
           .gte('datum', `${new Date().getFullYear() - 5}-01-01`)
-          .or('tags.cs.{"Nebenkosten"},tags.cs.{"Vorauszahlung"}');
+          .not('tags', 'is', null);
         if (error) throw error;
-        return data;
+        return data.filter(finance => istNebenkostenVorauszahlung(finance.tags));
       },
       'betriebskosten_finanzen_overview'
     )

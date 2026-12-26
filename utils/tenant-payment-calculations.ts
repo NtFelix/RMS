@@ -1,4 +1,4 @@
-import { PAYMENT_KEYWORDS } from "@/utils/constants"
+import { gehoertZuMieter, istMietzahlung, istNebenkostenVorauszahlung } from "@/utils/finanz-tags"
 import { getCurrentMonthRange, getMonthDateRange } from "@/utils/date-calculations"
 import { mieteImMonat, mieteZumDatum } from "@/utils/miete-zum-datum"
 import type { MietEintragKurz } from "@/types/Mietverhaeltnis"
@@ -45,20 +45,7 @@ export const calculateMissedPayments = (
     // Filter finances for this tenant's apartment and ensure they belong to this tenant
     const tenantFinances = finances.filter((finance: any) => {
         const isCorrectApartment = finance.wohnung_id === (tenant.wohnung_id || tenant.Wohnungen?.id)
-        if (!isCorrectApartment) return false
-
-        // Check if payment belongs to this tenant based on the note
-        if (!finance.notiz) return true // No note, assume it's valid (manual entry)
-
-        const noteLower = finance.notiz.toLowerCase()
-        const nameLower = tenant.name.toLowerCase()
-
-        // If it follows the system pattern, strictly check the name
-        if (noteLower.includes(`${PAYMENT_KEYWORDS.RENT} von`) || noteLower.includes(`${PAYMENT_KEYWORDS.NEBENKOSTEN}-vorauszahlung von`)) {
-            return noteLower.includes(nameLower)
-        }
-
-        return true // Note exists but doesn't follow pattern, assume valid
+        return isCorrectApartment && gehoertZuMieter(finance.notiz, tenant.name)
     })
 
     // Calculate missed payments history
@@ -122,7 +109,7 @@ export const calculateMissedPayments = (
                 .filter((f: any) =>
                     f.datum >= monthStart &&
                     f.datum <= monthEnd &&
-                    f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.RENT)
+                    istMietzahlung(f.tags)
                 )
                 .reduce((sum: number, f: any) => sum + (Number(f.betrag) || 0), 0)
 
@@ -146,7 +133,7 @@ export const calculateMissedPayments = (
                     .filter((f: any) =>
                         f.datum >= monthStart &&
                         f.datum <= monthEnd &&
-                        f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.NEBENKOSTEN)
+                        istNebenkostenVorauszahlung(f.tags)
                     )
                     .reduce((sum: number, f: any) => sum + (Number(f.betrag) || 0), 0)
 

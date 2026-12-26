@@ -5,6 +5,7 @@ import { TenantBentoItem } from '@/types/tenant-payment'
 import { FinanceEntryPayload } from '@/types/finanzen'
 import { getLatestNebenkostenAmount } from '@/utils/tenant-payment-calculations'
 import { PAYMENT_KEYWORDS, PAYMENT_TAGS } from '@/utils/constants'
+import { gehoertZuMieter, istMietzahlung, istNebenkostenVorauszahlung } from '@/utils/finanz-tags'
 import { getTodayISOString, isTenantActive, getCurrentMonthRange } from '@/utils/date-calculations'
 import { mietHistorieQuery } from '@/lib/mietverhaeltnis-historie-query'
 import { API_PERMISSION_CHECK_FAILED_CODE, API_PERMISSION_DENIED_CODE } from '@/lib/permissions-core'
@@ -112,19 +113,23 @@ export function useTenantPayments() {
             const supabase = createClient()
 
             if (tenant.paid) {
-                // Remove payment records
-                const { data: financeEntries, error: selectError } = await supabase
+                // Remove this tenant's rent and prepayment records of the current month
+                const { data: monthEntries, error: selectError } = await supabase
                     .from('Finanzen')
-                    .select('id')
+                    .select('id, tags, notiz')
                     .eq('wohnung_id', tenant.apartmentId)
                     .eq('ist_einnahmen', true)
                     .gte('datum', start)
                     .lte('datum', end)
-                    .or(`name.ilike.${PAYMENT_KEYWORDS.RENT}%,name.ilike.${PAYMENT_KEYWORDS.NEBENKOSTEN}%`)
 
                 if (selectError) throw selectError
 
-                if (financeEntries && financeEntries.length > 0) {
+                const financeEntries = (monthEntries ?? []).filter(entry =>
+                    (istMietzahlung(entry.tags) || istNebenkostenVorauszahlung(entry.tags)) &&
+                    gehoertZuMieter(entry.notiz, tenant.tenant)
+                )
+
+                if (financeEntries.length > 0) {
                     const deletePromises = financeEntries.map(entry =>
                         supabase.rpc('soft_delete_record', {
                             p_table_name: 'Finanzen',
@@ -152,7 +157,7 @@ export function useTenantPayments() {
                         betrag: tenant.mieteRaw,
                         ist_einnahmen: true,
                         notiz: `${capitalize(PAYMENT_KEYWORDS.RENT)} von ${tenant.tenant}`,
-                        tags: [PAYMENT_TAGS.RENT]
+                        tags: PAYMENT_TAGS.RENT
                     }
                 ]
 
@@ -164,7 +169,7 @@ export function useTenantPayments() {
                         betrag: tenant.nebenkostenRaw,
                         ist_einnahmen: true,
                         notiz: `${capitalize(PAYMENT_KEYWORDS.NEBENKOSTEN)}-Vorauszahlung von ${tenant.tenant}`,
-                        tags: [PAYMENT_TAGS.NEBENKOSTEN]
+                        tags: PAYMENT_TAGS.NEBENKOSTEN
                     })
                 }
 
