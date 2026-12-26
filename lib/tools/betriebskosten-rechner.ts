@@ -49,6 +49,16 @@ export type KostenartId =
   | 'allgemeinstrom'
   | 'sonstige';
 
+export const DEFAULT_INITIAL_KOSTEN_IDS: ReadonlyArray<KostenartId> = [
+  'heizung',
+  'wasser',
+  'muell',
+  'grundsteuer',
+];
+
+/** Bundesweiter Richtwert laut Deutschem Mieterbund (Betriebskostenspiegel, EUR/m²/Monat). */
+export const DMB_ORIENTIERUNGSWERT_PRO_QM_MONAT = 2.67;
+
 export interface KostenpositionInput {
   id: KostenartId;
   label: string;
@@ -101,6 +111,13 @@ export interface BetriebskostenErgebnis {
   effektiveMonate: number;
   zeitfaktor: number;
   warnungen: string[];
+}
+
+export interface KostenBenchmarkEinordnung {
+  stufe: 'guenstig' | 'ueblich' | 'erhoeht';
+  label: string;
+  beschreibung: string;
+  prozentImBalken: number;
 }
 
 export const DEFAULT_BETRIEBSKOSTEN_INPUT: BetriebskostenRechnerInput = {
@@ -175,6 +192,36 @@ export const DEFAULT_BETRIEBSKOSTEN_INPUT: BetriebskostenRechnerInput = {
   ],
 };
 
+// Hoisted Intl.NumberFormat instances (avoids recreating formatters on every render/call)
+const EURO_FORMATTER = new Intl.NumberFormat('de-DE', {
+  style: 'currency',
+  currency: 'EUR',
+});
+
+const NUMBER_FORMATTERS = new Map<number, Intl.NumberFormat>([
+  [
+    0,
+    new Intl.NumberFormat('de-DE', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }),
+  ],
+  [
+    1,
+    new Intl.NumberFormat('de-DE', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+  ],
+  [
+    2,
+    new Intl.NumberFormat('de-DE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
+  ],
+]);
+
 export function createDefaultInput(): BetriebskostenRechnerInput {
   return {
     objekt: { ...DEFAULT_BETRIEBSKOSTEN_INPUT.objekt },
@@ -214,6 +261,88 @@ export function sanitizeNonNegative(value: number): number {
 }
 
 /**
+ * Berechnet die Anzahl Kalendertage inkl. Start- und Enddatum (UTC-basiert, ohne DST-Versatz).
+ * Gibt 0 zurück, wenn eines der Daten ungültig ist oder das Enddatum vor dem Startdatum liegt.
+ */
+export function berechneTageInklusive(vonIso: string, bisIso: string): number {
+  const isoPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const startMatch = isoPattern.exec(vonIso.trim());
+  const endMatch = isoPattern.exec(bisIso.trim());
+  if (!startMatch || !endMatch) return 0;
+
+  const sy = Number(startMatch[1]);
+  const sm = Number(startMatch[2]);
+  const sd = Number(startMatch[3]);
+  const ey = Number(endMatch[1]);
+  const em = Number(endMatch[2]);
+  const ed = Number(endMatch[3]);
+
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+
+  // Ungültige Kalenderdaten (z. B. 2025-02-30) abfangen
+  const startDate = new Date(startMs);
+  const endDate = new Date(endMs);
+  if (
+    startDate.getUTCFullYear() !== sy ||
+    startDate.getUTCMonth() !== sm - 1 ||
+    startDate.getUTCDate() !== sd ||
+    endDate.getUTCFullYear() !== ey ||
+    endDate.getUTCMonth() !== em - 1 ||
+    endDate.getUTCDate() !== ed
+  ) {
+    return 0;
+  }
+
+  if (endMs < startMs) return 0;
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round((endMs - startMs) / msPerDay) + 1;
+}
+
+/**
+ * Ordnet die berechneten monatlichen Betriebskosten pro m² sachlich gegenüber dem
+ * bundesweiten Orientierungswert (DMB-Betriebskostenspiegel) ein.
+ */
+export function bewerteKostenProQm(
+  kostenProQmMonat: number | null
+): KostenBenchmarkEinordnung | null {
+  if (kostenProQmMonat === null || !Number.isFinite(kostenProQmMonat) || kostenProQmMonat <= 0) {
+    return null;
+  }
+
+  const maxSkala = 5;
+  const prozentImBalken = Math.min(100, Math.max(4, Math.round((kostenProQmMonat / maxSkala) * 100)));
+
+  if (kostenProQmMonat < 2.2) {
+    return {
+      stufe: 'guenstig',
+      label: 'Unter Orientierungswert',
+      beschreibung:
+        'Ihre berechneten Kosten liegen unter dem bundesweiten Orientierungswert (ca. 2,67 €/m²/Monat). Prüfen Sie ggf., ob alle umlagefähigen Positionen enthalten sind.',
+      prozentImBalken,
+    };
+  }
+
+  if (kostenProQmMonat <= 3.4) {
+    return {
+      stufe: 'ueblich',
+      label: 'Im üblichen Bereich',
+      beschreibung:
+        'Ihre berechneten Kosten bewegen sich im typischen Rahmen deutscher Mietwohnungen (Orientierungswert ca. 2,67 €/m²/Monat, je nach Region und Heizungsart meist 2,20–3,40 €).',
+      prozentImBalken,
+    };
+  }
+
+  return {
+    stufe: 'erhoeht',
+    label: 'Über Orientierungswert',
+    beschreibung:
+      'Ihre berechneten Kosten liegen über dem bundesweiten Orientierungswert (ca. 2,67 €/m²/Monat). Häufige Ursachen sind hohe Heizkosten, Aufzug/Hausmeister oder kommunale Gebühren.',
+    prozentImBalken,
+  };
+}
+
+/**
  * Parses German or standard decimal numbers entered in text inputs
  * (e.g. "1.250,50", "1250,5", "1250.5", "" -> 0).
  */
@@ -242,18 +371,20 @@ export function parseDeNumber(raw: string): number {
 }
 
 export function formatEuro(value: number): string {
-  return new Intl.NumberFormat('de-DE', {
-    style: 'currency',
-    currency: 'EUR',
-  }).format(roundCurrency(value));
+  return EURO_FORMATTER.format(roundCurrency(value));
 }
 
 export function formatNumberDe(value: number, fractionDigits = 1): string {
   if (!Number.isFinite(value)) return '0';
-  return new Intl.NumberFormat('de-DE', {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(value);
+  let formatter = NUMBER_FORMATTERS.get(fractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('de-DE', {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+    NUMBER_FORMATTERS.set(fractionDigits, formatter);
+  }
+  return formatter.format(value);
 }
 
 export function applyGlobalUmlageschluessel(

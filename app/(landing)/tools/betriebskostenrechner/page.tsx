@@ -10,16 +10,20 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ROUTES } from '@/lib/constants';
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase';
 import { BETRIEBSKOSTENRECHNER_FAQS } from './faq-data';
 import { RechnerClient } from './rechner-client';
 
 export default function BetriebskostenrechnerPage() {
   return (
     <div className="bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 sm:pt-28 sm:pb-24 space-y-16">
-        {/* Breadcrumb + Hero */}
-        <header className="space-y-6 max-w-4xl">
-          <nav aria-label="Brotkrümelnavigation" className="text-sm text-muted-foreground">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 sm:pt-28 sm:pb-24 space-y-20">
+        {/* Breadcrumb + zentrierter Hero (fokussiert auf den Stepper darunter) */}
+        <header className="max-w-3xl mx-auto text-center space-y-5">
+          <nav
+            aria-label="Brotkrümelnavigation"
+            className="text-sm text-muted-foreground flex justify-center print:hidden"
+          >
             <ol className="flex flex-wrap items-center gap-2">
               <li>
                 <Link href={ROUTES.LANDING} className="hover:text-foreground transition-colors">
@@ -33,30 +37,28 @@ export default function BetriebskostenrechnerPage() {
             </ol>
           </nav>
 
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
-              <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              Kostenlos, ohne Anmeldung – Berechnung 100 % lokal im Browser
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground leading-tight">
-              Betriebskostenrechner für Wohnung &amp; Haus
-            </h1>
-            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-3xl">
-              Berechnen Sie die umlagefähigen Betriebskosten nach § 2 BetrKV schnell und
-              transparent. Passen Sie Gesamtkosten, Umlageschlüssel, Nutzungsdauer und
-              Vorauszahlungen an – das Ergebnis (Nachzahlung oder Guthaben sowie Kosten pro
-              m²/Monat) erscheint sofort.
-            </p>
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
+            <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            Kostenlos, ohne Anmeldung – Ihre Daten bleiben lokal im Browser
           </div>
+
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground leading-tight">
+            Betriebskostenrechner für Wohnung &amp; Haus
+          </h1>
+
+          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+            Berechnen Sie umlagefähige Betriebskosten nach § 2 BetrKV in vier klaren Schritten –
+            inklusive Umlageschlüssel, zeitanteiliger Berechnung und direkter Einordnung pro m².
+          </p>
         </header>
 
-        {/* Interaktiver Rechner */}
+        {/* Geführter 4-Schritt-Rechner */}
         <section aria-label="Interaktiver Betriebskostenrechner">
           <RechnerClient />
         </section>
 
         {/* Kompakter Ratgeber */}
-        <section className="space-y-8" aria-labelledby="ratgeber-heading">
+        <section className="space-y-8 print:hidden" aria-labelledby="ratgeber-heading">
           <div className="max-w-3xl space-y-2">
             <h2 id="ratgeber-heading" className="text-2xl sm:text-3xl font-bold tracking-tight">
               Kompakter Ratgeber zur Berechnung der Betriebskosten
@@ -141,7 +143,7 @@ export default function BetriebskostenrechnerPage() {
         </section>
 
         {/* FAQ (1:1 passend zu FAQJsonLd in layout.tsx) */}
-        <section className="max-w-3xl space-y-6" aria-labelledby="faq-heading">
+        <section className="max-w-3xl space-y-6 print:hidden" aria-labelledby="faq-heading">
           <div className="space-y-2">
             <h2 id="faq-heading" className="text-2xl sm:text-3xl font-bold tracking-tight">
               Häufig gestellte Fragen zum Betriebskostenrechner
@@ -175,7 +177,7 @@ export default function BetriebskostenrechnerPage() {
         {/* Interne Verlinkung / CTA */}
         <section
           aria-labelledby="cta-heading"
-          className="rounded-3xl border border-border bg-card p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6"
+          className="rounded-3xl border border-border bg-card p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 print:hidden"
         >
           <div className="space-y-2 max-w-2xl">
             <h2 id="cta-heading" className="text-2xl font-bold tracking-tight">
@@ -188,16 +190,16 @@ export default function BetriebskostenrechnerPage() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-            <Button asChild size="lg" className="rounded-xl">
+            <Button asChild size="lg" className="rounded-xl min-h-11">
               <Link href={ROUTES.REGISTER}>
-                Kostenlos testen
+                {PREVIEW_PHASE_COPY.ctaLabel}
                 <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="rounded-xl">
+            <Button asChild size="lg" variant="outline" className="rounded-xl min-h-11">
               <Link href={ROUTES.FEATURES_BETRIEBSKOSTEN}>Mehr zur Software</Link>
             </Button>
-            <Button asChild size="lg" variant="ghost" className="rounded-xl">
+            <Button asChild size="lg" variant="ghost" className="rounded-xl min-h-11">
               <Link href={ROUTES.PRICING}>Preise ansehen</Link>
             </Button>
           </div>

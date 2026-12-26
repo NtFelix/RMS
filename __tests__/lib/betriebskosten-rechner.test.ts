@@ -1,6 +1,8 @@
 import {
   applyGlobalUmlageschluessel,
   berechneBetriebskosten,
+  berechneTageInklusive,
+  bewerteKostenProQm,
   createDefaultInput,
   createEmptyInput,
   formatEuro,
@@ -252,6 +254,23 @@ describe('betriebskosten-rechner', () => {
       const formatted = formatEuro(166);
       expect(formatted).toContain('166,00');
       expect(formatted).toContain('€');
+    });
+
+    it('berechnet Kalendertage inkl. Start- und Enddatum inkl. Schaltjahr und fängt Ungültiges ab', () => {
+      expect(berechneTageInklusive('2025-01-01', '2025-12-31')).toBe(365);
+      expect(berechneTageInklusive('2024-01-01', '2024-12-31')).toBe(366);
+      expect(berechneTageInklusive('2025-01-01', '2025-06-30')).toBe(181);
+      expect(berechneTageInklusive('2025-06-30', '2025-01-01')).toBe(0);
+      expect(berechneTageInklusive('2025-02-30', '2025-03-01')).toBe(0);
+      expect(berechneTageInklusive('', '2025-12-31')).toBe(0);
+    });
+
+    it('ordnet Betriebskosten pro m² sachlich gegen den DMB-Orientierungswert ein', () => {
+      expect(bewerteKostenProQm(null)).toBeNull();
+      expect(bewerteKostenProQm(0)).toBeNull();
+      expect(bewerteKostenProQm(1.8)?.stufe).toBe('guenstig');
+      expect(bewerteKostenProQm(2.67)?.stufe).toBe('ueblich');
+      expect(bewerteKostenProQm(4.2)?.stufe).toBe('erhoeht');
     });
   });
 });
