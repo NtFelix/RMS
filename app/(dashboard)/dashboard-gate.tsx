@@ -39,12 +39,15 @@ export async function DashboardGate({
   // Modulrecht `kautionen: ansehen` (GH-6): nur UX für global gemountete Fenster (Menüpunkt "Kaution" im
   // Mieter-Bearbeiten-Fenster), unabhängig von der Seite. Der Kautionsdialog und die Datenbank prüfen erneut.
   // Bewusst nicht Teil von `getSidebarUserData` (das Modul hat keine Route und gehört nicht zu den Sidebar-Modulen).
-  const [sidebarData, canViewKautionen] = await Promise.all([
+  // headers() (CSP nonce) runs in the same batch: still only after the subscription check, so a redirect or error of
+  // requireActiveSubscription() keeps skipping all of it, as before.
+  const [sidebarData, canViewKautionen, requestHeaders] = await Promise.all([
     getSidebarUserData(supabase, user, profile),
     ladeCanViewKautionen(),
+    headers(),
   ])
 
-  const nonce = (await headers()).get('x-nonce')
+  const nonce = requestHeaders.get('x-nonce')
 
   return (
     <>
