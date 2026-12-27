@@ -165,7 +165,7 @@ const SubscriptionSection = () => {
   }, []);
 
   useEffect(() => {
-    if (profile?.stripe_customer_id) {
+    if (profile?.darf_verwalten && profile.stripe_customer_id) {
       const fetchClientSecret = async () => {
         const result = await createSetupIntent(profile.stripe_customer_id!);
         if ('error' in result) {
@@ -377,6 +377,14 @@ const SubscriptionSection = () => {
             </div>
           </SettingsCard>
         </SettingsSection>
+      ) : !profile.darf_ansehen ? (
+        <SettingsSection title="Abonnement" description="Abo und Rechnungen Ihrer Organisation">
+          <SettingsCard>
+            <p className="text-sm text-muted-foreground">
+              Sie haben keine Berechtigung, das Abo dieser Organisation einzusehen.
+            </p>
+          </SettingsCard>
+        </SettingsSection>
       ) : (
         <>
           <SettingsSection
@@ -481,7 +489,9 @@ const SubscriptionSection = () => {
                           </h4>
                           <p className="text-sm text-orange-700 dark:text-orange-300 mt-1">
                             Ihr Abonnement endet am {new Date(profile.stripe_current_period_end).toLocaleDateString('de-DE')}.
-                            Sie können es jederzeit über das Kundenportal reaktivieren.
+                            {profile.darf_verwalten
+                              ? 'Sie können es jederzeit über das Kundenportal reaktivieren.'
+                              : 'Der Inhaber der Organisation kann es reaktivieren.'}
                           </p>
                         </div>
                       </div>
@@ -524,7 +534,7 @@ const SubscriptionSection = () => {
               />
             </SettingsCard>
           </SettingsSection>
-          {profile.stripe_customer_id && (
+          {profile.darf_verwalten && profile.stripe_customer_id && (
             <SettingsSection
               title="Erweiterte Verwaltung"
               description="Zusätzliche Optionen für Ihr Abonnement"

@@ -10,4 +10,17 @@ export interface Profile {
   stripe_current_period_end?: string | null; // Or Date
   onboarding_completed?: boolean;
   setup_completed?: boolean;
+  /** Nur im Client gesetzt (use-subscription-user): darf das Abo der aktiven Organisation verwalten */
+  darf_verwalten?: boolean;
+}
+
+/** Zeile der RPC get_organisation_abo: Abo der Organisation, ohne Stripe-Kennungen */
+export interface OrganisationAbo {
+  organisation_id: string;
+  stripe_subscription_status: string;
+  stripe_price_id: string | null;
+  stripe_current_period_end: string | null;
+  stripe_cancel_at_period_end: boolean;
+  darf_ansehen: boolean;
+  darf_verwalten: boolean;
 }

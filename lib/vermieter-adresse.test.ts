@@ -61,7 +61,13 @@ describe('ladeVermieterAdresse', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it.each([400, 401, 403])('fails closed without retrying permanent status %i', async (status) => {
+  it('reports a missing permission without retrying', async () => {
+    fetchMock.mockResolvedValue(antwort(403));
+    expect(await lade()).toEqual({ status: 'keine-berechtigung' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([400, 401])('fails closed without retrying permanent status %i', async (status) => {
     fetchMock.mockResolvedValue(antwort(status));
     expect(await lade()).toEqual({ status: 'fehler' });
     expect(fetchMock).toHaveBeenCalledTimes(1);

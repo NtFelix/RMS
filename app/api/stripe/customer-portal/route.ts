@@ -4,6 +4,8 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
 import { BASE_URL } from '@/lib/constants';
+import { getStripeZugriff } from '@/lib/server/organisation-abo';
+import { NUR_INHABER_MELDUNG } from '@/lib/organisation-abo';
 
 export async function POST(request: Request) {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -20,14 +22,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_CACHE_HEADERS });
     }
 
-    // Get user profile to find customer ID
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('stripe_customer_id')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile?.stripe_customer_id) {
+    const zugriff = await getStripeZugriff('verwalten');
+    if (!zugriff) {
+      return NextResponse.json({ error: NUR_INHABER_MELDUNG }, { status: 403, headers: NO_CACHE_HEADERS });
+    }
+    if (!zugriff.customerId) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404, headers: NO_CACHE_HEADERS });
     }
 
@@ -59,7 +58,7 @@ export async function POST(request: Request) {
     }
     
     const portalSession = await stripe.billingPortal.sessions.create({
-      customer: profile.stripe_customer_id,
+      customer: zugriff.customerId,
       return_url: returnUrl,
     });
 

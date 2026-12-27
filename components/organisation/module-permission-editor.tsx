@@ -17,11 +17,12 @@ import {
   LayoutTemplate,
   Settings,
   Landmark,
+  CreditCard,
   LucideIcon
 } from "lucide-react";
 
 interface ModuleConfig {
-  key: "haeuser" | "wohnungen" | "mieter" | "kontakte" | "zaehler" | "finanzen" | "betriebskosten" | "dokumente" | "aufgaben" | "vorlagen" | "organisation" | "kautionen";
+  key: "haeuser" | "wohnungen" | "mieter" | "kontakte" | "zaehler" | "finanzen" | "betriebskosten" | "dokumente" | "aufgaben" | "vorlagen" | "organisation" | "kautionen" | "billing";
   label: string;
   icon: LucideIcon;
   /**
@@ -45,6 +46,8 @@ const MODULES: readonly ModuleConfig[] = [
   { key: "organisation",   label: "Organisation",   icon: Settings       },
   // "verwalten" hat im Kautionsmanagement keine Wirkung (alle Aktionen laufen über ansehen/erstellen/bearbeiten/loeschen).
   { key: "kautionen",      label: "Kautionen",      icon: Landmark, nichtVerfuegbar: ["verwalten"] },
+  // Nur Ansehen: verwalten darf das Abo allein der Inhaber.
+  { key: "billing",        label: "Abo und Rechnungen", icon: CreditCard, nichtVerfuegbar: ["erstellen", "bearbeiten", "loeschen", "verwalten"] },
 ] as const;
 
 const AKTIONEN = [

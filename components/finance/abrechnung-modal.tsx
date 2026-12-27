@@ -194,6 +194,7 @@ export function AbrechnungModal({
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   // The export that was stopped because the landlord's address could not be read
   const [absenderFehlerBei, setAbsenderFehlerBei] = useState<Exportart | null>(null);
+  const [absenderGesperrt, setAbsenderGesperrt] = useState(false);
 
   useEffect(() => {
     setAbsenderFehlerBei(null);
@@ -577,7 +578,8 @@ export function AbrechnungModal({
   const exportieren = (art: Exportart, ohneAdresse = false) => handleExportOperation(
     async () => {
       const ergebnis = ohneAdresse ? { status: "ok" as const, adresse: null } : await ladeVermieterAdresse();
-      if (ergebnis.status === "fehler") {
+      if (ergebnis.status !== "ok") {
+        setAbsenderGesperrt(ergebnis.status === "keine-berechtigung");
         setAbsenderFehlerBei(art);
         return;
       }
@@ -1036,6 +1038,7 @@ export function AbrechnungModal({
             onErneutVersuchen={() => exportieren(absenderFehlerBei)}
             onOhneAdresse={() => exportieren(absenderFehlerBei, true)}
             disabled={isGeneratingPDF}
+            keineBerechtigung={absenderGesperrt}
           />
         )}
 

@@ -13,6 +13,7 @@ import { GET } from './route';
 const mockRetrieve = jest.fn();
 const mockMaybeSingle = jest.fn();
 const mockGetUser = jest.fn();
+const mockRpc = jest.fn();
 
 jest.mock('stripe', () => {
   const StripeMock = jest.fn().mockImplementation(() => ({ customers: { retrieve: mockRetrieve } }));
@@ -32,6 +33,7 @@ jest.mock('@/lib/test-utils', () => ({ isTestEnv: () => false, isStripeMocked: (
 jest.mock('@/lib/supabase-server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: mockGetUser },
+    rpc: mockRpc,
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockMaybeSingle }) }) }),
   }),
 }));
@@ -42,6 +44,7 @@ describe('GET /api/stripe/customer', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
     mockMaybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_1' }, error: null });
+    mockRpc.mockResolvedValue({ data: [{ organisation_id: 'org-1', darf_ansehen: true, darf_verwalten: false }], error: null });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -64,8 +67,8 @@ describe('GET /api/stripe/customer', () => {
   });
 
   it.each([
-    ['no profile', null],
-    ['a profile without a customer', { stripe_customer_id: null }],
+    ['no subscription row', null],
+    ['a subscription without a customer', { stripe_customer_id: null }],
   ])('returns 404 for %s', async (_fall, data) => {
     mockMaybeSingle.mockResolvedValue({ data, error: null });
     const response = await GET();
@@ -79,7 +82,21 @@ describe('GET /api/stripe/customer', () => {
     expect((await GET()).status).toBe(404);
   });
 
-  it('returns 500 when the profile could not be read', async () => {
+  it('returns 403 without the right to view billing data', async () => {
+    mockRpc.mockResolvedValue({ data: [{ organisation_id: 'org-1', darf_ansehen: false, darf_verwalten: false }], error: null });
+    const response = await GET();
+    expect(response.status).toBe(403);
+    expect(mockMaybeSingle).not.toHaveBeenCalled();
+    expect(mockRetrieve).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when the permission could not be read', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+    expect((await GET()).status).toBe(500);
+    expect(mockRetrieve).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when the subscription row could not be read', async () => {
     mockMaybeSingle.mockResolvedValue({ data: null, error: { message: 'timeout' } });
     const response = await GET();
     expect(response.status).toBe(500);
