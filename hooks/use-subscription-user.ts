@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
 import { createClient } from '@/utils/supabase/client';
 import { Profile } from '@/types/supabase';
+import { fetchOrganisationAbo } from '@/lib/organisation-abo';
 
 export function useSubscriptionUser() {
     const [user, setUser] = useState<User | null>(null);
@@ -12,16 +13,13 @@ export function useSubscriptionUser() {
     useEffect(() => {
         const fetchUserProfile = async (userId: string) => {
             try {
-                const { data, error } = await supabase
-                    .from('profiles')
-                    .select('id, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, stripe_price_id')
-                    .eq('id', userId)
-                    .single();
-
-                if (error && error.code !== 'PGRST116') {
-                    throw error;
-                }
-                setProfile(data as Profile | null);
+                const abo = await fetchOrganisationAbo(supabase);
+                setProfile({
+                    id: userId,
+                    stripe_subscription_status: abo?.stripe_subscription_status ?? 'inactive',
+                    stripe_price_id: abo?.stripe_price_id ?? null,
+                    darf_verwalten: abo?.darf_verwalten === true,
+                });
             } catch (error) {
                 console.error('Error fetching user profile:', error);
                 setProfile(null);

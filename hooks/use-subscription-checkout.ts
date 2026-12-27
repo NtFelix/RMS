@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { User } from '@supabase/supabase-js';
 import { Profile } from '@/types/supabase';
+import { NUR_INHABER_MELDUNG } from '@/lib/organisation-abo';
 
 export function useSubscriptionCheckout() {
     const [isProcessingCheckout, setIsProcessingCheckout] = useState(false);
@@ -130,7 +131,9 @@ export function useSubscriptionCheckout() {
     ) => {
         if (isProcessingCheckout) return;
 
-        if (user && profile) {
+        if (user && profile?.darf_verwalten === false) {
+            toast({ title: 'Abonnement', description: NUR_INHABER_MELDUNG, variant: 'default' });
+        } else if (user && profile) {
             const hasActiveSubscription =
                 profile.stripe_subscription_status === 'active' ||
                 profile.stripe_subscription_status === 'trialing';

@@ -8,6 +8,7 @@ import { normalizeApartmentLimit } from "@/lib/utils/subscription";
 export async function getUserSubscriptionContext(): Promise<{
   stripe_price_id: string | null;
   stripe_subscription_status: string | null;
+  darf_verwalten?: boolean;
   error?: string;
 }> {
   try {
@@ -29,6 +30,7 @@ export async function getUserSubscriptionContext(): Promise<{
     return {
       stripe_price_id: userProfile.stripe_price_id ?? null,
       stripe_subscription_status: userProfile.stripe_subscription_status ?? null,
+      darf_verwalten: userProfile.darf_verwalten === true,
     };
   } catch (error) {
     console.error("Error in getUserSubscriptionContext:", error);

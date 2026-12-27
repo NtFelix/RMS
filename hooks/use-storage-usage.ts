@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { User } from '@supabase/supabase-js';
 import { createClient } from '@/utils/supabase/client';
+import { fetchOrganisationAbo, isAboAktiv } from '@/lib/organisation-abo';
 
 export interface StorageUsage {
     usage: number; // Current usage in bytes (pre-computed Organisation.speicher_bytes)
@@ -70,30 +71,21 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
             try {
                 setState(prev => (prev.isLoading ? prev : { ...prev, isLoading: true }));
 
-                // Usage and profile are independent, only the plan lookup needs the profile
+                // Usage and subscription are independent, only the plan lookup needs the subscription
                 const lookup = ++issuedLookup.current;
-                const [usage, { data: profile, error: profileError }] = await Promise.all([
+                const [usage, abo] = await Promise.all([
                     readUsage(supabase),
-                    supabase
-                        .from('profiles')
-                        .select('stripe_subscription_status, stripe_price_id')
-                        .eq('id', user.id)
-                        .single(),
+                    fetchOrganisationAbo(supabase),
                 ]);
-
-                if (profileError) throw profileError;
 
                 // Default to 0 (no storage access)
                 let storageLimit = 0;
 
-                const isActiveOrTrialing = profile &&
-                    (profile.stripe_subscription_status === 'active' ||
-                        profile.stripe_subscription_status === 'trialing') &&
-                    profile.stripe_price_id;
+                const isActiveOrTrialing = abo && isAboAktiv(abo.stripe_subscription_status) && abo.stripe_price_id;
 
                 if (isActiveOrTrialing) {
                     try {
-                        const response = await fetch(`/api/stripe/plans/${profile.stripe_price_id}`);
+                        const response = await fetch(`/api/stripe/plans/${abo.stripe_price_id}`);
                         if (response.ok) {
                             const planDetails = await response.json();
 

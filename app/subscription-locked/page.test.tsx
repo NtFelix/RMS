@@ -23,7 +23,17 @@ jest.mock('@/utils/supabase/client', () => ({
     auth: {
       getUser: mockGetUser,
     },
+    rpc: mockAboRpc,
   }),
+}));
+
+const mockAboRpc = jest.fn();
+let mockOrganisations: { organisation_id: string }[] = [];
+jest.mock('@/components/dashboard/sidebar-shared', () => ({
+  useSidebarOrganisations: () => ({ organisations: mockOrganisations, currentOrgId: 'org-1' }),
+}));
+jest.mock('@/components/dashboard/shell/organisation-switch', () => ({
+  OrganisationSwitch: () => <div data-testid="organisation-switch" />,
 }));
 
 // Mock useRouter
@@ -43,6 +53,8 @@ jest.mock('@/hooks/use-toast', () => ({
 describe('SubscriptionLockedPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockOrganisations = [];
+    mockAboRpc.mockResolvedValue({ data: [{ darf_verwalten: true }], error: null });
     // Default fetch mock for successful plan loading
     global.fetch = jest.fn(() =>
       Promise.resolve({
@@ -172,6 +184,32 @@ describe('SubscriptionLockedPage', () => {
           variant: "destructive",
         }));
       });
+    });
+  });
+
+  describe('Mitglieder', () => {
+    const KAUFEN = /Mit kostenlosem Plan fortfahren|Andere Pläne ansehen/;
+
+    it('tells other members that the owner has to subscribe, without a way to buy', async () => {
+      mockAboRpc.mockResolvedValue({ data: [{ darf_verwalten: false }], error: null });
+      mockOrganisations = [{ organisation_id: 'org-1' }];
+
+      render(<SubscriptionLockedPage />);
+
+      expect(await screen.findByText(/Der Inhaber dieser Organisation muss das Abo abschließen/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: KAUFEN })).not.toBeInTheDocument();
+      expect(screen.getByTestId('organisation-switch')).toBeInTheDocument();
+    });
+
+    it('offers nothing to buy when the subscription cannot be read', async () => {
+      mockAboRpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(<SubscriptionLockedPage />);
+
+      expect(await screen.findByText(/Abo-Status konnte nicht geladen werden/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: KAUFEN })).not.toBeInTheDocument();
+      consoleSpy.mockRestore();
     });
   });
 });

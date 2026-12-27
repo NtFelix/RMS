@@ -3,16 +3,11 @@ import type { User } from '@supabase/supabase-js';
 import { useStorageUsage } from '@/hooks/use-storage-usage';
 
 const mockRpc = jest.fn();
-const mockSingle = jest.fn();
+const mockAboRpc = jest.fn();
 
 jest.mock('@/utils/supabase/client', () => ({
   createClient: () => ({
-    rpc: mockRpc,
-    from: () => ({
-      select: () => ({
-        eq: () => ({ single: mockSingle }),
-      }),
-    }),
+    rpc: (name: string) => (name === 'get_organisation_abo' ? mockAboRpc() : mockRpc(name)),
   }),
 }));
 
@@ -29,8 +24,8 @@ async function renderLoaded(usage: number) {
 describe('useStorageUsage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSingle.mockResolvedValue({
-      data: { stripe_subscription_status: 'active', stripe_price_id: 'price_1' },
+    mockAboRpc.mockResolvedValue({
+      data: [{ stripe_subscription_status: 'active', stripe_price_id: 'price_1' }],
       error: null,
     });
     global.fetch = jest.fn().mockResolvedValue({
@@ -116,10 +111,10 @@ describe('useStorageUsage', () => {
 
   it('does not write the result of a previous user after the user changed', async () => {
     // user-1 has a 1 GB plan, user-2 a 2 GB plan
-    mockSingle.mockReset();
-    mockSingle
-      .mockResolvedValueOnce({ data: { stripe_subscription_status: 'active', stripe_price_id: 'price_1' }, error: null })
-      .mockResolvedValueOnce({ data: { stripe_subscription_status: 'active', stripe_price_id: 'price_2' }, error: null });
+    mockAboRpc.mockReset();
+    mockAboRpc
+      .mockResolvedValueOnce({ data: [{ stripe_subscription_status: 'active', stripe_price_id: 'price_1' }], error: null })
+      .mockResolvedValueOnce({ data: [{ stripe_subscription_status: 'active', stripe_price_id: 'price_2' }], error: null });
     global.fetch = jest.fn().mockImplementation(async (url: string) => ({
       ok: true,
       json: async () => ({ storageLimit: url.endsWith('price_2') ? 2 * GB : GB }),
