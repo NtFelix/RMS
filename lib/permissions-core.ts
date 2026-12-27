@@ -12,6 +12,8 @@ export type Modul =
   | 'vorlagen'
   | 'organisation'
   | 'api_keys'
+  // Abo und Rechnungen: nur 'ansehen' ist delegierbar, Verwalten bleibt dem Inhaber vorbehalten.
+  | 'billing'
   // Kautionsmanagement (GH-6). Bewusst NUR hier und in den Rechte-Editoren der Organisation:
   // Agenten, API-Schlüssel, MCP und OAuth-Consent dürfen das Modul nie erhalten (R2);
   // die Datenbank (check_permission) sperrt diese Kontexte zusätzlich auch für Owner/Admin.
