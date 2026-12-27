@@ -2,11 +2,13 @@ import type { PdfBillingAddress } from "@/lib/worker-client";
 
 /**
  * `adresse: null` means that the landlord has not stored an address. `fehler` means that it could
- * not be read, so an address may well exist.
+ * not be read, so an address may well exist. `keine-berechtigung` means that the user must not read
+ * it, so trying again cannot help.
  */
 export type VermieterAdresseErgebnis =
   | { status: "ok"; adresse: PdfBillingAddress | null }
-  | { status: "fehler" };
+  | { status: "fehler" }
+  | { status: "keine-berechtigung" };
 
 const VERSUCHE = 3;
 const WARTEZEIT_MS = 500;
@@ -45,6 +47,7 @@ export async function ladeVermieterAdresse(): Promise<VermieterAdresseErgebnis> 
         signal: controller.signal,
       });
       if (response.status === 404) return { status: "ok", adresse: null };
+      if (response.status === 403) return { status: "keine-berechtigung" };
       if (!response.ok) {
         console.error("Error fetching billing address:", { versuch, status: response.status });
         if (!istTransienterStatus(response.status)) return { status: "fehler" };
