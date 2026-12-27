@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
 import { createClient } from '@/utils/supabase/client';
 import { Profile } from '@/types/supabase';
-import { fetchOrganisationAbo } from '@/lib/organisation-abo';
+import { getOrganisationAboAction } from '@/app/organisation-abo-actions';
 
 export function useSubscriptionUser() {
     const [user, setUser] = useState<User | null>(null);
@@ -13,7 +13,7 @@ export function useSubscriptionUser() {
     useEffect(() => {
         const fetchUserProfile = async (userId: string) => {
             try {
-                const abo = await fetchOrganisationAbo(supabase);
+                const abo = await getOrganisationAboAction();
                 setProfile({
                     id: userId,
                     stripe_subscription_status: abo?.stripe_subscription_status ?? 'inactive',

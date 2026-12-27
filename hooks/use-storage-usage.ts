@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { User } from '@supabase/supabase-js';
-import { createClient } from '@/utils/supabase/client';
-import { fetchOrganisationAbo, isAboAktiv } from '@/lib/organisation-abo';
+import { getOrganisationAboAction, getStorageUsageAction } from '@/app/organisation-abo-actions';
+import { isAboAktiv } from '@/lib/organisation-abo';
 
 export interface StorageUsage {
     usage: number; // Current usage in bytes (pre-computed Organisation.speicher_bytes)
@@ -11,13 +11,6 @@ export interface StorageUsage {
     isLoading: boolean;
     error: string | null;
     refresh: () => Promise<void>; // Re-reads the pre-computed usage, e.g. after an upload or delete
-}
-
-/** Reads the pre-computed storage usage of the organisation in bytes. */
-async function readUsage(supabase: ReturnType<typeof createClient>): Promise<number> {
-    const { data, error } = await supabase.rpc('calculate_storage_usage');
-    if (error) throw error;
-    return Number(data) || 0;
 }
 
 /**
@@ -38,8 +31,6 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
         error: null,
     });
 
-    const supabase = useMemo(() => createClient(), []);
-
     // A usage lookup is ignored once a newer lookup has already been applied, so slower, older
     // responses cannot overwrite a fresher value. A newer lookup that failed does not block an older one.
     const issuedLookup = useRef(0);
@@ -48,7 +39,7 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
     const refresh = useCallback(async () => {
         const lookup = ++issuedLookup.current;
         try {
-            const usage = await readUsage(supabase);
+            const usage = await getStorageUsageAction();
             if (lookup < appliedLookup.current) return;
             appliedLookup.current = lookup;
             // Keep the same state object when nothing changed to avoid a re-render
@@ -56,7 +47,7 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
         } catch (error) {
             console.error('Error refreshing storage usage:', error);
         }
-    }, [supabase]);
+    }, []);
 
     useEffect(() => {
         if (!user) {
@@ -74,8 +65,8 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
                 // Usage and subscription are independent, only the plan lookup needs the subscription
                 const lookup = ++issuedLookup.current;
                 const [usage, abo] = await Promise.all([
-                    readUsage(supabase),
-                    fetchOrganisationAbo(supabase),
+                    getStorageUsageAction(),
+                    getOrganisationAboAction(),
                 ]);
 
                 // Default to 0 (no storage access)
@@ -129,7 +120,7 @@ export function useStorageUsage(user: User | null, initialUsage?: number): Stora
         return () => {
             cancelled = true;
         };
-    }, [user, supabase]);
+    }, [user]);
 
     return {
         usage: state.usage,

@@ -5,8 +5,8 @@ import { useStorageUsage } from '@/hooks/use-storage-usage';
 const mockRpc = jest.fn();
 const mockAboRpc = jest.fn();
 
-jest.mock('@/utils/supabase/client', () => ({
-  createClient: () => ({
+jest.mock('@/lib/supabase-server', () => ({
+  createSupabaseServerClient: async () => ({
     rpc: (name: string) => (name === 'get_organisation_abo' ? mockAboRpc() : mockRpc(name)),
   }),
 }));

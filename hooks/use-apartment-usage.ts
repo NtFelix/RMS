@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
-import { createClient } from '@/utils/supabase/client';
-import { fetchOrganisationAbo, isAboAktiv } from '@/lib/organisation-abo';
+import { getApartmentUsageAction } from '@/app/organisation-abo-actions';
+import { isAboAktiv } from '@/lib/organisation-abo';
 import { getEffectiveApartmentLimit } from '@/lib/utils/subscription';
 
 export interface ApartmentUsage {
@@ -25,8 +25,6 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
     error: null,
   });
 
-  const supabase = createClient();
-
   useEffect(() => {
     if (!user) {
       setState(prev => ({ ...prev, isLoading: false }));
@@ -37,15 +35,8 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
       try {
         setState(prev => ({ ...prev, isLoading: true }));
 
-        // Fetch apartment count
-        const { count, error: countError } = await supabase
-          .from('Wohnungen')
-          .select('*', { count: 'exact', head: true });
-
-        if (countError) throw countError;
-
-        // Apartment limit from the subscription of the active organisation; without one it is 0
-        const abo = await fetchOrganisationAbo(supabase);
+        // Count and subscription of the active organisation; without a subscription the limit is 0
+        const { count, abo } = await getApartmentUsageAction();
         const isTrialing = abo?.stripe_subscription_status === 'trialing';
         let apartmentLimit: number | typeof Infinity = 0;
 
@@ -61,7 +52,7 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
         }
 
         setState({
-          count: count || 0,
+          count,
           limit: apartmentLimit,
           isLoading: false,
           error: null,
@@ -78,7 +69,7 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
     };
 
     fetchApartmentData();
-  }, [user, supabase]);
+  }, [user]);
 
   // Handle Infinity (unlimited) - no progress bar needed
   const progressPercentage = state.limit && state.limit !== Infinity 

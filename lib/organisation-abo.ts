@@ -8,7 +8,8 @@ export function isAboAktiv(status: string | null | undefined): boolean {
 }
 
 /**
- * Abo der aktiven Organisation (Client und Server). `null`: kein aktives Mitglied.
+ * Abo der aktiven Organisation, nur mit dem Server-Client (im Browser: getOrganisationAboAction).
+ * `null`: kein aktives Mitglied.
  * Wirft bei einem Fehler, damit ein fehlgeschlagener Abruf nie als "kein Limit" durchgeht.
  */
 export async function fetchOrganisationAbo(supabase: SupabaseClient): Promise<OrganisationAbo | null> {

@@ -8,7 +8,7 @@ const mockClient = {
   from: () => ({ select: async () => ({ count: 2, error: null }) }),
 };
 
-jest.mock('@/utils/supabase/client', () => ({ createClient: () => mockClient }));
+jest.mock('@/lib/supabase-server', () => ({ createSupabaseServerClient: async () => mockClient }));
 
 const user = { id: 'user-1' } as User;
 const abo = (status: string) => ({ data: [{ stripe_subscription_status: status, stripe_price_id: 'price_1' }], error: null });

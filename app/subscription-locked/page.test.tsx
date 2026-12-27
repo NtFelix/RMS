@@ -23,14 +23,21 @@ jest.mock('@/utils/supabase/client', () => ({
     auth: {
       getUser: mockGetUser,
     },
-    rpc: mockAboRpc,
   }),
 }));
 
+jest.mock('@/lib/supabase-server', () => ({
+  createSupabaseServerClient: async () => ({ rpc: mockAboRpc }),
+}));
+
 const mockAboRpc = jest.fn();
+const mockUseSidebarOrganisations = jest.fn();
 let mockOrganisations: { organisation_id: string }[] = [];
 jest.mock('@/components/dashboard/sidebar-shared', () => ({
-  useSidebarOrganisations: () => ({ organisations: mockOrganisations, currentOrgId: 'org-1' }),
+  useSidebarOrganisations: (userId?: string) => {
+    mockUseSidebarOrganisations(userId);
+    return { organisations: mockOrganisations, currentOrgId: 'org-1' };
+  },
 }));
 jest.mock('@/components/dashboard/shell/organisation-switch', () => ({
   OrganisationSwitch: () => <div data-testid="organisation-switch" />,
@@ -198,7 +205,14 @@ describe('SubscriptionLockedPage', () => {
 
       expect(await screen.findByText(/Der Inhaber dieser Organisation muss das Abo abschließen/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: KAUFEN })).not.toBeInTheDocument();
-      expect(screen.getByTestId('organisation-switch')).toBeInTheDocument();
+      expect(await screen.findByTestId('organisation-switch')).toBeInTheDocument();
+    });
+
+    it('loads the organisations only once the user is known, never into the cache shared by all users', async () => {
+      render(<SubscriptionLockedPage />);
+
+      await waitFor(() => expect(mockUseSidebarOrganisations).toHaveBeenCalledWith('test-user'));
+      expect(mockUseSidebarOrganisations).not.toHaveBeenCalledWith(undefined);
     });
 
     it('offers nothing to buy when the subscription cannot be read', async () => {
