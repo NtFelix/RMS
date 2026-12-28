@@ -8,6 +8,16 @@ export function isAboAktiv(status: string | null | undefined): boolean {
 }
 
 /**
+ * Nach einem Inhaberwechsel endet ein bezahltes Abo zum Periodenende, bis der neue Inhaber es mit seiner
+ * eigenen Zahlungsmethode fortsetzt. Liefert dieses Ende, wenn der Nutzer dieser Inhaber ist.
+ */
+export function getEndeNachInhaberwechsel(abo: OrganisationAbo | null): string | null {
+  if (!abo?.darf_verwalten || !abo.inhaberwechsel_am) return null
+  if (!abo.stripe_cancel_at_period_end || !isAboAktiv(abo.stripe_subscription_status)) return null
+  return abo.stripe_current_period_end
+}
+
+/**
  * Abo der aktiven Organisation, nur mit dem Server-Client (im Browser: getOrganisationAboAction).
  * `null`: kein aktives Mitglied.
  * Wirft bei einem Fehler, damit ein fehlgeschlagener Abruf nie als "kein Limit" durchgeht.
