@@ -21,6 +21,7 @@ import { handleGoogleSignIn, handleMicrosoftSignIn } from "@/lib/auth-helpers"
 import { GoogleIcon } from "@/components/icons/google-icon"
 import { MicrosoftIcon } from "@/components/icons/microsoft-icon"
 import { authState } from "@/lib/auth-state"
+import { getEmailConfirmationUrl } from "@/lib/auth-redirects"
 import { syncSupportIdentity } from "@/lib/posthog-support"
 
 const benefits = [
@@ -90,7 +91,7 @@ export default function RegisterPage() {
       email,
       password,
       options: {
-        emailRedirectTo: `${origin}/auth/callback?origin=${encodeURIComponent(origin)}`,
+        emailRedirectTo: getEmailConfirmationUrl(origin),
       },
     })
 
