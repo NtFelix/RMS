@@ -176,3 +176,19 @@ describe('SubscriptionSection Rechte', () => {
     expect(screen.queryByTestId('payment-history')).not.toBeInTheDocument();
   });
 });
+
+describe('SubscriptionSection cancellation notice', () => {
+  it.each([
+    [true, 'Ihr Abonnement endet am 27.1.2027. Sie können es jederzeit über das Kundenportal reaktivieren.'],
+    [false, 'Ihr Abonnement endet am 27.1.2027. Der Inhaber der Organisation kann es reaktivieren.'],
+  ])('separates the end date from the next sentence (darf_verwalten: %s)', async (darf_verwalten, notice) => {
+    mockProfile({
+      darf_verwalten,
+      stripe_cancel_at_period_end: true,
+      stripe_current_period_end: '2027-01-27T12:00:00.000Z',
+    });
+    render(<SubscriptionSection />);
+
+    expect(await screen.findByText(/Ihr Abonnement endet am/)).toHaveTextContent(notice);
+  });
+});

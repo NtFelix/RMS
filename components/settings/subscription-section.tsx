@@ -488,7 +488,7 @@ const SubscriptionSection = () => {
                             Kündigung geplant
                           </h4>
                           <p className="text-sm text-orange-700 dark:text-orange-300 mt-1">
-                            Ihr Abonnement endet am {new Date(profile.stripe_current_period_end).toLocaleDateString('de-DE')}.
+                            Ihr Abonnement endet am {new Date(profile.stripe_current_period_end).toLocaleDateString('de-DE')}.{' '}
                             {profile.darf_verwalten
                               ? 'Sie können es jederzeit über das Kundenportal reaktivieren.'
                               : 'Der Inhaber der Organisation kann es reaktivieren.'}
