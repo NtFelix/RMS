@@ -36,6 +36,7 @@ import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
 import { WohnungZimmerSection } from "@/components/apartments/wohnung-zimmer-section";
+import { useMietverhaeltnisSichtbar } from "@/hooks/use-mietverhaeltnis-flag";
 
 interface Haus {
   id: string;
@@ -119,6 +120,9 @@ export function WohnungEditModal(props: WohnungEditModalProps) {
   } = useModalStore();
 
   const router = useRouter();
+  // Zimmer (GH-33): dasselbe Flag wie das Mietverhältnis (GH-17), denn nur dort lässt sich die übernommene Vertragsfläche
+  // wieder ändern oder leeren. Nur UX; die Rechte prüft jede Aktion in app/zimmer-actions.ts serverseitig.
+  const zimmerSichtbar = useMietverhaeltnisSichtbar(true);
   const [formData, setFormData] = useState({
     name: "",
     groesse: "",
@@ -533,7 +537,7 @@ export function WohnungEditModal(props: WohnungEditModalProps) {
                 </div>
               </div>
 
-              {wohnungInitialData?.id && <WohnungZimmerSection wohnungId={wohnungInitialData.id} />}
+              {wohnungInitialData?.id && zimmerSichtbar && <WohnungZimmerSection wohnungId={wohnungInitialData.id} />}
 
               {contextualSaveMessage && (
                 <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-sm text-red-600 dark:text-red-400">

@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { WohnungEditModal } from '@/components/apartments/wohnung-edit-modal';
 import { useModalStore } from '@/hooks/use-modal-store';
+import { useFeatureFlagEnabled } from 'posthog-js/react';
 
 jest.mock('@/app/(dashboard)/wohnungen/actions', () => ({ loescheWohnung: jest.fn() }));
 jest.mock('@/lib/kautionen-loeschen', () => ({ starteLoeschenMitKautionen: jest.fn() }));
@@ -20,7 +21,11 @@ jest.mock('@/components/apartments/wohnung-zimmer-section', () => ({
   ),
 }));
 
+jest.mock('posthog-js/react', () => ({ useFeatureFlagEnabled: jest.fn() }));
+
 const mockUseModalStore = useModalStore as unknown as jest.Mock;
+const mockFlag = useFeatureFlagEnabled as unknown as jest.Mock;
+const WOHNUNG = { id: 'wohnung-1', name: 'Wohnung A', groesse: 50, miete: 800, haus_id: 'haus-1' };
 
 function store(wohnungInitialData: unknown) {
   mockUseModalStore.mockReturnValue({
@@ -36,10 +41,14 @@ function store(wohnungInitialData: unknown) {
 }
 
 describe('WohnungEditModal - Zimmer-Sektion', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Nur das Mietverhältnis-Flag ist an: ein anderer Flag-Name würde die Sektion ausblenden
+    mockFlag.mockImplementation((key: string) => key === 'mietverhaeltnis-miethistorie');
+  });
 
   it('zeigt die Sektion für eine bestehende Wohnung, mit deren ID, innerhalb des Formulars', () => {
-    store({ id: 'wohnung-1', name: 'Wohnung A', groesse: 50, miete: 800, haus_id: 'haus-1' });
+    store(WOHNUNG);
     render(<WohnungEditModal serverAction={jest.fn()} />);
     const sektion = screen.getByTestId('zimmer-sektion-stub');
     expect(sektion).toHaveAttribute('data-wohnung-id', 'wohnung-1');
@@ -50,5 +59,17 @@ describe('WohnungEditModal - Zimmer-Sektion', () => {
     store(null);
     render(<WohnungEditModal serverAction={jest.fn()} />);
     expect(screen.queryByTestId('zimmer-sektion-stub')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['ausgeschaltet', false],
+    ['noch nicht geladen', undefined],
+  ])('zeigt die Sektion nicht, solange das Mietverhältnis-Flag %s ist', (_fall, wert) => {
+    mockFlag.mockReturnValue(wert);
+    store(WOHNUNG);
+    render(<WohnungEditModal serverAction={jest.fn()} />);
+    expect(screen.queryByTestId('zimmer-sektion-stub')).not.toBeInTheDocument();
+    // Der Rest des Dialogs bleibt unverändert nutzbar
+    expect(screen.getByDisplayValue('Wohnung A')).toBeInTheDocument();
   });
 });
