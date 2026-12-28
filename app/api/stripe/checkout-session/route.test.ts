@@ -197,7 +197,7 @@ describe('POST /api/stripe/checkout-session Abo der Organisation', () => {
     expect(mockSessionCreate).toHaveBeenCalledWith(expect.objectContaining({
       metadata: { userId: 'user-1', organisationId: ORG_ID },
       customer_email: 'user@example.test',
-      subscription_data: { trial_period_days: 14 },
+      subscription_data: { metadata: { organisationId: ORG_ID }, trial_period_days: 14 },
     }));
   });
 
@@ -210,7 +210,15 @@ describe('POST /api/stripe/checkout-session Abo der Organisation', () => {
     const params = mockSessionCreate.mock.calls[0][0];
     expect(params.customer).toBe('cus_org');
     expect(params).not.toHaveProperty('customer_email');
-    expect(params).not.toHaveProperty('subscription_data');
+    expect(params.subscription_data).toEqual({ metadata: { organisationId: ORG_ID } });
+  });
+
+  it('sets the organisationId on the subscription of a free plan, without a trial', async () => {
+    mockRetrieve.mockResolvedValue(price({}, { unit_amount: 0 }));
+
+    await POST(request());
+
+    expect(mockSessionCreate.mock.calls[0][0].subscription_data).toEqual({ metadata: { organisationId: ORG_ID } });
   });
 
   it('answers 409 when the organisation already has this plan', async () => {
