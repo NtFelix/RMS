@@ -11,7 +11,7 @@ import { ModulePermissionEditor } from './module-permission-editor';
  */
 
 const ALLE_MODULE = [
-  'haeuser', 'wohnungen', 'mieter', 'kontakte', 'zaehler', 'finanzen', 'betriebskosten', 'dokumente', 'aufgaben', 'vorlagen', 'organisation', 'kautionen',
+  'haeuser', 'wohnungen', 'mieter', 'kontakte', 'zaehler', 'finanzen', 'betriebskosten', 'dokumente', 'aufgaben', 'vorlagen', 'organisation', 'kautionen', 'billing',
 ];
 
 function renderEditor(
@@ -68,7 +68,7 @@ describe('ModulePermissionEditor: Modul Kautionen', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const next: Record<string, string[]> = onChange.mock.calls[0][0];
-    for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen')) {
+    for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen' && m !== 'billing')) {
       expect(next[modul]).toContain('verwalten');
     }
     expect(next.kautionen ?? []).not.toContain('verwalten');
@@ -85,7 +85,7 @@ describe('ModulePermissionEditor: Modul Kautionen', () => {
 
   it('wertet die Spalte "Verwalten" als vollständig, wenn alle anderen Module sie haben (Kautionen zählt nicht mit)', () => {
     const modulePermissions = Object.fromEntries(
-      ALLE_MODULE.filter((m) => m !== 'kautionen').map((m) => [m, ['verwalten']])
+      ALLE_MODULE.filter((m) => m !== 'kautionen' && m !== 'billing').map((m) => [m, ['verwalten']])
     );
     const { onChange } = renderEditor(modulePermissions);
 
@@ -93,7 +93,7 @@ describe('ModulePermissionEditor: Modul Kautionen', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Verwalten für alle Module' }));
 
     const next: Record<string, string[]> = onChange.mock.calls[0][0];
-    for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen')) {
+    for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen' && m !== 'billing')) {
       expect(next[modul]).not.toContain('verwalten');
     }
   });
@@ -222,7 +222,7 @@ describe('ModulePermissionEditor: Kautionen, Schreibrecht nur zusammen mit "anse
 
       const next: Record<string, string[]> = onChange.mock.calls[0][0];
       expect(next.kautionen).toEqual(['ansehen', aktion]);
-      for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen')) {
+      for (const modul of ALLE_MODULE.filter((m) => m !== 'kautionen' && m !== 'billing')) {
         expect(next[modul]).toEqual([aktion]);
       }
     });
@@ -340,5 +340,24 @@ describe('ModulePermissionEditor: Kautionen, Schreibrecht nur zusammen mit "anse
       expect(next.kautionen).toEqual(['ansehen', 'erstellen']);
       expect(next.mieter).toEqual([]);
     });
+  });
+});
+
+describe('ModulePermissionEditor: Modul "Abo und Rechnungen"', () => {
+  it('bietet nur "ansehen" an', () => {
+    renderEditor();
+
+    expect(screen.getByRole('checkbox', { name: 'Abo und Rechnungen Ansehen' })).toBeEnabled();
+    for (const aktion of ['Erstellen', 'Bearbeiten', 'Löschen', 'Verwalten']) {
+      expect(screen.getByRole('checkbox', { name: new RegExp(`Abo und Rechnungen ${aktion}`) })).toBeDisabled();
+    }
+  });
+
+  it('setzt über die Zeilenauswahl nur "ansehen"', () => {
+    const { onChange } = renderEditor();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alle Berechtigungen für Modul Abo und Rechnungen' }));
+
+    expect(onChange.mock.calls[0][0].billing).toEqual(['ansehen']);
   });
 });

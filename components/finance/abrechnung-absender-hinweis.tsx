@@ -6,10 +6,11 @@ interface AbrechnungAbsenderHinweisProps {
   onErneutVersuchen: () => void;
   onOhneAdresse: () => void;
   disabled: boolean;
+  keineBerechtigung?: boolean;
 }
 
 /** Shown instead of exporting when the landlord's address could not be read. */
-export function AbrechnungAbsenderHinweis({ onErneutVersuchen, onOhneAdresse, disabled }: AbrechnungAbsenderHinweisProps) {
+export function AbrechnungAbsenderHinweis({ onErneutVersuchen, onOhneAdresse, disabled, keineBerechtigung }: AbrechnungAbsenderHinweisProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   // It appears at the end of the scrollable dialog, where its buttons would be cut off. Keep the
@@ -27,11 +28,15 @@ export function AbrechnungAbsenderHinweis({ onErneutVersuchen, onOhneAdresse, di
       <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
       <div className="space-y-3">
         <div className="space-y-1">
-          <p className="font-medium">Ihre Absenderadresse konnte nicht geladen werden</p>
+          <p className="font-medium">
+            {keineBerechtigung ? "Keine Berechtigung für die Absenderadresse" : "Ihre Absenderadresse konnte nicht geladen werden"}
+          </p>
           <p>Es wurde noch nichts exportiert. Ohne Adresse stehen in der Abrechnung nur Ihr Name und das Datum ohne Ort.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onErneutVersuchen} disabled={disabled}>Erneut versuchen</Button>
+          {!keineBerechtigung && (
+            <Button type="button" size="sm" onClick={onErneutVersuchen} disabled={disabled}>Erneut versuchen</Button>
+          )}
           <Button type="button" size="sm" variant="outline" onClick={onOhneAdresse} disabled={disabled}>Ohne Adresse exportieren</Button>
         </div>
       </div>

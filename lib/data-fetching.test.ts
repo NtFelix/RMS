@@ -6,6 +6,10 @@ jest.mock('./supabase-server', () => ({
   createSupabaseServerClient: jest.fn(),
 }));
 
+jest.mock('@/lib/server/organisation-abo', () => ({
+  getOrganisationAbo: jest.fn(),
+}));
+
 jest.mock('./test-utils', () => ({
   isTestEnv: jest.fn(() => false),
 }));
@@ -22,6 +26,7 @@ jest.mock('next/server', () => ({
 }));
 
 import { getCurrentWohnungenCount, fetchUserProfile, fetchWithRpcFallback } from './data-fetching';
+import { getOrganisationAbo } from '@/lib/server/organisation-abo';
 
 describe('getCurrentWohnungenCount', () => {
   const mockSupabaseClient = {
@@ -110,75 +115,45 @@ describe('fetchUserProfile', () => {
     consoleLogSpy.mockRestore();
   });
 
-  it('should fetch and return user profile data if user is logged in and profile exists', async () => {
+  it('should return the subscription of the active organisation', async () => {
     const mockUser = { id: 'user-123', email: 'test@example.com' };
-    const mockProfile = {
-      id: 'user-123',
-      stripe_customer_id: 'cust_123',
-      stripe_subscription_id: 'sub_123',
+    mockSupabaseClient.auth.getUser.mockResolvedValueOnce({ data: { user: mockUser }, error: null });
+    (getOrganisationAbo as jest.Mock).mockResolvedValueOnce({
       stripe_subscription_status: 'active',
       stripe_price_id: 'price_123',
       stripe_current_period_end: '2023-12-31T23:59:59.000Z',
-    };
-    mockSupabaseClient.auth.getUser.mockResolvedValueOnce({ data: { user: mockUser }, error: null });
-    mockSupabaseClient.single.mockResolvedValueOnce({ data: mockProfile, error: null });
+      darf_verwalten: false,
+    });
 
     const profile = await fetchUserProfile();
 
-    expect(mockSupabaseClient.auth.getUser).toHaveBeenCalledTimes(1);
-    expect(mockSupabaseClient.from).toHaveBeenCalledWith('profiles');
-    expect(mockSupabaseClient.select).toHaveBeenCalledWith(`
-      id,
-      stripe_customer_id,
-      stripe_subscription_id,
-      stripe_subscription_status,
-      stripe_price_id,
-      stripe_current_period_end
-    `);
-    expect(mockSupabaseClient.eq).toHaveBeenCalledWith('id', mockUser.id);
-    expect(mockSupabaseClient.single).toHaveBeenCalledTimes(1);
-    expect(profile).toEqual({ ...mockProfile, email: mockUser.email });
-  });
-
-  it('should return base user profile if profile is not found (PGRST116)', async () => {
-    const mockUser = { id: 'user-456', email: 'another@example.com' };
-    const profileError = { code: 'PGRST116', message: 'Profile not found' };
-    mockSupabaseClient.auth.getUser.mockResolvedValueOnce({ data: { user: mockUser }, error: null });
-    mockSupabaseClient.single.mockResolvedValueOnce({ data: null, error: profileError });
-
-    const profile = await fetchUserProfile();
-
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Error fetching user profile data from profiles table:', profileError.message);
-    // Console.log for profile not found was removed as part of cleanup
+    expect(mockSupabaseClient.from).not.toHaveBeenCalled();
     expect(profile).toEqual({
       id: mockUser.id,
       email: mockUser.email,
-      stripe_customer_id: null,
-      stripe_subscription_id: null,
-      stripe_subscription_status: null,
-      stripe_price_id: null,
-      stripe_current_period_end: null,
+      stripe_subscription_status: 'active',
+      stripe_price_id: 'price_123',
+      stripe_current_period_end: '2023-12-31T23:59:59.000Z',
+      darf_verwalten: false,
     });
   });
 
-  it('should return base user profile on other profile fetch errors', async () => {
-    const mockUser = { id: 'user-789', email: 'yet_another@example.com' };
-    const profileError = { code: 'SOME_OTHER_ERROR', message: 'Some other DB error' };
-    mockSupabaseClient.auth.getUser.mockResolvedValueOnce({ data: { user: mockUser }, error: null });
-    mockSupabaseClient.single.mockResolvedValueOnce({ data: null, error: profileError });
+  it.each([
+    ['there is no membership', () => (getOrganisationAbo as jest.Mock).mockResolvedValueOnce(null)],
+    ['the lookup fails', () => (getOrganisationAbo as jest.Mock).mockRejectedValueOnce(new Error('timeout'))],
+  ])('should unlock nothing when %s', async (_label, arrange) => {
+    mockSupabaseClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: 'user-456', email: 'another@example.com' } }, error: null });
+    arrange();
 
     const profile = await fetchUserProfile();
 
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Error fetching user profile data from profiles table:', profileError.message);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`Unhandled error fetching profile data for user ${mockUser.id}:`, profileError);
     expect(profile).toEqual({
-      id: mockUser.id,
-      email: mockUser.email,
-      stripe_customer_id: null,
-      stripe_subscription_id: null,
+      id: 'user-456',
+      email: 'another@example.com',
       stripe_subscription_status: null,
       stripe_price_id: null,
       stripe_current_period_end: null,
+      darf_verwalten: false,
     });
   });
 

@@ -15,12 +15,14 @@ export function OrganisationSwitch({
   organisations,
   currentOrgId,
   userId,
+  zielPfad,
 }: {
   organisations: OrganisationItem[]
   currentOrgId: string | null
   userId?: string
+  zielPfad?: string
 }) {
-  const { switchOrganisation, isSwitching } = useOrganisationSwitch(currentOrgId, userId)
+  const { switchOrganisation, isSwitching } = useOrganisationSwitch(currentOrgId, userId, zielPfad)
   const { name, subtitle } = getActiveOrganisationLabel(organisations, currentOrgId)
 
   return (

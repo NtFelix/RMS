@@ -109,6 +109,18 @@ describe('AbrechnungModal: sender address of the export', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('names a missing permission and offers no retry', async () => {
+    lade.mockResolvedValue({ status: 'keine-berechtigung' });
+    const user = await exportiere(/Als PDF/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Keine Berechtigung für die Absenderadresse');
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument();
+    expect(pdf).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Ohne Adresse exportieren' }));
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
+    expect(pdf.mock.calls[0][0].billingAddress).toBeNull();
+  });
+
   it('continues the stopped ZIP export without an address when the user decides so', async () => {
     lade.mockResolvedValue({ status: 'fehler' });
     const user = await exportiere(/ZIP/);

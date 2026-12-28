@@ -4,6 +4,8 @@ import { ensureAuth } from '@/lib/auth-utils';
 import { getPlanDetails } from '@/lib/stripe-server';
 import type { Profile as SupabaseProfile } from '@/types/supabase';
 import { getCurrentWohnungenCount } from '@/lib/data-fetching';
+import { getOrganisationAbo, getStripeZugriff } from '@/lib/server/organisation-abo';
+import { isAboAktiv } from '@/lib/organisation-abo';
 import {
   createSetupIntent as createSetupIntentAction,
   getBillingAddress as getBillingAddressAction,
@@ -44,6 +46,9 @@ export interface UserProfileForSettings extends SupabaseProfile {
   stripe_price_id?: string | null;
   stripe_current_period_end?: string | null; // Supabase typically stores timestampz as ISO strings
   stripe_cancel_at_period_end?: boolean | null;
+  // Rechte am Abo der aktiven Organisation
+  darf_ansehen: boolean;
+  darf_verwalten: boolean;
 }
 
 export async function getUserProfileForSettings(
@@ -71,13 +76,16 @@ export async function getUserProfileForSettings(
       return { error: 'Profile not found', details: profileError?.message };
     }
 
-    const planExpected = !!profile.stripe_price_id &&
-      (profile.stripe_subscription_status === 'active' || profile.stripe_subscription_status === 'trialing');
+    // Das Abo kommt von der aktiven Organisation; die Kennungen nur mit billing:ansehen
+    const abo = await getOrganisationAbo();
+    const zugriff = await getStripeZugriff('ansehen', abo);
+    const priceId = abo?.stripe_price_id ?? null;
+    const planExpected = !!priceId && isAboAktiv(abo?.stripe_subscription_status);
 
     const loadPlanDetails = async () => {
       if (!planExpected) return null;
       try {
-        return await getPlanDetails(profile.stripe_price_id!);
+        return await getPlanDetails(priceId!);
       } catch (stripeError) {
         console.error('Stripe API error in getUserProfileForSettings:', stripeError);
         // Not returning error here, just means plan details couldn't be fetched
@@ -112,7 +120,14 @@ export async function getUserProfileForSettings(
     const responseData: UserProfileForSettings = {
       ...profile,
       email: user.email,
-      stripe_customer_id: profile.stripe_customer_id,
+      stripe_customer_id: zugriff?.customerId ?? null,
+      stripe_subscription_id: zugriff?.subscriptionId ?? null,
+      stripe_subscription_status: abo?.stripe_subscription_status ?? 'inactive',
+      stripe_price_id: priceId,
+      stripe_current_period_end: abo?.stripe_current_period_end ?? null,
+      stripe_cancel_at_period_end: abo?.stripe_cancel_at_period_end ?? false,
+      darf_ansehen: abo?.darf_ansehen === true,
+      darf_verwalten: abo?.darf_verwalten === true,
       activePlan: planDetails,
       hasActiveSubscription,
       currentWohnungenCount,
