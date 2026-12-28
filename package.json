@@ -82,7 +82,7 @@
     "pako": "^3.0.3",
     "papaparse": "^5.7.2",
     "posthog-js": "^1.462.0",
-    "posthog-node": "^6.10.2",
+    "posthog-node": "^6.13.2",
     "react": "^19.2.8",
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.2.8",
