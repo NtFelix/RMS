@@ -6,6 +6,8 @@ import { ROUTES } from "@/lib/constants"
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { isTestEnv } from "@/lib/test-utils"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
+import { getOrganisationAbo } from "@/lib/server/organisation-abo"
+import { isAboAktiv } from "@/lib/organisation-abo"
 
 function buildLoginRedirect(pathname: string | null, search: string | null) {
   if (!pathname) {
@@ -118,27 +120,19 @@ export async function requireActiveSubscription() {
     return { supabase, user, profile: null }
   }
 
-  // maybeSingle() returns null for a missing profiles row instead of a
-  // PGRST116 error, so a genuine query failure still throws below while a
-  // missing row falls through to the /subscription-locked redirect.
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("stripe_subscription_status, stripe_price_id")
-    .eq("id", user.id)
-    .maybeSingle()
-
-  if (profileError) {
-    console.error("Error fetching profile for subscription check:", profileError)
+  // Maßgeblich ist das Abo der aktiven Organisation, nicht das der Person.
+  let profile: Awaited<ReturnType<typeof getOrganisationAbo>>
+  try {
+    profile = await getOrganisationAbo()
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error("Error fetching organisation subscription:", error)
     // Throw error so Next.js error boundary catches it, rather than redirecting
     // to a confusing subscription-locked page.
-    throw new Error("Failed to fetch user profile for subscription check. Please try again.")
+    throw new Error("Failed to fetch subscription for subscription check. Please try again.")
   }
 
-  if (
-    !profile ||
-    (profile.stripe_subscription_status !== "active" &&
-      profile.stripe_subscription_status !== "trialing")
-  ) {
+  if (!profile || !isAboAktiv(profile.stripe_subscription_status)) {
     const params = new URLSearchParams()
 
     if (process.env.NODE_ENV !== "production") {

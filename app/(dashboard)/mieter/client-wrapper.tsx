@@ -951,7 +951,7 @@ export default function MieterClientView({
         ) : (
           <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-300">
             {/* Stats cards for Overview */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-md:grid-cols-2 max-md:gap-3 max-md:[&>*>div]:px-3.5 max-md:[&>*>div:first-child]:pt-3.5 max-md:[&>*>div:last-child]:pb-3.5 max-md:[&_.text-2xl]:text-xl">
               <StatCard
                 title="Mieter (aktiv)"
                 value={tenantStats.activeCount}
@@ -995,7 +995,7 @@ export default function MieterClientView({
             {/* Grid 1: Transitions Timeline Feed & Tenant Fluctuation */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Timeline Card */}
-              <Card className="lg:col-span-8 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col min-h-[400px]">
+              <Card className="lg:col-span-8 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col min-h-[400px] max-md:min-h-0">
                 <CardHeader className="px-0 pt-0 shrink-0">
                   <CardTitle className="text-base font-semibold">
                     Anstehende Mieterwechsel
@@ -1129,7 +1129,7 @@ export default function MieterClientView({
                   leer, die Karte würde "Keine Kautionsdaten erfasst" melden, was irreführend wäre) */}
               {kautionKarteLaedt && <KautionKarteSkeleton />}
               {canViewKautionen && (
-              <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+              <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
                 <div>
                   <CardHeader className="px-0 pt-0">
                     <CardTitle className="text-base font-semibold">
@@ -1163,19 +1163,20 @@ export default function MieterClientView({
                         </div>
                         
                         {/* Compact Search & Filter Row */}
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 max-md:flex-wrap">
                           <SearchInput
                             placeholder="Name o. Wohnung..."
                             value={depositSearch}
                             onChange={(e) => setDepositSearch(e.target.value)}
                             onClear={() => setDepositSearch("")}
                             sizeVariant="sm"
-                            wrapperClassName="flex-1"
+                            className="max-md:h-10 max-md:text-base"
+                            wrapperClassName="flex-1 max-md:min-w-[12rem]"
                           />
                           
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
+                              <Button variant="outline" size="sm" className="h-9 max-md:h-10 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
                                 <TrendingUp className="size-3.5 opacity-60 text-muted-foreground" />
                                 <span>
                                   {depositFilter === "all" ? "Alle" : depositFilter === "Erhalten" ? "Bezahlt" : depositFilter === "Zurückgezahlt" ? "Erstattet" : "Ausstehend"}
@@ -1192,7 +1193,7 @@ export default function MieterClientView({
                         </div>
 
                         {/* Scrollable list */}
-                        <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
+                        <div className="flex flex-col gap-2.5 max-h-[220px] max-md:max-h-[320px] overflow-y-auto pr-2 custom-scrollbar mt-2">
                           {initialTenants
                             .filter((t) => t.kaution && t.kaution.amount !== undefined)
                             .map((t) => {
@@ -1247,7 +1248,7 @@ export default function MieterClientView({
                                       void oeffneKaution(t);
                                     }
                                   }}
-                                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+                                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-sm:gap-1.5 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
                                 >
                                   <div className="flex items-center gap-3">
                                     <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
@@ -1266,7 +1267,7 @@ export default function MieterClientView({
                                     </div>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:justify-end">
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:justify-end max-sm:pl-[2.875rem] max-sm:[&>div]:min-w-0">
                                     <div className="shrink-0 min-w-[90px] flex justify-end">
                                       <span className="font-bold text-zinc-800 dark:text-zinc-100">
                                         {kautionAmount.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}
@@ -1293,9 +1294,9 @@ export default function MieterClientView({
 
                     {/* Progress refund tracker */}
                     <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-zinc-200/60 dark:border-zinc-800/80">
-                      <div className="flex items-center justify-between text-xs font-semibold">
+                      <div className="flex items-center justify-between text-xs font-semibold max-md:flex-wrap max-md:gap-x-3">
                         <span className="text-muted-foreground">Kautionsabwicklungsquote</span>
-                        <span className="text-accent font-bold text-sm">
+                        <span className="text-accent font-bold text-sm max-md:whitespace-nowrap">
                           {tenantStats.totalDeposit > 0
                             ? Math.round((depositRefundStats.returnedAmount / tenantStats.totalDeposit) * 100)
                             : 0}% abgeschlossen
@@ -1323,7 +1324,7 @@ export default function MieterClientView({
               )}
 
               {/* Applicant Fit Distribution / Score Funnel Card */}
-              <Card className={cn(canViewKautionen || kautionKarteLaedt ? "lg:col-span-5" : "lg:col-span-12", "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between")}>
+              <Card className={cn(canViewKautionen || kautionKarteLaedt ? "lg:col-span-5" : "lg:col-span-12", "bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between")}>
                 <div>
                   <CardHeader className="px-0 pt-0">
                     <CardTitle className="text-base font-semibold">
@@ -1385,19 +1386,20 @@ export default function MieterClientView({
                           </div>
 
                           {/* Compact Search & Filter Row */}
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 max-md:flex-wrap">
                             <SearchInput
                               placeholder="Bewerber suchen..."
                               value={applicantSearch}
                               onChange={(e) => setApplicantSearch(e.target.value)}
                               onClear={() => setApplicantSearch("")}
                               sizeVariant="sm"
-                              wrapperClassName="flex-1"
+                            className="max-md:h-10 max-md:text-base"
+                              wrapperClassName="flex-1 max-md:min-w-[12rem]"
                             />
                             
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" className="h-9 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
+                                <Button variant="outline" size="sm" className="h-9 max-md:h-10 text-xs px-3 rounded-xl bg-background border border-input focus:border-primary focus:bg-background/80 hover:border-border/80 hover:bg-muted/30 focus:ring-0 focus:outline-hidden transition-[background-color,border-color,box-shadow] duration-300 ease-in-out gap-1.5 font-medium cursor-pointer">
                                   <Users className="size-3.5 opacity-60 text-muted-foreground" />
                                   <span>
                                     {applicantFilter === "all" ? "Alle Fits" : applicantFilter}
@@ -1414,7 +1416,7 @@ export default function MieterClientView({
                           </div>
 
                           {/* Scrollable list */}
-                          <div className="flex flex-col gap-2.5 max-h-[220px] overflow-y-auto pr-2 custom-scrollbar mt-2">
+                          <div className="flex flex-col gap-2.5 max-h-[220px] max-md:max-h-[320px] overflow-y-auto pr-2 custom-scrollbar mt-2">
                             {bewerber
                               .filter((t) => {
                                 // Search filter
@@ -1464,7 +1466,7 @@ export default function MieterClientView({
                                         handleEditTenantInTable(t);
                                       }
                                     }}
-                                    className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
+                                    className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-sm:gap-1.5 p-3 rounded-2xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 dark:hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer select-none focus-visible:outline-hidden focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
                                   >
                                     <div className="flex items-center gap-3">
                                       <div className="p-2 rounded-xl bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
@@ -1486,7 +1488,7 @@ export default function MieterClientView({
                                       </div>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:justify-end">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:justify-end max-sm:pl-[2.875rem] max-sm:[&>div]:min-w-0">
                                       <div className="shrink-0 min-w-[80px] flex justify-end">
                                         <Badge variant="outline" className={badgeCn}>
                                           {labelText}
@@ -1501,9 +1503,9 @@ export default function MieterClientView({
 
                         {/* Bottom progress section for applicant scoring quality */}
                         <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-zinc-200/60 dark:border-zinc-800/80">
-                          <div className="flex items-center justify-between text-xs font-semibold">
+                          <div className="flex items-center justify-between text-xs font-semibold max-md:flex-wrap max-md:gap-x-3">
                             <span className="text-muted-foreground">Top-Bewerber-Anteil (A & B-Fit)</span>
-                            <span className="text-accent font-bold text-sm">
+                            <span className="text-accent font-bold text-sm max-md:whitespace-nowrap">
                               {applicantScoreDistribution.totalWithScore > 0
                                 ? Math.round(((applicantScoreDistribution.high + applicantScoreDistribution.good) / applicantScoreDistribution.totalWithScore) * 100)
                                 : 0}% hohe Eignung

@@ -12,9 +12,14 @@ jest.mock('next/headers', () => ({
   cookies: jest.fn(),
 }));
 
+jest.mock('next/cache', () => ({
+  io: jest.fn(() => Promise.resolve()),
+}));
+
 import { createSupabaseServerClient } from './supabase-server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { io } from 'next/cache';
 
 const mockCreateServerClient = createServerClient as jest.MockedFunction<typeof createServerClient>;
 const mockCookies = cookies as jest.MockedFunction<typeof cookies>;
@@ -68,6 +73,30 @@ describe('lib/supabase-server', () => {
       );
 
       expect(result).toBe(mockClient);
+    });
+
+    it('should not construct the client before io() resolves (prerender must stop first)', async () => {
+      // The client reads Date.now() on construction, which a runtime prerender rejects.
+      let release!: () => void;
+      (io as jest.Mock).mockReturnValueOnce(new Promise<void>((resolve) => { release = resolve; }));
+      mockCreateServerClient.mockReturnValue({} as any);
+
+      const pending = createSupabaseServerClient();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(io).toHaveBeenCalledTimes(1);
+      expect(mockCreateServerClient).not.toHaveBeenCalled();
+
+      release();
+      await pending;
+      expect(mockCreateServerClient).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate io() errors without constructing the client', async () => {
+      const ioError = new Error('io() rejected');
+      (io as jest.Mock).mockRejectedValueOnce(ioError);
+
+      await expect(createSupabaseServerClient()).rejects.toThrow('io() rejected');
+      expect(mockCreateServerClient).not.toHaveBeenCalled();
     });
 
     it('should handle missing environment variables', async () => {

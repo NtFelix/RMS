@@ -648,12 +648,12 @@ export default function WohnungenClientView({
 
               {/* Row 1: Details & Occupancy Chart */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6">
+                <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4">
                   <CardHeader className="px-0 pt-0">
                     <CardTitle className="text-base font-semibold">Wohnungsdetails & Mieteinnahmen</CardTitle>
                   </CardHeader>
                   <CardContent className="px-0 pb-0 space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1 max-sm:gap-2">
                       <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
                         <span className="text-xs text-muted-foreground block mb-1">Mieteinnahmen (IST)</span>
                         <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
@@ -668,10 +668,10 @@ export default function WohnungenClientView({
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto pr-2">
+                    <div className="flex flex-col gap-2 max-h-[160px] overflow-y-auto pr-2 max-md:max-h-[320px]">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Wohnungen</h4>
                       {apartments.map(a => (
-                        <div key={a.id} className="flex justify-between items-center text-sm border-b border-gray-100 dark:border-gray-800 pb-2">
+                        <div key={a.id} className="flex justify-between items-center text-sm border-b border-gray-100 dark:border-gray-800 pb-2 max-md:flex-col max-md:items-start">
                           <span className="font-medium">{a.name} ({a.Haeuser?.name || 'Kein Haus'})</span>
                           <span className="text-muted-foreground text-xs">{a.groesse} m² • {currencyFormatter.format(a.miete ?? 0)}</span>
                         </div>
@@ -680,7 +680,7 @@ export default function WohnungenClientView({
                   </CardContent>
                 </Card>
 
-                <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+                <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
                   <CardHeader className="px-0 pt-0 pb-2">
                     <CardTitle className="text-base font-semibold">Belegungs- & Verfügbarkeitsstatus</CardTitle>
                   </CardHeader>
@@ -692,7 +692,7 @@ export default function WohnungenClientView({
 
               {/* Row 2: Size Distribution Chart & €/m² Chart */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+                <Card className="lg:col-span-5 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
                   <CardHeader className="px-0 pt-0 pb-2">
                     <CardTitle className="text-base font-semibold">Größenverteilung der Wohnungen</CardTitle>
                   </CardHeader>
@@ -701,7 +701,7 @@ export default function WohnungenClientView({
                   </CardContent>
                 </Card>
 
-                <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 flex flex-col justify-between">
+                <Card className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4 flex flex-col justify-between">
                   <CardHeader className="px-0 pt-0 pb-2">
                     <CardTitle className="text-base font-semibold">Durchschnittliche Quadratmetermiete nach Größenklasse</CardTitle>
                   </CardHeader>

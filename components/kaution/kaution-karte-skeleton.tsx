@@ -12,7 +12,7 @@ export function KautionKarteSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Kautionsdaten werden geladen"
-      className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6"
+      className="lg:col-span-7 bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem] p-6 max-md:p-4"
     >
       <CardHeader className="px-0 pt-0">
         <Skeleton className="h-5 w-56" />

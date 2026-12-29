@@ -141,9 +141,9 @@ export function TaskCalendar({
     return (
         <div className="w-full h-full flex flex-col">
             {/* Unified Header */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 px-1 shrink-0">
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
-                    <Button variant="outline" size="sm" onClick={handleToday} className="mr-2">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 px-1 shrink-0 max-md:mb-2 max-md:gap-2 max-md:px-0">
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start max-sm:flex-wrap max-sm:gap-1">
+                    <Button variant="outline" size="sm" onClick={handleToday} className="mr-2 max-md:h-10 max-sm:mr-0 max-sm:px-2.5">
                         Heute
                     </Button>
                     <div className="flex items-center gap-1">
@@ -151,7 +151,7 @@ export function TaskCalendar({
                             variant="ghost"
                             size="icon"
                             onClick={handlePrevious}
-                            className="size-8"
+                            className="size-8 max-md:size-10 max-[22.5rem]:size-9"
                         >
                             <ChevronLeft className="size-4" />
                         </Button>
@@ -159,16 +159,16 @@ export function TaskCalendar({
                             variant="ghost"
                             size="icon"
                             onClick={handleNext}
-                            className="size-8"
+                            className="size-8 max-md:size-10 max-[22.5rem]:size-9"
                         >
                             <ChevronRight className="size-4" />
                         </Button>
                     </div>
                     <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
                         <PopoverTrigger asChild>
-                            <Button variant="ghost" className="text-lg font-semibold hover:bg-transparent px-2 min-w-[140px] justify-center sm:justify-start">
+                            <Button variant="ghost" className="text-lg font-semibold hover:bg-transparent px-2 min-w-[140px] justify-center sm:justify-start max-sm:min-w-0 max-sm:px-1 max-sm:text-base max-[22.5rem]:w-full">
                                 {periodText}
-                                <CalendarIcon className="ml-2 size-4 opacity-50" />
+                                <CalendarIcon className="ml-2 size-4 opacity-50 max-sm:ml-1" />
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
@@ -176,7 +176,7 @@ export function TaskCalendar({
                                 mode="single"
                                 selected={currentMonth}
                                 onSelect={handleDateSelect}
-                                initialFocus
+                                autoFocus
                             />
                         </PopoverContent>
                     </Popover>
@@ -189,7 +189,7 @@ export function TaskCalendar({
                             key={v}
                             onClick={() => setView(v)}
                             className={cn(
-                                "flex items-center justify-center rounded-full h-8 px-4 relative outline-none cursor-pointer text-xs font-medium transition-colors duration-300 z-10",
+                                "flex items-center justify-center rounded-full h-8 px-4 max-md:h-10 max-md:px-5 relative outline-none cursor-pointer text-xs font-medium transition-colors duration-300 z-10",
                                 view === v ? "text-gray-900 dark:text-gray-100 font-semibold" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -272,7 +272,7 @@ function YearView({ currentYear, tasksByDate, onMonthClick }: {
     });
 
     return (
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-4 overflow-y-auto pr-2">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-4 overflow-y-auto pr-2 max-sm:grid-cols-2 max-sm:gap-2 max-sm:pr-0 max-md:min-h-0">
             {months.map(month => {
                 const monthStr = format(month, "yyyy-MM");
                 // Count tasks for this month

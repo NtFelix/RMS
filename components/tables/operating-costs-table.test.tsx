@@ -53,7 +53,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[{ ...baseItem, rechenbasis: '360_tage' }]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
         />
       );
 
@@ -66,7 +65,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[{ ...baseItem, rechenbasis: 'kalendertage' }]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
         />
       );
 
@@ -79,7 +77,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[baseItem]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
         />
       );
 
@@ -94,7 +91,7 @@ describe('OperatingCostsTable', () => {
     ];
 
     const renderTable = (props: Partial<React.ComponentProps<typeof OperatingCostsTable>> = {}) =>
-      render(<OperatingCostsTable nebenkosten={items} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} {...props} />);
+      render(<OperatingCostsTable nebenkosten={items} onDeleteItem={jest.fn()} ownerName="Owner" {...props} />);
 
     const houseOrder = () => screen.getAllByText(/^Haus (Alpha|Zeta)$/).map((el) => el.textContent);
 
@@ -141,7 +138,7 @@ describe('OperatingCostsTable', () => {
       const user = userEvent.setup();
       const onEdit = jest.fn();
       render(
-        <OperatingCostsTable nebenkosten={[baseItem]} onEdit={onEdit} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} />
+        <OperatingCostsTable nebenkosten={[baseItem]} onEdit={onEdit} onDeleteItem={jest.fn()} ownerName="Owner" />
       );
 
       const row = screen.getByRole('row', { name: /Haus A/ });
@@ -163,7 +160,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[baseItem]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
           selectedItems={new Set()}
           onSelectionChange={onSelectionChange}
         />
@@ -181,7 +177,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[{ ...baseItem, nebenkostenart: ['Strom', 'Wasser'], betrag: [100, 20] }]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
         />
       );
 
@@ -194,7 +189,7 @@ describe('OperatingCostsTable', () => {
   describe('Spaltenraster', () => {
     it('uses table-fixed with the shared column grid, so no content sets a width', () => {
       const { container } = render(
-        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} />
+        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" />
       );
 
       const table = container.querySelector('table') as HTMLTableElement;
@@ -223,7 +218,6 @@ describe('OperatingCostsTable', () => {
           nebenkosten={[{ ...baseItem, rechenbasis: '360_tage', haus_name: 'Sehr langer Hausname der nicht in die Spalte passt' }]}
           onDeleteItem={jest.fn()}
           ownerName="Owner"
-          allHaeuser={[]}
         />
       );
 
@@ -241,7 +235,7 @@ describe('OperatingCostsTable', () => {
   describe('Keine Transform-Animation', () => {
     it('shows the hover of rows as a color change, without scale or transform', () => {
       const { container } = render(
-        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" allHaeuser={[]} />
+        <OperatingCostsTable nebenkosten={[baseItem]} onDeleteItem={jest.fn()} ownerName="Owner" />
       );
 
       const row = container.querySelector('tbody tr') as HTMLElement;

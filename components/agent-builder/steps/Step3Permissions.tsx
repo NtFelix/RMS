@@ -110,11 +110,11 @@ export function Step3Permissions({ berechtigungen, onChange, haeuser = [] }: Ste
               return (
                 <div key={mod.id} className="p-3 border rounded-md bg-background space-y-2">
                   <div className="font-medium text-sm text-foreground">{mod.label}</div>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-3 max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-0">
                     {ACTIONS.map((act) => {
                       const isChecked = activeActions.includes(act.id);
                       return (
-                        <label key={act.id} className="flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                        <label key={act.id} className="flex items-center gap-1.5 text-xs cursor-pointer select-none max-md:min-h-10 max-md:gap-2 max-md:text-sm">
                           <Checkbox
                             checked={isChecked}
                             onCheckedChange={() => toggleAction(mod.id, act.id)}
@@ -132,12 +132,12 @@ export function Step3Permissions({ berechtigungen, onChange, haeuser = [] }: Ste
 
         {/* House Scope */}
         <div className="border rounded-lg p-4 space-y-4 bg-card">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between max-md:flex-col max-md:items-start max-md:gap-2">
             <h4 className="font-medium text-sm text-foreground">Häuser-Scope (Objektbegrenzung)</h4>
             <button
               type="button"
               onClick={selectAllHouses}
-              className={`text-xs px-2.5 py-1 rounded border transition-colors ${
+              className={`text-xs px-2.5 py-1 max-md:min-h-10 rounded border transition-colors ${
                 currentHaeuser === null || currentHaeuser === undefined
                   ? 'bg-primary text-primary-foreground font-medium'
                   : 'bg-background hover:bg-muted'

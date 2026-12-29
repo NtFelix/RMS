@@ -23,4 +23,6 @@ export interface UserProfileWithSubscription extends SupabaseProfile {
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
   stripe_cancel_at_period_end?: boolean | null;
+  darf_ansehen?: boolean;
+  darf_verwalten?: boolean;
 }

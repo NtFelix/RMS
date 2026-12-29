@@ -17,11 +17,14 @@ jest.mock('@/lib/stripe-server', () => ({
 const mockSingle = jest.fn();
 const mockSelect = jest.fn();
 const mockRpc = jest.fn();
+// Statistik-RPC; get_organisation_abo wird aus der Zeile von mockSingle abgeleitet
+const mockAboRpc = jest.fn();
+const mockKennungen = jest.fn();
 const mockSupabase = {
   from: jest.fn(() => ({
     select: mockSelect,
   })),
-  rpc: mockRpc,
+  rpc: jest.fn((name: string) => (name === 'get_organisation_abo' ? mockAboRpc() : mockRpc(name))),
   auth: {
     getUser: jest.fn(),
   },
@@ -63,11 +66,18 @@ describe('User Profile Actions', () => {
     // Default Supabase mocks
     mockSelect.mockReturnValue({
         eq: jest.fn().mockReturnValue({
-            single: mockSingle
+            single: mockSingle,
+            maybeSingle: mockKennungen
         })
     });
 
     mockSingle.mockResolvedValue({ data: { id: 'user-1', stripe_customer_id: 'cus_123' }, error: null });
+
+    mockKennungen.mockResolvedValue({ data: { stripe_customer_id: 'cus_123', stripe_subscription_id: 'sub_123' }, error: null });
+    mockAboRpc.mockImplementation(async () => {
+        const { data } = (await mockSingle()) ?? {};
+        return { data: [{ stripe_subscription_status: 'inactive', stripe_price_id: null, ...data, organisation_id: 'org-1', darf_ansehen: true, darf_verwalten: true }], error: null };
+    });
 
     mockRpc.mockReset();
     mockRpc.mockResolvedValue({ data: [{ dokumente_anzahl: 0, speicher_bytes: 0 }], error: null });
@@ -238,6 +248,33 @@ describe('User Profile Actions', () => {
         expect('error' in result).toBe(true);
         if('error' in result) expect(result.error).toBe('Not authenticated');
     });
+  });
+
+  describe('Abo der Organisation', () => {
+      it('ignores the Stripe columns of the profile', async () => {
+          mockSingle.mockResolvedValue({ data: { id: 'user-1', stripe_customer_id: 'cus_alt', stripe_price_id: 'price_alt', stripe_subscription_status: 'active' }, error: null });
+          mockAboRpc.mockResolvedValue({ data: [{ organisation_id: 'org-1', stripe_subscription_status: 'inactive', stripe_price_id: null, darf_ansehen: false, darf_verwalten: false }], error: null });
+          (getCurrentWohnungenCount as jest.Mock).mockResolvedValue(0);
+
+          const result = await getUserProfileForSettings();
+
+          if ('error' in result) throw new Error(result.error);
+          expect(result.stripe_customer_id).toBeNull();
+          expect(result.stripe_subscription_status).toBe('inactive');
+          expect(result.darf_ansehen).toBe(false);
+          expect(result.hasActiveSubscription).toBe(false);
+          expect(mockKennungen).not.toHaveBeenCalled();
+      });
+
+      it('returns an error instead of a profile when the subscription cannot be read', async () => {
+          mockAboRpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+          const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+          const result = await getUserProfileForSettings();
+          consoleSpy.mockRestore();
+
+          expect('error' in result).toBe(true);
+      });
   });
 
   describe('getBillingAddress', () => {

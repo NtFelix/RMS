@@ -3,12 +3,13 @@ import { NextResponse } from "next/server"
 import { logApiRoute } from "@/lib/logging-middleware"
 import { capturePostHogEvent } from "@/lib/posthog-helpers"
 import { ROUTES, BASE_URL } from "@/lib/constants"
-import { getSafeAuthRedirect } from "@/lib/auth-redirects"
+import { getSafeAuthRedirect, isEmailConfirmation } from "@/lib/auth-redirects"
 
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get("code")
+  const fromConfirmationEmail = isEmailConfirmation(requestUrl.searchParams)
   
   // Resolve origin robustly supporting:
   // 1. Client-passed query parameter (highest priority, dynamically computed on browser side)
@@ -104,6 +105,12 @@ export async function GET(request: Request) {
     // URL parsing failed, leave origin as is
   }
 
+  // Also reached when the address is already confirmed: second click, or a mail scanner opened the link first.
+  if (!code && fromConfirmationEmail && requestUrl.searchParams.get("error_code") === "otp_expired") {
+    logApiRoute('/auth/callback', 'GET', 'response', { event: 'email_confirmation_link_expired' })
+    return NextResponse.redirect(`${origin}/auth/login?error=confirmation_link_expired`)
+  }
+
   if (!code) {
     logApiRoute('/auth/callback', 'GET', 'error', {
       error_message: 'No auth code found in callback URL'
@@ -114,6 +121,16 @@ export async function GET(request: Request) {
   try {
     const supabase = await createSupabaseServerClient()
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+
+    // Supabase only issues a code after confirming the address. The exchange needs the browser that started the
+    // registration, so on another device the user is confirmed but has to sign in with the password.
+    if (error && fromConfirmationEmail) {
+      logApiRoute('/auth/callback', 'GET', 'response', {
+        event: 'email_confirmed_without_session',
+        reason: error.code ?? error.message
+      })
+      return NextResponse.redirect(`${origin}/auth/login?verified=true`)
+    }
 
     if (error) {
       logApiRoute('/auth/callback', 'GET', 'error', {
