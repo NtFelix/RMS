@@ -55,6 +55,16 @@ describe('DashboardLayout', () => {
     expect(html).toMatch(/<aside[^>]*id="secondary-rail"[^>]*class="[^"]*\bflex\b/)
   })
 
+  it('puts a notice above the container, outside the scroll area', () => {
+    render(
+      <DashboardLayout sidebarData={sidebarData} hinweis={<p>Hinweis</p>}>
+        <p>Seiteninhalt</p>
+      </DashboardLayout>,
+    )
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByText('Hinweis'))
+    expect(screen.getByText('Hinweis').parentElement).toHaveClass('flex', 'flex-col')
+  })
+
   it('shifts the content for the AI chat in push mode on the client, while the server renders no margin', () => {
     useAIChatStore.setState({ isOpen: true, displayMode: 'push' })
     try {

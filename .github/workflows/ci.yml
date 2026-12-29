@@ -2313,6 +2313,7 @@ jobs:
             POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            AI_SERVICE_AUTH_SECRET=${{ secrets.AI_SERVICE_AUTH_SECRET }}
 
 
       - name: Comment Preview URL on PR
@@ -2434,3 +2435,4 @@ jobs:
             POSTHOG_PERSONAL_API_KEY=${{ secrets.POSTHOG_PERSONAL_API_KEY }}
             POSTHOG_PROJECT_ID=${{ secrets.POSTHOG_PROJECT_ID }}
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            AI_SERVICE_AUTH_SECRET=${{ secrets.AI_SERVICE_AUTH_SECRET }}

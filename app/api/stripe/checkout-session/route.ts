@@ -142,6 +142,8 @@ export async function POST(req: Request) {
         userId: user.id, // Übergang: der Webhook füllt weiterhin auch profiles
         organisationId: abo.organisation_id,
       },
+      // Am Abo selbst bleibt die Organisation auch nach dem Checkout in Stripe erkennbar.
+      subscription_data: { metadata: { organisationId: abo.organisation_id } },
       success_url: `${req.headers.get('origin')}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${req.headers.get('origin')}/checkout/cancel`,
     };
@@ -157,7 +159,7 @@ export async function POST(req: Request) {
     };
 
     if (isEligibleForTrial()) {
-      sessionParams.subscription_data = { trial_period_days: 14 };
+      sessionParams.subscription_data = { ...sessionParams.subscription_data, trial_period_days: 14 };
     } else {
       console.log("Not applying a trial period. Organisation has a subscription history or plan is free.");
     }
