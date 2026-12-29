@@ -78,7 +78,7 @@ export function AgentBuilderNavigation({
           variant="outline"
           onClick={onPrev}
           disabled={currentStep === 1 || isSaving}
-          className="gap-2 text-xs"
+          className="gap-2 text-xs max-md:h-11"
         >
           <ChevronLeft className="w-4 h-4" /> Zurück
         </Button>
@@ -88,7 +88,7 @@ export function AgentBuilderNavigation({
             type="button"
             onClick={onNext}
             disabled={!canProceed || isSaving}
-            className="gap-2 text-xs"
+            className="gap-2 text-xs max-md:h-11"
           >
             Weiter <ChevronRight className="w-4 h-4" />
           </Button>
@@ -97,7 +97,7 @@ export function AgentBuilderNavigation({
             type="button"
             onClick={onSave}
             disabled={!canProceed || isSaving}
-            className="gap-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="gap-2 text-xs max-md:h-11 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             {isSaving ? 'Speichert...' : 'Agent Speichern'}
           </Button>

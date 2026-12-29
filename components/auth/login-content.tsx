@@ -14,7 +14,7 @@ import { LOGO_URL, ROUTES } from "@/lib/constants"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import posthog from 'posthog-js'
 import { trackLoginStarted, trackLoginSuccess, trackLoginFailed } from '@/lib/posthog-auth-events'
-import { getAuthErrorMessage, getUrlErrorMessage, DATABASE_DOWN_ERROR_MESSAGE } from "@/lib/auth-error-handler"
+import { getAuthErrorMessage, getUrlErrorMessage, CONFIRMATION_LINK_EXPIRED_MESSAGE, DATABASE_DOWN_ERROR_MESSAGE } from "@/lib/auth-error-handler"
 import { motion } from "framer-motion"
 import { Auth3DDecorations } from "@/components/auth/auth-3d-decorations"
 import { handleGoogleSignIn, handleMicrosoftSignIn } from "@/lib/auth-helpers"
@@ -22,6 +22,13 @@ import { GoogleIcon } from "@/components/icons/google-icon"
 import { MicrosoftIcon } from "@/components/icons/microsoft-icon"
 import { getSafeAuthRedirect } from "@/lib/auth-redirects"
 import { syncSupportIdentity } from "@/lib/posthog-support"
+import { usePasskeySignIn } from "@/hooks/use-passkey-sign-in"
+import { PasskeyLoginButton } from "@/components/auth/passkey-login-button"
+
+const ERROR_TITLES: Record<string, string> = {
+  [DATABASE_DOWN_ERROR_MESSAGE]: "Verbindungsproblem",
+  [CONFIRMATION_LINK_EXPIRED_MESSAGE]: "Bestätigungslink nicht mehr gültig",
+}
 
 export default function LoginContent() {
   const searchParams = useSearchParams()
@@ -55,6 +62,11 @@ export default function LoginContent() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const passkey = usePasskeySignIn({
+    onStart: () => setError(null),
+    onSuccess: () => window.location.assign(getSafeAuthRedirect(redirectParam, window.location.origin)),
+    onError: setError,
+  })
 
   useEffect(() => {
     setMounted(true)
@@ -71,7 +83,7 @@ export default function LoginContent() {
 
     // Handle redirect from email verification
     if (verifiedParam === 'true') {
-      setSuccessMessage('E-Mail erfolgreich bestätigt! Bitte melden Sie sich an.')
+      setSuccessMessage('E-Mail-Adresse bestätigt. Bitte melden Sie sich jetzt mit Ihrem Passwort an.')
       if (emailParam) {
         setEmail(emailParam)
       }
@@ -264,7 +276,7 @@ export default function LoginContent() {
                       <AlertCircle className="h-4 w-4" />
                     )}
                     <AlertTitle>
-                      {error === DATABASE_DOWN_ERROR_MESSAGE ? "Verbindungsproblem" : "Anmeldung fehlgeschlagen"}
+                      {ERROR_TITLES[error] ?? "Anmeldung fehlgeschlagen"}
                     </AlertTitle>
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
@@ -326,7 +338,7 @@ export default function LoginContent() {
               <Button
                 type="submit"
                 className="w-full h-12 rounded-xl text-base font-semibold"
-                disabled={isLoading}
+                disabled={isLoading || passkey.pending}
               >
                 {isLoading ? (
                   <>
@@ -368,7 +380,7 @@ export default function LoginContent() {
                             setSocialLoading(null)
                           }
                         }}
-                        disabled={isLoading || socialLoading !== null}
+                        disabled={isLoading || socialLoading !== null || passkey.pending}
                       >
                         {socialLoading === provider.id ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -379,6 +391,14 @@ export default function LoginContent() {
                       </Button>
                     ))}
                   </div>
+                  {passkey.enabled && (
+                    <PasskeyLoginButton
+                      pending={passkey.pending}
+                      disabled={isLoading || socialLoading !== null}
+                      onClick={passkey.signIn}
+                      className="h-12 rounded-xl text-base"
+                    />
+                  )}
                 </div>
               )}
 

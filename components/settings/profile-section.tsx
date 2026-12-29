@@ -53,7 +53,7 @@ const ProfileSection = () => {
 
   useEffect(() => {
     const loadBillingAddress = async () => {
-      if (profile?.stripe_customer_id) {
+      if (profile?.darf_ansehen && profile.stripe_customer_id) {
         setIsBillingAddressLoading(true);
         try {
           const result = await getBillingAddress(profile.stripe_customer_id);
@@ -87,7 +87,7 @@ const ProfileSection = () => {
     };
 
     loadBillingAddress();
-  }, [profile?.stripe_customer_id]);
+  }, [profile?.darf_ansehen, profile?.stripe_customer_id]);
 
   useEffect(() => {
     supabase.auth.getUser().then(res => {
@@ -395,185 +395,189 @@ const ProfileSection = () => {
           </SettingsCard>
         </SettingsSection>
 
-        <SettingsSection
-          title="Rechnungsadresse"
-          description="Verwalten Sie Ihre Rechnungsadresse für Rechnungen."
-        >
-          <SettingsCard>
-            {isFetchingStatus || isBillingAddressLoading ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {(isFetchingStatus || profile?.darf_ansehen) && (
+          <SettingsSection
+            title="Rechnungsadresse"
+            description="Verwalten Sie Ihre Rechnungsadresse für Rechnungen."
+          >
+            <SettingsCard>
+              {isFetchingStatus || isBillingAddressLoading ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                  </div>
                   <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-4 w-40" />
                     <Skeleton className="h-10 w-full" />
+                  </div>
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-10 w-full" />
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-10 w-full" />
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-36" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-20" />
-                    <Skeleton className="h-10 w-full" />
-                  </div>
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-20" />
-                    <Skeleton className="h-10 w-full" />
+                  <div className="flex justify-end pt-4">
+                    <Skeleton className="h-9 w-48" />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-                <div className="flex justify-end pt-4">
-                  <Skeleton className="h-9 w-48" />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ) : (
+                <fieldset disabled={!profile?.darf_verwalten} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label htmlFor="companyName" className="text-sm font-medium leading-none">
+                        Firmenname (optional)
+                      </label>
+                      <Input
+                        id="companyName"
+                        value={billingAddress.companyName || ''}
+                        onChange={(e) => setBillingAddress(prev => ({ ...prev, companyName: e.target.value }))}
+                        placeholder="Firmenname"
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="name" className="text-sm font-medium leading-none">
+                        Name <span className="text-destructive">*</span>
+                      </label>
+                      <Input
+                        id="name"
+                        value={billingAddress.name || ''}
+                        onChange={(e) => setBillingAddress(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="Vor- und Nachname"
+                        className="w-full"
+                        required
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
-                    <label htmlFor="companyName" className="text-sm font-medium leading-none">
-                      Firmenname (optional)
+                    <label htmlFor="line1" className="text-sm font-medium leading-none">
+                      Straße und Hausnummer <span className="text-destructive">*</span>
                     </label>
                     <Input
-                      id="companyName"
-                      value={billingAddress.companyName || ''}
-                      onChange={(e) => setBillingAddress(prev => ({ ...prev, companyName: e.target.value }))}
-                      placeholder="Firmenname"
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label htmlFor="name" className="text-sm font-medium leading-none">
-                      Name <span className="text-destructive">*</span>
-                    </label>
-                    <Input
-                      id="name"
-                      value={billingAddress.name || ''}
-                      onChange={(e) => setBillingAddress(prev => ({ ...prev, name: e.target.value }))}
-                      placeholder="Vor- und Nachname"
+                      id="line1"
+                      value={billingAddress.line1 || ''}
+                      onChange={(e) => setBillingAddress(prev => ({ ...prev, line1: e.target.value }))}
+                      placeholder="Musterstraße 123"
                       className="w-full"
                       required
                     />
                   </div>
-                </div>
 
-                <div className="space-y-2">
-                  <label htmlFor="line1" className="text-sm font-medium leading-none">
-                    Straße und Hausnummer <span className="text-destructive">*</span>
-                  </label>
-                  <Input
-                    id="line1"
-                    value={billingAddress.line1 || ''}
-                    onChange={(e) => setBillingAddress(prev => ({ ...prev, line1: e.target.value }))}
-                    placeholder="Musterstraße 123"
-                    className="w-full"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="line2" className="text-sm font-medium leading-none">
-                    Adresszeile 2 (optional)
-                  </label>
-                  <Input
-                    id="line2"
-                    value={billingAddress.line2 || ''}
-                    onChange={(e) => setBillingAddress(prev => ({ ...prev, line2: e.target.value }))}
-                    placeholder="Zusätzliche Adresszeile"
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label htmlFor="postal_code" className="text-sm font-medium leading-none">
-                      PLZ <span className="text-destructive">*</span>
+                    <label htmlFor="line2" className="text-sm font-medium leading-none">
+                      Adresszeile 2 (optional)
                     </label>
                     <Input
-                      id="postal_code"
-                      value={billingAddress.postal_code || ''}
-                      onChange={(e) => setBillingAddress(prev => ({ ...prev, postal_code: e.target.value }))}
-                      placeholder="12345"
+                      id="line2"
+                      value={billingAddress.line2 || ''}
+                      onChange={(e) => setBillingAddress(prev => ({ ...prev, line2: e.target.value }))}
+                      placeholder="Zusätzliche Adresszeile"
                       className="w-full"
-                      required
                     />
                   </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label htmlFor="postal_code" className="text-sm font-medium leading-none">
+                        PLZ <span className="text-destructive">*</span>
+                      </label>
+                      <Input
+                        id="postal_code"
+                        value={billingAddress.postal_code || ''}
+                        onChange={(e) => setBillingAddress(prev => ({ ...prev, postal_code: e.target.value }))}
+                        placeholder="12345"
+                        className="w-full"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label htmlFor="city" className="text-sm font-medium leading-none">
+                        Stadt <span className="text-destructive">*</span>
+                      </label>
+                      <Input
+                        id="city"
+                        value={billingAddress.city || ''}
+                        onChange={(e) => setBillingAddress(prev => ({ ...prev, city: e.target.value }))}
+                        placeholder="Musterstadt"
+                        className="w-full"
+                        required
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
-                    <label htmlFor="city" className="text-sm font-medium leading-none">
-                      Stadt <span className="text-destructive">*</span>
+                    <label htmlFor="country" className="text-sm font-medium leading-none">
+                      Land <span className="text-destructive">*</span>
                     </label>
-                    <Input
-                      id="city"
-                      value={billingAddress.city || ''}
-                      onChange={(e) => setBillingAddress(prev => ({ ...prev, city: e.target.value }))}
-                      placeholder="Musterstadt"
-                      className="w-full"
-                      required
-                    />
+                    <Select
+                      value={billingAddress.country || 'DE'}
+                      onValueChange={(value) => setBillingAddress(prev => ({ ...prev, country: value }))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Land auswählen" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-[300px] overflow-y-auto">
+                        {BILLING_COUNTRIES.dach.map((country) => (
+                          <SelectItem key={country.value} value={country.value}>
+                            {country.label}
+                          </SelectItem>
+                        ))}
+
+                        <SelectSeparator className="my-1" />
+
+                        {BILLING_COUNTRIES.europe.map((country) => (
+                          <SelectItem key={country.value} value={country.value}>
+                            {country.label}
+                          </SelectItem>
+                        ))}
+
+                        <SelectSeparator className="my-1" />
+
+                        {BILLING_COUNTRIES.other.map((country) => (
+                          <SelectItem key={country.value} value={country.value}>
+                            {country.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                </div>
 
-                <div className="space-y-2">
-                  <label htmlFor="country" className="text-sm font-medium leading-none">
-                    Land <span className="text-destructive">*</span>
-                  </label>
-                  <Select
-                    value={billingAddress.country || 'DE'}
-                    onValueChange={(value) => setBillingAddress(prev => ({ ...prev, country: value }))}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Land auswählen" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-[300px] overflow-y-auto">
-                      {BILLING_COUNTRIES.dach.map((country) => (
-                        <SelectItem key={country.value} value={country.value}>
-                          {country.label}
-                        </SelectItem>
-                      ))}
-
-                      <SelectSeparator className="my-1" />
-
-                      {BILLING_COUNTRIES.europe.map((country) => (
-                        <SelectItem key={country.value} value={country.value}>
-                          {country.label}
-                        </SelectItem>
-                      ))}
-
-                      <SelectSeparator className="my-1" />
-
-                      {BILLING_COUNTRIES.other.map((country) => (
-                        <SelectItem key={country.value} value={country.value}>
-                          {country.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex justify-end pt-4">
-                  <Button
-                    onClick={handleBillingAddressSave}
-                    disabled={isSavingBilling || !billingAddress.name || !billingAddress.line1 || !billingAddress.postal_code || !billingAddress.city || !billingAddress.country}
-                    size="sm"
-                  >
-                    {isSavingBilling ? "Speichern..." : "Rechnungsadresse speichern"}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </SettingsCard>
-        </SettingsSection>
+                  {profile?.darf_verwalten && (
+                    <div className="flex justify-end pt-4">
+                      <Button
+                        onClick={handleBillingAddressSave}
+                        disabled={isSavingBilling || !billingAddress.name || !billingAddress.line1 || !billingAddress.postal_code || !billingAddress.city || !billingAddress.country}
+                        size="sm"
+                      >
+                        {isSavingBilling ? "Speichern..." : "Rechnungsadresse speichern"}
+                      </Button>
+                    </div>
+                  )}
+                </fieldset>
+              )}
+            </SettingsCard>
+          </SettingsSection>
+        )}
 
         <SettingsSection
           title="Gefährliche Aktionen"

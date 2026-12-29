@@ -389,8 +389,8 @@ export function ZaehlerModal() {
                                     disabled={isSaving}
                                 />
                             </div>
-                            <div className="flex gap-2">
-                                <div className="flex-1">
+                            <div className="flex gap-2 max-md:flex-wrap">
+                                <div className="flex-1 max-md:basis-full">
                                     <DatePicker
                                         value={newMeter.eichungsdatum}
                                         onChange={(value) => setNewMeter(prev => ({ ...prev, eichungsdatum: value }))}
@@ -405,6 +405,7 @@ export function ZaehlerModal() {
                                     onClick={handleAddZaehler}
                                     disabled={!newMeter.customId.trim() || isSaving}
                                     size="default"
+                                    className="max-md:w-full"
                                 >
                                     {isSaving ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />

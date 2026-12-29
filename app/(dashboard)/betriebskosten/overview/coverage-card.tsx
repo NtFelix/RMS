@@ -66,22 +66,22 @@ function UncoveredHouseButton({ house, onCreateForHouse }: UncoveredHouseButtonP
     <button
       type="button"
       onClick={() => onCreateForHouse(house.id)}
-      className="group flex w-full items-center justify-between gap-4 p-2.5 rounded-xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer text-left animate-in fade-in duration-200"
+      className="group flex w-full items-center justify-between gap-4 p-2.5 rounded-xl bg-white dark:bg-zinc-900/40 border border-zinc-200/50 dark:border-zinc-800/30 hover:border-accent/40 hover:shadow-xs transition-[border-color,box-shadow] duration-200 cursor-pointer text-left animate-in fade-in duration-200 max-md:flex-col max-md:items-stretch max-md:gap-2"
     >
-      <span className="flex items-center gap-2">
+      <span className="flex items-center gap-2 max-md:min-w-0">
         <span className="p-1.5 rounded-lg bg-primary/5 text-primary group-hover:bg-accent/10 group-hover:text-accent transition-colors duration-200 shrink-0">
           <Building2 className="size-4 animate-in fade-in" />
         </span>
         <span className="min-w-0">
-          <span className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 block transition-colors duration-200 truncate max-w-[120px] sm:max-w-[180px]">
+          <span className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 block transition-colors duration-200 truncate max-w-[120px] sm:max-w-[180px] max-md:max-w-full max-md:sm:max-w-full">
             {house.name}
           </span>
-          <span className="text-[9px] text-muted-foreground block mt-0.5">
+          <span className="text-[9px] text-muted-foreground block mt-0.5 max-md:text-[11px]">
             Keine Abrechnung erfasst
           </span>
         </span>
       </span>
-      <span className="text-[9px] font-bold px-2 py-1 rounded-md bg-accent/5 text-accent border border-accent/10 group-hover:bg-accent group-hover:text-white transition-colors duration-200 shrink-0">
+      <span className="max-md:py-2 max-md:text-center max-md:text-xs text-[9px] font-bold px-2 py-1 rounded-md bg-accent/5 text-accent border border-accent/10 group-hover:bg-accent group-hover:text-white transition-colors duration-200 shrink-0">
         Abrechnung erstellen
       </span>
     </button>

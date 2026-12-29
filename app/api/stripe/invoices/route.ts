@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
+import { getStripeZugriff } from '@/lib/server/organisation-abo';
 
 // Define interfaces for expanded Stripe objects
 interface ExpandedStripeInvoice extends Stripe.Invoice {
@@ -36,18 +37,12 @@ export async function GET(request: Request) {
       });
     }
 
-    // Get user profile to find customer ID
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('stripe_customer_id')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile?.stripe_customer_id) {
-      return NextResponse.json({ error: 'Customer not found' }, {
-        status: 404,
-        headers: NO_CACHE_HEADERS,
-      });
+    const zugriff = await getStripeZugriff('ansehen');
+    if (!zugriff) {
+      return NextResponse.json({ error: 'Not allowed to view billing data' }, { status: 403, headers: NO_CACHE_HEADERS });
+    }
+    if (!zugriff.customerId) {
+      return NextResponse.json({ error: 'Customer not found' }, { status: 404, headers: NO_CACHE_HEADERS });
     }
 
     // Get URL parameters for pagination
@@ -57,7 +52,7 @@ export async function GET(request: Request) {
 
     // Fetch invoices from Stripe
     const invoicesParams: Stripe.InvoiceListParams = {
-      customer: profile.stripe_customer_id,
+      customer: zugriff.customerId,
       limit: Math.min(limit, 100), // Cap at 100
       expand: ['data.payment_intent', 'data.subscription', 'data.lines.data.price'],
     };

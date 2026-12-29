@@ -44,6 +44,8 @@ const dialogContentVariants = cva(
     "sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:slide-out-to-left-1/2 sm:data-[state=closed]:slide-out-to-top-[48%] sm:data-[state=open]:slide-in-from-left-1/2 sm:data-[state=open]:slide-in-from-top-[48%]",
     // Large screens: more padding
     "md:p-8 md:rounded-[2.5rem]",
+    // Handy: breite Inhalte scrollen in ihrem eigenen Bereich, statt den Dialog über den Rand zu drücken
+    "max-md:grid-cols-[minmax(0,1fr)]",
   ],
   {
     variants: {

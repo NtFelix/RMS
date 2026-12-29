@@ -1,5 +1,6 @@
 import { getBillingAddress, updateBillingAddress, createSetupIntent } from './user-billing-actions';
 import { ensureAuth } from '@/lib/auth-utils';
+import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { isTestEnv, isStripeMocked } from '@/lib/test-utils';
 import Stripe from 'stripe';
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
@@ -53,11 +54,16 @@ describe('user-billing-actions', () => {
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
-      single: jest.fn().mockResolvedValue({
+      maybeSingle: jest.fn().mockResolvedValue({
         data: { stripe_customer_id: 'cus_123' },
+        error: null
+      }),
+      rpc: jest.fn().mockResolvedValue({
+        data: [{ organisation_id: 'org-1', darf_ansehen: true, darf_verwalten: true }],
         error: null
       })
     };
+    (createSupabaseServerClient as jest.Mock).mockResolvedValue(mockSupabase);
 
     (ensureAuth as jest.Mock).mockResolvedValue({ user: { id: 'test-user-id' }, supabase: mockSupabase });
     (isTestEnv as jest.Mock).mockReturnValue(false);
@@ -97,6 +103,7 @@ describe('user-billing-actions', () => {
       actions = require('./user-billing-actions');
       StripeCtor = require('stripe');
       require('@/lib/auth-utils').ensureAuth.mockResolvedValue({ user: { id: 'test-user-id' }, supabase: mockSupabase });
+      require('@/lib/supabase-server').createSupabaseServerClient.mockResolvedValue(mockSupabase);
       require('@/lib/test-utils').isTestEnv.mockReturnValue(false);
       require('@/lib/test-utils').isStripeMocked.mockReturnValue(false);
     });
@@ -136,7 +143,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should fail if unauthorized', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       const result = await getBillingAddress('cus_123');
       expect(result).toEqual({ error: 'Nicht autorisiert' });
     });
@@ -160,20 +167,20 @@ describe('user-billing-actions', () => {
       expect(result).toEqual({ error: 'Nicht authentifiziert' });
     });
 
-    it('should return "Nicht autorisiert" without calling Stripe when no profile is found', async () => {
-      mockSupabase.single.mockResolvedValue({ data: null, error: null });
+    it('should return "Nicht autorisiert" without calling Stripe when the organisation has no subscription row', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: null, error: null });
       const result = await getBillingAddress('cus_123');
       expect(result).toEqual({ error: 'Nicht autorisiert' });
       expect(mockStripeCustomersRetrieve).not.toHaveBeenCalled();
     });
 
-    it('should check ownership via the profile of the authenticated user before calling Stripe', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+    it('should check ownership via the subscription of the active organisation before calling Stripe', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       const result = await getBillingAddress('cus_123');
       expect(result).toEqual({ error: 'Nicht autorisiert' });
-      expect(mockSupabase.from).toHaveBeenCalledWith('profiles');
-      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id');
-      expect(mockSupabase.eq).toHaveBeenCalledWith('id', 'test-user-id');
+      expect(mockSupabase.from).toHaveBeenCalledWith('Organisation_Abos');
+      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id, stripe_subscription_id');
+      expect(mockSupabase.eq).toHaveBeenCalledWith('organisation_id', 'org-1');
       expect(mockStripeCustomersRetrieve).not.toHaveBeenCalled();
     });
 
@@ -198,7 +205,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should return an error without calling Stripe for an empty customer id', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
       const result = await getBillingAddress('');
       expect(result).toEqual({ error: 'Stripe customer ID is required' });
       expect(mockStripeCustomersRetrieve).not.toHaveBeenCalled();
@@ -383,7 +390,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should fail if unauthorized', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       const result = await updateBillingAddress('cus_123', { name: 'Jane Doe', address: { line1: '123 St', city: 'Berlin', postal_code: '10115', country: 'DE' } });
       expect(result).toEqual({ success: false, error: 'Nicht autorisiert' });
     });
@@ -401,20 +408,20 @@ describe('user-billing-actions', () => {
       expect(result).toEqual({ success: false, error: 'Nicht authentifiziert' });
     });
 
-    it('should return "Nicht autorisiert" without calling Stripe when no profile is found', async () => {
-      mockSupabase.single.mockResolvedValue({ data: null, error: null });
+    it('should return "Nicht autorisiert" without calling Stripe when the organisation has no subscription row', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: null, error: null });
       const result = await updateBillingAddress('cus_123', baseUpdateDetails);
       expect(result).toEqual({ success: false, error: 'Nicht autorisiert' });
       expect(mockStripeCustomersUpdate).not.toHaveBeenCalled();
     });
 
-    it('should check ownership via the profile of the authenticated user before updating', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+    it('should check ownership via the subscription of the active organisation before updating', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       const result = await updateBillingAddress('cus_123', baseUpdateDetails);
       expect(result).toEqual({ success: false, error: 'Nicht autorisiert' });
-      expect(mockSupabase.from).toHaveBeenCalledWith('profiles');
-      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id');
-      expect(mockSupabase.eq).toHaveBeenCalledWith('id', 'test-user-id');
+      expect(mockSupabase.from).toHaveBeenCalledWith('Organisation_Abos');
+      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id, stripe_subscription_id');
+      expect(mockSupabase.eq).toHaveBeenCalledWith('organisation_id', 'org-1');
       expect(mockStripeCustomersUpdate).not.toHaveBeenCalled();
     });
 
@@ -434,7 +441,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should return an error without calling Stripe for an empty customer id', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
       const result = await updateBillingAddress('', baseUpdateDetails);
       expect(result).toEqual({ success: false, error: 'Stripe customer ID is required' });
       expect(mockStripeCustomersUpdate).not.toHaveBeenCalled();
@@ -543,7 +550,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should fail if unauthorized', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       const result = await createSetupIntent('cus_123');
       expect(result).toEqual({ error: 'Nicht autorisiert' });
     });
@@ -561,19 +568,19 @@ describe('user-billing-actions', () => {
       expect(result).toEqual({ error: 'Nicht authentifiziert' });
     });
 
-    it('should return "Nicht autorisiert" without calling Stripe when no profile is found', async () => {
-      mockSupabase.single.mockResolvedValue({ data: null, error: null });
+    it('should return "Nicht autorisiert" without calling Stripe when the organisation has no subscription row', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: null, error: null });
       const result = await createSetupIntent('cus_123');
       expect(result).toEqual({ error: 'Nicht autorisiert' });
       expect(mockStripeSetupIntentsCreate).not.toHaveBeenCalled();
     });
 
-    it('should check ownership via the profile of the authenticated user before creating a SetupIntent', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
+    it('should check ownership via the subscription of the active organisation before creating a SetupIntent', async () => {
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: 'cus_other' }, error: null });
       await createSetupIntent('cus_123');
-      expect(mockSupabase.from).toHaveBeenCalledWith('profiles');
-      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id');
-      expect(mockSupabase.eq).toHaveBeenCalledWith('id', 'test-user-id');
+      expect(mockSupabase.from).toHaveBeenCalledWith('Organisation_Abos');
+      expect(mockSupabase.select).toHaveBeenCalledWith('stripe_customer_id, stripe_subscription_id');
+      expect(mockSupabase.eq).toHaveBeenCalledWith('organisation_id', 'org-1');
       expect(mockStripeSetupIntentsCreate).not.toHaveBeenCalled();
     });
 
@@ -593,7 +600,7 @@ describe('user-billing-actions', () => {
     });
 
     it('should return an error without calling Stripe for an empty customer id', async () => {
-      mockSupabase.single.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
+      mockSupabase.maybeSingle.mockResolvedValue({ data: { stripe_customer_id: '' }, error: null });
       const result = await createSetupIntent('');
       expect(result).toEqual({ error: 'Stripe customer ID is required' });
       expect(mockStripeSetupIntentsCreate).not.toHaveBeenCalled();
@@ -638,6 +645,37 @@ describe('user-billing-actions', () => {
       expect(StripeCtor).toHaveBeenCalledTimes(1);
       expect(StripeCtor).toHaveBeenCalledWith('sk_test_123', STRIPE_CONFIG);
       expect(mockStripeSetupIntentsCreate).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Rechte am Abo der Organisation', () => {
+    const rechte = (darf_ansehen: boolean, darf_verwalten: boolean) =>
+      mockSupabase.rpc.mockResolvedValue({ data: [{ organisation_id: 'org-1', darf_ansehen, darf_verwalten }], error: null });
+
+    it('lets an administrator read the address but not change it or the payment method', async () => {
+      rechte(true, false);
+      mockStripeCustomersRetrieve.mockResolvedValue({ id: 'cus_123' });
+
+      expect(await getBillingAddress('cus_123')).not.toHaveProperty('error');
+      expect(await updateBillingAddress('cus_123', baseUpdateDetails)).toEqual({ success: false, error: 'Nicht autorisiert' });
+      expect(await createSetupIntent('cus_123')).toEqual({ error: 'Nicht autorisiert' });
+      expect(mockStripeCustomersUpdate).not.toHaveBeenCalled();
+      expect(mockStripeSetupIntentsCreate).not.toHaveBeenCalled();
+    });
+
+    it('refuses a member without the billing right', async () => {
+      rechte(false, false);
+
+      expect(await getBillingAddress('cus_123')).toEqual({ error: 'Nicht autorisiert' });
+      expect(mockStripeCustomersRetrieve).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the right cannot be checked', async () => {
+      silenceConsoleError();
+      mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+
+      expect(await updateBillingAddress('cus_123', baseUpdateDetails)).toEqual({ success: false, error: 'Nicht autorisiert' });
+      expect(mockStripeCustomersUpdate).not.toHaveBeenCalled();
     });
   });
 });

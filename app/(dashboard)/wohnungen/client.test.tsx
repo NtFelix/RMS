@@ -350,7 +350,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       render(<WohnungenClientView {...defaultProps} />);
 
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
-      expect(addButton).toHaveClass('max-sm:w-8', 'max-sm:px-0');
+      expect(addButton).toHaveClass('max-sm:size-10', 'max-sm:px-0');
     });
   });
 
