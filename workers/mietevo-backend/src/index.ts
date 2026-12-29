@@ -1212,7 +1212,7 @@ async function downloadAndDecompressEmail(supabase: SupabaseClient, dateipfad: s
     // Let's try/catch decompression.
     try {
         const uint8Array = new Uint8Array(arrayBuffer);
-        const decompressed = pako.ungzip(uint8Array, { to: 'string' });
+        const decompressed = pako.ungzip(uint8Array, { toText: true });
         const emailBody = JSON.parse(decompressed);
         // Return plain text content preferably, or html if plain is missing
         return emailBody.plain || emailBody.html || JSON.stringify(emailBody);
