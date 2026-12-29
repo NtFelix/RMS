@@ -174,11 +174,12 @@ export const setMitgliedRolleAction = withLogging(
 
 /**
  * Überträgt die Inhaberschaft der aktiven Organisation; der bisherige Inhaber wird Administrator. Wer das darf und an
- * wen, entscheidet allein `set_mitglied_rolle` in der Datenbank: nur der Inhaber, nur an ein aktives Mitglied.
+ * wen, entscheidet allein die Datenbank: nur der Inhaber, nur an ein aktives Mitglied, nur mit dem Einmalcode aus
+ * `auth.reauthenticate()`. Ein falscher Code ist kein Fehler, sondern das Ergebnis `false`.
  */
 export const uebertrageInhaberschaftAction = withLogging(
   'uebertrageInhaberschaft',
-  async (mitgliedId: string): Promise<{ success: boolean; error?: { message: string } }> => {
+  async (mitgliedId: string, code: string): Promise<{ success: boolean; codeAbgelehnt?: boolean; error?: { message: string } }> => {
     let supabase;
     try {
       ({ supabase } = await ensureAuth());
@@ -187,7 +188,7 @@ export const uebertrageInhaberschaftAction = withLogging(
       return { success: false, error: { message: errorMessage } };
     }
 
-    const { error } = await supabase.rpc('set_mitglied_rolle', { p_mitglied_id: mitgliedId, p_rolle: 'owner' });
+    const { data: uebertragen, error } = await supabase.rpc('uebertrage_inhaberschaft', { p_mitglied_id: mitgliedId, p_code: code });
 
     if (error) {
       console.error("Fehler beim Übertragen der Inhaberschaft:", error);
@@ -199,6 +200,10 @@ export const uebertrageInhaberschaftAction = withLogging(
             : "Bitte laden Sie die Seite neu und prüfen Sie, ob das Mitglied noch aktiv ist.",
         },
       };
+    }
+
+    if (uebertragen !== true) {
+      return { success: false, codeAbgelehnt: true };
     }
 
     // Mit der Inhaberschaft wechselt auch, wer das Abo verwaltet: das betrifft jede Dashboard-Seite.

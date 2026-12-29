@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/utils/supabase/client";
 import { useTabParams } from "@/hooks/use-tab-params";
 import {
   PageTopBar,
@@ -729,12 +730,33 @@ function useOrganisationActions({
     });
   };
 
+  const sendTransferCode = () => {
+    const { pendingConfirm } = uiState;
+    startActionTransition(async () => {
+      const { error } = await createClient().auth.reauthenticate();
+      if (error) {
+        showToast({ title: "Code nicht gesendet", description: "Bitte versuchen Sie es in einer Minute noch einmal.", variant: "destructive" });
+        return;
+      }
+      dispatch({ type: 'SET_PENDING_CONFIRM', payload: pendingConfirm && { ...pendingConfirm, codeGesendet: true } });
+    });
+  };
+
   const confirmTransferOwnership = () => {
-    if (!uiState.pendingConfirm?.memberId) return;
-    const { memberId, memberName } = uiState.pendingConfirm;
+    const { pendingConfirm } = uiState;
+    if (!pendingConfirm?.memberId) return;
+    if (!pendingConfirm.codeGesendet) {
+      sendTransferCode();
+      return;
+    }
+    const { memberId, memberName, code = "" } = pendingConfirm;
 
     startActionTransition(async () => {
-      const res = await uebertrageInhaberschaftAction(memberId);
+      const res = await uebertrageInhaberschaftAction(memberId, code);
+      if (res.codeAbgelehnt) {
+        dispatch({ type: 'SET_PENDING_CONFIRM', payload: { ...pendingConfirm, code: "", codeAbgelehnt: true } });
+        return;
+      }
       if (res.success) {
         showToast({ title: "Inhaberschaft übertragen", description: `${memberName} ist jetzt Inhaber. Sie sind weiterhin Administrator.`, variant: "success" });
         setMembers(prev => prev.map(m => {
@@ -940,6 +962,7 @@ export default function OrganisationClientView({
       <LazyOnFirstOpen open={uiState.pendingConfirm !== null}>
         <OrganisationConfirmDialog
           pendingConfirm={uiState.pendingConfirm}
+          onCodeChange={(code) => dispatch({ type: 'SET_PENDING_CONFIRM', payload: uiState.pendingConfirm && { ...uiState.pendingConfirm, code } })}
           isPending={isPending}
           onConfirm={() => {
             if (uiState.pendingConfirm?.type === 'revoke') confirmRevoke();

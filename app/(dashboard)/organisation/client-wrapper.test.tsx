@@ -23,6 +23,9 @@ jest.mock("@/app/organisation-actions", () => ({
   uebertrageInhaberschaftAction: jest.fn(),
 }));
 
+const mockReauthenticate = jest.fn();
+jest.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: { reauthenticate: mockReauthenticate } }) }));
+
 jest.mock("@/hooks/use-toast", () => ({ toast: jest.fn() }));
 
 // Die Detail- und Tab-Komponenten laden eigene Daten; hier zählt nur das Layout der Seite
@@ -166,24 +169,35 @@ describe("OrganisationClientView: Inhaberschaft übertragen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Zum Inhaber machen" }));
     return screen.findByRole("alertdialog");
   };
+  const codeEingeben = async (dialog: HTMLElement, code = "123456") => {
+    fireEvent.click(within(dialog).getByRole("button", { name: "Code senden" }));
+    fireEvent.change(await within(dialog).findByLabelText("Code aus der E-Mail"), { target: { value: code } });
+    return within(dialog).getByRole("button", { name: "Übertragen" });
+  };
 
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
     jest.clearAllMocks();
+    mockReauthenticate.mockResolvedValue({ error: null });
   });
 
-  it("nennt vorher Person und Folgen und überträgt erst nach der Bestätigung", async () => {
+  it("nennt vorher Person und Folgen und überträgt erst mit dem Code", async () => {
     uebertragen.mockResolvedValue({ success: true });
     renderView();
     const dialog = await dialogOeffnen();
 
     expect(dialog).toHaveAccessibleDescription(/kollege@example\.test.*Zahlungsmethode.*endet.*Rechnungen.*Nur der neue Inhaber/);
-    expect(uebertragen).not.toHaveBeenCalled();
+    expect(mockReauthenticate).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Übertragen" }));
+    const knopf = await codeEingeben(dialog, "12345");
+    expect(mockReauthenticate).toHaveBeenCalledTimes(1);
+    expect(knopf).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Code aus der E-Mail"), { target: { value: "123 456" } });
+    expect(uebertragen).not.toHaveBeenCalled();
+    fireEvent.click(knopf);
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(uebertragen).toHaveBeenCalledWith("m-2");
+    expect(uebertragen).toHaveBeenCalledWith("m-2", "123456");
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
     // Neuer Inhaber, bisheriger Inhaber ist Administrator und kann nicht noch einmal übertragen
     expect(screen.getByRole("button", { name: /kollege ?Inhaber/ })).toBeInTheDocument();
@@ -194,10 +208,37 @@ describe("OrganisationClientView: Inhaberschaft übertragen", () => {
   it("ändert nichts, wenn die Datenbank ablehnt", async () => {
     uebertragen.mockResolvedValue({ success: false, error: { message: "Abgelehnt" } });
     renderView();
-    fireEvent.click(within(await dialogOeffnen()).getByRole("button", { name: "Übertragen" }));
+    fireEvent.click(await codeEingeben(await dialogOeffnen()));
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "Abgelehnt", variant: "destructive" })));
     expect(screen.getByRole("button", { name: /Erika Muster ?Inhaber/ })).toBeInTheDocument();
+  });
+
+  it("bleibt bei einem falschen Code offen und erlaubt einen neuen Versuch", async () => {
+    uebertragen.mockResolvedValueOnce({ success: false, codeAbgelehnt: true }).mockResolvedValueOnce({ success: true });
+    renderView();
+    const dialog = await dialogOeffnen();
+    fireEvent.click(await codeEingeben(dialog, "000000"));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("falsch oder abgelaufen");
+    const feld = within(dialog).getByLabelText("Code aus der E-Mail");
+    expect(feld).toHaveValue("");
+    expect(feld).toHaveFocus();
+    fireEvent.change(feld, { target: { value: "123456" } });
+    fireEvent.keyDown(feld, { key: "Enter" });
+
+    await waitFor(() => expect(uebertragen).toHaveBeenLastCalledWith("m-2", "123456"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("fragt nicht nach dem Code, wenn die E-Mail nicht gesendet wurde", async () => {
+    mockReauthenticate.mockResolvedValue({ error: { message: "rate limit" } });
+    renderView();
+    const dialog = await dialogOeffnen();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Code senden" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Code nicht gesendet" })));
+    expect(within(dialog).queryByLabelText("Code aus der E-Mail")).not.toBeInTheDocument();
   });
 
   it.each([
