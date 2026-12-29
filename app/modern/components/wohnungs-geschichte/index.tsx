@@ -293,7 +293,7 @@ export default function WohnungsGeschichte() {
     <div className={cn(basis.welt, styles.welt)}>
       <section className="bg-(--himmel) text-(--schrift)">
         <Kopf titel="Jede Wohnung an ihrem Platz.">
-          Wohnungsverwaltung für Vermieter: Häuser, Wohnungen und Mieter unter einem Dach. Der Aufzug fährt mit Ihnen bis zu den Zählern im Keller.
+          Wohnungsverwaltung für Vermieter: Häuser, Wohnungen und Mieter unter einem Dach.
         </Kopf>
         <div aria-hidden="true" className={cn(styles.bild, styles.dach)} />
       </section>
