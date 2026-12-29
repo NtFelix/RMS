@@ -3,6 +3,7 @@ import {
   revokeEinladungAction,
   setMitgliedRolleAction,
   setMitgliedStatusAction,
+  uebertrageInhaberschaftAction,
   removeMitgliedAction,
   setOrganisationMcpAccessAction
 } from './organisation-actions';
@@ -84,6 +85,43 @@ describe('organisation-actions', () => {
         p_rolle: 'admin'
       });
       expect(revalidatePath).toHaveBeenCalledWith('/organisation');
+    });
+  });
+
+  describe('uebertrageInhaberschaftAction', () => {
+    it('überträgt die Inhaberschaft und aktualisiert alle Dashboard-Seiten', async () => {
+      mockSupabase.rpc.mockResolvedValue({ data: true, error: null });
+      expect(await uebertrageInhaberschaftAction('member-id', '123456')).toEqual({ success: true });
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('uebertrage_inhaberschaft', { p_mitglied_id: 'member-id', p_code: '123456' });
+      expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    });
+
+    it.each([false, null])('meldet einen abgelehnten Code, ohne etwas zu aktualisieren (%s)', async (data) => {
+      mockSupabase.rpc.mockResolvedValue({ data, error: null });
+      expect(await uebertrageInhaberschaftAction('member-id', '000000')).toEqual({ success: false, codeAbgelehnt: true });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['42501', 'Nur der Inhaber kann die Inhaberschaft übertragen.'],
+      ['P0001', 'Bitte laden Sie die Seite neu und prüfen Sie, ob das Mitglied noch aktiv ist.'],
+    ])('meldet die Ablehnung der Datenbank verständlich (%s)', async (code, message) => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSupabase.rpc.mockResolvedValue({ error: { code, message: 'Only active members can be promoted to owner' } });
+      expect(await uebertrageInhaberschaftAction('member-id', '123456')).toEqual({ success: false, error: { message } });
+      expect(revalidatePath).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
+    it('verlangt eine Anmeldung', async () => {
+      (ensureAuth as jest.Mock).mockRejectedValue(new Error('Nicht authentifiziert'));
+      expect(await uebertrageInhaberschaftAction('member-id', '123456')).toEqual({ success: false, error: { message: 'Nicht authentifiziert' } });
+      expect(mockSupabase.rpc).not.toHaveBeenCalled();
+    });
+
+    it('bleibt der einzige Weg: setMitgliedRolleAction vergibt die Inhaberschaft nicht', async () => {
+      expect((await setMitgliedRolleAction('member-id', 'owner')).success).toBe(false);
+      expect(mockSupabase.rpc).not.toHaveBeenCalled();
     });
   });
 
