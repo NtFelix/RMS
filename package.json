@@ -118,7 +118,7 @@
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "10.13.0",
+    "eslint": "10.17.0",
     "eslint-config-next": "^16.5.3",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
