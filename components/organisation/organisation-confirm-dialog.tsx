@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
+import { EinmalcodeFeld, MIN_CODE_LAENGE } from "@/components/ui/einmalcode-feld";
 
 // Bestätigungsdialog der Organisationsseite (Einladung widerrufen, Rolle/Status ändern, Mitglied entfernen). Eigene Datei:
 // die Seite lädt ihn erst, wenn zum ersten Mal etwas zu bestätigen ist (next/dynamic + LazyOnFirstOpen).
@@ -19,8 +19,6 @@ export type OrganisationPendingConfirm = {
   codeAbgelehnt?: boolean;
 };
 
-const MIN_CODE_LAENGE = 6;
-
 function UebertragungFolgen({ memberName, memberEmail }: OrganisationPendingConfirm) {
   return (
     <>
@@ -33,41 +31,6 @@ function UebertragungFolgen({ memberName, memberEmail }: OrganisationPendingConf
         <li>Nur der neue Inhaber kann das rückgängig machen.</li>
       </ul>
     </>
-  );
-}
-
-function UebertragungCode({ code, codeAbgelehnt, isPending, onCodeChange, onConfirm }: {
-  code: string;
-  codeAbgelehnt?: boolean;
-  isPending: boolean;
-  onCodeChange: (code: string) => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <Input
-        aria-label="Code aus der E-Mail"
-        aria-invalid={codeAbgelehnt || undefined}
-        aria-describedby={codeAbgelehnt ? "uebertragung-code-fehler" : undefined}
-        className="h-12 text-center text-xl tracking-[0.3em]"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        autoFocus
-        maxLength={10}
-        value={code}
-        // Nicht disabled: das Feld erscheint, während die Aktion noch läuft, und bekäme sonst keinen Fokus
-        readOnly={isPending}
-        onChange={(e) => onCodeChange(e.target.value.replace(/\D/g, ""))}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !isPending && code.length >= MIN_CODE_LAENGE) onConfirm();
-        }}
-      />
-      {codeAbgelehnt && (
-        <p id="uebertragung-code-fehler" role="alert" className="text-center text-sm text-destructive">
-          Der Code ist falsch oder abgelaufen. Nach fünf Fehlversuchen brauchen Sie einen neuen Code.
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -124,7 +87,7 @@ export default function OrganisationConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {uebertragung?.codeGesendet && (
-          <UebertragungCode code={code} codeAbgelehnt={uebertragung.codeAbgelehnt} isPending={isPending} onCodeChange={onCodeChange} onConfirm={onConfirm} />
+          <EinmalcodeFeld code={code} codeAbgelehnt={uebertragung.codeAbgelehnt} isPending={isPending} onCodeChange={onCodeChange} onConfirm={onConfirm} />
         )}
         <AlertDialogFooter className="flex flex-col-reverse sm:flex-row gap-2 mt-4">
           <AlertDialogCancel className="rounded-xl flex-1 border border-zinc-200 dark:border-zinc-800" disabled={isPending}>
