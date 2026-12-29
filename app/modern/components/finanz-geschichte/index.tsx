@@ -198,7 +198,7 @@ function Posteingang({ gewaehlt }: { gewaehlt: number }) {
       <div className={cn(styles.innen, styles.bild, styles.posteingang)}>
         <div className={cn(styles.posteingangText, "flex flex-col gap-5")}>
           <h2 className={cn(UEBERSCHRIFT, "max-w-[9em]")}>Dann kommt die Rechnung</h2>
-          <p className={FLIESSTEXT}>Laden Sie das PDF oder ein Foto hoch. Der Beleg hängt danach direkt an der Buchung, Ihre Notiz auch.</p>
+          <p className={FLIESSTEXT}>Laden Sie die PDF-Datei oder ein Foto hoch. Der Beleg hängt danach direkt an der Buchung, Ihre Notiz auch.</p>
         </div>
         <div className="flex max-w-full flex-col items-end gap-3.5">
           <div className={styles.beleg}>
