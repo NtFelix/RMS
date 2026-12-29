@@ -48,13 +48,6 @@ const SubscriptionLockedPage = () => {
 
   useEffect(() => {
     const init = async () => {
-      getOrganisationAboAction()
-        .then((abo) => setRolle(abo?.darf_verwalten ? 'inhaber' : abo ? 'mitglied' : 'fehler'))
-        .catch((error) => {
-          console.error("Failed to load subscription:", error);
-          setRolle('fehler');
-        });
-
       try {
         const supabase = createClient();
         const [authResult, plansResponse] = await Promise.all([
@@ -64,6 +57,17 @@ const SubscriptionLockedPage = () => {
 
         const { data: authData } = authResult;
         setUser(authData?.user ?? null);
+
+        if (authData?.user) {
+          getOrganisationAboAction()
+            .then((abo) => setRolle(abo?.darf_verwalten ? 'inhaber' : abo ? 'mitglied' : 'fehler'))
+            .catch((error) => {
+              console.error("Failed to load subscription:", error);
+              setRolle('fehler');
+            });
+        } else {
+          setRolle('fehler');
+        }
 
         if (plansResponse.ok) {
           const data = await plansResponse.json();
