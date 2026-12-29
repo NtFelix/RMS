@@ -65,6 +65,19 @@ describe('MitgliedPermissionDetail', () => {
       expect(defaultProps.onRemove).toHaveBeenCalledWith('member-1', 'Max Mustermann');
     });
 
+    it('bietet die Inhaberschaft nur dem Inhaber und nur für aktive Mitglieder an', () => {
+      const onTransferOwnership = jest.fn();
+      const { rerender } = render(<MitgliedPermissionDetail {...defaultProps} />);
+      expect(screen.queryByRole('button', { name: 'Zum Inhaber machen' })).not.toBeInTheDocument();
+
+      rerender(<MitgliedPermissionDetail {...defaultProps} status="deaktiviert" onTransferOwnership={onTransferOwnership} />);
+      expect(screen.queryByRole('button', { name: 'Zum Inhaber machen' })).not.toBeInTheDocument();
+
+      rerender(<MitgliedPermissionDetail {...defaultProps} onTransferOwnership={onTransferOwnership} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Zum Inhaber machen' }));
+      expect(onTransferOwnership).toHaveBeenCalledWith('member-1', 'Max Mustermann', 'max@example.com');
+    });
+
     it('zeigt den Gefahrenbereich bei Inhabern (Owner) NICHT an', () => {
       render(
         <MitgliedPermissionDetail
