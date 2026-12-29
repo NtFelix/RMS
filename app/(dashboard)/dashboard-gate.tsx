@@ -23,6 +23,8 @@ import { CSPNonceSync } from "@/components/providers/csp-nonce-sync"
 import { KautionenRechtSync } from "@/components/kaution/kautionen-recht-sync"
 import DashboardInnerLayout from "./layout-inner"
 import { requireActiveSubscription } from "@/lib/server/route-access"
+import { AboUebergabeHinweis } from "@/components/dashboard/abo-uebergabe-hinweis"
+import { getEndeNachInhaberwechsel } from "@/lib/organisation-abo"
 import { getSidebarUserData } from "@/lib/server/user-data"
 import { canViewKautionen as ladeCanViewKautionen } from "@/lib/server/kautionen-recht"
 
@@ -45,13 +47,17 @@ export async function DashboardGate({
   ])
 
   const nonce = (await headers()).get('x-nonce')
+  const aboEndetAm = getEndeNachInhaberwechsel(profile)
 
   return (
     <>
       <CSPNonceSync nonce={nonce} />
       {/* Modulrecht "Kautionen" für global gemountete Fenster (Menüpunkt "Kaution" im Mieter-Bearbeiten-Fenster) */}
       <KautionenRechtSync canViewKautionen={canViewKautionen} userId={user.id} />
-      <DashboardInnerLayout sidebarData={sidebarData}>
+      <DashboardInnerLayout
+        sidebarData={sidebarData}
+        hinweis={aboEndetAm ? <AboUebergabeHinweis endetAm={aboEndetAm} /> : undefined}
+      >
         {children}
       </DashboardInnerLayout>
     </>
