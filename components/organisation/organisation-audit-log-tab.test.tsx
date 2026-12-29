@@ -60,6 +60,24 @@ describe('OrganisationAuditLogTab Detailansicht', () => {
     expect(screen.queryByText(/aus Datenschutzgründen entfernt/)).not.toBeInTheDocument();
   });
 
+  it('benennt Zimmer und Zimmerzuordnungen samt Feldern statt der technischen Namen (GH-33)', async () => {
+    const zimmer = { ...logAt(1), tabellenname: 'Wohnungen_Zimmer' };
+    const zuordnung = { ...logAt(1), id: 'log-2', tabellenname: 'Wohnungen_Zimmer_Zuordnungen' };
+    (getAuditLogsAction as jest.Mock).mockResolvedValue({ success: true, data: [zimmer, zuordnung] });
+    (getAuditLogDetailsAction as jest.Mock).mockResolvedValue({
+      success: true,
+      data: { ...zimmer, alte_daten: { flaeche: 12, typ: 'einzeln' }, neue_daten: { flaeche: 14, typ: 'gemeinschaft' } },
+    });
+
+    render(<OrganisationAuditLogTab />);
+    expect(await screen.findByText('Zimmerzuordnungen')).toBeInTheDocument();
+    expect(screen.queryByText(/Wohnungen_Zimmer/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Zimmer'));
+
+    expect(await screen.findByText('Fläche (m²)')).toBeInTheDocument();
+    expect(screen.getByText('Typ')).toBeInTheDocument();
+  });
+
   it('zeigt im Leerzustand den Hinweis auf die 90-Tage-Löschung', async () => {
     (getAuditLogsAction as jest.Mock).mockResolvedValue({ success: true, data: [] });
 
