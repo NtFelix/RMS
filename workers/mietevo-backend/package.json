@@ -33,7 +33,7 @@
         "jszip": "^3.10.2",
         "pako": "^3.0.3",
         "papaparse": "^5.7.2",
-        "posthog-node": "^5.55.1"
+        "posthog-node": "^6.13.3"
     },
     "overrides": {
         "@typescript-eslint/typescript-estree": {
