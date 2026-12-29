@@ -52,6 +52,8 @@ export function getTableIcon(tableName: string): LucideIcon {
     case 'Haeuser':
       return Home;
     case 'Wohnungen':
+    case 'Wohnungen_Zimmer':
+    case 'Wohnungen_Zimmer_Zuordnungen':
       return Building;
     case 'Mieter':
     case 'Mieter_Mietverhaeltnisse':

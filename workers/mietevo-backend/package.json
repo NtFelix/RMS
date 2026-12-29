@@ -15,7 +15,7 @@
     "devDependencies": {
         "@cloudflare/vitest-plugin": "^1.12.1",
         "@cloudflare/workers-types": "^5.20260804.1",
-        "@types/pako": "^2.0.4",
+        "@types/pako": "^3.0.0",
         "@types/papaparse": "^5.5.3",
         "@typescript-eslint/eslint-plugin": "^8.59.2",
         "@typescript-eslint/parser": "^8.59.2",
@@ -31,7 +31,7 @@
         "jspdf": "^4.2.1",
         "jspdf-autotable": "^5.0.9",
         "jszip": "^3.10.2",
-        "pako": "^2.1.0",
+        "pako": "^3.0.3",
         "papaparse": "^5.7.2",
         "posthog-node": "^5.55.1"
     },

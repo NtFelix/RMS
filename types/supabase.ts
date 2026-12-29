@@ -23,4 +23,6 @@ export interface OrganisationAbo {
   stripe_cancel_at_period_end: boolean;
   darf_ansehen: boolean;
   darf_verwalten: boolean;
+  /** Gesetzt, solange das Abo nach einem Inhaberwechsel noch auf den neuen Inhaber wartet. */
+  inhaberwechsel_am?: string | null;
 }
