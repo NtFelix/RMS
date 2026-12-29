@@ -10,11 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from "@/components/ui/input-otp"
+import { EinmalcodeFeld, MIN_CODE_LAENGE } from "@/components/ui/einmalcode-feld"
 import { AlertCircle, Trash2 } from "lucide-react"
 
 type DeleteAccountOtpModalProps = {
@@ -22,23 +18,25 @@ type DeleteAccountOtpModalProps = {
     onOpenChange: (open: boolean) => void
     onConfirm: (otp: string) => Promise<void>
     isDeleting: boolean
+    codeAbgelehnt: boolean
 }
 
 export function DeleteAccountOtpModal({
     isOpen,
     onOpenChange,
     onConfirm,
-    isDeleting
+    isDeleting,
+    codeAbgelehnt
 }: DeleteAccountOtpModalProps) {
     const [otp, setOtp] = useState("")
 
     const handleConfirm = async () => {
-        if (otp.length !== 6) return
         await onConfirm(otp)
+        setOtp("")
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(open) => !isDeleting && onOpenChange(open)}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <div className="mx-auto w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
@@ -52,28 +50,8 @@ export function DeleteAccountOtpModal({
                 </DialogHeader>
 
                 <div className="py-6 flex flex-col items-center justify-center space-y-6">
-                    <div className="space-y-3 flex flex-col items-center">
-                        <label htmlFor="otp" className="text-sm font-medium text-destructive/80 uppercase tracking-wider">
-                            Sicherheitscode
-                        </label>
-                        <InputOTP
-                            id="otp"
-                            maxLength={6}
-                            value={otp}
-                            onChange={(value) => setOtp(value)}
-                            disabled={isDeleting}
-                            autoFocus
-                        >
-                            <InputOTPGroup className="gap-3 justify-center w-full">
-                                {[0, 1, 2, 3, 4, 5].map((index) => (
-                                    <InputOTPSlot
-                                        key={index}
-                                        index={index}
-                                        className="w-12 h-14 text-2xl font-semibold border rounded-lg shadow-xs border-destructive/20 focus:border-destructive focus:ring-2 focus:ring-destructive/20 transition-all duration-200 first:rounded-lg last:rounded-lg first:border-l"
-                                    />
-                                ))}
-                            </InputOTPGroup>
-                        </InputOTP>
+                    <div className="w-full">
+                        <EinmalcodeFeld code={otp} codeAbgelehnt={codeAbgelehnt} isPending={isDeleting} onCodeChange={setOtp} onConfirm={handleConfirm} />
                     </div>
 
                     <div className="w-full flex items-start gap-3 p-4 rounded-xl bg-destructive/5 border border-destructive/10 text-destructive text-sm leading-relaxed">
@@ -96,7 +74,7 @@ export function DeleteAccountOtpModal({
                     <Button
                         variant="destructive"
                         onClick={handleConfirm}
-                        disabled={otp.length !== 6 || isDeleting}
+                        disabled={otp.length < MIN_CODE_LAENGE || isDeleting}
                         className="w-full sm:w-auto shadow-lg shadow-destructive/20 font-semibold"
                     >
                         {isDeleting ? (

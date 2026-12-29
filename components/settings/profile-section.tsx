@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { ConfirmationAlertDialog } from "@/components/ui/confirmation-alert-dialog";
+import { FunctionsHttpError } from "@supabase/supabase-js"
 import { createClient } from "@/utils/supabase/client"
 import { Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,6 +49,7 @@ const ProfileSection = () => {
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
   const [showDeleteAccountConfirmModal, setShowDeleteAccountConfirmModal] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
+  const [codeAbgelehnt, setCodeAbgelehnt] = useState(false);
   const [profile, setProfile] = useState<UserProfileWithSubscription | null>(null);
   const [isFetchingStatus, setIsFetchingStatus] = useState(true);
 
@@ -144,58 +146,26 @@ const ProfileSection = () => {
   const handleConfirmDeleteAccount = async (otp: string) => {
     setIsDeleting(true);
     try {
-      // Fetch current user to ensure we have the correct email
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      // Den Code prüft die Edge Function unmittelbar vor dem Löschen (403 = falsch oder abgelaufen)
+      const { error: functionError } = await supabase.functions.invoke("delete-user-account", { body: { code: otp } });
 
-      if (userError || !user || !user.email) {
-        console.error("Error fetching user for account deletion verification:", userError);
+      if (functionError instanceof FunctionsHttpError && functionError.context.status === 403) {
+        setCodeAbgelehnt(true);
+      } else if (functionError) {
+        console.error("Error deleting account:", functionError);
         toast({
           title: "Fehler",
-          description: "Benutzer konnte nicht identifiziert werden.",
+          description: "Ihr Konto konnte nicht gelöscht werden. Bitte versuchen Sie es mit einem neuen Code noch einmal.",
           variant: "destructive",
         });
-        setIsDeleting(false);
-        return;
-      }
-
-      // Step 1: Verify OTP using reauthentication nonce via updateUser
-      const userEmail = user.email.trim().toLowerCase();
-
-
-      // reauthenticate() sends a nonce that is consumed by updateUser to authorize changes.
-      // We call updateUser with the nonce to verify it. If it succeeds, the nonce was valid.
-      const { error: reauthError } = await supabase.auth.updateUser({
-        nonce: otp.trim()
-      });
-
-      if (reauthError) {
-        console.error("Reauth Verification Error details:", JSON.stringify(reauthError, null, 2));
-        toast({
-          title: "Fehler",
-          description: `Ungültiger Bestätigungscode: ${reauthError.message}`,
-          variant: "destructive",
-        });
-        setIsDeleting(false);
-        return;
-      }
-
-      // Step 2: Call the edge function to delete the user and storage
-      const localSupabase = createClient();
-      const { error: functionError } = await localSupabase.functions.invoke("delete-user-account", {});
-
-      if (functionError) {
-        toast({
-          title: "Fehler",
-          description: `Fehler beim Löschen des Kontos: ${functionError.message}`,
-          variant: "destructive",
-        });
+        setShowOtpModal(false);
       } else {
         toast({
           title: "Erfolg",
           description: "Ihr Konto wurde erfolgreich gelöscht. Sie werden abgemeldet.",
           variant: "success",
         });
-        const { error: signOutError } = await localSupabase.auth.signOut();
+        const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) {
           console.error("Error signing out after account deletion:", signOutError);
         }
@@ -229,6 +199,7 @@ const ProfileSection = () => {
           variant: "destructive",
         });
       } else {
+        setCodeAbgelehnt(false);
         setShowOtpModal(true);
         toast({
           title: "Erfolg",
@@ -614,6 +585,7 @@ const ProfileSection = () => {
         onOpenChange={setShowOtpModal}
         onConfirm={handleConfirmDeleteAccount}
         isDeleting={isDeleting}
+        codeAbgelehnt={codeAbgelehnt}
       />
       <ConfirmationAlertDialog
         isOpen={showDeleteAccountConfirmModal}
