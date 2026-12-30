@@ -93,6 +93,5 @@ export const GROESSEN = [
 
 export const SICHER = [
   ["Datenbank in Frankfurt", "Ihre Daten sind in Deutschland gespeichert und werden verschlüsselt übertragen."],
-  ["Jeden Tag gesichert", "Die Sicherung läuft von selbst. Sie müssen an nichts denken."],
-  ["Jederzeit mitnehmen", "Ihren ganzen Datenbestand laden Sie als ZIP mit CSV-Dateien herunter."],
+  ["Jederzeit mitnehmen", "Häuser, Wohnungen, Mieter, Finanzen und Zähler laden Sie als CSV, Excel oder JSON herunter."],
 ] as const

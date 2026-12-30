@@ -279,8 +279,8 @@ function Preise({ start }: { start: Knopf }) {
       </div>
       <div className={cn(seite.breite, "pb-18 pt-24")}>
         <Uhr zeit="22:00" weg="82%" nachts />
-        <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Nachts laufen die Sicherungen</h2>
-        <div className={cn(seite.reihe, "mt-10")} style={{ "--n": 3 } as Vars}>
+        <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Nachts bleibt alles an seinem Platz</h2>
+        <div className={cn(seite.reihe, "mt-10")} style={{ "--n": 2 } as Vars}>
           {SICHER.map(([titel, text]) => (
             <div key={titel} className="flex flex-col gap-3">
               <h3 className={ZWISCHENTITEL}>{titel}</h3>
