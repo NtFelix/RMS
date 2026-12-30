@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, type Ref } from "react";
 import { Calendar, Euro, Loader2, Trash2 } from "lucide-react";
 import {
   getMietverhaeltnisUebersichtAction,
@@ -24,7 +24,7 @@ import { KARTE, UEBERSCHRIFT, WERT, ZEILE } from "@/components/tenants/mietverha
 import type { MietEintrag, MietverhaeltnisActionError, MietverhaeltnisUebersicht } from "@/types/Mietverhaeltnis";
 import { MietverhaeltnisAnlegenForm } from "@/components/tenants/mietverhaeltnis/mietverhaeltnis-anlegen-form";
 import { MieterhoehungForm } from "@/components/tenants/mietverhaeltnis/mieterhoehung-form";
-import { VertragsdatenForm } from "@/components/tenants/mietverhaeltnis/vertragsdaten-form";
+import { VertragsdatenForm, type VertragsdatenFormHandle } from "@/components/tenants/mietverhaeltnis/vertragsdaten-form";
 import { VertragsdokumentSection } from "@/components/tenants/mietverhaeltnis/vertragsdokument-section";
 import { UmzugForm } from "@/components/tenants/mietverhaeltnis/umzug-form";
 import { MitmieterSection } from "@/components/tenants/mietverhaeltnis/mitmieter-section";
@@ -42,6 +42,10 @@ interface TenantMieteSectionProps {
   wohnungen?: ComboboxOption[];
   /** Called after a move was saved, with the new apartment (the tenant dialog takes it over). */
   onUmzug?: (wohnungId: string) => void;
+  /** Access to the contract data form, so the main button of the tenant dialog saves it too. Empty without a tenancy. */
+  vertragsdatenRef?: Ref<VertragsdatenFormHandle>;
+  /** Reports whether typed contract data is unsaved. Must be a stable function. */
+  onVertragsdatenGeaendert?: (geaendert: boolean) => void;
 }
 
 /** Type of change as shown in the history: first letter capitalised ("vereinbarung" becomes "Vereinbarung"). */
@@ -54,7 +58,7 @@ function artAnzeige(text: string): string {
  * applicants); with a tenancy it shows contract data, the rent history and the form for rent changes. Rights are
  * checked by the server actions. The app calculates no deadlines and gives no legal advice.
  */
-export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug }: TenantMieteSectionProps) {
+export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertragsdatenRef, onVertragsdatenGeaendert }: TenantMieteSectionProps) {
   const id = useId();
   const [uebersicht, setUebersicht] = useState<MietverhaeltnisUebersicht | null>(null);
   const [ladeStatus, setLadeStatus] = useState<"laedt" | "fehler" | "bereit">("laedt");
@@ -226,10 +230,12 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug }: Tenant
 
           <VertragsdatenForm
             key={`vertrag-${ladeZaehler}`}
+            ref={vertragsdatenRef}
             mieterId={mieterId}
             mietverhaeltnis={mietverhaeltnis}
             flaechen={uebersicht.flaechen}
             onGespeichert={() => void laden(true)}
+            onGeaendert={onVertragsdatenGeaendert}
           />
 
           <VertragsdokumentSection
