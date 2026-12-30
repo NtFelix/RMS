@@ -49,184 +49,210 @@ function buildHtml(options: {
 }): string {
   const { einladerName, organisationsName, rolle, akzeptierenUrl } = options;
   const rolleLabel = rolle === "admin" ? "Administrator" : "Mitarbeiter";
-  const year = new Date().getFullYear();
 
   return `<!doctype html>
 <html lang="de" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
     <title>Du wurdest zu ${escapeHtml(organisationsName)} eingeladen</title>
     <style>
-      :root {
-        --primary: #2b3e4f;
-        --primary-hover: #1e2b37;
-        --background: #f1f3f3;
-        --text: #2b3e4f;
-        --text-light: #6b7280;
-        --border: #e5e7eb;
-      }
-
-      body {
-        font-family:
-          'Inter',
-          -apple-system,
-          BlinkMacSystemFont,
-          'Segoe UI',
-          Roboto,
-          Oxygen,
-          Ubuntu,
-          sans-serif;
-        line-height: 1.7;
-        color: var(--text);
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-        background-color: var(--background);
-      }
-
-      .email-container {
-        background-color: white;
-        border-radius: 24px;
-        padding: 40px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
-        border: 1px solid var(--border);
-      }
-
-      .header {
-        text-align: center;
-        margin-bottom: 35px;
-      }
-
-      .logo {
-        width: 90px;
-        height: 90px;
-        margin: 0 auto 20px;
-        display: block;
-        border-radius: 20px;
-        box-shadow: 0 10px 15px -3px rgba(43, 62, 79, 0.2);
-      }
-
-      h1 {
-        color: #1e293b;
-        font-size: 28px;
-        font-weight: 800;
-        margin-bottom: 20px;
-        letter-spacing: -0.025em;
-      }
-
-      p {
-        font-size: 16px;
-        margin-bottom: 24px;
-        color: var(--text);
-      }
-
-      .btn-container {
-        text-align: center;
-        margin: 35px 0;
-      }
-
-      .btn-confirm {
-        display: block;
-        width: 100%;
-        background-color: var(--primary);
-        color: white;
-        text-decoration: none;
-        padding: 18px 0;
-        border-radius: 20px;
-        font-weight: 600;
-        font-size: 18px;
-        transition: all 0.3s ease;
-        box-shadow: 0 10px 15px -3px rgba(43, 62, 79, 0.3);
-      }
-
-      .btn-confirm:hover {
-        background-color: var(--primary-hover);
-        transform: translateY(-2px);
-        box-shadow: 0 15px 20px -3px rgba(43, 62, 79, 0.4);
-      }
-
-      .footer {
-        text-align: center;
-        font-size: 14px;
-        color: var(--text-light);
-        margin-top: 40px;
-        padding-top: 30px;
-        border-top: 1px solid var(--border);
-      }
-
-      .footer a {
-        color: var(--primary);
-        text-decoration: none;
-        font-weight: 600;
-      }
-
       @media (max-width: 480px) {
-        body {
-          padding: 15px;
+        .rand {
+          padding: 0 !important;
         }
-
-        .email-container {
-          padding: 30px 20px;
-          border-radius: 20px;
+        .karte {
+          border-radius: 0 !important;
         }
-
+        .innen {
+          padding-left: 24px !important;
+          padding-right: 24px !important;
+        }
         h1 {
-          font-size: 24px;
-        }
-
-        .btn-confirm {
-          padding: 16px 0;
-          font-size: 16px;
+          font-size: 27px !important;
+          line-height: 32px !important;
         }
       }
     </style>
   </head>
-
-  <body>
+  <body style="margin: 0; padding: 0; background-color: #eaf0f4">
+    <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all">
+      ${escapeHtml(einladerName)} lädt dich zu Mietevo ein.
+    </div>
     <div class="email-container" lang="de" dir="ltr">
-      <div class="header">
-        <img
-          src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/brand/mietevo-icon-2026.png"
-          width="90"
-          height="90"
-          alt="Mietevo-Logo"
-          class="logo"
-        />
-        <h1>Du wurdest zu ${escapeHtml(organisationsName)} eingeladen!</h1>
-      </div>
-
-      <p>Hallo,</p>
-
-      <p>
-        <strong>${escapeHtml(einladerName)}</strong> hat dich eingeladen, der Organisation
-        <strong>${escapeHtml(organisationsName)}</strong> auf Mietevo als
-        <strong>${escapeHtml(rolleLabel)}</strong> beizutreten.
-      </p>
-
-      <p>Klicke auf den folgenden Button, um die Einladung anzunehmen:</p>
-
-      <div class="btn-container">
-        <a href="${escapeHtml(akzeptierenUrl)}" class="btn-confirm">Einladung annehmen</a>
-      </div>
-
-      <p>
-        Falls der Button nicht funktioniert, kannst du auch diesen Link in deinen Browser kopieren:
-      </p>
-      <p style="word-break: break-all; color: var(--primary); font-size: 14px">
-        ${escapeHtml(akzeptierenUrl)}
-      </p>
-
-      <p>Diese Einladung ist <strong>7 Tage</strong> gültig.</p>
-
-      <div class="footer">
-        <p>Falls du diese Einladung nicht erwartet hast, kannst du diese E-Mail ignorieren.</p>
-        <p>
-          Bei Fragen erreichst du uns unter
-          <a href="mailto:support@mietevo.de">support@mietevo.de</a>
-        </p>
-        <p>&copy; ${year} Mietevo. Alle Rechte vorbehalten.</p>
-      </div>
+      <table
+        role="presentation"
+        width="100%"
+        cellspacing="0"
+        cellpadding="0"
+        border="0"
+        bgcolor="#eaf0f4"
+      >
+        <tr>
+          <td class="rand" align="center" style="padding: 28px 12px">
+            <table
+              role="presentation"
+              class="karte"
+              width="600"
+              cellspacing="0"
+              cellpadding="0"
+              border="0"
+              bgcolor="#ffffff"
+              style="
+                width: 100%;
+                max-width: 600px;
+                border-radius: 24px;
+                overflow: hidden;
+                font-family:
+                  Inter,
+                  -apple-system,
+                  BlinkMacSystemFont,
+                  'Segoe UI',
+                  Helvetica,
+                  Arial,
+                  sans-serif;
+                font-size: 17px;
+                line-height: 27px;
+                color: #2c3e50;
+              "
+            >
+              <tr>
+                <td class="innen" style="padding: 28px 40px 24px">
+                  <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                    <tr>
+                      <td>
+                        <img
+                          src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/brand/mietevo-icon-2026.png"
+                          width="36"
+                          height="36"
+                          alt="Mietevo-Logo"
+                          style="display: block; border: 0"
+                        />
+                      </td>
+                      <td
+                        style="
+                          padding-left: 10px;
+                          font-size: 20px;
+                          line-height: 36px;
+                          font-weight: 800;
+                          letter-spacing: -0.02em;
+                          color: #1d2a42;
+                        "
+                      >
+                        Mietevo
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-size: 0; line-height: 0">
+                  <img
+                    src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/mail/hofarbeit-2026.png"
+                    width="600"
+                    height="163"
+                    alt=""
+                    style="display: block; width: 100%; height: auto; border: 0"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td class="innen" style="padding: 36px 40px 22px">
+                  <h1
+                    style="
+                      margin: 0 0 14px;
+                      font-size: 34px;
+                      line-height: 39px;
+                      font-weight: 800;
+                      letter-spacing: -0.03em;
+                      color: #1d2a42;
+                      overflow-wrap: break-word;
+                      word-break: break-word;
+                      -webkit-hyphens: auto;
+                      hyphens: auto;
+                    "
+                  >
+                    Du wurdest zu ${escapeHtml(organisationsName)} eingeladen!
+                  </h1>
+                  <p style="margin: 0 0 16px">
+                    <strong>${escapeHtml(einladerName)}</strong> hat dich eingeladen, der
+                    Organisation <strong>${escapeHtml(organisationsName)}</strong> auf Mietevo als
+                    <strong>${escapeHtml(rolleLabel)}</strong> beizutreten.
+                  </p>
+                  <table
+                    role="presentation"
+                    cellspacing="0"
+                    cellpadding="0"
+                    border="0"
+                    style="margin: 26px 0 28px"
+                  >
+                    <tr>
+                      <td bgcolor="#2c3e50" style="border-radius: 14px; mso-padding-alt: 16px 30px">
+                        <a
+                          href="${escapeHtml(akzeptierenUrl)}"
+                          style="
+                            display: inline-block;
+                            padding: 16px 30px;
+                            font-family:
+                              Inter,
+                              -apple-system,
+                              BlinkMacSystemFont,
+                              'Segoe UI',
+                              Helvetica,
+                              Arial,
+                              sans-serif;
+                            font-size: 17px;
+                            line-height: 22px;
+                            font-weight: 700;
+                            color: #ffffff;
+                            text-decoration: none;
+                          "
+                          >Einladung annehmen</a
+                        >
+                      </td>
+                    </tr>
+                  </table>
+                  <p style="margin: 0 0 14px; font-size: 15px; line-height: 24px; color: #4e5d74">
+                    Falls der Button nicht funktioniert, kannst du diesen Link in deinen Browser
+                    kopieren:<br /><a
+                      href="${escapeHtml(akzeptierenUrl)}"
+                      style="color: #2c3e50; word-break: break-all"
+                      >${escapeHtml(akzeptierenUrl)}</a
+                    >
+                  </p>
+                  <p style="margin: 0 0 14px; font-size: 15px; line-height: 24px; color: #4e5d74">
+                    Diese Einladung ist <strong>7 Tage</strong> gültig.
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td
+                  class="innen"
+                  bgcolor="#f1f3f3"
+                  style="
+                    padding: 24px 40px 28px;
+                    font-size: 14px;
+                    line-height: 22px;
+                    color: #4e5d74;
+                  "
+                >
+                  <p style="margin: 0 0 10px">
+                    Falls du diese Einladung nicht erwartet hast, kannst du diese E-Mail ignorieren.
+                  </p>
+                  <p style="margin: 0 0 10px">
+                    Bei Fragen erreichst du uns unter
+                    <a href="mailto:support@mietevo.de" style="color: #2c3e50">support@mietevo.de</a
+                    >.
+                  </p>
+                  <p style="margin: 0">&copy; Mietevo</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
     </div>
   </body>
 </html>`;
