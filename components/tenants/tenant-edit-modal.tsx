@@ -28,6 +28,7 @@ import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useKautionenSichtbar } from "@/hooks/use-kaution-flag"
 import { useMietverhaeltnisSichtbar } from "@/hooks/use-mietverhaeltnis-flag"
 import { TenantMieteSection } from "@/components/tenants/tenant-miete-section"
+import type { VertragsdatenFormHandle } from "@/components/tenants/mietverhaeltnis/vertragsdaten-form"
 import { tenantActions, getVisibleActions } from "@/components/tenants/tenant-menu-actions"
 import {
   Users,
@@ -916,7 +917,13 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
   // jede Aktion in app/mietverhaeltnis-actions.ts (mieter:ansehen bzw. bearbeiten) serverseitig.
   const mietverhaeltnisSichtbar = useMietverhaeltnisSichtbar(true)
 
+  // Vertragsdaten haben einen eigenen Knopf; „Änderungen speichern" speichert sie mit, Schließen fragt vorher nach.
+  const vertragsdatenRef = useRef<VertragsdatenFormHandle>(null)
+  const [vertragsdatenGeaendert, setVertragsdatenGeaendert] = useState(false)
+
   const attemptClose = () => {
+    // Der Store fragt nur nach, wenn der Dialog als geändert gilt.
+    if (vertragsdatenGeaendert && !isTenantModalDirty) setTenantModalDirty(true)
     closeTenantModal()
   }
 
@@ -1011,6 +1018,14 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
 
     setIsSubmitting(true)
 
+    let vertragsdatenGespeichert = false
+    // Vertragsdaten gespeichert, Mieter nicht: Abschnitt neu laden und in der Fehlermeldung sagen, was schon gespeichert ist.
+    const teilweiseGespeichert = () => {
+      if (!vertragsdatenGespeichert) return ""
+      vertragsdatenRef.current?.neuLaden()
+      return " Die Vertragsdaten wurden bereits gespeichert."
+    }
+
     try {
       const currentFormData = new FormData(e.currentTarget as HTMLFormElement)
 
@@ -1045,6 +1060,18 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
       }
 
       const tenantNameForToast = personAnzeigename(formData)
+
+      // Vertragsdaten zuerst: Lehnt der Server sie ab, ist noch nichts gespeichert und der Dialog bleibt offen.
+      // Das FormData ist hier schon fertig, denn während des Speicherns sind die Felder gesperrt und würden fehlen.
+      const vertragsdaten = await vertragsdatenRef.current?.speichern()
+      if (vertragsdaten && !vertragsdaten.ok) {
+        toast({ title: "Vertragsdaten nicht gespeichert", description: vertragsdaten.meldung, variant: "destructive" })
+        return
+      }
+      vertragsdatenGespeichert = vertragsdaten?.gespeichert === true
+      // Es ist immer nur ein Toast sichtbar: Flächenhinweise stehen deshalb in derselben Meldung.
+      const flaechenHinweis = vertragsdaten?.hinweise.length ? ` Hinweis zur Vertragsfläche: ${vertragsdaten.hinweise.join(" ")}` : ""
+
       const result = await serverAction(currentFormData)
 
       if (result.success) {
@@ -1052,7 +1079,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
           title: tenantInitialData?.id
             ? (isApplicant ? "Bewerber aktualisiert" : "Mieter aktualisiert")
             : (isApplicant ? "Bewerber erstellt" : "Mieter erstellt"),
-          description: `Die Daten ${isApplicant ? "des Bewerbers" : "des Mieters"} "${tenantNameForToast}" wurden erfolgreich ${tenantInitialData?.id ? "aktualisiert" : "erstellt"}.`,
+          description: `Die Daten ${isApplicant ? "des Bewerbers" : "des Mieters"} "${tenantNameForToast}" wurden erfolgreich ${tenantInitialData?.id ? "aktualisiert" : "erstellt"}.${flaechenHinweis}`,
           variant: "success",
         })
         setTenantModalDirty(false)
@@ -1062,14 +1089,14 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
       } else {
         toast({
           title: "Fehler",
-          description: result.error?.message || "Ein unbekannter Fehler ist aufgetreten.",
+          description: `${result.error?.message || "Ein unbekannter Fehler ist aufgetreten."}${teilweiseGespeichert()}`,
           variant: "destructive",
         })
       }
     } catch (error: any) {
       toast({
         title: "Unerwarteter Fehler",
-        description: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+        description: `Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.${teilweiseGespeichert()}`,
         variant: "destructive",
       })
     } finally {
@@ -1086,7 +1113,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
           "--sheet-width": `${width}px`,
           transition: isSheetResizing ? "none" : undefined
         } as React.CSSProperties}
-        isDirty={isTenantModalDirty}
+        isDirty={isTenantModalDirty || vertragsdatenGeaendert}
         onAttemptClose={attemptClose}
       >
         <ResizeHandle
@@ -1155,14 +1182,17 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
               initResize={initResize}
             />
             {tenantInitialData?.id && !isApplicant && mietverhaeltnisSichtbar && (
-              <div className="max-w-[90%] mx-auto pb-6 px-4 sm:px-8">
+              // Während des Speicherns gesperrt: Der Dialog schließt danach, neue Eingaben gingen verloren.
+              <fieldset disabled={isSubmitting} className="min-w-0 max-w-[90%] mx-auto pb-6 px-4 sm:px-8">
                 <TenantMieteSection
                   mieterId={tenantInitialData.id}
                   wohnungen={apartmentOptions}
                   // After a move the tenant lives in the new apartment: the dialog must not save the old one back.
                   onUmzug={(wohnungId) => setFormData(prev => ({ ...prev, wohnung_id: wohnungId }))}
+                  vertragsdatenRef={vertragsdatenRef}
+                  onVertragsdatenGeaendert={setVertragsdatenGeaendert}
                 />
-              </div>
+              </fieldset>
             )}
           </ScrollArea>
 
