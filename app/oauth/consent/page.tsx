@@ -24,8 +24,21 @@ interface PageProps {
     searchParams: Promise<{
         authorization_id?: string;
         error?: string;
-        message?: string;
     }>;
+}
+
+// The URL may only contribute a short code. Free text would let any link put its own words on mietevo.de.
+const ERROR_CODE_PATTERN = /^[a-z_]{1,40}$/;
+
+// A Map, so that codes like "constructor" do not resolve to object internals.
+const ERROR_TEXTS = new Map([
+    ['invalid_redirect', 'Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen.'],
+]);
+
+function getUrlErrorText(error: string): string {
+    const code = typeof error === 'string' && ERROR_CODE_PATTERN.test(error) ? error : null;
+    const text = (code && ERROR_TEXTS.get(code)) || 'Die Autorisierung konnte nicht abgeschlossen werden.';
+    return code ? `${text} (Fehlercode: ${code})` : text;
 }
 
 // Static shell: searchParams is passed down un-awaited so the shell is not blocked by request data.
@@ -41,13 +54,12 @@ async function ConsentContent({ searchParams }: PageProps) {
     const params = await searchParams;
     const authorizationId = params.authorization_id;
     const error = params.error;
-    const message = params.message;
 
     // Handle error state
-    if (error && message) {
+    if (error) {
         return <ConsentUI
             type="error"
-            error={message}
+            error={getUrlErrorText(error)}
         />;
     }
 
@@ -55,7 +67,7 @@ async function ConsentContent({ searchParams }: PageProps) {
     if (!authorizationId) {
         return <ConsentUI
             type="error"
-            error="Missing authorization_id. This page requires an OAuth authorization request."
+            error="Die Autorisierungsanfrage ist unvollständig. Bitte starten Sie die Verbindung in Ihrer Anwendung neu."
         />;
     }
 

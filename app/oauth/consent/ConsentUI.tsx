@@ -463,7 +463,10 @@ export default function ConsentUI({
 }: ConsentUIProps) {
     const [isProcessing, setIsProcessing] = useState(false);
     const [processError, setProcessError] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(!isDemo && !initialData && !initialError);
+    // Error and success screens have nothing to load, so they must never start in the loading state.
+    const [isLoading, setIsLoading] = useState(
+        type !== 'error' && type !== 'success' && !isDemo && !initialData && !initialError
+    );
     const [authDetails, setAuthDetails] = useState<AuthorizationDetails | null>(
         isDemo ? {
             id: authorizationId,

@@ -46,12 +46,44 @@ describe('OAuth consent page', () => {
         jest.clearAllMocks();
     });
 
-    it('renders the error state for an error/message pair', async () => {
-        const element = await runConsent(Promise.resolve({ error: 'x', message: 'boom' }));
+    it('shows its own text and the error code, never the message from the URL', async () => {
+        const element = await runConsent(Promise.resolve({ error: 'access_denied', message: 'Text aus dem Link' }));
 
         expect(element.type).toBe(ConsentUI);
         expect(element.props.type).toBe('error');
-        expect(element.props.error).toBe('boom');
+        expect(element.props.error).toBe(
+            'Die Autorisierung konnte nicht abgeschlossen werden. (Fehlercode: access_denied)'
+        );
+        expect(createSupabaseServerClient).not.toHaveBeenCalled();
+    });
+
+    it('has a dedicated text for a rejected redirect target', async () => {
+        const element = await runConsent(Promise.resolve({ error: 'invalid_redirect' }));
+
+        expect(element.props.error).toBe(
+            'Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen. (Fehlercode: invalid_redirect)'
+        );
+    });
+
+    it.each([
+        ['free text', 'Bitte rufen Sie uns an'],
+        ['markup', '<b>x</b>'],
+        ['digits', 'error_500'],
+        ['an overlong value', 'a'.repeat(41)],
+        ['a repeated parameter', ['abc', 'def'] as unknown as string],
+    ])('does not echo %s passed as error code', async (_label, error) => {
+        const element = await runConsent(Promise.resolve({ error }));
+
+        expect(element.props.type).toBe('error');
+        expect(element.props.error).toBe('Die Autorisierung konnte nicht abgeschlossen werden.');
+    });
+
+    it.each(['constructor', '__proto__'])('treats the code "%s" like any unknown code', async (error) => {
+        const element = await runConsent(Promise.resolve({ error }));
+
+        expect(element.props.error).toBe(
+            `Die Autorisierung konnte nicht abgeschlossen werden. (Fehlercode: ${error})`
+        );
     });
 
     it('renders the missing authorization_id error when no id is given', async () => {
@@ -59,7 +91,7 @@ describe('OAuth consent page', () => {
 
         expect(element.type).toBe(ConsentUI);
         expect(element.props.type).toBe('error');
-        expect(element.props.error).toMatch(/^Missing authorization_id/);
+        expect(element.props.error).toMatch(/^Die Autorisierungsanfrage ist unvollständig/);
         expect(createSupabaseServerClient).not.toHaveBeenCalled();
     });
 
