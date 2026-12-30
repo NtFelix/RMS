@@ -198,4 +198,18 @@ describe("MitmieterSection", () => {
     expect(await screen.findByText(/werden gemeinsam abgerechnet, für den Zeitraum, in dem sie es teilen/)).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
   });
+
+  it.each([
+    ["join", { mitmieter: [], kandidaten: [{ mietverhaeltnisId: ZIEL_MV_ID, mieterNamen: ["Test Drei"] }] }, "Zu einem anderen Mietverhältnis der Wohnung hinzufügen", "Hinzufügen"],
+    ["separate", { mitmieter: [{ mieterId: MITMIETER_ID, name: "Test Zwei", rolle: "mitmieter" }], kandidaten: [] }, "Aus dem gemeinsamen Mietverhältnis lösen", null],
+  ])("locks %s while contract data is unsaved", async (_name, data, oeffnen, speichern) => {
+    mockUebersicht.mockResolvedValue({ success: true, data });
+    render(<MitmieterSection mieterId={MIETER_ID} mietverhaeltnis={mietverhaeltnis} onGeaendert={onGeaendert} vertragsdatenOffen />);
+    fireEvent.click(await screen.findByRole("button", { name: oeffnen }));
+
+    // Separate: the save button is the one next to "Abbrechen"
+    const knopf = speichern ? screen.getByRole("button", { name: speichern }) : (screen.getByRole("button", { name: "Abbrechen" }).nextElementSibling as HTMLElement);
+    expect(knopf).toBeDisabled();
+    expect(knopf).toHaveAccessibleDescription(/speichern oder verwerfen Sie zuerst/);
+  });
 });
