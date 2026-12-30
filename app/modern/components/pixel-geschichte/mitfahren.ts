@@ -1,4 +1,4 @@
-/** Auf dieser Höhe im Fenster fährt die Kapsel mit. Dieselbe Zahl steht als --fokus-hoehe im CSS. */
+/** Auf dieser Höhe im Fenster fahren Kapsel (Finanzen) und Aufzug (Wohnungen) mit. Dieselbe Zahl steht als --fokus-hoehe im CSS. */
 export const FOKUS = 0.55
 /** Wie weit die Kapsel beim Scrollen höchstens nachhängt, als Anteil der Fensterhöhe */
 const NACHLAUF_MAX = 0.09
