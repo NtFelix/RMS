@@ -263,7 +263,7 @@ function Preise({ start }: { start: Knopf }) {
                   <p className="pl-3.5 pr-2 pt-4 text-[17px] leading-snug text-(--schrift-leise)">
                     <strong className="block text-[clamp(1.25rem,2vw,1.625rem)] tracking-[-0.02em] text-white">{preisangabe(plan, tarif.status)}</strong>
                     {!istKostenlos(tarif) && (plan.interval === "year" ? "im Jahr, " : "im Monat, ")}
-                    {tarif.spaeter ? `bis ${tarif.spaeter} Wohnungen` : "ohne Grenze"}
+                    {tarif.spaeter ? `bis zu ${tarif.spaeter} Wohnungen` : "ohne Grenze"}
                   </p>
                 </li>
               )

@@ -18,7 +18,7 @@ export const PREVIEW_FREE_UNIT_LIMIT = 25;
 export const PREVIEW_PHASE_COPY = {
   /** Seitenkopf der Preisseite. */
   preisseite: {
-    titel: pick(`Bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen zahlen Sie heute nichts`, 'Ihr Haus wächst, der Preis geht mit'),
+    titel: pick(`Für bis zu ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen zahlen Sie heute nichts`, 'Ihr Haus wächst, der Preis geht mit'),
     satz: pick(
       'In der Vorschau-Phase ist Mietevo kostenlos. Der Regler zeigt, was danach kommen könnte.',
       'Der Regler zeigt, welcher Tarif zu Ihren Wohnungen passt.'
@@ -27,7 +27,7 @@ export const PREVIEW_PHASE_COPY = {
 
   /** Hinweis unter den Plan-Karten. */
   pricingNote: pick(
-    'Aktuell kostenlose Vorschau-Phase – keine Zahlungsmethode erforderlich.',
+    'In der Vorschau-Phase ist Mietevo kostenlos. Eine Zahlungsmethode ist nicht nötig.',
     'Alle Pläne beinhalten eine 14-tägige kostenlose Testversion. Keine Kreditkarte erforderlich.'
   ),
 

@@ -83,11 +83,11 @@ describe("Status der Tarife aus Stripe", () => {
   it("zeigt vorläufige Tarife mit etwa und ohne Buchung", async () => {
     const { karte, knopf, onSelectPlan } = await zeige(LIVE)
     expect(karte("Basis")).toHaveAttribute("data-plan-status", "preview")
-    expect(text(karte("Basis"))).toBe("Basisetwa 10 €im MonatBis 5 Wohnungen100 MB für DokumenteMail SupportNoch nicht buchbar")
+    expect(text(karte("Basis"))).toBe("Basisetwa 10 €im MonatBis zu 5 Wohnungen100 MB für DokumenteMail SupportNoch nicht buchbar")
     expect(knopf("Basis")).toBeDisabled()
     fireEvent.click(knopf("Basis"))
     expect(onSelectPlan).not.toHaveBeenCalled()
-    expect(text(karte("Einsteiger"))).toBe("Einsteiger0 €heute und späterHeute bis 25 Wohnungen, später bis 2Ohne DokumentenablageKostenlos nutzen")
+    expect(text(karte("Einsteiger"))).toBe("Einsteiger0 €heute und späterHeute bis zu 25 Wohnungen, später bis zu 2Ohne DokumentenablageKostenlos nutzen")
     expect(knopf("Einsteiger")).toBeEnabled()
   })
 
@@ -181,8 +181,8 @@ it("sperrt alle Knöpfe zum Buchen, solange ein Checkout läuft", async () => {
 
 it("beschreibt die Vorschau-Phase statt einer Testphase von 14 Tagen", async () => {
   const { container } = await zeige(LIVE)
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bis 25 Wohnungen zahlen Sie heute nichts")
-  expect(screen.getByText("Aktuell kostenlose Vorschau-Phase – keine Zahlungsmethode erforderlich.")).toBeInTheDocument()
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Für bis zu 25 Wohnungen zahlen Sie heute nichts")
+  expect(screen.getByText("In der Vorschau-Phase ist Mietevo kostenlos. Eine Zahlungsmethode ist nicht nötig.")).toBeInTheDocument()
   expect(container).not.toHaveTextContent(/14-tägige|14 Tage/)
 })
 

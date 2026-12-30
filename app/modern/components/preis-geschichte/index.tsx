@@ -226,7 +226,7 @@ function Tarife({ laden: { tarife, laedt, fehler, laden }, passend, onSelectPlan
                   <span className={cn(KLEIN, "mt-2 block")}>{kostenlos ? "heute und später" : plan.interval === "year" ? "im Jahr" : "im Monat"}</span>
                 </p>
                 <ul>
-                  <li>{grenze === null ? "Beliebig viele Wohnungen" : spaeter !== null && spaeter < grenze ? `Heute bis ${grenze} Wohnungen, später bis ${spaeter}` : `Bis ${grenze} Wohnungen`}</li>
+                  <li>{grenze === null ? "Beliebig viele Wohnungen" : spaeter !== null && spaeter < grenze ? `Heute bis zu ${grenze} Wohnungen, später bis zu ${spaeter}` : `Bis zu ${grenze} Wohnungen`}</li>
                   <li>{speicher ? `${speicher} für Dokumente` : "Ohne Dokumentenablage"}</li>
                   {merkmale.map((merkmal) => (
                     <li key={merkmal}>{merkmal}</li>
@@ -295,7 +295,7 @@ const FUNKTIONEN = [
   ["Betriebskosten", "Kosten verteilen und für jeden Mieter ein PDF erstellen."],
   ["Zähler", "Stände eintragen und mit der letzten Ablesung vergleichen."],
   ["Aufgaben", "Mit Termin im Kalender, bis sie erledigt sind."],
-  ["Export", "Buchungen als CSV, der ganze Datenbestand als ZIP."],
+  ["Export", "Häuser, Mieter, Finanzen und Zähler als CSV, Excel oder JSON."],
 ] as const
 
 function Warteliste() {
@@ -371,7 +371,7 @@ export default function PreisGeschichte(props: PreisGeschichteProps) {
       <section className={cn(seite.abschnitt, seite.mitStreifen, seite.ende)}>
         <div className={cn(seite.breite, "flex flex-col items-center gap-5 text-center")}>
           <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Der Schlüssel liegt bereit</h2>
-          <p className={cn(TEXT, "text-balance")}>Konto anlegen, erste Wohnung eintragen, umsehen. {IS_PREVIEW_PHASE && `Bis ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen bezahlen Sie heute nichts.`}</p>
+          <p className={cn(TEXT, "text-balance")}>Konto anlegen, erste Wohnung eintragen, umsehen. {IS_PREVIEW_PHASE && `Für bis zu ${PREVIEW_FREE_UNIT_LIMIT} Wohnungen zahlen Sie heute nichts.`}</p>
           <Aufrufe zweiter={{ text: "Erst einmal umsehen", href: ROUTES.LANDING }} className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
         </div>
         <Streifen bild={styles.schluessel} hoehe={104} beschreibung="Schlüsselübergabe vor der Haustür, daneben Umzugskisten mit Kater" />

@@ -60,7 +60,7 @@ it("zählt abgehakte Mieten und Aufgaben mit", async () => {
 it("zeigt die Tarife aus Stripe, vorläufige mit etwa, und lässt nicht verfügbare weg", async () => {
   render(<StartseitenGeschichte />)
   const tarife = within(await screen.findByRole("list", { name: "Tarife" })).getAllByRole("listitem")
-  expect(tarife.map(text)).toEqual(["0 €bis 2 Wohnungen", "etwa 10 €im Monat, bis 5 Wohnungen"])
+  expect(tarife.map(text)).toEqual(["0 €bis zu 2 Wohnungen", "etwa 10 €im Monat, bis zu 5 Wohnungen"])
   expect(screen.getByText(/Die Preise sind vorläufig/)).toBeInTheDocument()
 })
 
