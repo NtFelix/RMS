@@ -29,11 +29,10 @@ jest.mock('./date-calculations', () => {
 });
 
 jest.mock('./cost-calculations', () => ({
+  ...jest.requireActual('./cost-calculations'),
   calculateProFlächeDistribution: jest.fn(),
   calculateProMieterDistribution: jest.fn(),
-  calculateProWohnungDistribution: jest.fn(),
-  calculateMeterCostDistribution: jest.fn(),
-  sumUniqueApartmentAreas: jest.requireActual('./cost-calculations').sumUniqueApartmentAreas
+  calculateProWohnungDistribution: jest.fn()
 }));
 
 jest.mock('./water-cost-calculations', () => ({
