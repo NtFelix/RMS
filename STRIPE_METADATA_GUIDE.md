@@ -33,8 +33,20 @@ Andere Schlüssel wertet der Code nicht aus.
 - Groß- und Kleinschreibung sowie Leerzeichen am Rand spielen keine Rolle (`Preview ` = `preview`).
 - **Unbekannte Werte (z. B. `actve`) gelten als `paused`.** Ein Tippfehler macht einen Tarif also nie versehentlich buchbar.
 - Der Checkout (`POST /api/stripe/checkout-session`) prüft den Status auf dem Server und antwortet bei `preview`, `paused` und `inactive` mit `403` und `code: "plan_not_available"`.
-- Wer einen Tarif schon hat, sieht dort weiterhin „Abonnement verwalten“, auch bei `paused`. Die Plans-API liefert `inactive`-Tarife weiter aus, weil bestehende Abonnenten ihre Grenzen brauchen.
+- Hat die Organisation einen Tarif schon, steht dort weiterhin „Abonnement verwalten“, auch bei `paused`. Die Plans-API liefert `inactive`-Tarife weiter aus, weil bestehende Abonnenten ihre Grenzen brauchen.
 - **Kundenportal:** Der Status gilt nur für den Checkout dieser App. Ist im Stripe-Kundenportal „Abonnement ändern“ aktiviert, dürfen dort keine Produkte mit `preview`, `paused` oder `inactive` hinterlegt sein, sonst könnten Abonnenten darüber wechseln.
+
+## Abo und Organisation
+
+Tarif, Grenzen und Testphase gelten für die **Organisation**, nicht für einzelne Nutzer. Mitglieder brauchen kein eigenes Abo. Buchen, wechseln und verwalten kann es nur der Inhaber.
+
+Der Checkout setzt diese Metadata selbst, sie gehört nicht ans Product und wird nicht von Hand gepflegt:
+
+| Schlüssel | Wo | Wirkung |
+| :--- | :--- | :--- |
+| `organisationId` | Checkout-Session | Der Webhook ordnet das Abo damit der Organisation zu. |
+| `organisationId` | Subscription | Zeigt in Stripe, zu welcher Organisation das Abo gehört. Der Code wertet sie nicht aus, ältere Abos haben sie nicht. |
+| `userId` | Checkout-Session | Übergangsweise: Der Webhook füllt damit weiterhin auch `profiles`. |
 
 ## Vorschau-Phase und Release
 
