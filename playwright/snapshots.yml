@@ -69,17 +69,17 @@ snapshots:
     chromium-datenschutz-light:
         hash: v1.k04ffa068.9c060b18cad5db692bd70842b4cd329233f7a5c27cc45f43212b0d4477b89177.xnWmQD84nNqYxeQb_ZaJhQUvC5fdImfsoo8-8UBdaeo
     chromium-funktionen-betriebskosten-dark:
-        hash: v1.k04ffa068.1f55e03f00bc11dc70bcb4ef2576a6793e4c71a143c82a8e0717863ac72f9cf3.ZY1wXvbAVnpDnK9OLCE40U0tguZPt-MhN9ncyVSV0Uk
+        hash: v1.k04ffa068.f7c4d953c8df7bc79c5c2212307aecf553b7fbfc85167b9ce0268b4ff755554c.kKFd-7eZgf_pjhv-H9pGTia8ipkQutfxCV8ZOHpDcL8
     chromium-funktionen-betriebskosten-light:
-        hash: v1.k04ffa068.492c849948b7eaa3fba601f68e470fc7100aaa794d48c7b1bf77b8a64355677f.RE4Tz81xWTTXai-VQjR4s3qnG3utvyfCPcFzAwngeTc
+        hash: v1.k04ffa068.bc7ef27a38b739c785b81a9a07b59a20ab430c0aec03e7dc9f542fbfc14b71c6.jZWo0i_Luc9Emb7GAwSZoUc7b1dTh4n1kyBFkNC9jG4
     chromium-funktionen-finanzverwaltung-dark:
-        hash: v1.k04ffa068.f7662426c8b504fc5848fe26dc75674469dc03c444c6eb8cc6dff10ae258702b.G2u5og2FBFA4zKobKe80ehFRuW3jDZ1yYKFJZDZznj0
+        hash: v1.k04ffa068.3e4af3a4daf4f1b95c2557c11ca3bad2034258f87bbbd590c9e7531307295659.ua3b6niVXDt83eMFh8L5nJEIC0P0izXGaMDsNYThc5I
     chromium-funktionen-finanzverwaltung-light:
-        hash: v1.k04ffa068.faa2b96671a700c455ddbf31e297273dc3da3548757c1a1fe4e892414746e637.fU_QQA6NZluXfzI1MGHZ-bcxmvsMV_MEJwyPYcaVR8k
+        hash: v1.k04ffa068.e5b17980893d48931ef6873137789edc17abaff90b6d56727ac6de0f2a2c01e7.M8CEDG5vuaA8l62KKpEH4L5An-DOyFswYCZ-e4MFZUE
     chromium-funktionen-wohnungsverwaltung-dark:
-        hash: v1.k04ffa068.9ede710c876e1666cf3180a1233dace10846e5cc323f50303e20e9855d112485.-RLsvcNJ8uSTxI3TDhev6-Ub_48of_TA3jFNzJxZm4M
+        hash: v1.k04ffa068.507ce6c8ba115fb3483c004e4534a282d7069f2ffb3e463e921f2350a259a93b.YTrnGnbHoDe3U7rndXRu5CtIbPdJeD7oFfbnKDFyhjI
     chromium-funktionen-wohnungsverwaltung-light:
-        hash: v1.k04ffa068.8d7aa9d63b54880ab2e57b2953821ab6078e2786db8fe07c2688e3d73f7fb541.w2cT1EWZpAbwr7l8QrQpIL9rG-3NUPnSwa1G-1AHsEQ
+        hash: v1.k04ffa068.d7bdaf33853e744b393603befbb8a2c08aa472ab45d3c8dad07543cea4f0f9a7.4L75PYByX-1WaWx4PJzfnoeOMmPOQ5nW-da-FvZvouU
     chromium-impressum-dark:
         hash: v1.k04ffa068.e396f0ae992c03c6cdc33ec6baf9d9d6b33068f125690d09935ff44e8755b5a6.0KZ1drt6QlXgm0Kz-t2O4G0IrsGyKc_hPu-ObfTBDZM
     chromium-impressum-light:
