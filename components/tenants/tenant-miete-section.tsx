@@ -21,7 +21,7 @@ import type { ComboboxOption } from "@/components/ui/custom-combobox";
 import { toast } from "@/hooks/use-toast";
 import { PropertyHeader } from "@/components/tenants/property-header";
 import { KARTE, UEBERSCHRIFT, WERT, ZEILE } from "@/components/tenants/mietverhaeltnis/stile";
-import type { MietEintrag, MietverhaeltnisActionError, MietverhaeltnisUebersicht } from "@/types/Mietverhaeltnis";
+import type { MietEintrag, Mietverhaeltnis, MietverhaeltnisActionError, MietverhaeltnisUebersicht } from "@/types/Mietverhaeltnis";
 import { MietverhaeltnisAnlegenForm } from "@/components/tenants/mietverhaeltnis/mietverhaeltnis-anlegen-form";
 import { MieterhoehungForm } from "@/components/tenants/mietverhaeltnis/mieterhoehung-form";
 import { VertragsdatenForm, type VertragsdatenFormHandle } from "@/components/tenants/mietverhaeltnis/vertragsdaten-form";
@@ -48,6 +48,13 @@ interface TenantMieteSectionProps {
   onVertragsdatenGeaendert?: (geaendert: boolean) => void;
 }
 
+/**
+ * Stored values the contract form edits. As part of its `key` the form starts again only when these changed: a reload after
+ * another action (rent change, document) keeps typed contract data.
+ */
+const vertragsdatenStand = (m: Mietverhaeltnis): string =>
+  JSON.stringify([m.id, m.vertragsende, m.befristet_bis, m.kuendigung_eingang_am, m.kuendigung_zum, m.kuendigung_durch, m.notiz, m.flaeche]);
+
 /** Type of change as shown in the history: first letter capitalised ("vereinbarung" becomes "Vereinbarung"). */
 function artAnzeige(text: string): string {
   return text.length > 0 ? text.charAt(0).toLocaleUpperCase("de-DE") + text.slice(1) : text;
@@ -63,8 +70,14 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
   const [uebersicht, setUebersicht] = useState<MietverhaeltnisUebersicht | null>(null);
   const [ladeStatus, setLadeStatus] = useState<"laedt" | "fehler" | "bereit">("laedt");
   const [ladeFehler, setLadeFehler] = useState<string | null>(null);
-  /** Counts successful loads; the contract form uses it as `key` so it shows the saved values again. */
-  const [ladeZaehler, setLadeZaehler] = useState(0);
+  /** Counts reloads after the contract form saved: it then shows the saved values, even if they equal the ones before. */
+  const [gespeichertZaehler, setGespeichertZaehler] = useState(0);
+  /** Typed contract data is unsaved: actions that give the tenant another tenancy are locked. */
+  const [vertragsdatenOffen, setVertragsdatenOffen] = useState(false);
+  const handleVertragsdatenGeaendert = useCallback((geaendert: boolean) => {
+    setVertragsdatenOffen(geaendert);
+    onVertragsdatenGeaendert?.(geaendert);
+  }, [onVertragsdatenGeaendert]);
 
   /** The form for a rent change is shown inside the history card after a click. */
   const [erfassenOffen, setErfassenOffen] = useState(false);
@@ -78,16 +91,17 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
 
   /**
    * Loads the overview. The first load shows the loading card; a reload after a save keeps the content visible
-   * (`imHintergrund`), so the section does not collapse and jump.
+   * (`imHintergrund`), so the section does not collapse and jump. Only after saving the contract data (`vertragGespeichert`)
+   * the contract form starts again with the saved values; otherwise typed values stay.
    */
-  const laden = useCallback(async (imHintergrund = false) => {
+  const laden = useCallback(async (imHintergrund = false, vertragGespeichert = false) => {
     if (!imHintergrund) setLadeStatus("laedt");
     setLadeFehler(null);
     try {
       const result = await getMietverhaeltnisUebersichtAction(mieterId);
       if (result.success) {
         setUebersicht(result.data);
-        setLadeZaehler((zaehler) => zaehler + 1);
+        if (vertragGespeichert) setGespeichertZaehler((zaehler) => zaehler + 1);
         setLadeStatus("bereit");
       } else {
         setLadeFehler(result.error.message);
@@ -192,7 +206,6 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
             </p>
           ) : (
             <MietverhaeltnisAnlegenForm
-              key={`anlegen-${ladeZaehler}`}
               mieterId={mieterId}
               mieterEinzug={uebersicht.mieterEinzug}
               wohnungsmiete={uebersicht.wohnungsmiete}
@@ -229,13 +242,13 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
           </div>
 
           <VertragsdatenForm
-            key={`vertrag-${ladeZaehler}`}
+            key={`vertrag-${gespeichertZaehler}-${vertragsdatenStand(mietverhaeltnis)}`}
             ref={vertragsdatenRef}
             mieterId={mieterId}
             mietverhaeltnis={mietverhaeltnis}
             flaechen={uebersicht.flaechen}
-            onGespeichert={() => void laden(true)}
-            onGeaendert={onVertragsdatenGeaendert}
+            onGespeichert={() => void laden(true, true)}
+            onGeaendert={handleVertragsdatenGeaendert}
           />
 
           <VertragsdokumentSection
@@ -244,7 +257,12 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
             onGeaendert={() => void laden(true)}
           />
 
-          <MitmieterSection mieterId={mieterId} mietverhaeltnis={mietverhaeltnis} onGeaendert={() => void laden(true)} />
+          <MitmieterSection
+            mieterId={mieterId}
+            mietverhaeltnis={mietverhaeltnis}
+            onGeaendert={() => void laden(true)}
+            vertragsdatenOffen={vertragsdatenOffen}
+          />
 
           {umzugOptionen.length > 0 && (
             <div className="space-y-3">
@@ -259,10 +277,11 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
               {umzugOffen ? (
                 <div className={`${KARTE} p-3 sm:p-4`}>
                   <UmzugForm
-                    key={`umzug-${ladeZaehler}`}
+                    key={`umzug-${mietverhaeltnis.id}`}
                     mieterId={mieterId}
                     wohnungen={umzugOptionen}
                     onUmgezogen={handleUmgezogen}
+                    vertragsdatenOffen={vertragsdatenOffen}
                     onAbbrechen={() => setUmzugOffen(false)}
                   />
                 </div>
@@ -326,7 +345,7 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
               <div className="border-t border-border/40 p-3 sm:p-4">
                 {erfassenOffen ? (
                   <MieterhoehungForm
-                    key={`erhoehung-${ladeZaehler}`}
+                    key={`erhoehung-${mietverhaeltnis.id}`}
                     mieterId={mieterId}
                     onAbbrechen={() => setErfassenOffen(false)}
                     onErfasst={() => {
