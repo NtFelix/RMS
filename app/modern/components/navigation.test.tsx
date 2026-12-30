@@ -321,8 +321,18 @@ describe('Navigation - Jetzt loslegen Feature', () => {
       render(<Navigation />);
 
       const pills = screen.getAllByTestId('pill-container');
-      expect(pills).toHaveLength(overflowing ? 2 : 1);
+      // Bei Überlauf kommt zu den zwei mobilen Kapseln die unsichtbar mitgemessene Desktop-Leiste.
+      expect(pills).toHaveLength(overflowing ? 3 : 1);
       pills.forEach((pill) => expect(pill).toHaveClass('bg-white/85'));
+    });
+
+    it('keeps the overflowing desktop navigation in the DOM but invisible, so it can be measured again', () => {
+      (useIsOverflowing as jest.Mock).mockReturnValue({ ref: { current: null }, isOverflowing: true });
+      render(<Navigation />);
+
+      expect(screen.getByText('Menü')).toBeInTheDocument();
+      const desktopPill = screen.getAllByTestId('pill-container').at(-1)!;
+      expect(desktopPill.closest('.invisible')).not.toBeNull();
     });
 
     it('renders desktop navigation elements', () => {
