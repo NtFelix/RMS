@@ -70,6 +70,10 @@ function buildHtml(options: {
           padding-left: 24px !important;
           padding-right: 24px !important;
         }
+        .kopf {
+          padding-top: 24px !important;
+          padding-bottom: 20px !important;
+        }
         h1 {
           font-size: 27px !important;
           line-height: 32px !important;
@@ -119,7 +123,7 @@ function buildHtml(options: {
               "
             >
               <tr>
-                <td class="innen" style="padding: 28px 40px 24px">
+                <td class="innen kopf" style="padding: 32px 32px 24px">
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
                       <td>
@@ -159,7 +163,7 @@ function buildHtml(options: {
                 </td>
               </tr>
               <tr>
-                <td class="innen" style="padding: 36px 40px 22px">
+                <td class="innen" style="padding: 36px 32px 22px">
                   <h1
                     style="
                       margin: 0 0 14px;
@@ -232,7 +236,7 @@ function buildHtml(options: {
                   class="innen"
                   bgcolor="#f1f3f3"
                   style="
-                    padding: 24px 40px 28px;
+                    padding: 24px 32px 28px;
                     font-size: 14px;
                     line-height: 22px;
                     color: #4e5d74;
