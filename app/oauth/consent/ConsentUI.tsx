@@ -24,7 +24,7 @@ import {
     Terminal,
     Building2,
     ShieldCheck,
-    Clock,
+    Info,
     SlidersHorizontal,
     ChevronDown,
     Globe,
@@ -135,7 +135,7 @@ const getScopeDetails = (scope: string) => {
 };
 
 interface ConsentUIProps {
-    type: 'consent' | 'error' | 'loading' | 'success' | 'manage';
+    type: 'consent' | 'error' | 'loading' | 'processed' | 'manage';
     error?: string;
     authorizationId?: string;
     clientName?: string;
@@ -463,9 +463,9 @@ export default function ConsentUI({
 }: ConsentUIProps) {
     const [isProcessing, setIsProcessing] = useState(false);
     const [processError, setProcessError] = useState<string | null>(null);
-    // Error and success screens have nothing to load, so they must never start in the loading state.
+    // Error and processed screens have nothing to load, so they must never start in the loading state.
     const [isLoading, setIsLoading] = useState(
-        type !== 'error' && type !== 'success' && !isDemo && !initialData && !initialError
+        type !== 'error' && type !== 'processed' && !isDemo && !initialData && !initialError
     );
     const [authDetails, setAuthDetails] = useState<AuthorizationDetails | null>(
         isDemo ? {
@@ -476,7 +476,6 @@ export default function ConsentUI({
         } : (initialData || null)
     );
     const [loadError, setLoadError] = useState<string | null>(initialError || null);
-    const [countdown, setCountdown] = useState(5);
 
     const [organisations, setOrganisations] = useState<UserMcpOrganisationItem[]>(initialOrganisations || []);
     const [isLoadingOrgs, setIsLoadingOrgs] = useState(!isDemo && (!initialOrganisations || initialOrganisations.length === 0));
@@ -617,27 +616,6 @@ export default function ConsentUI({
         });
     };
 
-    // Auto-close success window after a delay with visible countdown
-    useEffect(() => {
-        if (type !== 'success' || typeof window === 'undefined') return;
-
-        const interval = setInterval(() => {
-            setCountdown(prev => Math.max(0, prev - 1));
-        }, 1000);
-
-        const timer = setTimeout(() => {
-            // Only try to close if it's likely a popup
-            if (window.opener || window.history.length === 1) {
-                window.close();
-            }
-        }, 5000);
-
-        return () => {
-            clearInterval(interval);
-            clearTimeout(timer);
-        };
-    }, [type]);
-
     // Fetch authorization details on mount
     useEffect(() => {
         const fetchDetails = async () => {
@@ -690,7 +668,7 @@ export default function ConsentUI({
     const [orgFetchError, setOrgFetchError] = useState<string | null>(null);
 
     const fetchOrgs = useCallback(async () => {
-        if (isDemo || type === 'error' || type === 'success') {
+        if (isDemo || type === 'error' || type === 'processed') {
             setIsLoadingOrgs(false);
             return;
         }
@@ -1028,28 +1006,24 @@ export default function ConsentUI({
         );
     }
 
-    // Success state — authorization already processed
-    if (type === 'success') {
+    // Supabase answers an approved and a denied request the same way afterwards, so this must not claim a connection.
+    if (type === 'processed') {
         return (
             <FullScreenLayout>
                 <Card className="border-border/50 dark:border-border/30 bg-background/80 dark:bg-background/60 backdrop-blur-2xl shadow-xl dark:shadow-2xl rounded-[2.5rem] overflow-hidden">
                     <CardHeader className="text-center pt-8">
                         <div className="mx-auto w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-6 border border-primary/20 p-4 shadow-inner">
-                            <Check className="w-10 h-10 text-primary" />
+                            <Info className="w-10 h-10 text-primary" />
                         </div>
                         <CardTitle className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
-                            Verbindung hergestellt
+                            Anfrage bereits bearbeitet
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="px-8 pb-8 flex flex-col items-center">
-                        <p className="text-muted-foreground text-center mb-5 text-sm leading-relaxed max-w-sm">
-                            Diese Autorisierung wurde bereits erfolgreich verarbeitet.
-                            Sie können dieses Fenster schließen.
+                        <p className="text-muted-foreground text-center text-sm leading-relaxed max-w-sm">
+                            Diese Autorisierungsanfrage ist abgeschlossen. Ob die Verbindung besteht, sehen Sie in
+                            Ihrer Anwendung. Falls nicht, starten Sie die Verbindung dort neu.
                         </p>
-                        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground bg-muted/60 dark:bg-muted/30 border border-border/40 px-3.5 py-1.5 rounded-full shadow-2xs">
-                            <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                            <span>Fenster schließt in {countdown}s</span>
-                        </div>
                     </CardContent>
                 </Card>
             </FullScreenLayout>

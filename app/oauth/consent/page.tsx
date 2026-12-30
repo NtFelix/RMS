@@ -27,19 +27,11 @@ interface PageProps {
     }>;
 }
 
-// The URL may only contribute a short code. Free text would let any link put its own words on mietevo.de.
-const ERROR_CODE_PATTERN = /^[a-z_]{1,40}$/;
-
+// Codes that may appear in the URL. Nothing from the URL is shown, or any link could put its own words on mietevo.de.
 // A Map, so that codes like "constructor" do not resolve to object internals.
 const ERROR_TEXTS = new Map([
     ['invalid_redirect', 'Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen.'],
 ]);
-
-function getUrlErrorText(error: string): string {
-    const code = typeof error === 'string' && ERROR_CODE_PATTERN.test(error) ? error : null;
-    const text = (code && ERROR_TEXTS.get(code)) || 'Die Autorisierung konnte nicht abgeschlossen werden.';
-    return code ? `${text} (Fehlercode: ${code})` : text;
-}
 
 // Static shell: searchParams is passed down un-awaited so the shell is not blocked by request data.
 export default function ConsentPage({ searchParams }: PageProps) {
@@ -59,7 +51,7 @@ async function ConsentContent({ searchParams }: PageProps) {
     if (error) {
         return <ConsentUI
             type="error"
-            error={getUrlErrorText(error)}
+            error={ERROR_TEXTS.get(error) ?? 'Die Autorisierung konnte nicht abgeschlossen werden.'}
         />;
     }
 
@@ -96,11 +88,9 @@ async function ConsentContent({ searchParams }: PageProps) {
     // or 400 Validation Failed. Instead, redirect directly.
     const { success, data, error: fetchError, alreadyProcessed } = await getAuthorizationDetailsAction(authorizationId);
 
-    // When the authorization was already consumed (400 from Supabase or already processed), it means
-    // the auto_approved redirect already completed the OAuth flow successfully.
-    // Show a success screen instead of an error.
+    // The request was already approved or denied. Supabase does not tell which, so the screen stays neutral.
     if (alreadyProcessed) {
-        return <ConsentUI type="success" />;
+        return <ConsentUI type="processed" />;
     }
 
     // Detect auto-approval: Supabase successfully returned a payload without client details.

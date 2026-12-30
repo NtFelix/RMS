@@ -352,11 +352,12 @@ describe('ConsentUI Component', () => {
         expect(screen.queryByText('Laden...')).not.toBeInTheDocument();
     });
 
-    it('shows the success screen right away', () => {
-        render(<ConsentUI type="success" />);
+    it('shows the processed screen right away and claims neither approval nor denial', () => {
+        render(<ConsentUI type="processed" />);
 
-        expect(screen.getByText('Verbindung hergestellt')).toBeInTheDocument();
+        expect(screen.getByText('Anfrage bereits bearbeitet')).toBeInTheDocument();
         expect(screen.queryByText('Laden...')).not.toBeInTheDocument();
+        expect(screen.queryByText(/hergestellt|erfolgreich/i)).not.toBeInTheDocument();
     });
 
     it('shows the loading card until the consent details have been fetched', async () => {
