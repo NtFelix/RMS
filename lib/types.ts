@@ -29,6 +29,7 @@ export type Haus = {
     erstellt_von: string;
     strasse: string | null;
     groesse?: number | null;
+    wohnungen_gesamt?: number | null; // Manual number of apartments; empty = count the created ones
 };
 
 export type Mieter = {

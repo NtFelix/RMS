@@ -119,6 +119,42 @@ describe('House Actions', () => {
         expect(payload.plz).toBeUndefined();
       });
 
+      it.each([['4', 4], ['', null]])('saves wohnungen_gesamt %p as %p', async (eingabe, gespeichert) => {
+        const formData = new FormData();
+        formData.append('name', 'Updated House');
+        formData.append('ort', 'Hamburg');
+        formData.append('wohnungen_gesamt', eingabe);
+
+        const builder = mockSupabase.from();
+        await handleSubmit('house-1', formData);
+
+        expect(builder.update.mock.calls[0][0].wohnungen_gesamt).toBe(gespeichert);
+      });
+
+      it('does not touch the stored wohnungen_gesamt when the key is absent', async () => {
+        const formData = new FormData();
+        formData.append('name', 'Updated House');
+        formData.append('ort', 'Hamburg');
+
+        const builder = mockSupabase.from();
+        await handleSubmit('house-1', formData);
+
+        expect(builder.update.mock.calls[0][0]).not.toHaveProperty('wohnungen_gesamt');
+      });
+
+      it('rejects an invalid wohnungen_gesamt without touching the database', async () => {
+        const formData = new FormData();
+        formData.append('name', 'Updated House');
+        formData.append('ort', 'Hamburg');
+        formData.append('wohnungen_gesamt', '4,5');
+
+        const builder = mockSupabase.from();
+        const result = await handleSubmit('house-1', formData);
+
+        expect(result.success).toBe(false);
+        expect(builder.update).not.toHaveBeenCalled();
+      });
+
       it('rejects an invalid plz without touching the database', async () => {
         const formData = new FormData();
         formData.append('name', 'Test House');

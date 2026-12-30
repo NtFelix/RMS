@@ -2410,7 +2410,8 @@ async function getAbrechnungModalDataFallback(
         strasse,
         plz,
         ort,
-        groesse
+        groesse,
+        wohnungen_gesamt
       )
     `)
     .eq("id", nebenkostenId)
@@ -2525,9 +2526,13 @@ async function getAbrechnungModalDataFallback(
   }
 
   // Aggregate basic metrics for the modal (compatible with component expectations).
-  // Without the house apartments, count each tenant apartment once.
+  // Without the house apartments, count each tenant apartment once. The manual total of the house
+  // (wohnungen_gesamt) wins when it is higher, like in get_haus_apartment_metrics.
   const { sumUniqueApartmentAreas } = await import('@/utils/cost-calculations');
-  const apartmentCount = houseTotals?.count ?? new Set((tenants || []).map((t: any) => t.wohnung_id)).size;
+  const apartmentCount = Math.max(
+    houseTotals?.count ?? new Set((tenants || []).map((t: any) => t.wohnung_id)).size,
+    nebenkostenData.Haeuser?.wohnungen_gesamt ?? 0
+  );
   const totalArea = nebenkostenData.Haeuser?.groesse || houseTotals?.area || sumUniqueApartmentAreas(tenants || []);
 
   const modalData: AbrechnungModalData = {

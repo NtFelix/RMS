@@ -70,7 +70,7 @@ export const EXPORT_TABELLEN = {
   },
   Haeuser: {
     label: 'Häuser',
-    spalten: ['plz', 'ort', 'name', 'strasse', 'groesse'],
+    spalten: ['plz', 'ort', 'name', 'strasse', 'groesse', 'wohnungen_gesamt'],
   },
   Mieter: {
     label: 'Mieter',
