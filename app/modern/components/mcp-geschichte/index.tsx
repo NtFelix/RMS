@@ -129,8 +129,8 @@ export default function McpGeschichte() {
   return (
     <div className={cn(basis.welt, seite.seite, "text-(--schrift) tabular-nums")}>
       <div className="bg-(--himmel)">
-        <Kopf titel="Ihr KI-Assistent klingelt. Sie öffnen die Fenster." erster={{ text: "Assistent verbinden", href: "#verbinden" }} zweiter={{ text: "Freigaben ausprobieren", href: "#freigaben" }}>
-          Über den MCP-Server arbeiten Claude, ChatGPT oder Cursor mit Ihren Mietevo-Daten. Sie legen fest, was der Assistent sehen und ändern darf.
+        <Kopf titel={<>Ihr <span className="whitespace-nowrap">KI-Assistent</span> klingelt. <br />Sie entscheiden, was&nbsp;er&nbsp;sieht.</>} erster={{ text: "Assistent verbinden", href: "#verbinden" }} zweiter={{ text: "Freigaben ausprobieren", href: "#freigaben" }}>
+          Über den MCP-Server arbeiten Claude, ChatGPT oder Cursor mit Ihren Mietevo-Daten. Jeden Bereich geben Sie einzeln frei.
         </Kopf>
         <Szene bild={styles.klingel} beschreibung="Haus mit sechs Fenstern hinter Rollläden, ein kleiner Roboter drückt die Klingel" x={320}>
           {FENSTER.map(({ name, bereich, stelle: ausschnitt }) => (

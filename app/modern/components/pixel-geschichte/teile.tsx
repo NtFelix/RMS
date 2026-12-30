@@ -49,7 +49,7 @@ export function Aufrufe({ onKlick, className, beispiel = false, erster = KOSTENL
 }
 
 interface KopfProps extends Omit<AufrufeProps, "className"> {
-  titel: string
+  titel: React.ReactNode
   children: React.ReactNode
   /** Steht statt der beiden Aufrufe unter dem Satz */
   statt?: React.ReactNode
