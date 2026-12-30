@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/utils/supabase/client";
 import { useTabParams } from "@/hooks/use-tab-params";
 import {
   PageTopBar,
@@ -56,7 +57,8 @@ import {
   revokeEinladungAction,
   setMitgliedRolleAction,
   setMitgliedStatusAction,
-  removeMitgliedAction
+  removeMitgliedAction,
+  uebertrageInhaberschaftAction
 } from "@/app/organisation-actions";
 
 import type { OrganisationPendingConfirm } from "@/components/organisation/organisation-confirm-dialog";
@@ -291,7 +293,8 @@ function OrganisationMembersTab({
   onRevoke,
   onRoleChange,
   onStatusChange,
-  onRemove
+  onRemove,
+  onTransferOwnership
 }: {
   /** Container in the secondary rail that receives the member list; `null` while the rail is not mounted yet. */
   railSlot: HTMLElement | null;
@@ -316,6 +319,7 @@ function OrganisationMembersTab({
   onRoleChange: (memberId: string, name: string, newRole: string) => void;
   onStatusChange: (memberId: string, name: string, newStatus: string) => void;
   onRemove: (memberId: string, name: string) => void;
+  onTransferOwnership?: (memberId: string, name: string, email: string) => void;
 }) {
   const { setDrawerOpen } = useSecondaryRail();
 
@@ -465,6 +469,7 @@ function OrganisationMembersTab({
               onRoleChange={onRoleChange}
               onStatusChange={onStatusChange}
               onRemove={onRemove}
+              onTransferOwnership={onTransferOwnership}
               isPending={isPending}
             />
           ) : (
@@ -556,6 +561,7 @@ function OrganisationMembersTab({
 }
 
 function useOrganisationActions({
+  currentUserId,
   uiState,
   dispatch,
   setMembers,
@@ -564,6 +570,7 @@ function useOrganisationActions({
   startActionTransition,
   toast: showToast
 }: {
+  currentUserId?: string;
   uiState: UiState;
   dispatch: Dispatch<UiAction>;
   setMembers: Dispatch<SetStateAction<OrganisationMember[]>>;
@@ -716,16 +723,65 @@ function useOrganisationActions({
     });
   };
 
+  const handleTransferOwnership = (memberId: string, name: string, email: string) => {
+    dispatch({
+      type: 'SET_PENDING_CONFIRM',
+      payload: { type: 'transfer', memberId, memberName: name, memberEmail: email }
+    });
+  };
+
+  const sendTransferCode = () => {
+    const { pendingConfirm } = uiState;
+    startActionTransition(async () => {
+      const { error } = await createClient().auth.reauthenticate();
+      if (error) {
+        showToast({ title: "Code nicht gesendet", description: "Bitte versuchen Sie es in einer Minute noch einmal.", variant: "destructive" });
+        return;
+      }
+      dispatch({ type: 'SET_PENDING_CONFIRM', payload: pendingConfirm && { ...pendingConfirm, codeGesendet: true } });
+    });
+  };
+
+  const confirmTransferOwnership = () => {
+    const { pendingConfirm } = uiState;
+    if (!pendingConfirm?.memberId) return;
+    if (!pendingConfirm.codeGesendet) {
+      sendTransferCode();
+      return;
+    }
+    const { memberId, memberName, code = "" } = pendingConfirm;
+
+    startActionTransition(async () => {
+      const res = await uebertrageInhaberschaftAction(memberId, code);
+      if (res.codeAbgelehnt) {
+        dispatch({ type: 'SET_PENDING_CONFIRM', payload: { ...pendingConfirm, code: "", codeAbgelehnt: true } });
+        return;
+      }
+      if (res.success) {
+        showToast({ title: "Inhaberschaft übertragen", description: `${memberName} ist jetzt Inhaber. Sie sind weiterhin Administrator.`, variant: "success" });
+        setMembers(prev => prev.map(m => {
+          if (m.mitglied_id === memberId) return { ...m, rolle: 'owner' };
+          return m.user_id === currentUserId ? { ...m, rolle: 'admin' } : m;
+        }));
+      } else {
+        showToast({ title: "Inhaberschaft nicht übertragen", description: res.error?.message || "Die Inhaberschaft konnte nicht übertragen werden.", variant: "destructive" });
+      }
+      dispatch({ type: 'SET_PENDING_CONFIRM', payload: null });
+    });
+  };
+
   return {
     handleInvite,
     handleRevoke,
     handleRoleChange,
     handleStatusChange,
     handleRemove,
+    handleTransferOwnership,
     confirmRevoke,
     confirmRoleChange,
     confirmStatusChange,
-    confirmRemove
+    confirmRemove,
+    confirmTransferOwnership
   };
 }
 
@@ -788,11 +844,14 @@ export default function OrganisationClientView({
     handleRoleChange,
     handleStatusChange,
     handleRemove,
+    handleTransferOwnership,
     confirmRevoke,
     confirmRoleChange,
     confirmStatusChange,
-    confirmRemove
+    confirmRemove,
+    confirmTransferOwnership
   } = useOrganisationActions({
+    currentUserId: currentUser?.id,
     uiState,
     dispatch,
     setMembers,
@@ -882,6 +941,8 @@ export default function OrganisationClientView({
           onRoleChange={handleRoleChange}
           onStatusChange={handleStatusChange}
           onRemove={handleRemove}
+          // Die Rolle allein genügt nicht: aus dem Altbestand kann es weitere Mitglieder mit rolle = 'owner' geben.
+          onTransferOwnership={isUserOwner && org.owner_id === currentUser?.id ? handleTransferOwnership : undefined}
         />
       )}
 
@@ -901,12 +962,14 @@ export default function OrganisationClientView({
       <LazyOnFirstOpen open={uiState.pendingConfirm !== null}>
         <OrganisationConfirmDialog
           pendingConfirm={uiState.pendingConfirm}
+          onCodeChange={(code) => dispatch({ type: 'SET_PENDING_CONFIRM', payload: uiState.pendingConfirm && { ...uiState.pendingConfirm, code } })}
           isPending={isPending}
           onConfirm={() => {
             if (uiState.pendingConfirm?.type === 'revoke') confirmRevoke();
             if (uiState.pendingConfirm?.type === 'role') confirmRoleChange();
             if (uiState.pendingConfirm?.type === 'status') confirmStatusChange();
             if (uiState.pendingConfirm?.type === 'delete') confirmRemove();
+            if (uiState.pendingConfirm?.type === 'transfer') confirmTransferOwnership();
           }}
           onClose={() => dispatch({ type: 'SET_PENDING_CONFIRM', payload: null })}
         />

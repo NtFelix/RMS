@@ -11,6 +11,8 @@ type AuthErrorLike = { code?: string; message: string }
 
 export const DATABASE_DOWN_ERROR_MESSAGE = "Die Verbindung zur Datenbank konnte nicht hergestellt werden. Bitte überprüfen Sie Ihre Internetverbindung oder versuchen Sie es in Kürze erneut."
 
+export const CONFIRMATION_LINK_EXPIRED_MESSAGE = "Der Link wurde schon verwendet oder ist abgelaufen. Falls Ihre E-Mail-Adresse bereits bestätigt ist, melden Sie sich einfach an. Andernfalls registrieren Sie sich bitte erneut, um einen neuen Link zu erhalten."
+
 /**
  * Mapping of URL error parameters to German error messages.
  * Used for errors passed via URL query parameters (e.g., from auth callbacks).
@@ -18,6 +20,7 @@ export const DATABASE_DOWN_ERROR_MESSAGE = "Die Verbindung zur Datenbank konnte 
  */
 export const URL_ERROR_MESSAGES: Record<string, string> = {
     invalid_code: "Der Bestätigungslink ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen an.",
+    confirmation_link_expired: CONFIRMATION_LINK_EXPIRED_MESSAGE,
     auth_failed: "Die Authentifizierung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
     unexpected_error: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
     access_denied: "Zugriff verweigert.",

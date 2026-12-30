@@ -139,7 +139,7 @@ export const STATIONEN: Station[] = [
     x: 316,
     name: "Verteilen",
     titel: "Der Schlüssel teilt auf",
-    text: "Fläche, Mieter, Wohnung oder nach Rechnung: Jede Kostenart bekommt ihren Schlüssel. Bei Fläche und Wohnung bleibt der Anteil leerer Wohnungen bei Ihnen.",
+    text: "Fläche, Mieter, Wohnung oder nach Rechnung: Jede Kostenart bekommt ihren Schlüssel. Leerstand berücksichtigt Mietevo automatisch.",
     zeilen: [0, 2, 4].map(abrechnung),
   },
   {

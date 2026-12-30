@@ -8,6 +8,10 @@ import { toast } from "@/hooks/use-toast";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { createClient } from '@/utils/supabase/client';
 import { User } from '@supabase/supabase-js';
+import { useSidebarOrganisations } from '@/components/dashboard/sidebar-shared';
+import { OrganisationSwitch } from '@/components/dashboard/shell/organisation-switch';
+import { getOrganisationAboAction } from '@/app/organisation-abo-actions';
+import { ROUTES } from '@/lib/constants';
 
 // Simplified Plan interface matching the API response
 interface Plan {
@@ -17,17 +21,42 @@ interface Plan {
   price?: number;
 }
 
+// Erst mit bekanntem Nutzer rendern: ohne ID schriebe der Hook in einen Cache, den alle Nutzer
+// des Tabs teilen.
+const OrganisationAuswahl = ({ userId }: { userId: string }) => {
+  const { organisations, currentOrgId } = useSidebarOrganisations(userId);
+  if (organisations.length === 0) return null;
+
+  return (
+    <OrganisationSwitch
+      organisations={organisations}
+      currentOrgId={currentOrgId}
+      userId={userId}
+      zielPfad={ROUTES.HOME}
+    />
+  );
+};
+
 const SubscriptionLockedPage = () => {
   const router = useRouter();
   const [loadingFree, setLoadingFree] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  // Kaufen darf nur der Inhaber; 'fehler' bietet deshalb ebenfalls nichts an
+  const [rolle, setRolle] = useState<'laedt' | 'inhaber' | 'mitglied' | 'fehler'>('laedt');
 
   useEffect(() => {
     const init = async () => {
-      const supabase = createClient();
+      getOrganisationAboAction()
+        .then((abo) => setRolle(abo?.darf_verwalten ? 'inhaber' : abo ? 'mitglied' : 'fehler'))
+        .catch((error) => {
+          console.error("Failed to load subscription:", error);
+          setRolle('fehler');
+        });
+
       try {
+        const supabase = createClient();
         const [authResult, plansResponse] = await Promise.all([
           supabase.auth.getUser(),
           fetch('/api/stripe/plans'),
@@ -140,34 +169,41 @@ const SubscriptionLockedPage = () => {
         </CardHeader>
         <CardContent className="text-center pb-8 pt-4">
           <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
-            Keine Sorge! Sie können jederzeit zu unserem kostenlosen Plan wechseln und sofort weitermachen.
+            {rolle === 'inhaber' && 'Keine Sorge! Sie können jederzeit zu unserem kostenlosen Plan wechseln und sofort weitermachen.'}
+            {rolle === 'mitglied' && 'Der Inhaber dieser Organisation muss das Abo abschließen. Bitte wenden Sie sich an ihn.'}
+            {rolle === 'fehler' && 'Der Abo-Status konnte nicht geladen werden. Bitte laden Sie die Seite neu.'}
           </p>
         </CardContent>
         <CardFooter className="flex flex-col gap-4 px-8 pb-8">
-          <Button
-            variant="default"
-            size="lg"
-            className="w-full h-12 rounded-2xl"
-            onClick={handleContinueFree}
-            disabled={loadingFree || loadingPlans}
-          >
-            {loadingFree || loadingPlans ? (
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            ) : (
-              <ArrowRight className="mr-2 h-5 w-5" />
-            )}
-            Mit kostenlosem Plan fortfahren
-          </Button>
+          {rolle === 'inhaber' && (
+            <>
+              <Button
+                variant="default"
+                size="lg"
+                className="w-full h-12 rounded-2xl"
+                onClick={handleContinueFree}
+                disabled={loadingFree || loadingPlans}
+              >
+                {loadingFree || loadingPlans ? (
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                ) : (
+                  <ArrowRight className="mr-2 h-5 w-5" />
+                )}
+                Mit kostenlosem Plan fortfahren
+              </Button>
 
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full h-12 rounded-2xl"
-            onClick={handleSelectSubscription}
-          >
-            <Package className="mr-2 h-4 w-4" />
-            Andere Pläne ansehen
-          </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full h-12 rounded-2xl"
+                onClick={handleSelectSubscription}
+              >
+                <Package className="mr-2 h-4 w-4" />
+                Andere Pläne ansehen
+              </Button>
+            </>
+          )}
+          {user && <OrganisationAuswahl userId={user.id} />}
         </CardFooter>
       </Card>
     </div>

@@ -232,7 +232,7 @@ export default function BetriebskostenGeschichte() {
           <div className={cn(styles.innen, "flex flex-col items-center gap-5 text-center")}>
             <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Und am Ende steckt in jedem Fach ein Umschlag</h2>
             <p className={cn(FLIESSTEXT, "text-balance text-(--schrift-leise)")}>
-              Jeder Mieter bekommt seine Betriebskostenabrechnung, einzeln als PDF oder alle zusammen als ZIP. {PREVIEW_PHASE_COPY.unitsNote}
+              Für jeden Mieter eine fertige Betriebskostenabrechnung. Laden Sie sie einzeln als PDF oder alle zusammen als ZIP herunter. {PREVIEW_PHASE_COPY.unitsNote}
             </p>
             <Aufrufe beispiel className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
           </div>

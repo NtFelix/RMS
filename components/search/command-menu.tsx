@@ -94,6 +94,7 @@ export function CommandMenu() {
   const { open, setOpen } = useCommandMenu()
   const [isLoadingWohnungContext, setIsLoadingWohnungContext] = useState(false)
   const [isLoadingSubscription, setIsLoadingSubscription] = useState(false)
+  const [darfAboVerwalten, setDarfAboVerwalten] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Search functionality with enhanced error handling
@@ -187,6 +188,23 @@ export function CommandMenu() {
       clearSearch()
     }
   }, [open, query, clearSearch])
+
+  useEffect(() => {
+    if (!open) return
+    let ignore = false
+    const ladeRecht = async () => {
+      try {
+        const context = await getUserSubscriptionContext()
+        if (!ignore) setDarfAboVerwalten(context?.darf_verwalten === true)
+      } catch (e) {
+        console.error("Failed to load subscription context:", e)
+      }
+    }
+    ladeRecht()
+    return () => {
+      ignore = true
+    }
+  }, [open])
 
   // Extracted handler: open Add Apartment modal with subscription checks
   const handleAddApartment = useCallback(async () => {
@@ -1226,14 +1244,16 @@ export function CommandMenu() {
                     <CheckSquare className="mr-2 h-4 w-4 text-muted-foreground group-data-[selected=true]:text-primary-foreground group-hover:text-primary-foreground" />
                     Aufgabe hinzufügen
                   </CommandItem>
-                  <CommandItem
-                    className={itemClassName}
-                    onSelect={handleManageSubscription}
-                    disabled={isLoadingSubscription}
-                  >
-                    <CreditCard className="mr-2 h-4 w-4 text-muted-foreground group-data-[selected=true]:text-primary-foreground group-hover:text-primary-foreground" />
-                    {isLoadingSubscription ? 'Lade...' : 'Abonnement verwalten'}
-                  </CommandItem>
+                  {darfAboVerwalten && (
+                    <CommandItem
+                      className={itemClassName}
+                      onSelect={handleManageSubscription}
+                      disabled={isLoadingSubscription}
+                    >
+                      <CreditCard className="mr-2 h-4 w-4 text-muted-foreground group-data-[selected=true]:text-primary-foreground group-hover:text-primary-foreground" />
+                      {isLoadingSubscription ? 'Lade...' : 'Abonnement verwalten'}
+                    </CommandItem>
+                  )}
                 </CommandGroup>
               </>
             )}
