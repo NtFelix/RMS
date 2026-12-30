@@ -148,7 +148,7 @@ describe("TenantEditModal - Vertragsdaten mit speichern", () => {
     speichern();
 
     await waitFor(() =>
-      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Validierungsfehler", description: expect.stringContaining("Vertragsfläche") }))
+      expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Vertragsdaten nicht gespeichert", description: expect.stringContaining("Vertragsfläche") }))
     );
     expect(mockVertragsdaten).not.toHaveBeenCalled();
     expect(serverAction).not.toHaveBeenCalled();
@@ -162,7 +162,7 @@ describe("TenantEditModal - Vertragsdaten mit speichern", () => {
     setze("vertragsende", "31.12.2019");
     speichern();
 
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ description: "Das Ende liegt vor dem Beginn." })));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Vertragsdaten nicht gespeichert", description: "Das Ende liegt vor dem Beginn." })));
     expect(serverAction).not.toHaveBeenCalled();
     expect(store().isTenantModalOpen).toBe(true);
     expect(feld("vertragsende")).toHaveValue("31.12.2019");

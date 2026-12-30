@@ -1065,7 +1065,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
       // Das FormData ist hier schon fertig, denn während des Speicherns sind die Felder gesperrt und würden fehlen.
       const vertragsdaten = await vertragsdatenRef.current?.speichern()
       if (vertragsdaten && !vertragsdaten.ok) {
-        toast({ title: vertragsdaten.titel, description: vertragsdaten.meldung, variant: "destructive" })
+        toast({ title: "Vertragsdaten nicht gespeichert", description: vertragsdaten.meldung, variant: "destructive" })
         return
       }
       vertragsdatenGespeichert = vertragsdaten?.gespeichert === true
