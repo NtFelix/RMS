@@ -14,7 +14,6 @@ import posthog from 'posthog-js';
 export const LANDING_EVENTS = {
     // CTA Events
     CTA_CLICKED: 'cta_clicked',
-    DEMO_REQUEST_CLICKED: 'demo_request_clicked',
 
     // Navigation Events
     NAV_LINK_CLICKED: 'nav_link_clicked',
@@ -109,18 +108,6 @@ export function trackCTAClicked(source: CTASource, buttonText: string = 'Jetzt l
         ...getCommonProperties(),
         source,
         button_text: buttonText,
-    });
-}
-
-/**
- * Track demo request button click (opens the calendar)
- */
-export function trackDemoRequestClicked(source: CTASource) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.DEMO_REQUEST_CLICKED, {
-        ...getCommonProperties(),
-        source,
     });
 }
 

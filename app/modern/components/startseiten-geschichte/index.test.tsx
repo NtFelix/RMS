@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { useFeatureFlagEnabled } from "posthog-js/react"
-import { DEMO_CALENDAR_URL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
-import { trackCTAClicked, trackDemoRequestClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
+import { EXAMPLE_BILL_PDF_URL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
+import { trackCTAClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
 import StartseitenGeschichte from "."
 
-jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn(), trackDemoRequestClicked: jest.fn(), trackPricingViewAllClicked: jest.fn() }))
+jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn(), trackPricingViewAllClicked: jest.fn() }))
 jest.mock("posthog-js/react", () => ({ useFeatureFlagEnabled: jest.fn() }))
 jest.mock("@/lib/posthog-logger", () => ({ posthogLogger: { error: jest.fn() } }))
 
@@ -85,11 +85,11 @@ it("führt Gäste zur Anmeldung und Angemeldete in die App", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Alle Preise ansehen" }))
   expect(trackPricingViewAllClicked).toHaveBeenCalledTimes(1)
 
-  const demo = screen.getByRole("link", { name: "Demo buchen" })
-  expect(demo).toHaveAttribute("href", DEMO_CALENDAR_URL)
-  expect(demo).toHaveAttribute("target", "_blank")
-  fireEvent.click(demo)
-  expect(trackDemoRequestClicked).toHaveBeenCalledWith("bottom_cta")
+  const beispiel = screen.getByRole("link", { name: "Beispiel-Abrechnung ansehen" })
+  expect(beispiel).toHaveAttribute("href", EXAMPLE_BILL_PDF_URL)
+  expect(beispiel).toHaveAttribute("target", "_blank")
+  fireEvent.click(beispiel)
+  expect(trackCTAClicked).toHaveBeenLastCalledWith("bottom_cta", "Beispiel-Abrechnung ansehen")
 
   rerender(<StartseitenGeschichte angemeldet />)
   expect(screen.getAllByRole("link", { name: "Zur Übersicht" })[0]).toHaveAttribute("href", ROUTES.HOME)

@@ -3,9 +3,9 @@
 import Link from "next/link"
 import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useState } from "react"
-import { DEMO_CALENDAR_URL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
+import { POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import { IS_PREVIEW_PHASE, PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
-import { trackCTAClicked, trackDemoRequestClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
+import { trackCTAClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
 import { Streifen, Szene, Wahl } from "../pixel-geschichte/bausteine"
 import seite from "../pixel-geschichte/seite.module.css"
@@ -18,7 +18,6 @@ import { ABRECHNUNG, AUFGABEN, EINZUG, GROESSEN, HAEUSER, MIETEN, MIETEN_SOLL, S
 import styles from "./startseiten-geschichte.module.css"
 
 const TEXT = cn(FLIESSTEXT, "text-pretty text-(--schrift-leise)")
-const DEMO: Knopf = { text: "Demo buchen", href: DEMO_CALENDAR_URL }
 
 /** Uhrzeit des Abschnitts. `weg` ist der Stand von Sonne oder Mond, von links (0 %) nach rechts. */
 function Uhr({ zeit, weg, nachts = false }: { zeit: string; weg: string; nachts?: boolean }) {
@@ -321,13 +320,8 @@ export default function StartseitenGeschichte({ angemeldet = false }: { angemeld
       <section id="cta" className={cn(styles.zeit, styles.mitternacht, seite.nachts)}>
         <div className={cn(seite.breite, "flex flex-col items-center gap-5 pt-16 text-center")}>
           <h2 className={cn(UEBERSCHRIFT, "max-w-[13em]")}>Ihr Haus schläft. Fangen Sie morgen früh an.</h2>
-          <p className={cn(TEXT, "text-balance")}>Lieber erst einmal zuschauen? In einer Demo zeigen wir Ihnen Mietevo und beantworten Ihre Fragen.</p>
-          <Aufrufe
-            erster={start}
-            zweiter={DEMO}
-            className="mt-2 justify-center"
-            onKlick={(text) => (text === DEMO.text ? trackDemoRequestClicked("bottom_cta") : trackCTAClicked("bottom_cta", text))}
-          />
+          <p className={cn(TEXT, "text-balance")}>Lieber erst einmal sehen, was am Ende herauskommt? Werfen Sie einen Blick in eine fertige Betriebskostenabrechnung.</p>
+          <Aufrufe erster={start} beispiel className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
         </div>
         <Szene bild={styles.strasseNachts} beschreibung="Dieselbe Straße bei Nacht, in der Küche brennt noch Licht" x={HAEUSER[1].x} />
       </section>
