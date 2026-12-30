@@ -19,8 +19,10 @@ export default function KontoLoeschungPage() {
   const [laeuft, setLaeuft] = useState(false);
 
   useEffect(() => {
+    let aktuell = true;
     const laden = async () => {
       const { data, error } = await createClient().from("Konto_Loeschungen").select("loeschen_ab").maybeSingle();
+      if (!aktuell) return;
       if (error) {
         console.error("Failed to load scheduled account deletion:", error);
         setStand({ art: "fehler" });
@@ -31,6 +33,9 @@ export default function KontoLoeschungPage() {
       }
     };
     laden();
+    return () => {
+      aktuell = false;
+    };
   }, [router]);
 
   const zuruecknehmen = async () => {
@@ -66,7 +71,7 @@ export default function KontoLoeschungPage() {
           <div className="mx-auto mb-6 bg-destructive/10 p-6 rounded-full w-fit">
             <Trash2 size={48} className="text-destructive" />
           </div>
-          <CardTitle className="text-3xl font-bold">Ihr Konto wird gelöscht</CardTitle>
+          <CardTitle className="text-3xl font-bold">{stand.art === "vorgemerkt" ? "Ihr Konto wird gelöscht" : "Kontolöschung"}</CardTitle>
           <CardDescription className="mt-3 text-base">
             {stand.art === "laedt" && "Wird geladen …"}
             {stand.art === "fehler" && "Der Stand der Löschung konnte nicht geladen werden. Bitte laden Sie die Seite neu."}

@@ -58,6 +58,7 @@ describe("KontoLoeschungPage", () => {
     render(<KontoLoeschungPage />);
 
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(ROUTES.HOME));
+    expect(screen.queryByText("Ihr Konto wird gelöscht")).not.toBeInTheDocument();
   });
 
   it("bietet bei einem Ladefehler nur das Abmelden an", async () => {

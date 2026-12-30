@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useRouter } from 'next/navigation'
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -49,7 +49,7 @@ const ProfileSection = () => {
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
   const [showDeleteAccountConfirmModal, setShowDeleteAccountConfirmModal] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
-  const [entscheidungen, setEntscheidungen] = useState<LoeschEntscheidungen>({});
+  const entscheidungen = useRef<LoeschEntscheidungen>({});
   const [codeAbgelehnt, setCodeAbgelehnt] = useState(false);
   const [profile, setProfile] = useState<UserProfileWithSubscription | null>(null);
   const [isFetchingStatus, setIsFetchingStatus] = useState(true);
@@ -148,7 +148,7 @@ const ProfileSection = () => {
     setIsDeleting(true);
     try {
       // 403 = Code falsch oder abgelaufen, 409 = Mitglieder haben sich seit der Auswahl geändert
-      const { error: functionError } = await supabase.functions.invoke("delete-user-account", { body: { code: otp, entscheidungen } });
+      const { error: functionError } = await supabase.functions.invoke("delete-user-account", { body: { code: otp, entscheidungen: entscheidungen.current } });
 
       if (functionError instanceof FunctionsHttpError && functionError.context.status === 403) {
         setCodeAbgelehnt(true);
@@ -195,7 +195,7 @@ const ProfileSection = () => {
 
   const handleDeleteAccountInitiation = async (gewaehlt: LoeschEntscheidungen) => {
     if (isDeleting) return;
-    setEntscheidungen(gewaehlt);
+    entscheidungen.current = gewaehlt;
     setIsDeleting(true);
     setShowOtpModal(false);
     try {
