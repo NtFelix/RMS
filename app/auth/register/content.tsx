@@ -435,11 +435,15 @@ export default function RegisterPage() {
                 <Link href={ROUTES.TERMS} className="text-foreground hover:underline">
                   Nutzungsbedingungen
                 </Link>{" "}
-                und der{" "}
+                und dem{" "}
+                <Link href={ROUTES.DATA_PROCESSING} className="text-foreground hover:underline">
+                  Vertrag zur Auftragsverarbeitung
+                </Link>{" "}
+                zu. Wie wir Ihre Daten verarbeiten, steht in der{" "}
                 <Link href={ROUTES.PRIVACY} className="text-foreground hover:underline">
                   Datenschutzerklärung
-                </Link>{" "}
-                zu.
+                </Link>
+                .
               </p>
 
               <p className="text-center text-sm text-muted-foreground pt-2">

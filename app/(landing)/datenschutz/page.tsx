@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Auftragsverarbeitung } from '@/components/legal/auftragsverarbeitung';
 import { CONTACT_EMAIL, WEBSITE_DOMAIN } from '@/lib/constants';
 
 // Essential cookies that should not be deleted (authentication, security)
@@ -72,9 +73,9 @@ export default function DatenschutzPage() {
     <div className="w-full bg-background pt-24 pb-12">
       <div className="container mx-auto px-4 max-w-4xl">
 
-        <div className="prose dark:prose-invert max-w-none bg-card p-8 rounded-lg shadow-xs">
+        <div className="prose dark:prose-invert max-w-none bg-card p-8 rounded-lg shadow-xs hyphens-auto wrap-break-word">
           <h1 className="text-3xl font-bold mb-2">Datenschutzerklärung</h1>
-          <p className="text-muted-foreground italic mb-8">Letzte Aktualisierung: 27. Juli 2025</p>
+          <p className="text-muted-foreground italic mb-8">Letzte Aktualisierung: 31. Dezember 2026</p>
 
           <h2 className="text-2xl font-semibold mb-4">1. Verantwortlicher und Kontaktdaten</h2>
           <p>Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:</p>
@@ -104,7 +105,7 @@ export default function DatenschutzPage() {
           <h2 className="text-2xl font-semibold mt-10 mb-4">3. Datenverarbeitung bei der Nutzung unserer Mieterverwaltungssoftware</h2>
 
           <h3 className="text-xl font-semibold mt-6 mb-2">3.1 Beschreibung und Umfang der Datenverarbeitung</h3>
-          <p>Unsere Mieterverwaltungssoftware "Rent-Manager" richtet sich an Vermieter und kleine Immobilienverwalter zur effizienten Verwaltung von Mietobjekten, Mietern und Finanzen. Die Software wird sowohl als kostenlose Demo-Version als auch als kostenpflichtige Vollversion angeboten.</p>
+          <p>Unsere Mieterverwaltungssoftware Mietevo richtet sich an Vermieter und kleine Immobilienverwalter zur effizienten Verwaltung von Mietobjekten, Mietern und Finanzen. Die Software wird sowohl als kostenlose Demo-Version als auch als kostenpflichtige Vollversion angeboten.</p>
 
           <p className="mt-4"><strong>Bei der Registrierung und Nutzung unseres Services verarbeiten wir folgende Daten:</strong></p>
 
@@ -176,6 +177,10 @@ export default function DatenschutzPage() {
             <li>Abwicklung von Zahlungen</li>
           </ul>
 
+          <h3 className="text-xl font-semibold mt-6 mb-2">3.4 Anbindung von KI-Programmen über MCP</h3>
+          <p>Sie können Mietevo über die MCP-Schnittstelle mit KI-Programmen wie Claude oder ChatGPT verbinden. Das geschieht nur, wenn Sie der Verbindung zustimmen. Das Programm kann dann im freigegebenen Umfang Daten aus Mietevo lesen und ändern.</p>
+          <p className="mt-2">Was der Anbieter des KI-Programms mit den Daten macht, richtet sich nach dessen Datenschutzbestimmungen. Prüfen Sie vor dem Verbinden, ob Sie Daten Ihrer Mieter dorthin übertragen dürfen.</p>
+
           <h2 className="text-2xl font-semibold mt-10 mb-4">4. Unterschiede zwischen Demo-Version und kostenpflichtiger Version</h2>
 
           <h3 className="text-xl font-semibold mt-6 mb-2">4.1 Demo-Version</h3>
@@ -209,22 +214,52 @@ export default function DatenschutzPage() {
           <p><strong>Drittlandübertragung:</strong> Durch EU-USA Data Privacy Framework abgesichert</p>
 
 
-          <h3 className="text-xl font-semibold mt-6 mb-2">5.3 PostHog (Produktanalyse)</h3>
-          <p>Zur Verbesserung unserer Software nutzen wir PostHog Inc. für Produktanalysen.</p>
-          <p><strong>Verarbeitete Daten:</strong> Anonymisierte Nutzungsdaten, Feature-Interaktionen</p>
-          <p><strong>Zweck:</strong> Produktverbesserung, Nutzererfahrung optimieren</p>
-          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</p>
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.3 PostHog (Analyse, Protokolle und Support)</h3>
+          <p>Wir nutzen PostHog, um Fehler zu finden, die Software zu verbessern und Support-Anfragen zu beantworten.</p>
+          <p><strong>Mit Ihrer Einwilligung:</strong> Nutzungsdaten mit Bezug zu Ihrem Nutzerkonto sowie Aufzeichnungen von Sitzungen. Eingaben in Formularfelder werden darin unkenntlich gemacht. Angezeigte Inhalte, auch Daten Ihrer Mieter, können in der Aufzeichnung sichtbar sein.</p>
+          <p><strong>Ohne Einwilligung:</strong> Anonyme Zählung von Seitenaufrufen ohne Cookies</p>
+          <p><strong>Für Betrieb und Support:</strong> Technische Protokolle, Fehlermeldungen, Ihre Support-Nachrichten sowie Eingaben und Antworten der KI-Funktionen und der MCP-Schnittstelle</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) für Nutzungsdaten und Aufzeichnungen, sonst Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</p>
           <p><strong>IP-Anonymisierung:</strong> Aktiviert</p>
-          <p><strong>Opt-Out:</strong> Jederzeit in den Kontoeinstellungen möglich</p>
-          <p><strong>Aufbewahrung:</strong> Maximal 24 Monate</p>
+          <p><strong>Serverstandort:</strong> EU</p>
+          <p><strong>Widerruf:</strong> Über „Alle Cookies löschen“ am Ende dieser Datenschutzerklärung. Danach werden Sie erneut nach Ihrer Einwilligung gefragt.</p>
+          <p><strong>Aufbewahrung:</strong> Sitzungsaufzeichnungen 30 Tage, übrige Daten maximal 24 Monate</p>
 
-          <h3 className="text-xl font-semibold mt-6 mb-2">5.4 Cloudflare (Content Delivery Network)</h3>
-          <p>Wir nutzen Cloudflare Inc. für Performance-Optimierung und Sicherheit.</p>
-          <p><strong>Verarbeitete Daten:</strong> IP-Adressen, Browser-Informationen, Anfragezeitpunkt</p>
-          <p><strong>Zweck:</strong> Website-Performance, DDoS-Schutz, Sicherheit</p>
-          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</p>
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.4 Cloudflare (Auslieferung, Schnittstellen und E-Mail-Empfang)</h3>
+          <p>Wir nutzen Cloudflare Inc., um die Website auszuliefern und zu schützen. Auch unsere Schnittstellen (API und MCP), die Erstellung von Dokumenten und der Empfang von E-Mails an Mietevo-Adressen laufen dort.</p>
+          <p><strong>Verarbeitete Daten:</strong> IP-Adressen, Browser-Informationen, Anfragezeitpunkt sowie die Inhalte, die über diese Dienste übertragen werden</p>
+          <p><strong>Zweck:</strong> Website-Performance, DDoS-Schutz, Sicherheit, Betrieb der genannten Dienste</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung) und lit. f DSGVO (berechtigte Interessen)</p>
           <p><strong>Speicherdauer:</strong> Server-Logs werden nach 72 Stunden gelöscht</p>
           <p><strong>Drittlandübertragung:</strong> Durch EU-USA Data Privacy Framework abgesichert</p>
+
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.5 Google Cloud (Betrieb der Anwendung)</h3>
+          <p>Die Webanwendung und der KI-Assistent laufen auf Servern von Google Cloud.</p>
+          <p><strong>Verarbeitete Daten:</strong> Alle Daten, die bei der Nutzung übertragen werden, sowie technische Protokolle</p>
+          <p><strong>Zweck:</strong> Betrieb der Software</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung)</p>
+          <p><strong>Serverstandort:</strong> EU-Region (Belgien)</p>
+
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.6 Google Gemini (KI-Funktionen)</h3>
+          <p>Der KI-Assistent, die Zusammenfassung von E-Mails und die Auswertung von Bewerbungen nutzen das Sprachmodell Gemini von Google. Sind die Zusammenfassungen für Ihr Konto freigeschaltet, werden eingehende E-Mails automatisch übertragen. Der Assistent und die Auswertung von Bewerbungen übertragen Daten erst, wenn Sie sie verwenden.</p>
+          <p><strong>Verarbeitete Daten:</strong> Ihre Eingaben, die für die Antwort abgerufenen Daten und die Inhalte der E-Mails. Bewerbungen können Angaben zu Beruf, Einkommen, Bonität, Haushalt und Staatsangehörigkeit enthalten.</p>
+          <p><strong>Zweck:</strong> Beantwortung Ihrer Fragen, Zusammenfassung von E-Mails, Übernahme von Angaben aus Bewerbungen</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung)</p>
+          <p><strong>Drittlandübertragung:</strong> Eine Verarbeitung außerhalb der EU, insbesondere in den USA, ist möglich</p>
+
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.7 Resend (E-Mail-Versand)</h3>
+          <p>Einladungen in eine Organisation und E-Mails rund um die Anmeldung versenden wir über Resend (Plus Five Five, Inc.).</p>
+          <p><strong>Verarbeitete Daten:</strong> E-Mail-Adresse, Name der Organisation, Inhalt der E-Mail</p>
+          <p><strong>Zweck:</strong> Zustellung der E-Mails</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung)</p>
+          <p><strong>Drittlandübertragung:</strong> USA, durch EU-USA Data Privacy Framework abgesichert</p>
+
+          <h3 className="text-xl font-semibold mt-6 mb-2">5.8 Notion (Bearbeitung von Support-Anfragen)</h3>
+          <p>Support-Anfragen übertragen wir zur Bearbeitung in unser internes Notion.</p>
+          <p><strong>Verarbeitete Daten:</strong> Name, E-Mail-Adresse und Nachrichten der Anfrage</p>
+          <p><strong>Zweck:</strong> Bearbeitung Ihrer Anfrage</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung)</p>
+          <p><strong>Drittlandübertragung:</strong> Eine Verarbeitung in den USA ist möglich</p>
 
           <h2 className="text-2xl font-semibold mt-10 mb-4">6. Cookies und ähnliche Technologien</h2>
 
@@ -334,7 +369,7 @@ export default function DatenschutzPage() {
           </div>
 
           <p className="mt-6 text-sm text-muted-foreground italic">
-            Diese Datenschutzerklärung wurde erstellt am 27. Juli 2025 und zuletzt aktualisiert am 27. Juli 2025.
+            Diese Datenschutzerklärung wurde erstellt am 27. Juli 2025 und zuletzt aktualisiert am 31. Dezember 2026.
           </p>
 
           <div className="mt-8 pt-6 border-t border-border">
@@ -356,6 +391,8 @@ export default function DatenschutzPage() {
 
 
         </div>
+
+        <Auftragsverarbeitung />
       </div>
     </div>
   );

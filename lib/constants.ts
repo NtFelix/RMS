@@ -83,6 +83,9 @@ export const POSTHOG_FEATURE_FLAGS = {
 } as const;
 
 // Application routes - centralized to prevent hardcoded paths
+/** Sprungmarke des Vertrags zur Auftragsverarbeitung unter der Datenschutzerklärung. */
+export const AVV_ANCHOR = 'auftragsverarbeitung';
+
 export const ROUTES = {
   // Auth
   LOGIN: '/auth/login',
@@ -109,6 +112,7 @@ export const ROUTES = {
   // Legal & Resources
   DOCUMENTATION: '/hilfe/dokumentation',
   PRIVACY: '/datenschutz',
+  DATA_PROCESSING: `/datenschutz#${AVV_ANCHOR}`,
   TERMS: '/agb',
   IMPRESSUM: '/impressum',
 } as const;
