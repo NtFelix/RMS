@@ -12,6 +12,12 @@ import { useSidebarOrganisations } from '@/components/dashboard/sidebar-shared';
 import { OrganisationSwitch } from '@/components/dashboard/shell/organisation-switch';
 import { getOrganisationAboAction } from '@/app/organisation-abo-actions';
 import { ROUTES } from '@/lib/constants';
+import { formatDatum } from '@/lib/format-datum';
+
+interface GesperrteOrganisation {
+  organisation_name: string;
+  loeschen_ab: string;
+}
 
 // Simplified Plan interface matching the API response
 interface Plan {
@@ -43,6 +49,7 @@ const SubscriptionLockedPage = () => {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  const [gesperrte, setGesperrte] = useState<GesperrteOrganisation[]>([]);
   // Kaufen darf nur der Inhaber; 'fehler' bietet deshalb ebenfalls nichts an
   const [rolle, setRolle] = useState<'laedt' | 'inhaber' | 'mitglied' | 'fehler'>('laedt');
 
@@ -64,6 +71,9 @@ const SubscriptionLockedPage = () => {
 
         const { data: authData } = authResult;
         setUser(authData?.user ?? null);
+        // Nur ein Hinweis: Ohne ihn bleibt die Seite, wie sie ist.
+        const { data: gesperrteOrganisationen } = await supabase.rpc('gesperrte_organisationen');
+        setGesperrte(gesperrteOrganisationen ?? []);
 
         if (plansResponse.ok) {
           const data = await plansResponse.json();
@@ -173,6 +183,12 @@ const SubscriptionLockedPage = () => {
             {rolle === 'mitglied' && 'Der Inhaber dieser Organisation muss das Abo abschließen. Bitte wenden Sie sich an ihn.'}
             {rolle === 'fehler' && 'Der Abo-Status konnte nicht geladen werden. Bitte laden Sie die Seite neu.'}
           </p>
+          {gesperrte.map((organisation) => (
+            <p key={organisation.organisation_name + organisation.loeschen_ab} className="mt-4 text-sm leading-relaxed">
+              Der Inhaber von „{organisation.organisation_name}“ hat die Löschung beauftragt. Der Zugriff ist gesperrt, die Daten werden
+              am {formatDatum(organisation.loeschen_ab)} endgültig gelöscht. Nur der Inhaber kann das zurücknehmen.
+            </p>
+          ))}
         </CardContent>
         <CardFooter className="flex flex-col gap-4 px-8 pb-8">
           {rolle === 'inhaber' && (

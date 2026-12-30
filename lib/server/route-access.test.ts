@@ -279,7 +279,8 @@ describe("requireAuthenticatedUserForApi", () => {
 describe("requireActiveSubscription", () => {
   const getUser = jest.fn()
   const rpc = jest.fn()
-  const from = jest.fn()
+  const vormerkung = jest.fn()
+  const from = jest.fn((_tabelle: string) => ({ select: () => ({ maybeSingle: vormerkung }) }))
   const abo = (status: string) => ({
     data: [{ organisation_id: "org-1", stripe_subscription_status: status, stripe_price_id: "price_1", darf_verwalten: false }],
     error: null,
@@ -289,6 +290,7 @@ describe("requireActiveSubscription", () => {
     jest.clearAllMocks()
     ;(isTestEnv as jest.Mock).mockReturnValue(false)
     ;(headers as jest.Mock).mockResolvedValue(new Headers())
+    vormerkung.mockResolvedValue({ data: null, error: null })
     getUser.mockResolvedValue({ data: { user: { id: "member-1" } }, error: null })
     ;(createSupabaseServerClient as jest.Mock).mockResolvedValue({ auth: { getUser }, rpc, from })
   })
@@ -317,6 +319,17 @@ describe("requireActiveSubscription", () => {
     await requireActiveSubscription()
 
     expect(redirect).toHaveBeenCalledWith(expect.stringMatching(/^\/subscription-locked/))
+  })
+
+  it("sends an account scheduled for deletion to the page where it can be revoked", async () => {
+    ;(redirect as unknown as jest.Mock).mockImplementationOnce(() => { throw new Error("NEXT_REDIRECT") })
+    rpc.mockResolvedValue({ data: [], error: null })
+    vormerkung.mockResolvedValue({ data: { loeschen_ab: "2027-01-29T12:00:00Z" }, error: null })
+
+    await expect(requireActiveSubscription()).rejects.toThrow("NEXT_REDIRECT")
+
+    expect(from).toHaveBeenCalledWith("Konto_Loeschungen")
+    expect(redirect).toHaveBeenCalledWith(ROUTES.ACCOUNT_DELETION)
   })
 
   it("throws instead of unlocking when the subscription cannot be read", async () => {

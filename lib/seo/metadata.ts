@@ -473,6 +473,12 @@ export const pageMetadata = {
         title: 'Abo gesperrt',
     } satisfies Metadata,
 
+    // Kontolöschung vorgemerkt - noindex (private)
+    kontoLoeschung: {
+        ...privateNoindexMetadata,
+        title: 'Kontolöschung vorgemerkt',
+    } satisfies Metadata,
+
     // Einladung annehmen - noindex (private)
     einladungAnnehmen: {
         ...privateNoindexMetadata,

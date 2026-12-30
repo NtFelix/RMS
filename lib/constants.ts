@@ -89,6 +89,7 @@ export const ROUTES = {
   REGISTER: '/auth/register',
   RESET_PASSWORD: '/auth/reset-password',
   UPDATE_PASSWORD: '/auth/update-password',
+  ACCOUNT_DELETION: '/konto-loeschung',
   // API - OAuth callbacks
   API_OUTLOOK_CALLBACK: '/api/auth/outlook/callback',
   // Dashboard
@@ -112,6 +113,9 @@ export const ROUTES = {
   TERMS: '/agb',
   IMPRESSUM: '/impressum',
 } as const;
+
+/** Nur für Texte; maßgeblich ist der Standardwert von "Konto_Loeschungen".loeschen_ab in mietevo-db. */
+export const KONTO_LOESCHFRIST_TAGE = 30;
 
 export const EXTERNAL_LINKS = {
   DOCUMENTATION: 'https://docs.mietevo.de/',
