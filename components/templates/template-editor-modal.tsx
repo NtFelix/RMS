@@ -105,9 +105,9 @@ export function TemplateEditorModal({
   template,
   onSave,
 }: TemplateEditorModalProps) {
-  const [step, setStep] = useState<Step>('category');
-  const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | null>(null);
-  const [editorContent, setEditorContent] = useState<JSONContent | undefined>(undefined);
+  const [step, setStep] = useState<Step>(() => (template ? 'editor' : 'category'));
+  const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | null>(() => template?.kategorie ?? null);
+  const [editorContent, setEditorContent] = useState<JSONContent | undefined>(() => template?.inhalt);
   const [isLoading, setIsLoading] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
