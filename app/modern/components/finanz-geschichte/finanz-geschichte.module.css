@@ -1,7 +1,7 @@
 /*
   Pixel-Geschichte der Finanzverwaltung. Maße der Bilder sind Kunstpixel mal --px (Straße) oder mal --p (alles darunter).
   Die Bilder kommen aus scripts/generate-finanz-geschichte.mjs, ihre Größen für die Straße aus szene.json.
-  Draußen ist wie im Footer immer Nacht, die Seite sieht deshalb im hellen und dunklen Design gleich aus.
+  Im dunklen Design ist draußen Nacht, im hellen Tag (Bilder in tag/). Der Footer bleibt in beiden bei Nacht.
 */
 .welt {
   --nacht: #0a0f22;
@@ -18,11 +18,64 @@
   --licht-text: #1b1404;
   --leise: #4e5d74;
   --fokus: #fff;
+  /* Rollen, die im hellen Design andere Farben haben */
+  --schrift: #fff;
+  --schrift-leise: var(--nebel);
+  --schrift-wahl: var(--licht);
+  --tinte: var(--schiefer);
+  --draussen: var(--nacht);
+  --rahmen: var(--stein);
+  --knopf: var(--licht);
+  --knopf-hover: #ffe9b8;
+  --zweitknopf: #33445c;
+  --zweitknopf-hover: var(--schiefer-hell);
   --p: 3px;
+  --dunst: var(--himmel);
+  --erdreich: #11172c;
+  --schild: #161d34;
+  --tafel: var(--nacht-hell);
+  --flurwand: var(--kreide);
+  --archivwand: var(--kreide);
+  --maschinenwand: var(--nacht-hell);
+  --zettel: var(--schiefer);
+  --zettel-linie: var(--stahl);
+  --notiz: var(--schiefer);
+  --linie: var(--nebel);
+  --trenner: var(--schiefer-hell);
+  --regalwand: var(--schiefer-hell);
+  --regalkante: var(--schiefer);
+  --ruecken-1: var(--stein);
+  --ruecken-2: #7d8fa2;
+  --ruecken-3: #b3c0cc;
+  --griffloch: var(--nacht-hell);
+  --glas: var(--nacht);
+  --glas-rand: #7d8fa2;
+  --glas-deckel: var(--stein);
+  --fuellung: var(--stein);
+  --schaetzung: var(--stahl);
+  /* Auf dieser Höhe im Fenster fährt die Kapsel mit, siehe FOKUS in mitfahren.ts. dvh wie window.innerHeight, also ohne Adressleiste */
+  --fokus-hoehe: 55dvh;
   overflow-x: clip;
-  /* Der Footer hat runde Ecken: Die Nacht muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
+  /* Der Footer hat runde Ecken: Der Himmel muss dahinter weitergehen, sonst blitzt dort der Seitenhintergrund durch */
   margin-bottom: -2.5rem;
-  background: var(--nacht);
+  background: var(--draussen);
+}
+
+/* Helles Design: gleiche Geschichte bei Tag. Die Klasse .dark setzt next-themes schon vor dem ersten Bild */
+:global(html:not(.dark)) .welt {
+  --himmel: #bfd2e2;
+  --licht: #ffc857;
+  --fokus: #1d2a42;
+  --schrift: #1d2a42;
+  --schrift-leise: #2c3e50;
+  --schrift-wahl: #1d2a42;
+  --tinte: #1d2a42;
+  --draussen: #dbe6ee;
+  --rahmen: #5f7287;
+  --knopf: #f7c062;
+  --knopf-hover: #ffd07a;
+  --zweitknopf: #fff;
+  --zweitknopf-hover: #f1f3f3;
 }
 
 .welt button:focus-visible,
@@ -57,13 +110,13 @@
 .himmel {
   top: 0;
   height: calc(var(--grund) * var(--px));
-  background: var(--himmel);
+  background: var(--dunst);
 }
 
 .erdreich {
   top: calc(var(--grund) * var(--px));
   bottom: 0;
-  background: #11172c;
+  background: var(--erdreich);
 }
 
 /* Alles auf der Bühne rechnet ab der linken Bildkante */
@@ -82,6 +135,20 @@
   height: calc(var(--h) * var(--px));
   background: var(--licht);
   pointer-events: none;
+  /* --lauf (0 bis 1) kommt beim Scrollen aus index.tsx */
+  --stand: clamp(0, (var(--lauf, 0) - var(--von)) / var(--anteil), 1);
+  transform: scaleY(var(--stand));
+  transform-origin: top;
+}
+
+.glut[data-richtung='rechts'] {
+  transform: scaleX(var(--stand));
+  transform-origin: left;
+}
+
+.glut[data-richtung='links'] {
+  transform: scaleX(var(--stand));
+  transform-origin: right;
 }
 
 .monat {
@@ -93,7 +160,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  color: var(--nebel);
+  color: var(--schrift-leise);
   font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
@@ -105,7 +172,7 @@
 }
 
 .monat[aria-pressed='true'] {
-  color: var(--licht);
+  color: var(--schrift-wahl);
   background: linear-gradient(to bottom, rgb(255 220 147 / 0) 12%, rgb(255 220 147 / 0.18) 40%);
 }
 
@@ -116,14 +183,14 @@
   transform: translate(-50%, -50%);
   padding: 3px 8px;
   border-radius: 9px;
-  color: #fff;
+  color: var(--schrift);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   transition: top 0.45s cubic-bezier(0.3, 0, 0.2, 1);
 }
 
 .schild:not([data-ansicht='einnahmen']) {
-  background: #161d34;
+  background: var(--schild);
 }
 
 /* Ergebniszeile: alle Beträge auf einer Höhe, knapp über den Monatsnamen */
@@ -164,43 +231,45 @@
 .schacht2 { background-image: url('./schacht-2.png'); }
 .schacht3 { background-image: url('./schacht-3.png'); }
 
-/* Sichtbarer Teil des Rohrs zwischen den beiden Flanschen */
+/* Sichtbarer Teil des Rohrs zwischen den beiden Flanschen. clip statt hidden, sonst klebt die Kapsel am Rohr statt am Fenster */
 .rohr {
   position: absolute;
   inset-block: calc(5 * var(--p));
   left: calc(50% - 3 * var(--p));
   width: calc(7 * var(--p));
-  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Ragt oben und unten über den sichtbaren Teil hinaus: Dort wartet die Kapsel, bis das Rohr auf ihrer Höhe ist */
+.bahn {
+  position: absolute;
+  inset: calc(-12 * var(--p)) 0;
 }
 
 .kapsel {
+  position: sticky;
+  top: calc(var(--fokus-hoehe) + var(--nachlauf, 0px) - 5.5 * var(--p));
+  display: block;
+  width: calc(7 * var(--p));
   height: calc(11 * var(--p));
   background: url('./kapsel.png') 0 0 / 100% 100% no-repeat;
-  transform: translateY(calc(24 * var(--p)));
-  animation: kapsel-faellt 2.8s linear var(--versatz) infinite;
-}
-
-@keyframes kapsel-faellt {
-  from {
-    transform: translateY(calc(-14 * var(--p)));
-  }
-  to {
-    transform: translateY(calc(74 * var(--p)));
-  }
+  image-rendering: pixelated;
 }
 
 .raum {
   position: relative;
   width: min(100% - 32px, 1200px);
   margin-inline: auto;
-  overflow: hidden;
-  border: calc(4 * var(--p)) solid var(--stein);
+  /* clip statt hidden, sonst fährt die Kapsel im Posteingang nicht mit */
+  overflow: clip;
+  border: calc(4 * var(--p)) solid var(--rahmen);
   outline: var(--p) solid var(--schiefer-hell);
 }
 
 .hell {
-  --fokus: var(--schiefer);
-  color: var(--schiefer);
+  --fokus: var(--tinte);
+  color: var(--tinte);
 }
 
 .innen {
@@ -226,20 +295,47 @@
   background-image: url('./flur.png');
 }
 
-/* Deckt das Lämpchen am dritten Briefkasten ab, wenn die Wohnung leer steht */
+/* Deckt das Lämpchen am Briefkasten einer Wohnung ab, wenn keine Miete da ist */
 .leerfach {
   position: absolute;
-  left: calc(50% - 50 * var(--p));
+  left: calc(50% + (11 * var(--fach) - 72) * var(--p));
   bottom: calc(34 * var(--p));
   width: calc(3 * var(--p));
   height: calc(2 * var(--p));
   background: var(--stahl);
 }
 
+/* Vom Einwurf durch den Boden. Oben ragt die Bahn nicht hinaus: Hier wartet die Kapsel sichtbar */
+.flurRohr {
+  inset-block: calc(70 * var(--p)) 0;
+}
+
+.flurRohr .bahn {
+  top: calc(4 * var(--p));
+}
+
+.miete {
+  cursor: pointer;
+}
+
+.miete:hover {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08) 12% 88%, transparent);
+}
+
+.miete:hover .lampe {
+  box-shadow: 0 0 0 3px var(--licht);
+}
+
+.miete:has(input:focus-visible) {
+  outline: 3px solid var(--schrift);
+  outline-offset: 2px;
+}
+
 .lampe {
   flex: none;
   width: 15px;
   height: 15px;
+  color: var(--licht-text);
   background: var(--nacht-hell);
   box-shadow: 0 0 0 3px var(--stahl);
 }
@@ -252,8 +348,28 @@
 /* ---------- Posteingang ---------- */
 
 .posteingang {
+  position: relative;
+  isolation: isolate;
   min-height: 690px;
   background-image: url('./posteingang.png');
+}
+
+/* Das Rohr endet 66 Kunstpixel über dem Boden im Automaten. Es liegt hinter dem Text, der es auf Handys verdeckt */
+
+.posteingangRohr {
+  z-index: -1;
+  inset-block: 0 calc(66 * var(--p));
+}
+
+/* Sichtfenster des Automaten. Unten endet die Bahn sichtbar: Hier bleibt die Kapsel liegen */
+.posteingangFenster {
+  z-index: -1;
+  inset-block: auto calc(35 * var(--p));
+  height: calc(20 * var(--p));
+}
+
+.posteingangFenster .bahn {
+  bottom: calc(3 * var(--p));
 }
 
 .posteingangText {
@@ -278,9 +394,9 @@
   width: 100%;
   padding-inline: 6px;
   border: calc(2 * var(--p)) solid var(--stahl);
-  background: var(--schiefer-hell);
-  box-shadow: inset 0 9px 0 var(--schiefer);
-  --fokus: #fff;
+  background: var(--regalwand);
+  box-shadow: inset 0 9px 0 var(--regalkante);
+  --fokus: var(--schrift);
 }
 
 .ordner {
@@ -301,18 +417,18 @@
   width: 100%;
   height: 76%;
   padding: 14px 0 16px;
-  background: var(--stein);
+  background: var(--ruecken-1);
   transition: height 0.2s steps(4);
 }
 
 .ordner:nth-child(3n + 2) .ruecken {
   height: 82%;
-  background: #7d8fa2;
+  background: var(--ruecken-2);
 }
 
 .ordner:nth-child(3n) .ruecken {
   height: 79%;
-  background: #b3c0cc;
+  background: var(--ruecken-3);
 }
 
 .ordner:hover .ruecken {
@@ -334,7 +450,7 @@
 .griffloch {
   width: 15px;
   height: 15px;
-  background: var(--nacht-hell);
+  background: var(--griffloch);
   box-shadow: 0 0 0 3px var(--nebel);
 }
 
@@ -360,7 +476,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  color: var(--nebel);
+  color: var(--schrift-leise);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
@@ -368,34 +484,34 @@
 }
 
 .tank[aria-pressed='true'] {
-  color: var(--licht);
+  color: var(--schrift-wahl);
 }
 
 .glas {
   position: relative;
   display: block;
   height: 216px;
-  border: 3px solid #7d8fa2;
-  background: var(--nacht);
-  box-shadow: 0 -6px 0 var(--stein);
+  border: 3px solid var(--glas-rand);
+  background: var(--glas);
+  box-shadow: 0 -6px 0 var(--glas-deckel);
 }
 
 .tank:hover .glas {
-  border-color: #fff;
+  border-color: var(--schrift);
 }
 
 .fuellung {
   position: absolute;
   inset: auto 3px 3px;
   height: var(--stand);
-  background: var(--stein);
+  background: var(--fuellung);
   transition: height 0.3s steps(8);
 }
 
 /* Monate nach dem gewählten sind nur geschätzt */
 .fuellung[data-geschaetzt='true'] {
   background: none;
-  box-shadow: inset 0 0 0 2px var(--stahl);
+  box-shadow: inset 0 0 0 2px var(--schaetzung);
 }
 
 .tank[aria-pressed='true'] .fuellung {
@@ -411,14 +527,106 @@
 
 /* Der Text steht im Fluss: Braucht er mehr Platz als das Bild, wächst der Abschnitt, statt unter den Footer zu geraten */
 .unterseite {
+  position: relative;
+  /* Mitte des Büros und Boden darunter, Kunstpixel im Bild */
+  --mitte: 452;
+  --boden: 232;
   min-height: calc(300 * var(--p));
-  padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 5.5rem;
-  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--nacht);
+  /* Unten viel Luft, damit der Aufruf nicht wie ein Teil des Footers wirkt */
+  padding: calc(156 * var(--p)) max(24px, calc(50% - 552px)) 13rem;
+  background: url('./unterseite.png') 50% 0 / calc(640 * var(--p)) auto no-repeat var(--draussen);
   image-rendering: pixelated;
 }
 
 .abschluss {
   max-width: min(520px, 45%);
+}
+
+/* Ursprung ist die Oberkante des Rohrs in der Bildmitte; alle Maße darin sind Kunstpixel im Bild */
+.weg {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 320 * var(--p));
+  width: calc(640 * var(--p));
+  height: calc(300 * var(--p));
+  pointer-events: none;
+}
+
+.wegInsel {
+  inset-block: calc(5 * var(--p)) auto;
+  height: calc(113 * var(--p));
+}
+
+.wegEnde {
+  inset-block: calc(123 * var(--p)) auto;
+  height: calc(27 * var(--p));
+}
+
+.wegQuer,
+.wegKamin {
+  position: absolute;
+  top: calc(143 * var(--p));
+  overflow: clip;
+}
+
+.wegQuer {
+  left: calc(317 * var(--p));
+  width: calc(139 * var(--p));
+  height: calc(7 * var(--p));
+}
+
+/* Die beiden Schellen des Rohrs liegen über der Kapsel */
+.wegQuer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--stein) 0 0) calc(33 * var(--p)) 0 / calc(5 * var(--p)) 100% no-repeat,
+    linear-gradient(var(--stein) 0 0) calc(95 * var(--p)) 0 / calc(5 * var(--p)) 100% no-repeat;
+}
+
+.wegKamin {
+  left: calc(449 * var(--p));
+  width: calc(7 * var(--p));
+  height: calc(30 * var(--p));
+}
+
+/* --weg (0 bis 180 Kunstpixel) kommt beim Scrollen aus index.tsx */
+.wegQuer .kapsel,
+.wegKamin .kapsel {
+  position: absolute;
+  top: calc(-2 * var(--p));
+  left: calc(-9 * var(--p));
+  transform: translateX(calc(var(--weg, 0) * var(--p))) rotate(90deg);
+}
+
+.wegKamin .kapsel {
+  top: calc(-11 * var(--p));
+  left: 0;
+  transform: translateY(calc(max(0, var(--weg, 0) - 139) * var(--p)));
+}
+
+/* Dunkle Scheiben vor den gemalten Fenstern, der Tür und der Laterne, bis die Post da ist */
+.buerolicht {
+  --dunkel: linear-gradient(#17213a 0 0);
+  position: absolute;
+  left: calc((var(--mitte) - 22) * var(--p));
+  top: calc((var(--boden) - 48) * var(--p));
+  width: calc(62 * var(--p));
+  height: calc(48 * var(--p));
+  background:
+    var(--dunkel) 0 calc(26 * var(--p)) / calc(10 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(33 * var(--p)) calc(26 * var(--p)) / calc(10 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(19 * var(--p)) calc(30 * var(--p)) / calc(7 * var(--p)) calc(8 * var(--p)),
+    var(--dunkel) calc(15 * var(--p)) 0 / calc(15 * var(--p)) calc(7 * var(--p)),
+    var(--dunkel) calc(57 * var(--p)) calc(22 * var(--p)) / calc(5 * var(--p)) calc(5 * var(--p));
+  background-repeat: no-repeat;
+  opacity: 0.92;
+  transition: opacity 0.5s;
+}
+
+.buerolicht[data-an='true'] {
+  opacity: 0;
 }
 
 /* ---------- Bildschirmgrößen ---------- */
@@ -445,13 +653,25 @@
 
   /* Neben dem Text wäre das Büro angeschnitten: Büro mittig, Text darunter */
   .unterseite {
-    padding: calc(262 * var(--p)) 24px 6rem;
+    --mitte: 320;
+    --boden: 206;
+    padding: calc(262 * var(--p)) 24px 11rem;
     background-image: url('./unterseite-schmal.png');
+  }
+
+  .wegEnde {
+    height: calc(24 * var(--p));
+  }
+
+  .wegQuer,
+  .wegKamin {
+    display: none;
   }
 
   .abschluss {
     max-width: 520px;
     margin-inline: auto;
+    text-align: center;
   }
 }
 
@@ -561,9 +781,162 @@
   }
 }
 
+/* ---------- Helles Design: Bilder bei Tag ---------- */
+
+:global(html:not(.dark)) .welt {
+  --dunst: #cddce8;
+  --erdreich: #9baab8;
+  --schild: #fff;
+  --tafel: #f8f9f9;
+  --flurwand: #e3e9ed;
+  --wand: #d5dde4;
+  --archivwand: #eef2f4;
+  --maschinenwand: #ccd5dc;
+  --zettel: #fff;
+  --zettel-linie: #dfe6eb;
+  --notiz: #ffeec9;
+  --linie: #b9c5d0;
+  --trenner: var(--stein);
+  --regalwand: #c3cdd6;
+  --regalkante: var(--stein);
+  --ruecken-1: #7d8fa2;
+  --ruecken-2: #66798d;
+  --ruecken-3: #92a2b2;
+  --griffloch: var(--schiefer-hell);
+  --glas: #f8f9f9;
+  --glas-rand: var(--stahl);
+  --glas-deckel: var(--schiefer-hell);
+  --fuellung: #7d8fa2;
+  --schaetzung: var(--stein);
+}
+
+:global(html:not(.dark)) .szene { background-color: #8c9cac; background-image: url('./tag/strasse.png'); }
+:global(html:not(.dark)) .schicht0 { background-color: #8c9cac; background-image: url('./tag/erde-0.png'); }
+:global(html:not(.dark)) .schicht1 { background-color: #95a5b4; background-image: url('./tag/erde-1.png'); }
+:global(html:not(.dark)) .schicht2 { background-color: #9eadbb; background-image: url('./tag/erde-2.png'); }
+:global(html:not(.dark)) .schicht3 { background-color: #a7b5c2; background-image: url('./tag/erde-3.png'); }
+:global(html:not(.dark)) .schicht4 { background-color: #b0bdc9; background-image: url('./tag/erde-4.png'); }
+:global(html:not(.dark)) .schacht0 { background-image: url('./tag/schacht-0.png'); }
+:global(html:not(.dark)) .schacht1 { background-image: url('./tag/schacht-1.png'); }
+:global(html:not(.dark)) .schacht2 { background-image: url('./tag/schacht-2.png'); }
+:global(html:not(.dark)) .schacht3 { background-image: url('./tag/schacht-3.png'); }
+:global(html:not(.dark)) .kapsel { background-image: url('./tag/kapsel.png'); }
+:global(html:not(.dark)) .flur { background-image: url('./tag/flur.png'); }
+:global(html:not(.dark)) .posteingang { background-image: url('./tag/posteingang.png'); }
+:global(html:not(.dark)) .archiv { background-image: url('./tag/archiv.png'); }
+:global(html:not(.dark)) .maschinenraum { background-image: url('./tag/maschinenraum.png'); }
+:global(html:not(.dark)) .unterseite { background-image: url('./tag/unterseite.png'); }
+
+:global(html:not(.dark)) .erdreich[data-an='true'] {
+  opacity: 0.5;
+}
+
+:global(html:not(.dark)) .monat,
+:global(html:not(.dark)) .tank {
+  color: var(--schrift);
+}
+
+:global(html:not(.dark)) .monat:hover {
+  background-color: rgb(255 255 255 / 0.25);
+}
+
+:global(html:not(.dark)) .monat[aria-pressed='true'] {
+  font-weight: 800;
+  background-image: linear-gradient(to bottom, rgb(255 200 87 / 0) 12%, rgb(255 200 87 / 0.42) 40%);
+}
+
+:global(html:not(.dark)) .tank[aria-pressed='true'] {
+  font-weight: 800;
+}
+
+:global(html:not(.dark)) .leerfach {
+  background: var(--stein);
+}
+
+:global(html:not(.dark)) .miete:hover {
+  background: linear-gradient(90deg, transparent, #fff3d9 12% 88%, transparent);
+}
+
+/* Gelb auf Weiß braucht einen dunklen Rand, sonst ist an und aus kaum zu unterscheiden */
+:global(html:not(.dark)) .lampe {
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--schiefer);
+}
+
+:global(html:not(.dark)) .lampe[data-an='true'] {
+  background: var(--licht);
+}
+
+:global(html:not(.dark)) .miete:hover .lampe {
+  box-shadow: 0 0 0 3px var(--schiefer);
+}
+
+/* Tagsüber spiegeln die Scheiben, die Fensterkreuze bleiben frei */
+:global(html:not(.dark)) .buerolicht {
+  --dunkel: linear-gradient(#7f93a8 0 0);
+  opacity: 1;
+  background:
+    var(--dunkel) 0 calc(26 * var(--p)) / calc(4 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(5 * var(--p)) calc(26 * var(--p)) / calc(5 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(33 * var(--p)) calc(26 * var(--p)) / calc(4 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(38 * var(--p)) calc(26 * var(--p)) / calc(5 * var(--p)) calc(12 * var(--p)),
+    var(--dunkel) calc(19 * var(--p)) calc(30 * var(--p)) / calc(7 * var(--p)) calc(8 * var(--p)),
+    var(--dunkel) calc(15 * var(--p)) 0 / calc(15 * var(--p)) calc(7 * var(--p)),
+    var(--dunkel) calc(57 * var(--p)) calc(22 * var(--p)) / calc(5 * var(--p)) calc(5 * var(--p));
+  background-repeat: no-repeat;
+}
+
+:global(html:not(.dark)) .buerolicht[data-an='true'] {
+  opacity: 0;
+}
+
+@media (max-width: 1100px) {
+  :global(html:not(.dark)) .unterseite {
+    background-image: url('./tag/unterseite-schmal.png');
+  }
+
+  /* Dunkle Schrift läuft hier in die dunklen Rohre: Die Monatsnamen stehen auf einem hellen Band */
+  :global(html:not(.dark)) .monat {
+    --band: #e6ecf0;
+    padding-bottom: 3px;
+    background: linear-gradient(var(--band) 0 0) 0 100% / 100% 26px no-repeat;
+  }
+
+  :global(html:not(.dark)) .monat[aria-pressed='true'] {
+    --band: var(--licht);
+    background:
+      linear-gradient(var(--band) 0 0) 0 100% / 100% 26px no-repeat,
+      linear-gradient(to bottom, rgb(255 200 87 / 0) 12%, rgb(255 200 87 / 0.42) 40%);
+  }
+}
+
+@media (max-width: 767px) {
+  :global(html:not(.dark)) .monat {
+    padding-inline: 0;
+    padding-bottom: 2px;
+    background-size: 100% 18px;
+  }
+
+  :global(html:not(.dark)) .monat[aria-pressed='true'] {
+    background-size: 100% 18px, auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* Alles steht am Ziel: Leitung gefüllt, Kapseln ruhen in den Rohren, im Büro brennt Licht */
+  .glut {
+    transform: none;
+  }
+
   .kapsel {
-    animation: none;
+    position: relative;
+    top: calc(50% - 5.5 * var(--p));
+  }
+
+  .wegQuer,
+  .wegKamin,
+  .buerolicht {
+    display: none;
   }
 
   .abgedunkelt,
