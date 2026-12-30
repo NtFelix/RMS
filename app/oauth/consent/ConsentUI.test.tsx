@@ -342,5 +342,29 @@ describe('ConsentUI Component', () => {
 
         window.open = originalOpen;
     });
-});
 
+    // Both screens are rendered without initialData, so nothing ever ends a loading state for them.
+    it('shows the error screen right away', () => {
+        render(<ConsentUI type="error" error="Die Autorisierung konnte nicht abgeschlossen werden." />);
+
+        expect(screen.getByText('Autorisierung fehlgeschlagen')).toBeInTheDocument();
+        expect(screen.getByText('Die Autorisierung konnte nicht abgeschlossen werden.')).toBeInTheDocument();
+        expect(screen.queryByText('Laden...')).not.toBeInTheDocument();
+    });
+
+    it('shows the processed screen right away and claims neither approval nor denial', () => {
+        render(<ConsentUI type="processed" />);
+
+        expect(screen.getByText('Anfrage bereits bearbeitet')).toBeInTheDocument();
+        expect(screen.queryByText('Laden...')).not.toBeInTheDocument();
+        expect(screen.queryByText(/hergestellt|erfolgreich/i)).not.toBeInTheDocument();
+    });
+
+    it('shows the loading card until the consent details have been fetched', async () => {
+        render(<ConsentUI type="consent" authorizationId="auth_123456789012" />);
+
+        expect(screen.getByText('Laden...')).toBeInTheDocument();
+        expect(await screen.findByText('Verbindung autorisieren')).toBeInTheDocument();
+        expect(screen.queryByText('Laden...')).not.toBeInTheDocument();
+    });
+});
