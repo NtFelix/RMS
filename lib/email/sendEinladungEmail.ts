@@ -187,7 +187,9 @@ function buildHtml(options: {
     <div class="email-container" lang="de" dir="ltr">
       <div class="header">
         <img
-          src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/favicon/favicon.png"
+          src="https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/brand/mietevo-icon-2026.png"
+          width="90"
+          height="90"
           alt="Mietevo-Logo"
           class="logo"
         />
