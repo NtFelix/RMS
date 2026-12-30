@@ -77,6 +77,9 @@ export const POSTHOG_FEATURE_FLAGS = {
   // Landing page
   SHOW_PRODUKTE_DROPDOWN: 'show-produkte-dropdown',
   SHOW_LOESUNGEN_DROPDOWN: 'show-loesungen-dropdown',
+  // Seiten /funktionen/mcp-server und /funktionen/api samt aller Verweise darauf
+  SHOW_MCP_SERVER: 'show-mcp-server',
+  SHOW_API: 'show-api',
   // Auth features
   AUTH_PASSKEY: 'auth-passkey',
 } as const;

@@ -1,7 +1,8 @@
 "use client"
 
+import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useState } from "react"
-import { ROUTES } from "@/lib/constants"
+import { POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
 import { Streifen, Szene, Wahl } from "../pixel-geschichte/bausteine"
@@ -122,6 +123,7 @@ function Adresse() {
 
 /** Funktionsseite "MCP-Server": Der KI-Assistent klingelt am Haus, und jedes Fenster ist eine Freigabe. */
 export default function McpGeschichte() {
+  const api = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_API)
   const [rechte, setRechte] = useState([1, 0, 1, 0])
   const setzeRecht = (bereich: number, stufe: number) => setRechte((alt) => alt.map((bisher, i) => (i === bereich ? stufe : bisher)))
   return (
@@ -193,7 +195,7 @@ export default function McpGeschichte() {
         <div className={cn(seite.breite, "flex flex-col items-center gap-5 pb-10 text-center")}>
           <h2 className={UEBERSCHRIFT}>Er wartet schon an der Tür</h2>
           <p className={cn(TEXT, "text-balance")}>Der Zugang gehört zu Ihrem Mietevo-Konto. Eigene Programme binden Sie über die API an.</p>
-          <Aufrufe zweiter={{ text: "Zur API", href: ROUTES.FEATURES_API }} className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
+          <Aufrufe zweiter={api ? { text: "Zur API", href: ROUTES.FEATURES_API } : undefined} className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
         </div>
       </section>
     </div>

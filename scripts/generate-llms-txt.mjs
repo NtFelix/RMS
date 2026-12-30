@@ -30,12 +30,16 @@ const POSTHOG_API_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 const FEATURE_FLAGS = {
     SHOW_LOESUNGEN_DROPDOWN: 'show-loesungen-dropdown',
     SHOW_PRODUKTE_DROPDOWN: 'show-produkte-dropdown',
+    SHOW_MCP_SERVER: 'show-mcp-server',
+    SHOW_API: 'show-api',
 };
 
 async function getFeatureFlags() {
     const defaultResult = {
         showLoesungen: false,
         showProdukte: false,
+        showMcpServer: false,
+        showApi: false,
     };
 
     if (!POSTHOG_API_KEY) {
@@ -66,6 +70,8 @@ async function getFeatureFlags() {
         return {
             showLoesungen: flags[FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN] === true,
             showProdukte: flags[FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN] === true,
+            showMcpServer: flags[FEATURE_FLAGS.SHOW_MCP_SERVER] === true,
+            showApi: flags[FEATURE_FLAGS.SHOW_API] === true,
         };
     } catch (error) {
         console.error('[llms.txt] Error fetching feature flags:', error.message);
@@ -92,6 +98,12 @@ async function generate() {
 - [Mobile App](${BASE_URL}/warteliste/mobile-app): Verwaltung von unterwegs per Smartphone
 ` : '';
 
+    const mcpZeile = featureFlags.showMcpServer ? `
+- [MCP-Server](${BASE_URL}/funktionen/mcp-server): KI-Assistenten wie Claude, ChatGPT oder Cursor mit Mietevo verbinden` : '';
+
+    const apiZeile = featureFlags.showApi ? `
+- [API](${BASE_URL}/funktionen/api): REST-Schnittstelle für eigene Programme, Freischaltung auf Anfrage` : '';
+
     const content = `# Mietevo
 
 > Mietevo ist eine professionelle Hausverwaltungssoftware für private Vermieter und Hausverwaltungen. Sie bietet Funktionen für Betriebskostenabrechnung, Wohnungsverwaltung, Finanzmanagement und Mieterkommunikation.
@@ -100,9 +112,7 @@ async function generate() {
 - [Startseite](${BASE_URL}/): Übersicht und Einführung in Mietevo
 - [Betriebskostenabrechnung](${BASE_URL}/funktionen/betriebskosten): Nebenkostenabrechnung erstellen
 - [Wohnungsverwaltung](${BASE_URL}/funktionen/wohnungsverwaltung): Digitale Verwaltung von Objekten, Einheiten und Mietern
-- [Finanzverwaltung](${BASE_URL}/funktionen/finanzverwaltung): Überwachung von Mieteingängen und Ausgaben
-- [MCP-Server](${BASE_URL}/funktionen/mcp-server): KI-Assistenten wie Claude, ChatGPT oder Cursor mit Mietevo verbinden
-- [API](${BASE_URL}/funktionen/api): REST-Schnittstelle für eigene Programme, Freischaltung auf Anfrage
+- [Finanzverwaltung](${BASE_URL}/funktionen/finanzverwaltung): Überwachung von Mieteingängen und Ausgaben${mcpZeile}${apiZeile}
 - [Preise & Pakete](${BASE_URL}/preise): Übersicht der Preismodelle und enthaltenen Funktionen
 ${loesungenSection}
 ## Hilfe & Ressourcen

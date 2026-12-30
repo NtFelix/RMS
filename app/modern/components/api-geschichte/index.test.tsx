@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
-import { INFO_EMAIL, ROUTES } from "@/lib/constants"
+import { useFeatureFlagEnabled } from "posthog-js/react"
+import { INFO_EMAIL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import ApiGeschichte from "."
 import { AKTIONEN, MODULE, WAGEN, anfrage, antwort } from "./daten"
 
+jest.mock("posthog-js/react", () => ({ useFeatureFlagEnabled: jest.fn() }))
 jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn() }))
 
 const klick = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
@@ -64,11 +66,15 @@ it("vergibt wie die App kein Schreibrecht ohne Leserecht", () => {
 })
 
 it("fragt den Zugang per E-Mail an, weil ihn Mietevo je Organisation freischaltet", () => {
-  const { container } = render(<ApiGeschichte />)
+  const { container, rerender } = render(<ApiGeschichte />)
   const zugang = screen.getAllByRole("link", { name: "Zugang anfragen" })
   expect(zugang).toHaveLength(2)
   for (const link of zugang) expect(link).toHaveAttribute("href", `mailto:${INFO_EMAIL}?subject=API-Zugang%20freischalten`)
   expect(within(container).getByText(/schalten wir auf Anfrage für Ihre Organisation frei/)).toBeInTheDocument()
   expect(container.querySelector("#anfrage")).not.toBeNull()
+  expect(screen.queryByRole("link", { name: "Zum MCP-Server" })).not.toBeInTheDocument()
+
+  jest.mocked(useFeatureFlagEnabled).mockImplementation((key) => key === POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER)
+  rerender(<ApiGeschichte />)
   expect(screen.getByRole("link", { name: "Zum MCP-Server" })).toHaveAttribute("href", ROUTES.FEATURES_MCP_SERVER)
 })

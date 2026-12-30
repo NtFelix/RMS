@@ -47,18 +47,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             changeFrequency: 'monthly',
             priority: 0.8,
         },
-        {
-            url: `${BASE_URL}${ROUTES.FEATURES_MCP_SERVER}`,
-            lastModified: STATIC_PAGES_LAST_MODIFIED,
-            changeFrequency: 'monthly',
-            priority: 0.8,
-        },
-        {
-            url: `${BASE_URL}${ROUTES.FEATURES_API}`,
-            lastModified: STATIC_PAGES_LAST_MODIFIED,
-            changeFrequency: 'monthly',
-            priority: 0.8,
-        },
+        // MCP-Server und API - Controlled by 'show-mcp-server' and 'show-api' PostHog feature flags
+        ...(featureFlags.showMcpServer ? [
+            {
+                url: `${BASE_URL}${ROUTES.FEATURES_MCP_SERVER}`,
+                lastModified: STATIC_PAGES_LAST_MODIFIED,
+                changeFrequency: 'monthly' as const,
+                priority: 0.8,
+            },
+        ] : []),
+        ...(featureFlags.showApi ? [
+            {
+                url: `${BASE_URL}${ROUTES.FEATURES_API}`,
+                lastModified: STATIC_PAGES_LAST_MODIFIED,
+                changeFrequency: 'monthly' as const,
+                priority: 0.8,
+            },
+        ] : []),
         // Lösungen (Solutions) - Controlled by 'show-loesungen-dropdown' PostHog feature flag
         ...(featureFlags.showLoesungen ? [
             {

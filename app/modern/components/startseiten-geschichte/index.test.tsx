@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { DEMO_CALENDAR_URL, ROUTES } from "@/lib/constants"
+import { useFeatureFlagEnabled } from "posthog-js/react"
+import { DEMO_CALENDAR_URL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import { trackCTAClicked, trackDemoRequestClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
 import StartseitenGeschichte from "."
 
 jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn(), trackDemoRequestClicked: jest.fn(), trackPricingViewAllClicked: jest.fn() }))
+jest.mock("posthog-js/react", () => ({ useFeatureFlagEnabled: jest.fn() }))
 jest.mock("@/lib/posthog-logger", () => ({ posthogLogger: { error: jest.fn() } }))
 
 const text = (element: HTMLElement) => element.textContent?.replace(/\u00a0/g, " ")
@@ -15,6 +17,7 @@ const antworte = (ok: boolean, inhalt: unknown) => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  jest.mocked(useFeatureFlagEnabled).mockReturnValue(false)
   antworte(true, [
     plan("Einsteiger", 0, 0, { limit_wohnungen: 25, metadata: { feat_units: "Bis zu 2" } }),
     plan("Basis", 1000, 1, { status: "preview", limit_wohnungen: 5 }),
@@ -90,4 +93,22 @@ it("führt Gäste zur Anmeldung und Angemeldete in die App", async () => {
 
   rerender(<StartseitenGeschichte angemeldet />)
   expect(screen.getAllByRole("link", { name: "Zur Übersicht" })[0]).toHaveAttribute("href", ROUTES.HOME)
+})
+
+it("erwähnt MCP-Server und API nur mit dem jeweiligen Flag", async () => {
+  const mcp = () => screen.queryByRole("link", { name: "Zum MCP-Server" })
+  const api = () => screen.queryByRole("link", { name: "Zur API" })
+  const { container, rerender } = render(<StartseitenGeschichte />)
+  await screen.findByRole("list", { name: "Tarife" })
+  expect(container).not.toHaveTextContent(/KI-Assistent|MCP|\bAPI\b/)
+
+  jest.mocked(useFeatureFlagEnabled).mockImplementation((key) => key === POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER)
+  rerender(<StartseitenGeschichte />)
+  expect(mcp()).toHaveAttribute("href", ROUTES.FEATURES_MCP_SERVER)
+  expect(api()).not.toBeInTheDocument()
+
+  jest.mocked(useFeatureFlagEnabled).mockImplementation((key) => key === POSTHOG_FEATURE_FLAGS.SHOW_API)
+  rerender(<StartseitenGeschichte />)
+  expect(mcp()).not.toBeInTheDocument()
+  expect(api()).toHaveAttribute("href", ROUTES.FEATURES_API)
 })

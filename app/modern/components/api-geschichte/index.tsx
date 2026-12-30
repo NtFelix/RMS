@@ -1,7 +1,8 @@
 "use client"
 
+import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useState } from "react"
-import { INFO_EMAIL, ROUTES } from "@/lib/constants"
+import { INFO_EMAIL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import { trackCTAClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
 import { Streifen, Szene, Wahl } from "../pixel-geschichte/bausteine"
@@ -121,6 +122,7 @@ const FAHRPLAN: readonly [string, React.ReactNode][] = [
 
 /** Funktionsseite "API": ein Güterzug mit sieben Wagen, jeder Wagen ist ein Endpunkt. */
 export default function ApiGeschichte() {
+  const mcp = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER)
   const [wagen, setWagen] = useState(0)
   return (
     <div className={cn(basis.welt, seite.seite, "text-(--schrift) tabular-nums")}>
@@ -177,7 +179,7 @@ export default function ApiGeschichte() {
         <div className={cn(seite.breite, "flex flex-col items-center gap-5 pb-10 text-center")}>
           <h2 className={UEBERSCHRIFT}>Bitte einsteigen</h2>
           <p className={cn(TEXT, "text-balance")}>Sie schreiben gar keine Programme? Dann verbinden Sie einfach Ihren KI-Assistenten.</p>
-          <Aufrufe erster={ZUGANG} zweiter={{ text: "Zum MCP-Server", href: ROUTES.FEATURES_MCP_SERVER }} className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
+          <Aufrufe erster={ZUGANG} zweiter={mcp ? { text: "Zum MCP-Server", href: ROUTES.FEATURES_MCP_SERVER } : undefined} className="mt-2 justify-center" onKlick={(text) => trackCTAClicked("bottom_cta", text)} />
         </div>
       </section>
     </div>

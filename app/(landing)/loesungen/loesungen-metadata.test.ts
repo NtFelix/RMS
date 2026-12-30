@@ -39,6 +39,8 @@ describe('/loesungen/* metadata gating', () => {
             mockGetFeatureFlagsForSEO.mockResolvedValue({
                 showLoesungen: false,
                 showProdukte: false,
+                showMcpServer: false,
+                showApi: false,
             })
 
             const metadata = await generate()
@@ -55,6 +57,8 @@ describe('/loesungen/* metadata gating', () => {
             mockGetFeatureFlagsForSEO.mockResolvedValue({
                 showLoesungen: true,
                 showProdukte: false,
+                showMcpServer: false,
+                showApi: false,
             })
 
             const metadata = await generate()

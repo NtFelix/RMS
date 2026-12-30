@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { useFeatureFlagEnabled } from "posthog-js/react"
 import { useState } from "react"
-import { DEMO_CALENDAR_URL, ROUTES } from "@/lib/constants"
+import { DEMO_CALENDAR_URL, POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import { IS_PREVIEW_PHASE, PREVIEW_PHASE_COPY } from "@/lib/constants/preview-phase"
 import { trackCTAClicked, trackDemoRequestClicked, trackPricingViewAllClicked } from "@/lib/posthog-landing-events"
 import { cn } from "@/lib/utils"
@@ -198,6 +199,8 @@ function Nachmittag() {
 }
 
 function Abend() {
+  const mcp = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER)
+  const api = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_API)
   return (
     <section id="more-features" className={cn(styles.zeit, styles.abend, seite.nachts, "pb-22")}>
       <div className={cn(seite.breite, "pt-10")}>
@@ -213,18 +216,24 @@ function Abend() {
             </div>
           ))}
         </div>
-        <div className={cn(seite.reihe, "mt-18")} style={{ "--n": 2 } as Vars}>
-          <div className="flex flex-col items-start gap-3">
-            <h3 className={ZWISCHENTITEL}>Ihr KI-Assistent fragt nach</h3>
-            <p className={TEXT}>Verbinden Sie Claude, ChatGPT oder Cursor. Der Assistent sieht nur, was Sie freigeben.</p>
-            <Verweis href={ROUTES.FEATURES_MCP_SERVER}>Zum MCP-Server</Verweis>
+        {(mcp || api) && (
+          <div className={cn(seite.reihe, "mt-18")} style={{ "--n": 2 } as Vars}>
+            {mcp && (
+              <div className="flex flex-col items-start gap-3">
+                <h3 className={ZWISCHENTITEL}>Ihr KI-Assistent fragt nach</h3>
+                <p className={TEXT}>Verbinden Sie Claude, ChatGPT oder Cursor. Der Assistent sieht nur, was Sie freigeben.</p>
+                <Verweis href={ROUTES.FEATURES_MCP_SERVER}>Zum MCP-Server</Verweis>
+              </div>
+            )}
+            {api && (
+              <div className="flex flex-col items-start gap-3">
+                <h3 className={ZWISCHENTITEL}>Ihre Programme holen ab</h3>
+                <p className={TEXT}>Die API liefert Häuser, Mieter, Buchungen und Zählerstände als JSON.</p>
+                <Verweis href={ROUTES.FEATURES_API}>Zur API</Verweis>
+              </div>
+            )}
           </div>
-          <div className="flex flex-col items-start gap-3">
-            <h3 className={ZWISCHENTITEL}>Ihre Programme holen ab</h3>
-            <p className={TEXT}>Die API liefert Häuser, Mieter, Buchungen und Zählerstände als JSON.</p>
-            <Verweis href={ROUTES.FEATURES_API}>Zur API</Verweis>
-          </div>
-        </div>
+        )}
       </div>
     </section>
   )

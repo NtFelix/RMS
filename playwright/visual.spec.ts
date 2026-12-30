@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { acceptCookieConsent } from '../e2e/utils';
 import { sharedAuthState } from '../e2e/auth-state';
+import { POSTHOG_FEATURE_FLAGS } from '../lib/constants';
 import path from 'path';
 import fs from 'fs';
 
@@ -171,6 +172,27 @@ const publicPages = [
   '/warteliste/browser-erweiterung',
 ];
 
+// Pages behind a feature flag. Without the flag they redirect to the homepage, so the screenshot would show that instead.
+const pageFlags: Record<string, string> = {
+  '/loesungen/privatvermieter': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/loesungen/kleine-mittlere-hausverwaltungen': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/loesungen/grosse-hausverwaltungen': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/funktionen/mcp-server': POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER,
+  '/funktionen/api': POSTHOG_FEATURE_FLAGS.SHOW_API,
+  '/warteliste/mobile-app': POSTHOG_FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN,
+  '/warteliste/browser-erweiterung': POSTHOG_FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN,
+};
+
+/** Answers PostHog's flag request with only this flag switched on. Must run before `page.goto`. */
+async function enableFlag(page: Page, key: string) {
+  await page.route(/\/flags\/\?/, route => route.fulfill({
+    json: {
+      flags: { [key]: { key, enabled: true, reason: { code: 'condition_match' }, metadata: { id: 1, version: 1 } } },
+      errorsWhileComputingFlags: false,
+    },
+  }));
+}
+
 // Array of authenticated dashboard pages to screenshot
 const dashboardPages = [
   '/dashboard',
@@ -242,8 +264,10 @@ for (const theme of themes) {
 
       test(`Public Page: ${pathStr}`, async ({ page }, testInfo) => {
         await freezeLongTimers(page);
+        if (pageFlags[pathStr]) await enableFlag(page, pageFlags[pathStr]);
         await page.goto(pathStr);
         await page.waitForLoadState('networkidle');
+        if (pageFlags[pathStr]) await page.locator('main h1').first().waitFor({ state: 'visible' });
         await acceptCookieConsent(page);
         await disableAnimations(page);
 

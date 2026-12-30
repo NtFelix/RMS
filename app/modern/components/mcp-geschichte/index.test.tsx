@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
-import { ROUTES } from "@/lib/constants"
+import { useFeatureFlagEnabled } from "posthog-js/react"
+import { POSTHOG_FEATURE_FLAGS, ROUTES } from "@/lib/constants"
 import McpGeschichte from "."
 import { BEREICHE, FENSTER, FRAGEN, MCP_ADRESSE } from "./daten"
 
+jest.mock("posthog-js/react", () => ({ useFeatureFlagEnabled: jest.fn() }))
 jest.mock("@/lib/posthog-landing-events", () => ({ trackCTAClicked: jest.fn() }))
 
 const stufe = (bereich: string, name: string) => within(screen.getByRole("group", { name: `Zugriff auf ${bereich}` })).getByRole("button", { name })
@@ -66,11 +68,15 @@ it("meldet es auch, wenn der Browser keine Zwischenablage anbietet", async () =>
   expect(screen.getByRole("status")).toHaveTextContent("Das Kopieren hat nicht geklappt.")
 })
 
-it("führt zum Verbinden, zu den Freigaben und zur API", () => {
-  const { container } = render(<McpGeschichte />)
+it("führt zum Verbinden, zu den Freigaben und mit Flag zur API", () => {
+  const { container, rerender } = render(<McpGeschichte />)
   for (const [name, ziel] of [["Assistent verbinden", "#verbinden"], ["Freigaben ausprobieren", "#freigaben"]]) {
     expect(screen.getByRole("link", { name })).toHaveAttribute("href", ziel)
     expect(container.querySelector(ziel)).not.toBeNull()
   }
+  expect(screen.queryByRole("link", { name: "Zur API" })).not.toBeInTheDocument()
+
+  jest.mocked(useFeatureFlagEnabled).mockImplementation((key) => key === POSTHOG_FEATURE_FLAGS.SHOW_API)
+  rerender(<McpGeschichte />)
   expect(screen.getByRole("link", { name: "Zur API" })).toHaveAttribute("href", ROUTES.FEATURES_API)
 })
