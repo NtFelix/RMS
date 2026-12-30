@@ -7,7 +7,13 @@ export interface Buchung {
   wohnung: string
   /** Einnahmen positiv, Ausgaben negativ. */
   betrag: number
+  /** Nur bei selbst abgehakten Mieten: Monat (0 bis 11), in dem sie bezahlt wurden */
+  bezahltIm?: number
 }
+
+/** Was der Besucher im Hausflur selbst umgestellt hat. Alles andere gilt wie in buchungen.json. */
+export type Mietstand = Record<string, "offen" | { tag: number; monat: number }>
+export const mietSchluessel = (monat: number, wohnung: string) => `${monat}/${wohnung}`
 
 export type Ansicht = "einnahmen" | "ausgaben" | "rest"
 
@@ -17,7 +23,7 @@ export const WOHNUNGEN = ["Erdgeschoss links", "Erdgeschoss rechts", "1. OG link
 const summe = (liste: Buchung[]) => liste.reduce((s, b) => s + b.betrag, 0)
 
 // Die Häuser und Keller im Bild sind nach denselben Buchungen gezeichnet (scripts/generate-finanz-geschichte.mjs).
-export const MONATE = buchungen.map((m, i) => {
+export const MONATE = (buchungen as { monat: string; kurz: string; notiz: string; buchungen: Buchung[] }[]).map((m, i) => {
   const einnahmen = summe(m.buchungen.filter((b) => b.betrag > 0))
   const ausgaben = -summe(m.buchungen.filter((b) => b.betrag < 0))
   const mitte = szene.ersterMonat + i * szene.abstand
@@ -44,20 +50,32 @@ export const MONATE = buchungen.map((m, i) => {
 
 export type Monat = (typeof MONATE)[number]
 
+/** Rechnet den Mietstand in alle Monate ein. Häuser und Schilder im Bild bleiben, wie sie gezeichnet sind. */
+export function mitMietstand(stand: Mietstand): Monat[] {
+  return MONATE.map((m, i) => {
+    const heute: Buchung[] = []
+    const sonst: Buchung[] = []
+    for (const b of m.buchungen) {
+      const neu = b.betrag > 0 ? stand[mietSchluessel(i, b.wohnung)] : undefined
+      if (!neu) sonst.push(b)
+      else if (neu !== "offen") heute.push({ ...b, tag: neu.tag, bezahltIm: neu.monat })
+    }
+    if (sonst.length === m.buchungen.length) return m
+    const buchungen = [...heute, ...sonst]
+    const einnahmen = summe(buchungen.filter((b) => b.betrag > 0))
+    return { ...m, buchungen, einnahmen, rest: einnahmen - m.ausgaben }
+  })
+}
+
 /** Stand nach dem gewählten Monat. Hochgerechnet wird wie in der App: Durchschnitt mal zwölf. */
-export function jahresstand(bis: number) {
-  const bisher = MONATE.slice(0, bis + 1).reduce((s, m) => s + m.rest, 0)
+export function jahresstand(monate: Monat[], bis: number) {
+  const bisher = monate.slice(0, bis + 1).reduce((s, m) => s + m.rest, 0)
   const durchschnitt = bisher / (bis + 1)
   return { bisher, durchschnitt, prognose: durchschnitt * 12 }
 }
 
-export function gefiltert(monat: Monat, ansicht: Ansicht) {
-  if (ansicht === "rest") return monat.buchungen
-  return monat.buchungen.filter((b) => (ansicht === "einnahmen" ? b.betrag > 0 : b.betrag < 0))
-}
-
 const EURO = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 })
-export const euro = (betrag: number) => EURO.format(betrag)
+export const euro = (betrag: number) => EURO.format(betrag).replace("-", "−")
 export const euroMitVorzeichen = (betrag: number) => `${betrag < 0 ? "−" : "+"} ${euro(Math.abs(betrag))}`
 
 const zweistellig = (n: number) => String(n).padStart(2, "0")
