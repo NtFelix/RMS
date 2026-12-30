@@ -50,14 +50,14 @@ export default function NotFound() {
       {/* Header with Logo */}
       <header className="border-b bg-background px-6 py-4">
         <Link href="/" className="flex items-center gap-2 font-semibold">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden">
+          <div className="relative w-8 h-8">
             <Image
               src={LOGO_URL}
               alt="Mietevo Logo"
               fill
               sizes="32px"
               className="object-cover"
-              unoptimized // Supabase images are stored as pre-optimized .avif
+              unoptimized
             />
           </div>
           <span className="text-lg">Mietevo</span>

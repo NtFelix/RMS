@@ -1,0 +1,20 @@
+/* Blinzeln: Die Augen klappen um ihre Mitte (y = 1000 im Zeichen) kurz zu, danach einmal doppelt */
+.augen {
+  transform-origin: 800px 1000px;
+  animation: blinzeln 7s ease-in-out infinite;
+}
+
+@keyframes blinzeln {
+  0%, 30%, 34%, 86%, 89%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  32%, 87.5%, 90.5% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .augen {
+    animation: none;
+  }
+}

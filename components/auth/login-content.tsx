@@ -182,12 +182,8 @@ export default function LoginContent() {
 
           {/* Logo */}
           <Link href="/" className="relative z-10 flex items-center gap-3 hover:opacity-80 transition-opacity">
-            <div className="p-1 rounded-xl bg-white/10 backdrop-blur-xs">
-              {/* Using native img tag: Image is already optimized (AVIF format) and served from Supabase CDN.
-                  next/image adds unnecessary overhead for small, pre-optimized images. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
             <span className="text-white font-semibold text-lg">Mietevo</span>
           </Link>
 
@@ -232,10 +228,8 @@ export default function LoginContent() {
           {/* Mobile Logo */}
           <div className="lg:hidden flex justify-center mb-8">
             <Link href="/" className="flex items-center gap-3">
-              <div className="p-1 rounded-xl bg-primary/10">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
               <span className="text-foreground font-semibold text-lg">Mietevo</span>
             </Link>
           </div>

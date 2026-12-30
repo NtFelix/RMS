@@ -240,18 +240,18 @@ export default function Navigation({ onLogin }: NavigationProps) {
             </PillContainer>
             <PillContainer className={LESBARE_KAPSEL}>
               <Link href="/" className="flex items-center gap-1 px-3 py-2 group">
-                <div className="relative size-6 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
+                <div className="relative size-6 group-hover:scale-110 transition-transform">
                   <Image
                     src={LOGO_URL}
                     alt="Mietevo Logo"
                     fill
                     sizes="24px"
                     className="object-cover"
-                    unoptimized // Supabase images are stored as pre-optimized .avif
+                    unoptimized
                   />
                 </div>
                 <span className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors">
-                  <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                  <span className="text-primary dark:text-[#a9c3dd]">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
                 </span>
               </Link>
             </PillContainer>
@@ -265,18 +265,18 @@ export default function Navigation({ onLogin }: NavigationProps) {
               <PillContainer className={`${LESBARE_KAPSEL} flex items-center gap-2 w-full`}>
                 {/* Logo Section */}
                 <Link href="/" className="flex items-center gap-2 group px-2">
-                  <div className="relative size-8 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
+                  <div className="relative size-8 group-hover:scale-110 transition-transform">
                     <Image
                       src={LOGO_URL}
                       alt="Mietevo Logo"
                       fill
                       sizes="32px"
                       className="object-cover"
-                      unoptimized // Supabase images are stored as pre-optimized .avif
+                      unoptimized
                     />
                   </div>
                   <span className="text-xl font-bold text-foreground group-hover:text-foreground/80 transition-colors whitespace-nowrap">
-                    <span className="text-primary">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
+                    <span className="text-primary dark:text-[#a9c3dd]">{BRAND_NAME_PART_1}</span>{BRAND_NAME_PART_2}
                   </span>
                 </Link>
 

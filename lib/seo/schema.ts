@@ -5,7 +5,7 @@
  * potentially enabling rich snippets in search results.
  */
 
-import { BASE_URL, BRAND_NAME, SUPPORT_EMAIL, FAVICON_URL, OG_IMAGE_URL } from '@/lib/constants'
+import { BASE_URL, BRAND_NAME, SUPPORT_EMAIL, LOGO_PNG_URL, OG_IMAGE_URL } from '@/lib/constants'
 import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase'
 
 /**
@@ -25,14 +25,14 @@ export function getOrganizationSchema() {
         logo: {
             '@type': 'ImageObject',
             '@id': `${BASE_URL}/#logo`,
-            url: FAVICON_URL,
-            contentUrl: FAVICON_URL,
+            url: LOGO_PNG_URL,
+            contentUrl: LOGO_PNG_URL,
             width: 512,
             height: 512,
             caption: `${BRAND_NAME} Logo`,
         },
         // Also provide simple logo reference for broader compatibility
-        image: FAVICON_URL,
+        image: LOGO_PNG_URL,
         description: 'Moderne Hausverwaltungssoftware für Vermieter und Hausverwaltungen in Deutschland.',
         slogan: 'Die moderne Lösung für Ihre Mietverwaltung',
         foundingDate: '2024',
@@ -132,7 +132,7 @@ export function getWebsiteSchema() {
             '@type': 'Organization',
             name: BRAND_NAME,
             url: BASE_URL,
-            logo: FAVICON_URL,
+            logo: LOGO_PNG_URL,
         },
     }
 }
@@ -256,7 +256,7 @@ export function getArticleSchema(
             url: BASE_URL,
             logo: {
                 '@type': 'ImageObject',
-                url: FAVICON_URL,
+                url: LOGO_PNG_URL,
             },
         },
         inLanguage: 'de-DE',

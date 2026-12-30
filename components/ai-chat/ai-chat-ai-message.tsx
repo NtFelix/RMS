@@ -38,8 +38,8 @@ export function AIMessageCard({
     <div className="w-full space-y-4 group">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center border border-primary/20 shadow-sm overflow-hidden p-[2px] transition-transform group-hover:scale-105 duration-300">
-            <Image src={LOGO_URL} alt="AI" width={20} height={20} className="object-contain" />
+          <div className="w-7 h-7 transition-transform group-hover:scale-105 duration-300">
+            <Image src={LOGO_URL} alt="" width={28} height={28} />
           </div>
           <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-[0.15em] opacity-70">Mietevo AI</span>
         </div>

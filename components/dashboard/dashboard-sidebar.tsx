@@ -298,7 +298,7 @@ function SidebarHeader({
     >
       <m.div 
         layout={false}
-        className="relative size-8 min-w-8 min-h-8 rounded-lg overflow-hidden shadow-2xs shrink-0 flex items-center justify-center"
+        className="relative size-8 min-w-8 min-h-8 rounded-[7px] overflow-hidden shadow-2xs shrink-0 flex items-center justify-center"
       >
         {/* Logo Image */}
         <div className="absolute inset-0 transition-opacity duration-200">
@@ -306,7 +306,7 @@ function SidebarHeader({
             src={LOGO_URL}
             alt="Mietevo Logo"
             fill
-            className="object-cover rounded-lg"
+            className="object-cover"
             sizes="32px"
             unoptimized
           />

@@ -19,11 +19,11 @@ export const GERMAN_MONTHS = [
 // Supabase PWA images storage URL
 export const PWA_IMAGES_URL = 'https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images';
 
-// Logo URL (mascot)
-export const LOGO_URL = `${PWA_IMAGES_URL}/mascot/normal.avif`;
+// Logo: rounded tile with the house mark, tuned for small sizes. Relative, so only for use inside the app;
+// scripts/generate-icons.mjs writes it. For the blinking version see components/brand/mietevo-icon.tsx
+export const LOGO_URL = '/icons/mietevo.svg';
 
 // SEO Image URLs - using Supabase storage for reliable crawlability
-export const FAVICON_URL = `${PWA_IMAGES_URL}/favicon/favicon.png`;
 export const OG_IMAGE_URL = `${PWA_IMAGES_URL}/cover.avif`;
 
 // Brand Name
@@ -41,6 +41,9 @@ export const TABLET_BREAKPOINT = '(max-width: 1023px)';
 
 // Base URL - centralized to ensure consistency across all environments
 export const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://mietevo.de';
+
+// Logo as an absolute PNG address, for search engines and for icons that are stored or shown outside the app
+export const LOGO_PNG_URL = `${BASE_URL}/icons/mietevo-512.png`;
 
 // Website domain (without protocol) - for display in legal pages
 export const WEBSITE_DOMAIN = 'mietevo.de';
