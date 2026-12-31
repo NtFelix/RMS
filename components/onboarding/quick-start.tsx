@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowLeft, ArrowRight, Check, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Plus, Trash2 } from "lucide-react";
 import { createAbrechnungCalculationAction } from "@/app/betriebskosten-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import {
   felderAusStatus,
   mieterName,
   pruefeSchritt,
+  vorgeschlagenesJahr,
   waehlbareJahre,
   type Fehler,
   type Felder,
@@ -36,7 +37,7 @@ import {
 import { formatEuro } from "@/lib/onboarding/zahlen";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/utils/generate-id";
-import { saveStep, type SaveResult } from "./save-step";
+import { createSaveQueue, type SaveError, type SaveQueueState } from "./save-queue";
 import { SettlementPreview } from "./settlement-preview";
 
 /** Result page after the last question. `ergebnis` is missing if the settlement is saved but could not be calculated. */
@@ -79,7 +80,8 @@ function frage(schritt: QuickStartStep, felder: Felder, hatAnschriftFelder: bool
 
 /**
  * Full-page start for new users: one question per page, next to it the first settlement fills up. Every answer is saved
- * right away as a normal house, apartment, tenant or settlement. The component stays mounted while it is closed, so
+ * in the background as a normal house, apartment or tenant while the next question is already open; only the settlement
+ * at the end is waited for. The component stays mounted while it is closed, so
  * inputs that are not saved yet are still there when the user comes back.
  */
 export function QuickStart() {
@@ -100,11 +102,39 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
   const [fehler, setFehler] = useState<Fehler>({});
   const [aktivesFeld, setAktivesFeld] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  /** Saved, but the new state could not be loaded: saving again would create the record twice. */
-  const [mussNeuLaden, setMussNeuLaden] = useState(false);
+  const [{ offen, fehler: speicherfehler }, setQueueState] = useState<SaveQueueState>({ offen: [], fehler: null });
   /** Steps answered since the quick start was opened; only these can be changed here again. */
   const [beantwortet, setBeantwortet] = useState<QuickStartStep[]>([]);
   const [abschluss, setAbschluss] = useState<Abschluss | null>(null);
+  const abrechnungId = useRef<string | undefined>(undefined);
+
+  // `toast`, the router and the state setters stay the same, so the queue can keep those of the first render
+  const [queue] = useState(() =>
+    createSaveQueue({
+      onChange: (state) => {
+        setQueueState(state);
+        // While the quick start is open, it shows the error itself
+        if (state.fehler && !useOnboardingStore.getState().isQuickStartOpen) {
+          toast({ title: state.fehler.title, description: state.fehler.message, variant: "destructive" });
+        }
+      },
+      onSaved: (gespeichert, werte, result) => {
+        if (result.warning) toast({ title: "Anschrift nicht gespeichert", description: result.warning, variant: "destructive" });
+        if (gespeichert === "kosten") abrechnungId.current = result.abrechnungId;
+        else {
+          // From now on the stored values count, except for what was typed since. The costs stay for the last page
+          const felder = FELDER_JE_SCHRITT[gespeichert];
+          setEingaben((alt) =>
+            Object.fromEntries(
+              Object.entries(alt).filter(([feld, wert]) => !felder.includes(feld as keyof Felder) || wert !== werte[feld as keyof Felder]),
+            ),
+          );
+        }
+        // The page behind shows the new record as soon as the quick start closes
+        if (gespeichert !== "absender") router.refresh();
+      },
+    }),
+  );
 
   // Opening leads to the first open question, also if something was created in the normal forms in the meantime
   const [warOffen, setWarOffen] = useState(isOpen);
@@ -113,22 +143,33 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
     if (isOpen) {
       // While it was closed, the records may have got more data in the normal forms, which saving a step again would drop
       setBeantwortet([]);
-      // The state has been loaded in the meantime, so there is nothing left to load for the step saved last
-      if (isStepDone(status, schritt)) setMussNeuLaden(false);
-      setSchritt(nextOpenStep(status) ?? "absender");
+      setSchritt(speicherfehler?.schritt ?? nextOpenStep(status, undefined, offen) ?? "absender");
       setAbschluss(null);
       setFehler({});
     }
   }
 
   const heute = new Date();
-  const felder: Felder = { ...felderAusStatus(status, heute), ...eingaben };
+  const felder: Felder = {
+    ...felderAusStatus(status, heute),
+    // The tenant may not be stored yet: the suggested year must not change while the costs are typed
+    ...(eingaben.mieterEinzug && { jahr: vorgeschlagenesJahr(eingaben.mieterEinzug, heute) }),
+    ...eingaben,
+  };
   const schritte = availableSteps(status);
-  const gesperrt = isSaving || mussNeuLaden;
   // The address is stored at the Stripe customer; without one there is nowhere to save it
   const hatAnschriftFelder = status.setup.stripeCustomerId !== null;
   const { title, description } = frage(schritt, felder, hatAnschriftFelder);
   const vorheriger = beantwortet.findLast((entry) => schritte.indexOf(entry) < schritte.indexOf(schritt));
+
+  // Closing the tab now would lose the answers. What the server refused stays unsaved anyway
+  const istUngesichert = offen.length > 0 && speicherfehler?.art !== "abgelehnt";
+  useEffect(() => {
+    if (!istUngesichert) return;
+    const warnen = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warnen);
+    return () => window.removeEventListener("beforeunload", warnen);
+  }, [istUngesichert]);
 
   // The first invalid field gets the focus, so its message is read out and the user can type right away
   useEffect(() => {
@@ -151,46 +192,6 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
     setSchritt(next);
   };
 
-  /** Saves the step and loads the new state. Returns null if the user has to act (message is shown). */
-  const saveAndLoad = async (): Promise<{ status: OnboardingStatus; result: SaveResult } | null> => {
-    const { load } = useOnboardingStore.getState();
-    let result: SaveResult = {};
-    let isUncertain = false;
-    if (!mussNeuLaden) {
-      try {
-        result = await saveStep(schritt, felder, status);
-      } catch (error) {
-        // The connection broke: the record may exist all the same. The loaded state tells
-        console.error("Quick start: saving failed", error);
-        isUncertain = true;
-      }
-      if (result.error) {
-        toast({ title: "Nicht gespeichert", description: result.error, variant: "destructive" });
-        return null;
-      }
-    }
-    const neu = await load({ always: true });
-    if (isUncertain && (!neu || !isStepDone(neu, schritt) || isStepDone(status, schritt))) {
-      toast({
-        title: "Speichern fehlgeschlagen",
-        description: "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
-        variant: "destructive",
-      });
-      return null;
-    }
-    if (!neu) {
-      setMussNeuLaden(true);
-      toast({
-        title: "Gespeichert, aber nicht geladen",
-        description: "Ihre Angaben sind gespeichert. Klicken Sie auf „Erneut laden“, um weiterzumachen.",
-        variant: "destructive",
-      });
-      return null;
-    }
-    setMussNeuLaden(false);
-    return { status: neu, result };
-  };
-
   const calculate = async (neu: OnboardingStatus, abrechnungId: string | undefined): Promise<Abschluss> => {
     const ohneBetraege = { ergebnis: null, meldung: "Die Beträge sehen Sie in der Abrechnung unter „Betriebskosten“." };
     if (!abrechnungId) return ohneBetraege;
@@ -207,38 +208,39 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSaving) return;
-    if (!mussNeuLaden) {
-      const gefunden = pruefeSchritt(schritt, felder, status);
-      setFehler(gefunden);
-      if (Object.keys(gefunden).length > 0) return;
+    const gefunden = pruefeSchritt(schritt, felder, status);
+    setFehler(gefunden);
+    if (Object.keys(gefunden).length > 0) return;
+
+    const next = nextOpenStep(status, schritt, offen);
+    if (!next && speicherfehler && speicherfehler.schritt !== schritt) {
+      goTo(speicherfehler.schritt);
+      return;
+    }
+    // Going back and forth without a change saves nothing
+    const istUnveraendert = isStepDone(status, schritt) && FELDER_JE_SCHRITT[schritt].every((feld) => eingaben[feld] === undefined);
+    if (!istUnveraendert) queue.add(schritt, felder);
+    setBeantwortet((alt) => [...alt.filter((entry) => entry !== schritt), schritt]);
+    if (next) {
+      goTo(next);
+      return;
     }
 
+    // Only the last step waits: its page shows the stored settlement
     setIsSaving(true);
     try {
-      const saved = await saveAndLoad();
-      if (!saved) return;
-      if (saved.result.warning) {
-        toast({ title: "Anschrift nicht gespeichert", description: saved.result.warning, variant: "destructive" });
+      const gescheitert = await queue.drained();
+      const neu = useOnboardingStore.getState().status;
+      if (gescheitert || !neu) {
+        if (gescheitert && gescheitert.schritt !== schritt) goTo(gescheitert.schritt);
+        return;
       }
-      const next = nextOpenStep(saved.status, schritt);
-      const letzte = schritt === "kosten" ? await calculate(saved.status, saved.result.abrechnungId) : null;
-      if (!next) captureGuideEvent("completed", schritte.length, schritte.length, "quick_start");
-
-      // From now on the stored values count. The amounts of the last page come from the saved settlement
-      if (!letzte) {
-        setEingaben((alt) =>
-          Object.fromEntries(Object.entries(alt).filter(([feld]) => !FELDER_JE_SCHRITT[schritt].includes(feld as keyof Felder))),
-        );
-      }
-      setBeantwortet((alt) => [...alt.filter((entry) => entry !== schritt), schritt]);
-      // The page behind shows the new record as soon as the quick start closes
-      if (schritt !== "absender") router.refresh();
-
+      const letzte = schritt === "kosten" ? await calculate(neu, abrechnungId.current) : null;
+      captureGuideEvent("completed", schritte.length, schritte.length, "quick_start");
       if (letzte) {
         setAktivesFeld(null);
         setAbschluss(letzte);
-      } else if (next) goTo(next);
-      else useOnboardingStore.getState().pauseQuickStart();
+      } else useOnboardingStore.getState().pauseQuickStart();
     } finally {
       setIsSaving(false);
     }
@@ -266,7 +268,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
             value={felder[feld]}
             onChange={(event) => setFeld(feld, event.target.value)}
             onFocus={() => setAktivesFeld(feld)}
-            disabled={gesperrt}
+            disabled={isSaving}
           />
         </WithSuffix>
       )}
@@ -306,7 +308,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
               )}
             </header>
 
-            {schritte.length > 1 && <Stepper steps={schritte} current={abschluss ? null : schritt} status={status} />}
+            {schritte.length > 1 && <Stepper steps={schritte} current={abschluss ? null : schritt} status={status} offen={offen} fehler={speicherfehler?.schritt} />}
 
             {abschluss ? (
               <Result
@@ -317,6 +319,14 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
               />
             ) : (
               <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-1 flex-col pt-10 lg:pt-14">
+                {speicherfehler && (
+                  <SaveErrorNotice
+                    fehler={speicherfehler}
+                    istHier={speicherfehler.schritt === schritt}
+                    onRetry={queue.retry}
+                    onGoTo={() => goTo(speicherfehler.schritt)}
+                  />
+                )}
                 <div key={schritt} className="max-w-[580px] animate-fade-in">
                   <DialogPrimitive.Title className="max-w-[14em] text-balance text-[28px] font-semibold leading-tight tracking-tight lg:text-[34px]">
                     {title}
@@ -344,10 +354,11 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
                       {text("hausStrasse", "Straße und Hausnummer", { className: "sm:col-span-6" })}
                       {text("hausPlz", "PLZ", { inputMode: "numeric", maxLength: 5, className: "sm:col-span-2" })}
                       {text("hausOrt", "Ort", { maxLength: 100, className: "sm:col-span-4" })}
-                      {text("hausFlaeche", "Wohnfläche aller Wohnungen zusammen", {
+                      {text("hausFlaeche", "Eigene Gesamtwohnfläche (optional)", {
                         suffix: "m²",
+                        placeholder: "Automatisch",
                         className: "sm:col-span-6",
-                        hint: "Danach werden die Kosten verteilt. Lassen Sie das Feld leer, wenn es im Haus nur die eine Wohnung gibt, die Sie gleich anlegen.",
+                        hint: `Ohne Angabe rechnet ${BRAND_NAME} mit der Summe der Wohnungen, die Sie anlegen. Hat das Haus weitere Wohnungen, tragen Sie die Fläche des ganzen Hauses ein, sonst trägt Ihr Mieter alle Kosten allein.`,
                       })}
                     </Grid>
                   )}
@@ -376,7 +387,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
                       jahre={waehlbareJahre(heute)}
                       kosten={felder.kosten}
                       fehler={fehler}
-                      disabled={gesperrt}
+                      disabled={isSaving}
                       onJahr={(jahr) => setFeld("jahr", jahr)}
                       onKosten={(kosten) => setFeld("kosten", kosten)}
                       onFocus={setAktivesFeld}
@@ -386,7 +397,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
 
                 <div className="mt-auto flex items-center justify-between gap-4 pt-10">
                   {vorheriger ? (
-                    <Button type="button" variant="ghost" className="-ml-4 text-muted-foreground hover:shadow-none" disabled={gesperrt} onClick={() => goTo(vorheriger)}>
+                    <Button type="button" variant="ghost" className="-ml-4 text-muted-foreground hover:shadow-none" disabled={isSaving} onClick={() => goTo(vorheriger)}>
                       <ArrowLeft aria-hidden="true" />
                       Zurück
                     </Button>
@@ -394,7 +405,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
                     <span />
                   )}
                   <Button type="submit" size="lg" disabled={isSaving} className="h-12 px-6">
-                    {isSaving ? "Wird gespeichert…" : mussNeuLaden ? "Erneut laden" : schritt === "kosten" ? "Speichern und ansehen" : "Weiter"}
+                    {isSaving ? "Wird gespeichert…" : schritt === "kosten" ? "Speichern und ansehen" : "Weiter"}
                     {isSaving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
                   </Button>
                 </div>
@@ -418,12 +429,40 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
   );
 }
 
-function Stepper({ steps, current, status }: { steps: QuickStartStep[]; current: QuickStartStep | null; status: OnboardingStatus }) {
+/** An answer could not be saved in the background. The user can finish the current question first. */
+function SaveErrorNotice({ fehler, istHier, onRetry, onGoTo }: { fehler: SaveError; istHier: boolean; onRetry: () => void; onGoTo: () => void }) {
+  return (
+    <div role="alert" className="mb-8 flex max-w-[580px] flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-destructive/40 px-4 py-3 text-sm">
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="font-medium">{fehler.title}</p>
+        <p className="text-muted-foreground">{fehler.message}</p>
+      </div>
+      {fehler.art === "verbindung" ? (
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>Erneut versuchen</Button>
+      ) : (
+        !istHier && <Button type="button" variant="outline" size="sm" onClick={onGoTo}>Angaben ändern</Button>
+      )}
+    </div>
+  );
+}
+
+interface StepperProps {
+  steps: QuickStartStep[];
+  current: QuickStartStep | null;
+  status: OnboardingStatus;
+  offen: QuickStartStep[];
+  fehler: QuickStartStep | undefined;
+}
+
+function Stepper({ steps, current, status, offen, fehler }: StepperProps) {
   const reached = current ? steps.indexOf(current) : steps.length;
   return (
     <ol aria-label="Fortschritt" className="flex shrink-0 gap-1">
       {QUICK_START_STEPS.filter((step) => steps.includes(step)).map((step, index) => {
-        const done = step !== current && isStepDone(status, step);
+        const hatFehler = step === fehler;
+        // After an error the later steps wait, nothing is being saved
+        const wirdGespeichert = step !== current && !fehler && offen.includes(step);
+        const done = step !== current && !offen.includes(step) && !hatFehler && isStepDone(status, step);
         return (
           <li
             key={step}
@@ -436,8 +475,12 @@ function Stepper({ steps, current, status }: { steps: QuickStartStep[]; current:
             <span className={cn("h-1 rounded-full transition-colors duration-300", done || index <= reached ? "bg-primary" : "bg-muted-foreground/20")} />
             <span className={cn("flex items-center gap-1.5", step !== current && "max-sm:sr-only")}>
               {done && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-hidden="true" />}
+              {wirdGespeichert && <Loader2 className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {hatFehler && <CircleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />}
               <span className="truncate">{STEP_LABELS[step]}</span>
-              {done && <span className="sr-only">erledigt</span>}
+              {(done || wirdGespeichert || hatFehler) && (
+                <span className="sr-only">{done ? "erledigt" : hatFehler ? "nicht gespeichert" : "wird gespeichert"}</span>
+              )}
             </span>
           </li>
         );

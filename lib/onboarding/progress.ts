@@ -71,9 +71,16 @@ export function availableSteps(status: OnboardingStatus): QuickStartStep[] {
   return status.progress?.canCreate ? [...QUICK_START_STEPS] : ["absender"];
 }
 
-/** The first open question after `after` (without it: of all), or null if there is none. */
-export function nextOpenStep(status: OnboardingStatus, after?: QuickStartStep): QuickStartStep | null {
+/**
+ * The first open question after `after` (without it: of all), or null if there is none. Steps in `pending` are answered
+ * and being saved.
+ */
+export function nextOpenStep(
+  status: OnboardingStatus,
+  after?: QuickStartStep,
+  pending: readonly QuickStartStep[] = [],
+): QuickStartStep | null {
   const steps = availableSteps(status);
   const start = after ? steps.indexOf(after) + 1 : 0;
-  return steps.slice(start).find((step) => !isStepDone(status, step)) ?? null;
+  return steps.slice(start).find((step) => !isStepDone(status, step) && !pending.includes(step)) ?? null;
 }

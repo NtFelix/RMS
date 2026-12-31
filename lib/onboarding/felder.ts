@@ -57,7 +57,7 @@ export const WEITERE_KOSTENARTEN = ["Wasser", "Hausstrom", "Straßenreinigung", 
 export const waehlbareJahre = (heute: Date) => Array.from({ length: 4 }, (_, index) => String(heute.getFullYear() - index));
 
 /** The last completed year, or the year the tenant moved in if that was later. */
-function vorgeschlagenesJahr(einzug: string | null | undefined, heute: Date): string {
+export function vorgeschlagenesJahr(einzug: string | null | undefined, heute: Date): string {
   const einzugsjahr = einzug ? Number(einzug.slice(0, 4)) : 0;
   return String(Math.min(heute.getFullYear(), Math.max(heute.getFullYear() - 1, einzugsjahr)));
 }

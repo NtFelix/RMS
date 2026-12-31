@@ -80,12 +80,12 @@ it("Haus: speichert mit Zahl im Punktformat und geht zur Wohnung", async () => {
   type("Straße und Hausnummer", "Musterweg 1");
   type("PLZ", "01234");
   type("Ort", "Musterstadt");
-  type(/Wohnfläche aller/, "1.144,5");
+  type(/Eigene Gesamtwohnfläche/, "1.144,5");
   await weiter();
   await frage("Welche Wohnung vermieten Sie?");
   expect((saveHouse as jest.Mock).mock.calls[0][0]).toBeNull();
   expect(formData(saveHouse, 1)).toEqual({ name: "Musterweg 1", strasse: "Musterweg 1", plz: "01234", ort: "Musterstadt", groesse: "1144.5" });
-  expect(refresh).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 });
 
 it("beginnt jede Frage im ersten leeren Feld, auch direkt nach dem Öffnen", async () => {
@@ -109,15 +109,19 @@ it("zeigt Fehler am Feld, setzt den Fokus darauf und speichert nichts", async ()
   expect(saveHouse).not.toHaveBeenCalled();
 });
 
-it("Wohnung: gehört zum Haus; eine Ablehnung des Servers bleibt auf der Frage", async () => {
+it("Wohnung: gehört zum Haus; eine Ablehnung des Servers führt zurück zur Frage", async () => {
   open(statusMit(HAUS_FERTIG));
   type("Bezeichnung", "EG links");
   type("Größe", "72,5");
   type("Kaltmiete im Monat", "850");
   (wohnungServerAction as jest.Mock).mockResolvedValue({ success: false, error: { message: "Limit erreicht" } });
   await weiter();
-  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "Limit erreicht" })));
+  const hinweis = await screen.findByRole("alert");
+  expect(hinweis).toHaveTextContent("Wohnung: nicht gespeichert");
+  expect(hinweis).toHaveTextContent("Limit erreicht");
   expect(load).not.toHaveBeenCalled();
+  await frage("Wer wohnt dort?");
+  await userEvent.click(within(hinweis).getByRole("button", { name: "Angaben ändern" }));
   expect(screen.getByLabelText("Bezeichnung")).toHaveValue("EG links");
   expect(wohnungServerAction).toHaveBeenCalledWith(null, { name: "EG links", groesse: 72.5, miete: 850, haus_id: "haus-1" });
 });
@@ -168,34 +172,224 @@ it("Kosten: Vorschau rechnet mit, leere Zeilen fallen weg, am Ende stehen die Be
   expect(useOnboardingStore.getState()).toMatchObject({ isQuickStartOpen: false, stationIndex: 0 });
 });
 
-it("legt nichts doppelt an, wenn nach dem Speichern nur das Laden scheitert", async () => {
-  open(statusMit());
+const hausAusfuellen = () => {
   type("Straße und Hausnummer", "Musterweg 1");
   type("PLZ", "01234");
   type("Ort", "Musterstadt");
+};
+const wohnungAusfuellen = () => {
+  type("Bezeichnung", "EG links");
+  type("Größe", "72");
+  type("Kaltmiete im Monat", "850");
+};
+const mieterAusfuellen = (einzug = "2024-01-01") => {
+  type("Nachname", "Beispiel");
+  type("Eingezogen am", einzug);
+};
+/** Answer of a server action that the test gives later. */
+function spaeter(mock: unknown) {
+  let antworten: (wert: unknown) => void = () => undefined;
+  (mock as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => { antworten = resolve; }));
+  return (wert: unknown) => act(async () => antworten(wert));
+}
+
+it("geht sofort weiter, speichert im Hintergrund und wartet dort auf die Id des Hauses", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  const hausFertig = spaeter(saveHouse);
+  await weiter();
+  await frage("Welche Wohnung vermieten Sie?");
+  expect(screen.getByText("wird gespeichert")).toBeInTheDocument();
+  expect(screen.getByLabelText("Bezeichnung")).toBeEnabled();
+  wohnungAusfuellen();
+  (wohnungServerAction as jest.Mock).mockResolvedValue({ success: true });
+  await weiter();
+  await frage("Wer wohnt dort?");
+  expect(wohnungServerAction).not.toHaveBeenCalled();
+
+  nachher(statusMit(HAUS_FERTIG));
+  nachher(statusMit(WOHNUNG_FERTIG));
+  type("Nachname", "Beispiel");
+  await hausFertig({ success: true });
+  await waitFor(() => expect(wohnungServerAction).toHaveBeenCalledWith(null, expect.objectContaining({ haus_id: "haus-1" })));
+  await waitFor(() => expect(screen.queryByText("wird gespeichert")).not.toBeInTheDocument());
+  expect(screen.getByLabelText("Nachname")).toHaveValue("Beispiel");
+});
+
+it("speichert nach einer Ablehnung erst weiter, wenn die Angabe geändert ist", async () => {
+  open(statusMit(HAUS_FERTIG));
+  wohnungAusfuellen();
+  (wohnungServerAction as jest.Mock).mockResolvedValueOnce({ success: false, error: { message: "Name vergeben" } });
+  await weiter();
+  await screen.findByRole("alert");
+  mieterAusfuellen();
+  (saveTenant as jest.Mock).mockResolvedValue({ success: true });
+  await weiter();
+  await frage(/Welche Kosten/);
+  expect(screen.queryByText("wird gespeichert")).not.toBeInTheDocument();
+  type("Betrag für Grundsteuer in Euro", "480");
+  await weiter("Speichern und ansehen");
+  await frage("Welche Wohnung vermieten Sie?");
+  expect(saveTenant).not.toHaveBeenCalled();
+  expect(createNebenkosten).not.toHaveBeenCalled();
+  expect(wohnungServerAction).toHaveBeenCalledTimes(1);
+
+  type("Bezeichnung", "EG rechts");
+  (wohnungServerAction as jest.Mock).mockResolvedValueOnce({ success: true });
+  nachher(statusMit(WOHNUNG_FERTIG));
+  nachher(statusMit(MIETER_FERTIG));
+  await weiter();
+  await frage(/Welche Kosten/);
+  await waitFor(() => expect(saveTenant).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Betrag für Grundsteuer in Euro")).toHaveValue("480");
+});
+
+it("wartet nur am Ende und legt keine Abrechnung an, wenn ein früherer Schritt scheitert", async () => {
+  open(statusMit(WOHNUNG_FERTIG));
+  mieterAusfuellen();
+  const mieterFertig = spaeter(saveTenant);
+  await weiter();
+  await frage(/Welche Kosten/);
+  type("Betrag für Grundsteuer in Euro", "480");
+  await weiter("Speichern und ansehen");
+  expect(await screen.findByRole("button", { name: "Wird gespeichert…" })).toBeDisabled();
+  await mieterFertig({ success: false, error: { message: "Abgelehnt" } });
+  await frage("Wer wohnt dort?");
+  expect(createNebenkosten).not.toHaveBeenCalled();
+  (saveTenant as jest.Mock).mockResolvedValue({ success: true });
+  nachher(statusMit(MIETER_FERTIG));
+  type("Nachname", "Muster");
+  await weiter();
+  await frage(/Welche Kosten/);
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(createNebenkosten).not.toHaveBeenCalled();
+});
+
+it("legt nichts doppelt an, wenn nach dem Speichern nur das Laden scheitert", async () => {
+  open(statusMit());
+  hausAusfuellen();
   (saveHouse as jest.Mock).mockResolvedValue({ success: true });
   nachher(null);
   await weiter();
-  const erneut = await screen.findByRole("button", { name: "Erneut laden" });
-  expect(screen.getByLabelText("Ort")).toBeDisabled();
+  const erneut = await screen.findByRole("button", { name: "Erneut versuchen" });
   nachher(statusMit(HAUS_FERTIG));
   await userEvent.click(erneut);
-  await frage("Welche Wohnung vermieten Sie?");
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(saveHouse).toHaveBeenCalledTimes(1);
 });
 
 it("erkennt nach einem Verbindungsabbruch, dass doch gespeichert wurde", async () => {
   open(statusMit());
-  type("Straße und Hausnummer", "Musterweg 1");
-  type("PLZ", "01234");
-  type("Ort", "Musterstadt");
-  (saveHouse as jest.Mock).mockRejectedValue(new Error("offline"));
-  nachher(statusMit());
+  hausAusfuellen();
+  (saveHouse as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  nachher(null);
   await weiter();
-  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Speichern fehlgeschlagen" })));
+  const erneut = await screen.findByRole("button", { name: "Erneut versuchen" });
   nachher(statusMit(HAUS_FERTIG));
+  await userEvent.click(erneut);
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(saveHouse).toHaveBeenCalledTimes(1);
+});
+
+it("speichert nach einem Verbindungsabbruch erneut, wenn nichts angekommen ist", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  (saveHouse as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  nachher(null);
+  await weiter();
+  const erneut = await screen.findByRole("button", { name: "Erneut versuchen" });
+  nachher(statusMit());
+  nachher(statusMit(HAUS_FERTIG));
+  (saveHouse as jest.Mock).mockResolvedValue({ success: true });
+  await userEvent.click(erneut);
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(saveHouse).toHaveBeenCalledTimes(2);
+});
+
+it("legt die Abrechnung nach einem Verbindungsabbruch kein zweites Mal an", async () => {
+  open(statusMit(MIETER_FERTIG));
+  type("Betrag für Grundsteuer in Euro", "480");
+  (createNebenkosten as jest.Mock).mockRejectedValue(new Error("offline"));
+  nachher(null);
+  await weiter("Speichern und ansehen");
+  await screen.findByRole("alert");
+  nachher(statusMit({ ...MIETER_FERTIG, hatAbrechnung: true }));
+  await weiter("Speichern und ansehen");
+  await frage("Ihre erste Abrechnung ist angelegt");
+  expect(createNebenkosten).toHaveBeenCalledTimes(1);
+});
+
+it("übernimmt eine Änderung während des Speicherns als Änderung desselben Hauses", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  const hausFertig = spaeter(saveHouse);
   await weiter();
   await frage("Welche Wohnung vermieten Sie?");
+  await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
+  type("Ort", "Neustadt");
+  await weiter();
+  (saveHouse as jest.Mock).mockResolvedValue({ success: true });
+  nachher(statusMit(HAUS_FERTIG));
+  nachher(statusMit({ haus: { ...HAUS!, ort: "Neustadt" } }));
+  await hausFertig({ success: true });
+  await waitFor(() => expect(saveHouse).toHaveBeenCalledTimes(2));
+  expect((saveHouse as jest.Mock).mock.calls[1][0]).toBe("haus-1");
+  expect(formData(saveHouse, 1)).toMatchObject({ ort: "Musterstadt" });
+  expect(Object.fromEntries((saveHouse as jest.Mock).mock.calls[1][1] as FormData)).toMatchObject({ ort: "Neustadt" });
+});
+
+it("speichert beim Zurück- und Weitergehen ohne Änderung nichts", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  (saveHouse as jest.Mock).mockResolvedValue({ success: true });
+  nachher(statusMit(HAUS_FERTIG));
+  await weiter();
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
+  await weiter();
+  await frage("Welche Wohnung vermieten Sie?");
+  expect(saveHouse).toHaveBeenCalledTimes(1);
+});
+
+it("schlägt das Einzugsjahr vor, auch solange der Mieter noch gespeichert wird", async () => {
+  open(statusMit(WOHNUNG_FERTIG));
+  mieterAusfuellen(`${JAHR + 1}-01-01`);
+  spaeter(saveTenant);
+  await weiter();
+  await frage(`Welche Kosten hatte das Haus ${JAHR + 1}?`);
+});
+
+it("warnt beim Schließen des Tabs nur, solange etwas nicht gespeichert ist", async () => {
+  const schliessen = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  open(statusMit());
+  hausAusfuellen();
+  const hausFertig = spaeter(saveHouse);
+  await weiter();
+  expect(schliessen()).toBe(true);
+  nachher(statusMit(HAUS_FERTIG));
+  await hausFertig({ success: true });
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(schliessen()).toBe(false);
+});
+
+it("meldet einen Fehler nach dem Schließen und öffnet wieder bei der betroffenen Frage", async () => {
+  open(statusMit(HAUS_FERTIG));
+  wohnungAusfuellen();
+  const wohnungFertig = spaeter(wohnungServerAction);
+  await weiter();
+  await frage("Wer wohnt dort?");
+  await userEvent.click(screen.getByRole("button", { name: "Später weitermachen" }));
+  await wohnungFertig({ success: false, error: { message: "Limit erreicht" } });
+  expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Wohnung: nicht gespeichert", description: "Limit erreicht" }));
+  act(() => useOnboardingStore.setState({ isQuickStartOpen: true }));
+  await frage("Welche Wohnung vermieten Sie?");
+  expect(screen.getByLabelText("Bezeichnung")).toHaveValue("EG links");
 });
 
 it("„Zurück“ ändert den Datensatz, statt einen zweiten anzulegen", async () => {
@@ -263,17 +457,35 @@ it("bietet nach einer Pause kein „Zurück“ an: im Formular ergänzte Daten g
   expect(screen.queryByRole("button", { name: "Zurück" })).not.toBeInTheDocument();
 });
 
-it.each([
-  ["geladen: weiter mit der nächsten Frage", MIETER_FERTIG, "Speichern und ansehen"],
-  ["noch nicht geladen: erst erneut laden", undefined, "Erneut laden"],
-])("nach fehlgeschlagenem Laden und Pause, Stand inzwischen %s", async (_, progress, knopf) => {
-  open(statusMit(WOHNUNG_FERTIG));
-  type("Nachname", "Beispiel");
-  type("Eingezogen am", "2024-01-01");
-  (saveTenant as jest.Mock).mockResolvedValue({ success: true });
-  nachher(null);
+it("holt nach einem Fehler zuerst das Haus nach, dann die Wohnung", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  (saveHouse as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  nachher(statusMit());
   await weiter();
-  await screen.findByRole("button", { name: "Erneut laden" });
-  await pauseUndOeffnen(progress && statusMit(progress));
-  expect(await screen.findByRole("button", { name: knopf })).toBeInTheDocument();
+  await screen.findByRole("alert");
+  expect(screen.getByText("nicht gespeichert")).toBeInTheDocument();
+  wohnungAusfuellen();
+  (saveHouse as jest.Mock).mockResolvedValue({ success: true });
+  (wohnungServerAction as jest.Mock).mockResolvedValue({ success: true });
+  nachher(statusMit(HAUS_FERTIG));
+  nachher(statusMit(WOHNUNG_FERTIG));
+  await weiter();
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  expect(wohnungServerAction).toHaveBeenCalledTimes(1);
+  expect(wohnungServerAction).toHaveBeenCalledWith(null, expect.objectContaining({ haus_id: "haus-1" }));
+});
+
+it("behält, was während des Speicherns getippt, aber noch nicht bestätigt wurde", async () => {
+  open(statusMit());
+  hausAusfuellen();
+  const hausFertig = spaeter(saveHouse);
+  await weiter();
+  await frage("Welche Wohnung vermieten Sie?");
+  await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
+  type("Ort", "Neustadt");
+  nachher(statusMit(HAUS_FERTIG));
+  await hausFertig({ success: true });
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  expect(screen.getByLabelText("Ort")).toHaveValue("Neustadt");
 });
