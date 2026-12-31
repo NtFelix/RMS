@@ -37,13 +37,13 @@ function SearchHeader({
   addToRecentSearches: (q: string) => void;
 }) {
   return (
-    <div className="relative overflow-hidden px-6 py-10 md:px-12 md:py-16 border-b border-zinc-200/50 dark:border-zinc-800/40 bg-white dark:bg-[#181818]">
+    <div className="relative overflow-hidden px-6 py-10 md:px-12 md:py-16 max-md:px-4 max-md:py-5 border-b border-zinc-200/50 dark:border-zinc-800/40 bg-white dark:bg-[#181818]">
       <div className="absolute top-0 right-0 size-96 bg-accent/5 dark:bg-accent/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
       <div className="absolute bottom-0 left-0 size-80 bg-emerald-500/5 dark:bg-emerald-500/5 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none" />
       
-      <div className="relative max-w-3xl mx-auto flex flex-col gap-6">
+      <div className="relative max-w-3xl mx-auto flex flex-col gap-6 max-md:gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+          <h1 className="text-3xl md:text-4xl max-md:text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
             Echtzeit-Suche
           </h1>
           <p className="text-sm md:text-base text-zinc-500 dark:text-zinc-400 max-w-xl font-medium">
@@ -52,8 +52,8 @@ function SearchHeader({
         </div>
 
         <div className="relative flex items-center group">
-          <div className="absolute left-5 text-zinc-400 group-focus-within:text-accent transition-colors duration-300">
-            <Search className="size-6 group-focus-within:scale-110 transition-transform duration-300" />
+          <div className="absolute left-5 max-md:left-3.5 text-zinc-400 group-focus-within:text-accent transition-colors duration-300">
+            <Search className="size-6 max-md:size-5 group-focus-within:scale-110 transition-transform duration-300" />
           </div>
           <input
             type="text"
@@ -62,7 +62,8 @@ function SearchHeader({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className={cn(
-              "w-full h-16 pl-14 pr-14 text-base md:text-lg font-medium rounded-2xl bg-zinc-50 dark:bg-zinc-900/60",
+              !query && "max-md:pr-3",
+              "w-full h-16 pl-14 pr-14 max-md:h-14 max-md:pl-11 max-md:text-ellipsis max-md:placeholder:text-[13px] text-base md:text-lg font-medium rounded-2xl bg-zinc-50 dark:bg-zinc-900/60",
               "border border-zinc-200 dark:border-zinc-800",
               "shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] dark:shadow-none",
               "focus:bg-white dark:focus:bg-[#181818] focus:ring-2 focus:ring-accent/20 focus:border-accent/50 focus:outline-none",
@@ -73,7 +74,7 @@ function SearchHeader({
             <button
               type="button"
               onClick={clearSearch}
-              className="absolute right-5 p-1 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 transition-all duration-200"
+              className="absolute right-5 max-md:right-2 p-1 max-md:p-2.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 transition-all duration-200"
             >
               <X className="size-5" />
             </button>
@@ -99,7 +100,7 @@ function SearchHeader({
                     setQuery(suggestion)
                     addToRecentSearches(suggestion)
                   }}
-                  className="px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 text-zinc-600 dark:text-zinc-300 hover:border-accent/40 hover:text-accent dark:hover:text-accent transition-all duration-200"
+                  className="px-3 py-1.5 max-md:min-h-10 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 text-zinc-600 dark:text-zinc-300 hover:border-accent/40 hover:text-accent dark:hover:text-accent transition-all duration-200"
                 >
                   {suggestion}
                 </button>
@@ -124,19 +125,19 @@ function CategorySidebar({
   query: string;
 }) {
   return (
-    <div className="px-6 py-6 md:px-12 md:py-8 border-b md:border-b-0 md:border-r border-zinc-200/50 dark:border-zinc-800/40 w-full md:w-64 shrink-0 bg-white/40 dark:bg-transparent backdrop-blur-xs">
+    <div className="px-6 py-6 md:px-12 md:py-8 max-md:px-3 max-md:py-3 border-b md:border-b-0 md:border-r border-zinc-200/50 dark:border-zinc-800/40 w-full md:w-64 shrink-0 bg-white/40 dark:bg-transparent backdrop-blur-xs">
       <div className="flex flex-col gap-4">
         <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 px-3">
           Kategorien
         </h3>
-        <div className="flex flex-wrap md:flex-col gap-1.5">
+        <div className="flex flex-wrap md:flex-col gap-1.5 max-md:grid max-md:grid-cols-3">
           {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.id)}
               className={cn(
-                "flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 cursor-pointer active:scale-97",
+                "flex items-center justify-between max-md:justify-center max-md:gap-1.5 px-3.5 py-2.5 max-md:px-1.5 rounded-xl text-sm font-semibold transition-all duration-300 cursor-pointer active:scale-97",
                 selectedCategory === cat.id
                   ? "bg-accent text-white shadow-md shadow-accent/15"
                   : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/30 hover:text-zinc-900 dark:hover:text-zinc-100"
@@ -202,7 +203,7 @@ const getLink = (item: SearchResult) => {
 
 function OfflineState({ retry }: { retry: () => void }) {
   return (
-    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-16 text-center gap-4 max-w-md mx-auto">
+    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-16 max-md:py-6 text-center gap-4 max-w-md mx-auto">
       <div className="p-4 bg-red-500/10 text-red-500 rounded-full border border-red-500/20">
         <AlertCircle className="size-10 animate-pulse" />
       </div>
@@ -223,7 +224,7 @@ function OfflineState({ retry }: { retry: () => void }) {
 
 function ErrorState({ error, retry }: { error: string; retry: () => void }) {
   return (
-    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-16 text-center gap-4 max-w-md mx-auto">
+    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-16 max-md:py-6 text-center gap-4 max-w-md mx-auto">
       <div className="p-4 bg-amber-500/10 text-amber-500 rounded-full border border-amber-500/20">
         <AlertCircle className="size-10" />
       </div>
@@ -290,7 +291,7 @@ function EmptyQueryState({
   }
 
   return (
-    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-20 text-center gap-4 max-w-md mx-auto">
+    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-20 max-md:py-6 text-center gap-4 max-w-md mx-auto">
       <div className="p-4 bg-zinc-100 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-500 rounded-full border border-zinc-200/50 dark:border-zinc-800/40">
         <HelpCircle className="size-10" />
       </div>
@@ -304,7 +305,7 @@ function EmptyQueryState({
 
 function NoResultsState({ query }: { query: string }) {
   return (
-    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-20 text-center gap-4 max-w-md mx-auto">
+    <m.div {...fadeVariants} className="flex flex-col items-center justify-center py-20 max-md:py-6 text-center gap-4 max-w-md mx-auto">
       <div className="p-4 bg-zinc-100 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-500 rounded-full border border-zinc-200/50 dark:border-zinc-800/40">
         <Search className="size-10" />
       </div>
@@ -334,14 +335,14 @@ function ResultItem({ item, getIcon, getTypeLabel, getLink }: {
           "bg-white dark:bg-[#181818] border border-zinc-200/70 dark:border-zinc-800/60 shadow-xs rounded-2xl",
           "hover:shadow-md hover:border-accent/40 dark:hover:border-accent/40 transition-all duration-300 cursor-pointer overflow-hidden"
         )}>
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="p-3 bg-zinc-100 dark:bg-zinc-900/60 rounded-xl text-zinc-500 group-hover:text-accent group-hover:bg-accent/5 transition-all duration-300 shrink-0">
+          <CardContent className="p-5 flex items-center gap-4 max-md:p-3 max-md:gap-3">
+            <div className="p-3 bg-zinc-100 dark:bg-zinc-900/60 rounded-xl text-zinc-500 group-hover:text-accent group-hover:bg-accent/5 transition-all duration-300 shrink-0 max-md:p-2">
               <ItemIcon className="size-5 transition-transform duration-300 group-hover:scale-110" />
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-bold text-zinc-900 dark:text-zinc-50 text-base truncate">
+                <span className="font-bold text-zinc-900 dark:text-zinc-50 text-base truncate max-md:whitespace-normal max-md:break-words">
                   {item.title}
                 </span>
                 {item.subtitle && (
@@ -350,22 +351,22 @@ function ResultItem({ item, getIcon, getTypeLabel, getLink }: {
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 mt-1 text-xs text-zinc-500 dark:text-zinc-400 font-semibold">
+              <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-y-1 mt-1 text-xs text-zinc-500 dark:text-zinc-400 font-semibold">
                 <span className="px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800/80 text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-bold">
                   {getTypeLabel(item.type)}
                 </span>
                 {item.context && (
-                  <span className="truncate max-w-[15rem] md:max-w-sm">
+                  <span className="truncate max-w-[15rem] md:max-w-sm max-md:max-w-full max-md:whitespace-normal">
                     {item.context}
                   </span>
                 )}
                 {item.type === "house" && item.metadata?.address && (
-                  <span className="truncate max-w-[15rem] md:max-w-sm">
+                  <span className="truncate max-w-[15rem] md:max-w-sm max-md:max-w-full max-md:whitespace-normal">
                     {item.metadata.address}
                   </span>
                 )}
                 {item.type === "apartment" && item.metadata?.house_name && (
-                  <span className="truncate max-w-[15rem] md:max-w-sm">
+                  <span className="truncate max-w-[15rem] md:max-w-sm max-md:max-w-full max-md:whitespace-normal">
                     {item.metadata.house_name}
                   </span>
                 )}
@@ -537,7 +538,7 @@ export default function SuchePage() {
             query={query}
           />
 
-          <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12 md:py-8 min-h-0">
+          <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12 md:py-8 max-md:px-3 max-md:py-4 min-h-0">
             <AnimatePresence mode="wait">
               <ResultsStream
                 isOffline={isOffline}

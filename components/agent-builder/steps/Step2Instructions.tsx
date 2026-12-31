@@ -34,7 +34,7 @@ export function Step2Instructions({ anweisungen, onChange }: Step2Props) {
           placeholder={`Du bist ein spezialisierter Mietevo-Agent...\n\nDeine Aufgaben:\n1. Überprüfe offene Nebenkosten-Abrechnungen.\n2. Erstelle Aufgaben bei Unstimmigkeiten.\n3. Benachrichtige das Team via E-Mail.`}
           value={anweisungen}
           onChange={(e) => onChange(e.target.value)}
-          className="font-mono text-sm min-h-[300px] leading-relaxed p-4 bg-muted/30"
+          className="font-mono text-sm max-md:text-base max-md:p-3 min-h-[300px] leading-relaxed p-4 bg-muted/30"
         />
 
         <p className="text-xs text-muted-foreground">

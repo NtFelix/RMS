@@ -5,6 +5,7 @@ import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Legend
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { createClient } from "@/utils/supabase/client";
 import { useAnimateOnce } from "./use-animate-once";
+import { formatAxisValue } from "@/components/finance/format-axis-value";
 
 const initialRevenueData = Array.from({ length: 12 }, (_, i) => ({
   month: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"][i],
@@ -20,12 +21,15 @@ export function RevenueExpensesChart() {
   // Dynamic tick count for Y axis
   const [tickCount, setTickCount] = useState(5);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Handy: Y-Achse gekürzt ("1,3 Mio.", "350 Tsd."), sonst schneidet die schmale Karte führende Ziffern ab
+  const [compact, setCompact] = useState(false);
 
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
       const next = Math.max(3, Math.floor(entry.contentRect.height / 50));
       // Nur bei geändertem Wert setzen: vermeidet Commits bei jedem Resize-Schritt
       setTickCount((prev) => (prev === next ? prev : next));
+      setCompact(window.matchMedia?.("(max-width: 767.98px)").matches ?? false);
     });
     if (containerRef.current) ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -107,14 +111,14 @@ export function RevenueExpensesChart() {
 
   return (
     <Card className="h-full flex flex-col bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-      <CardHeader className="shrink-0 pb-2">
+      <CardHeader className="shrink-0 pb-2 max-md:p-4 max-md:pb-2">
         <CardTitle className="text-lg">Einnahmen & Ausgaben</CardTitle>
         <CardDescription>Monatliche Übersicht der Finanzen</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 p-3 min-h-0" ref={containerRef}>
         <div className="w-full h-full" role="figure" aria-label="Einnahmen und Ausgaben Balkendiagramm der letzten 12 Monate">
           <ChartContainer
-          className="w-full h-full"
+          className="w-full h-full max-md:[&_.recharts-responsive-container]:!min-h-0"
           minHeight={300}
           config={{
             einnahmen: { label: "Einnahmen", color: "hsl(var(--chart-1))" },
@@ -123,11 +127,16 @@ export function RevenueExpensesChart() {
         >
           <BarChart
             data={revenueData}
-            margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+            margin={{ top: 10, right: 10, left: compact ? 0 : 10, bottom: 10 }}
           >
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} width={40} tickCount={tickCount} />
+            <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={compact ? 8 : 5} />
+            <YAxis
+              tick={{ fontSize: 11 }}
+              width={compact ? 52 : 40}
+              tickCount={tickCount}
+              tickFormatter={compact ? formatAxisValue : undefined}
+            />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={4} {...barAnimation} />

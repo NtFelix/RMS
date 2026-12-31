@@ -1,0 +1,169 @@
+[
+  {
+    "monat": "Januar",
+    "kurz": "Jan",
+    "notiz": "Neuer Vertrag, gilt für das ganze Jahr.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 12, "name": "Gebäudeversicherung", "wohnung": "Haus", "betrag": -980 },
+      { "tag": 3, "name": "Miete Januar", "wohnung": "2. OG", "betrag": 780 },
+      { "tag": 2, "name": "Miete Januar", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Januar", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete Januar", "wohnung": "Erdgeschoss links", "betrag": 790 },
+      { "tag": 1, "name": "Miete Januar", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "Februar",
+    "kurz": "Feb",
+    "notiz": "Leuchtmittel und Türstopper.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 17, "name": "Kleinmaterial Treppenhaus", "wohnung": "Haus", "betrag": -60 },
+      { "tag": 3, "name": "Miete Februar", "wohnung": "2. OG", "betrag": 780 },
+      { "tag": 2, "name": "Miete Februar", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Februar", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete Februar", "wohnung": "Erdgeschoss links", "betrag": 790 },
+      { "tag": 1, "name": "Miete Februar", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "März",
+    "kurz": "Mär",
+    "notiz": "Wände gestrichen, Böden geschliffen.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 16, "name": "Renovierung", "wohnung": "1. OG links", "betrag": -1600 },
+      { "tag": 2, "name": "Miete März", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 2, "name": "Miete März", "wohnung": "2. OG", "betrag": 780 },
+      { "tag": 1, "name": "Miete März", "wohnung": "Erdgeschoss links", "betrag": 790 },
+      { "tag": 1, "name": "Miete März", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "April",
+    "kurz": "Apr",
+    "notiz": "Anzeige läuft vier Wochen.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 7, "name": "Wohnungsanzeige", "wohnung": "1. OG links", "betrag": -150 },
+      { "tag": 2, "name": "Miete April", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 2, "name": "Miete April", "wohnung": "2. OG", "betrag": 780 },
+      { "tag": 1, "name": "Miete April", "wohnung": "Erdgeschoss links", "betrag": 790 },
+      { "tag": 1, "name": "Miete April", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "Mai",
+    "kurz": "Mai",
+    "notiz": "Nächster Termin in einem Jahr.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 19, "name": "Heizungswartung", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 3, "name": "Miete Mai", "wohnung": "2. OG", "betrag": 780 },
+      { "tag": 2, "name": "Miete Mai", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Mai", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete Mai", "wohnung": "Erdgeschoss links", "betrag": 790 },
+      { "tag": 1, "name": "Miete Mai", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "Juni",
+    "kurz": "Jun",
+    "notiz": "Batterien halten zehn Jahre.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 11, "name": "Rauchmelder", "wohnung": "2. OG", "betrag": -80 },
+      { "tag": 3, "name": "Miete Juni", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete Juni", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Juni", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete Juni", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete Juni", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "Juli",
+    "kurz": "Jul",
+    "notiz": "Sturmschaden, Fotos sind dabei.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 9, "name": "Dachrinne repariert", "wohnung": "Haus", "betrag": -1220 },
+      { "tag": 3, "name": "Miete Juli", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete Juli", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Juli", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete Juli", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete Juli", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "August",
+    "kurz": "Aug",
+    "notiz": "Bescheid für das dritte Quartal.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 15, "name": "Grundsteuer", "wohnung": "Haus", "betrag": -120 },
+      { "tag": 3, "name": "Miete August", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete August", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete August", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete August", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete August", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "September",
+    "kurz": "Sep",
+    "notiz": "Zwei Linden im Hof gekürzt.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 22, "name": "Baumschnitt", "wohnung": "Haus", "betrag": -250 },
+      { "tag": 10, "name": "Schornsteinfeger", "wohnung": "Haus", "betrag": -110 },
+      { "tag": 3, "name": "Miete September", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete September", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete September", "wohnung": "1. OG rechts", "betrag": 920 },
+      { "tag": 1, "name": "Miete September", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete September", "wohnung": "Erdgeschoss rechts", "betrag": 840 }
+    ]
+  },
+  {
+    "monat": "Oktober",
+    "kurz": "Okt",
+    "notiz": "Alte Pumpe war 19 Jahre alt.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 14, "name": "Neue Heizungspumpe", "wohnung": "Haus", "betrag": -1890 },
+      { "tag": 3, "name": "Miete Oktober", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete Oktober", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Oktober", "wohnung": "1. OG rechts", "betrag": 960 },
+      { "tag": 1, "name": "Miete Oktober", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete Oktober", "wohnung": "Erdgeschoss rechts", "betrag": 880 }
+    ]
+  },
+  {
+    "monat": "November",
+    "kurz": "Nov",
+    "notiz": "Steckdosen in der Küche erneuert.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 18, "name": "Elektriker", "wohnung": "Erdgeschoss rechts", "betrag": -300 },
+      { "tag": 3, "name": "Miete November", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete November", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete November", "wohnung": "1. OG rechts", "betrag": 960 },
+      { "tag": 1, "name": "Miete November", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete November", "wohnung": "Erdgeschoss rechts", "betrag": 880 }
+    ]
+  },
+  {
+    "monat": "Dezember",
+    "kurz": "Dez",
+    "notiz": "Räumen und streuen bis März.",
+    "buchungen": [
+      { "tag": 28, "name": "Hausmeister", "wohnung": "Haus", "betrag": -260 },
+      { "tag": 21, "name": "Winterdienst", "wohnung": "Haus", "betrag": -170 },
+      { "tag": 3, "name": "Miete Dezember", "wohnung": "2. OG", "betrag": 820 },
+      { "tag": 2, "name": "Miete Dezember", "wohnung": "1. OG links", "betrag": 850 },
+      { "tag": 2, "name": "Miete Dezember", "wohnung": "1. OG rechts", "betrag": 960 },
+      { "tag": 1, "name": "Miete Dezember", "wohnung": "Erdgeschoss links", "betrag": 830 },
+      { "tag": 1, "name": "Miete Dezember", "wohnung": "Erdgeschoss rechts", "betrag": 880 }
+    ]
+  }
+]

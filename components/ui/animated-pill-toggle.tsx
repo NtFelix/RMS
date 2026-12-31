@@ -53,7 +53,7 @@ export function AnimatedPillToggle<T extends string>({
             onClick={() => onTabChange(tab.value)}
             className={cn(
               "flex-1 sm:flex-initial flex items-center justify-center gap-2 rounded-full relative outline-none cursor-pointer font-medium transition-colors duration-300",
-              size === "sm" ? "h-8 px-4 text-xs" : "h-9 px-6 text-sm",
+              size === "sm" ? "h-8 px-1 sm:px-4 text-xs" : "h-9 px-3 sm:px-6 text-sm",
               isActive
                 ? "text-gray-900 dark:text-gray-100 font-semibold"
                 : "text-muted-foreground hover:text-foreground"

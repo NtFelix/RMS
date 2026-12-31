@@ -109,7 +109,7 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
   }, [profile.stripe_customer_id]);
 
   return (
-    <div>
+    <div className="@container">
       <div className="flex items-center justify-between mb-4">
         <div></div>
         <Button
@@ -117,6 +117,7 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
           disabled={isLoadingInvoices}
           variant="outline"
           size="sm"
+          aria-label="Rechnungen neu laden"
         >
           {isLoadingInvoices ? (
             <RefreshCw className="h-4 w-4 animate-spin" />
@@ -130,7 +131,7 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="border rounded-lg p-4 space-y-3">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-3 @max-lg:flex-col">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <div className="h-5 w-32 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
@@ -142,7 +143,7 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
                     <div className="h-4 w-28 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
                   </div>
                 </div>
-                <div className="text-right space-y-2">
+                <div className="text-right space-y-2 @max-lg:text-left">
                   <div className="h-6 w-20 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
                   <div className="flex gap-2">
                     <div className="h-8 w-16 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
@@ -164,13 +165,14 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
           ))}
         </div>
       ) : invoices.length > 0 ? (
-        <ScrollArea className="h-96">
+        // Radix legt um den Inhalt ein `display: table`. Es wächst mit dem Inhalt, schmale Karten schnitten ihn sonst ab.
+        <ScrollArea className="h-96 [&>[data-radix-scroll-area-viewport]>div]:block!">
           <div className="space-y-3">
             {invoices.map((invoice) => (
               <div key={invoice.id} className="border rounded-lg p-4 space-y-3">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3 @max-lg:flex-col">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
                         {invoice.number || `Rechnung ${invoice.id.slice(-8)}`}
                       </span>
@@ -181,7 +183,7 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
                         {invoice.description}
                       </p>
                     )}
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         {new Date(invoice.created * 1000).toLocaleDateString('de-DE')}
@@ -194,11 +196,11 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
                       )}
                     </div>
                   </div>
-                  <div className="text-right space-y-2">
+                  <div className="text-right space-y-2 @max-lg:text-left">
                     <div className="text-lg font-semibold">
                       {(invoice.amount_due / 100).toFixed(2)} {invoice.currency.toUpperCase()}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {invoice.hosted_invoice_url && (
                         <Button
                           size="sm"
@@ -228,12 +230,12 @@ export default function SubscriptionPaymentHistory({ profile }: SubscriptionPaym
                   <div className="pt-2 border-t">
                     <div className="space-y-1">
                       {invoice.lines.map((line) => (
-                        <div key={line.id} className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">
+                        <div key={line.id} className="flex justify-between gap-3 text-sm">
+                          <span className="min-w-0 text-muted-foreground">
                             {line.description || 'Artikel'}
                             {line.quantity && line.quantity > 1 && ` (${line.quantity}x)`}
                           </span>
-                          <span>{(line.amount / 100).toFixed(2)} {invoice.currency.toUpperCase()}</span>
+                          <span className="shrink-0">{(line.amount / 100).toFixed(2)} {invoice.currency.toUpperCase()}</span>
                         </div>
                       ))}
                     </div>

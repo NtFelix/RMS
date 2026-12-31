@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import SubscriptionSection from '@/components/settings/subscription-section';
-import { getUserProfileForSettings } from '@/app/user-profile-actions';
+import { getUserProfileForSettings, createSetupIntent } from '@/app/user-profile-actions';
 
 jest.mock('@/app/user-profile-actions', () => ({
   getUserProfileForSettings: jest.fn(),
@@ -37,6 +37,8 @@ function mockProfile(overrides: Record<string, unknown> = {}) {
   (getUserProfileForSettings as jest.Mock).mockResolvedValue({
     id: 'user-1',
     email: 'test@example.com',
+    darf_ansehen: true,
+    darf_verwalten: true,
     stripe_subscription_status: 'active',
     hasActiveSubscription: true,
     currentWohnungenCount: 2,
@@ -141,5 +143,52 @@ describe('SubscriptionSection storage usage', () => {
     const section = await screen.findByTestId('storage-usage');
     expect(section).toHaveTextContent('konnte nicht geladen werden');
     expect(section).not.toHaveTextContent('0 B');
+  });
+});
+
+describe('SubscriptionSection Rechte', () => {
+  const PORTAL = 'Abonnement verwalten (Stripe Portal)';
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('shows the owner the portal button', async () => {
+    mockProfile({ stripe_customer_id: 'cus_test' });
+    (createSetupIntent as jest.Mock).mockResolvedValue({ clientSecret: 'seti_test' });
+    render(<SubscriptionSection />);
+
+    expect(await screen.findByRole('button', { name: PORTAL })).toBeInTheDocument();
+  });
+
+  it('lets an administrator view but not manage', async () => {
+    mockProfile({ stripe_customer_id: 'cus_test', darf_verwalten: false });
+    render(<SubscriptionSection />);
+
+    expect(await screen.findByTestId('payment-history')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: PORTAL })).not.toBeInTheDocument();
+    expect(createSetupIntent).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing without the billing right', async () => {
+    mockProfile({ darf_ansehen: false, darf_verwalten: false });
+    render(<SubscriptionSection />);
+
+    expect(await screen.findByText(/keine Berechtigung/)).toBeInTheDocument();
+    expect(screen.queryByTestId('payment-history')).not.toBeInTheDocument();
+  });
+});
+
+describe('SubscriptionSection cancellation notice', () => {
+  it.each([
+    [true, 'Ihr Abonnement endet am 27.1.2027. Sie können es jederzeit über das Kundenportal reaktivieren.'],
+    [false, 'Ihr Abonnement endet am 27.1.2027. Der Inhaber der Organisation kann es reaktivieren.'],
+  ])('separates the end date from the next sentence (darf_verwalten: %s)', async (darf_verwalten, notice) => {
+    mockProfile({
+      darf_verwalten,
+      stripe_cancel_at_period_end: true,
+      stripe_current_period_end: '2027-01-27T12:00:00.000Z',
+    });
+    render(<SubscriptionSection />);
+
+    expect(await screen.findByText(/Ihr Abonnement endet am/)).toHaveTextContent(notice);
   });
 });

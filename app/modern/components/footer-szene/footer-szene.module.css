@@ -1,0 +1,117 @@
+/*
+  Pixel-Szene im Footer. Alle Maße sind Kunstpixel mal --px; die Bilder kommen aus scripts/generate-footer-szene.mjs,
+  ihre Größen aus szene.json. --himmel und --boden sind dort die erste Himmels- und die letzte Wandfarbe.
+*/
+.nacht {
+  --himmel: #0a0f22;
+  --boden: #090d1d;
+  /* Im Footer ist immer Nacht: Texte bleiben auch im hellen Design hell */
+  --color-foreground: #f3f4f6;
+  --color-muted-foreground: #bfc8d9;
+  --color-border: #1e294c;
+  --px: 2px;
+  /* Kunstpixel der Szene, das in der Mitte des Bildschirms steht, und linke Kante des Mondes */
+  --mitte: 312;
+  --mond-x: 346;
+  background-color: var(--himmel);
+}
+
+@media (min-width: 1024px) {
+  .nacht {
+    --px: 3px;
+    --mitte: 320;
+    --mond-x: 428;
+  }
+}
+
+.szene {
+  position: relative;
+  height: calc(var(--hoehe) * var(--px));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kachel {
+  position: absolute;
+  top: 0;
+  left: calc(50% + (var(--nr) * var(--breite) - var(--mitte)) * var(--px));
+  width: calc(var(--breite) * var(--px));
+  height: 100%;
+  background: url('./haeuser.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Unsichtbare Kacheln würden sonst trotzdem Rauch animieren. Eine Szene ist ab 1024 px Breite 1920 px breit. */
+.rand {
+  display: none;
+}
+
+@media (min-width: 1900px) {
+  .rand {
+    display: block;
+  }
+}
+
+.mond {
+  position: absolute;
+  left: calc(var(--mond-x) * var(--px));
+  top: calc(2 * var(--px));
+  width: calc(var(--mond) * var(--px));
+  height: calc(var(--mond) * var(--px));
+  background: url('./mond.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Fenster auf den Bildstreifen; die Öffnung des Schornsteins liegt unten bei x = 6 */
+.rauch {
+  position: absolute;
+  left: calc((var(--x) - 6) * var(--px));
+  top: calc((var(--y) + 1 - var(--rauch-hoehe)) * var(--px));
+  width: calc(var(--rauch-breite) * var(--px));
+  height: calc(var(--rauch-hoehe) * var(--px));
+  overflow: hidden;
+}
+
+.rauch::before {
+  content: '';
+  display: block;
+  width: calc(var(--rauch-breite) * var(--rauch-bilder) * var(--px));
+  height: 100%;
+  background: url('./rauch.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: rauch-steigt 4.8s steps(var(--rauch-bilder)) var(--versatz) infinite;
+}
+
+@keyframes rauch-steigt {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.sterne {
+  position: absolute;
+  inset: 0 0 calc(var(--hoehe) * var(--px));
+  background: url('./sterne.png') 50% 0 / calc(240 * var(--px)) auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+  /* Keine Sterne hinter den Texten, nur neben dem Inhalt (72rem breit). Die über den Dächern sind Teil der Szene. */
+  mask-image: linear-gradient(90deg, #000 calc(50% - 36rem), #0000 0 calc(50% + 36rem), #000 0);
+}
+
+.funkelt {
+  background-position: calc(50% + 97 * var(--px)) calc(61 * var(--px));
+  animation: stern-funkelt 5s steps(4) infinite alternate;
+}
+
+@keyframes stern-funkelt {
+  to {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rauch::before,
+  .funkelt {
+    animation: none;
+  }
+}

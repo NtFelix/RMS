@@ -33,6 +33,7 @@ npm --prefix .github/lhci install --package-lock-only --ignore-scripts
 ## CI Dependency Warming & Jest Caching
 
 - `.github/workflows/ci.yml` warms `node_modules` once in `install-deps` using a normalized SHA-256 hash of root `package-lock.json` (excluding `.version` and `.packages[""].version`) so release version bumps and worker lockfile changes do not bust frontend caches.
+- `.github/workflows/backend-ci.yml` warms `workers/mietevo-backend/node_modules` once in `install-deps` using a normalized SHA-256 hash of `workers/mietevo-backend/package-lock.json` (`backend-node-modules` cache key prefix) for verification jobs (`type-check`, `lint`, `test`, `build`), while `deploy` stays cache-free (`package-manager-cache: false` and a clean `npm ci`) before publishing to `Production`.
 - Downstream CI jobs restore `node_modules` via `actions/cache/restore` and fall back to `npm ci --prefer-offline` only on cache miss.
 - Jest uses `cacheDirectory: '<rootDir>/.jest/cache'` (configured in `jest.config.mjs` and ignored in `.gitignore`), and CI runs `npx jest` without `--no-cache` so transforms are reused across runs.
 

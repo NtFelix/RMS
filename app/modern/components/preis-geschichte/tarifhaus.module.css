@@ -1,0 +1,17 @@
+/* Ein Haus je Tarif. Die Startseite zeigt auch im hellen Design die Nachtfassung. */
+.haus {
+  width: 100%;
+  aspect-ratio: 132 / 150;
+  background: 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.haus2 { background-image: url('./tarif-2.png'); }
+.haus5 { background-image: url('./tarif-5.png'); }
+.haus10 { background-image: url('./tarif-10.png'); }
+.haus25 { background-image: url('./tarif-25.png'); }
+
+:global(html:not(.dark)) .haus2:not(.nachts) { background-image: url('./tag/tarif-2.png'); }
+:global(html:not(.dark)) .haus5:not(.nachts) { background-image: url('./tag/tarif-5.png'); }
+:global(html:not(.dark)) .haus10:not(.nachts) { background-image: url('./tag/tarif-10.png'); }
+:global(html:not(.dark)) .haus25:not(.nachts) { background-image: url('./tag/tarif-25.png'); }

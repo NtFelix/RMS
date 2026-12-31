@@ -1,77 +1,47 @@
 'use client';
 
 import { Suspense, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
 
-import Pricing from '@/app/modern/components/pricing';
+import PreisGeschichte from '@/app/modern/components/preis-geschichte';
 import { EmailVerificationNotifier } from '@/components/auth/email-verification-notifier';
 import { useSubscriptionUser } from '@/hooks/use-subscription-user';
 import { useSubscriptionCheckout } from '@/hooks/use-subscription-checkout';
 import { useAuthRedirects } from '@/hooks/use-auth-redirect-handler';
 
-function PricingPageContent() {
-    const searchParams = useSearchParams();
+// useSearchParams liegt in einer eigenen Komponente hinter Suspense, damit die Preisseite selbst im statischen HTML steht
+function AuthRedirects({ sessionUser, isLoadingUser }: { sessionUser: ReturnType<typeof useSubscriptionUser>['user']; isLoadingUser: boolean }) {
+    useAuthRedirects(sessionUser, isLoadingUser);
+    return null;
+}
 
-    // Use custom hooks
+export default function PricingPage() {
     const { user: sessionUser, profile: userProfile, isLoading: isLoadingUser } = useSubscriptionUser();
     const { isProcessingCheckout, handleAuthFlow } = useSubscriptionCheckout();
 
-    // Handle redirects and errors
-    useAuthRedirects(sessionUser, isLoadingUser);
+    const handleSelectPlan = (priceId: string) =>
+        handleAuthFlow(sessionUser, userProfile, priceId, window.location.pathname, `${window.location.origin}/preise`);
 
     // Handle price selection from URL after redirect back from login
     useEffect(() => {
-        const priceId = searchParams.get('priceId');
-        if (priceId && sessionUser && userProfile && !isProcessingCheckout) {
-            // Clear the priceId from URL to prevent re-triggering on refresh
-            const newParams = new URLSearchParams(searchParams.toString());
-            newParams.delete('priceId');
-            const searchStr = newParams.toString();
-            const newUrl = `${window.location.pathname}${searchStr ? '?' + searchStr : ''}`;
-            window.history.replaceState({}, '', newUrl);
+        if (!sessionUser || !userProfile || isProcessingCheckout) return;
+        // window.location statt useSearchParams, sonst stünde die Seite nicht im statischen HTML
+        const url = new URL(window.location.href);
+        const priceId = url.searchParams.get('priceId');
+        if (!priceId) return;
 
-            handleAuthFlow(
-                sessionUser,
-                userProfile,
-                priceId,
-                window.location.pathname,
-                `${window.location.origin}/preise`
-            );
-        }
-    }, [searchParams, sessionUser, userProfile, isProcessingCheckout, handleAuthFlow]);
-
-    const handleSelectPlan = async (priceId: string) => {
-        await handleAuthFlow(
-            sessionUser,
-            userProfile,
-            priceId,
-            window.location.pathname,
-            `${window.location.origin}/preise`
-        );
-    };
+        // Clear the priceId from URL to prevent re-triggering on refresh
+        url.searchParams.delete('priceId');
+        window.history.replaceState({}, '', url);
+        handleAuthFlow(sessionUser, userProfile, priceId, url.pathname, `${url.origin}/preise`);
+    }, [sessionUser, userProfile, isProcessingCheckout, handleAuthFlow]);
 
     return (
         <>
             <Suspense fallback={null}>
                 <EmailVerificationNotifier />
+                <AuthRedirects sessionUser={sessionUser} isLoadingUser={isLoadingUser} />
             </Suspense>
-            <div className="min-h-screen overflow-x-hidden pt-20">
-                <div id="pricing">
-                    <Pricing
-                        onSelectPlan={handleSelectPlan}
-                        userProfile={userProfile}
-                        isLoading={isProcessingCheckout}
-                    />
-                </div>
-            </div>
+            <PreisGeschichte onSelectPlan={handleSelectPlan} userProfile={userProfile} isLoading={isProcessingCheckout} />
         </>
-    );
-}
-
-export default function PricingPage() {
-    return (
-        <Suspense fallback={null}>
-            <PricingPageContent />
-        </Suspense>
     );
 }

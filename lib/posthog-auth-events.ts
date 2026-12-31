@@ -41,6 +41,7 @@ export type AuthMethod =
     | 'github'          // GitHub OAuth (future)
     | 'magic_link'      // Passwordless email link
     | 'sso'             // Enterprise SSO (future)
+    | 'passkey'         // Passkey / WebAuthn
     | string;           // Allow custom methods
 
 /**
@@ -54,7 +55,9 @@ export type AuthAction =
     | 'password_update' // Password change
     | 'email_verify'    // Email verification
     | 'session_refresh' // Session refresh
-    | 'session_expire'; // Session expiration
+    | 'session_expire'  // Session expiration
+    | 'passkey_register'// Passkey registration
+    | 'passkey_delete'; // Passkey deletion
 
 /**
  * Authentication status
@@ -78,6 +81,8 @@ export type AuthErrorType =
     | 'oauth_cancelled'
     | 'oauth_error'
     | 'expired_token'
+    | 'passkey_cancelled'
+    | 'passkey_error'
     | 'unknown';
 
 /**
@@ -128,11 +133,6 @@ export interface PlanSelectionDetails {
     currency?: string;
     position?: number;
 }
-
-// Legacy type for backwards compatibility
-export type AuthProvider = AuthMethod;
-export type AuthFlow = 'login' | 'signup';
-export type OnboardingPlan = string;
 
 // ============================================================================
 // Helper Functions
@@ -264,25 +264,6 @@ export function trackSocialAuthCancelled(method: AuthMethod, flow: 'login' | 'si
     trackAuth({ action: flow, status: 'cancelled', method, flow });
 }
 
-// --- Legacy Google-specific functions (for backwards compatibility) ---
-
-export function trackGoogleAuthInitiated(flow: 'login' | 'signup') {
-    trackSocialAuthInitiated('google', flow);
-}
-
-export function trackGoogleAuthSuccess(flow: 'login' | 'signup', isNewUser: boolean = false) {
-    trackSocialAuthSuccess('google', flow, isNewUser);
-}
-
-export function trackGoogleAuthFailed(flow: 'login' | 'signup', errorType: AuthErrorType = 'oauth_error', errorMessage?: string) {
-    if (!canTrack()) return;
-    trackAuth({ action: flow, status: 'failed', method: 'google', error_type: errorType, error_message: errorMessage, flow });
-}
-
-export function trackGoogleAuthCancelled(flow: 'login' | 'signup') {
-    trackSocialAuthCancelled('google', flow);
-}
-
 // --- Password Reset ---
 
 export function trackPasswordResetRequested() {
@@ -378,12 +359,32 @@ export function trackOnboardingSkipped() {
     trackOnboarding({ action: 'skipped' });
 }
 
-// --- Legacy page view functions (kept for backwards compatibility) ---
+// --- Passkey ---
 
-export function trackLoginPageViewed() {
-    // Can be implemented with page view if needed
+export function trackPasskeyLoginStarted() {
+    trackAuth({ action: 'login', status: 'started', method: 'passkey' });
 }
 
-export function trackRegisterPageViewed() {
-    // Can be implemented with page view if needed
+export function trackPasskeyLoginSuccess() {
+    trackAuth({ action: 'login', status: 'success', method: 'passkey' });
+}
+
+export function trackPasskeyLoginFailed(errorType: AuthErrorType = 'passkey_error') {
+    trackAuth({ action: 'login', status: 'failed', method: 'passkey', error_type: errorType });
+}
+
+export function trackPasskeyRegisterStarted() {
+    trackAuth({ action: 'passkey_register', status: 'started', method: 'passkey' });
+}
+
+export function trackPasskeyRegisterSuccess() {
+    trackAuth({ action: 'passkey_register', status: 'success', method: 'passkey' });
+}
+
+export function trackPasskeyRegisterFailed(errorType: AuthErrorType = 'passkey_error') {
+    trackAuth({ action: 'passkey_register', status: 'failed', method: 'passkey', error_type: errorType });
+}
+
+export function trackPasskeyDeleted() {
+    trackAuth({ action: 'passkey_delete', status: 'success', method: 'passkey' });
 }

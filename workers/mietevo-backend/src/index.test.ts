@@ -169,7 +169,6 @@ describe('Backend Worker Tests', () => {
                         enddatum: '2026-12-31'
                     },
                     ownerName: 'Owner',
-                    ownerAddress: 'Musterstraße 1, 12345 Musterstadt',
                     filename: 'test.pdf'
                 })
             });
@@ -208,7 +207,6 @@ describe('Backend Worker Tests', () => {
                     },
                     nebenkostenItem: { startdatum: '2026-01-01', enddatum: '2026-12-31', Haeuser: haeuser },
                     ownerName: 'Owner',
-                    ownerAddress: 'Vermieterweg 5, 20095 Hamburg',
                     filename: 'test.pdf'
                 })
             });
@@ -220,6 +218,107 @@ describe('Backend Worker Tests', () => {
             expect(response.status).toBe(200);
             expect(text).toContain(expected);
             expect(text).not.toContain('null');
+        });
+
+        it.each([
+            ['full address', { line1: 'Vermieterweg 5', line2: null, postal_code: '20095', city: 'Hamburg' }, 'Owner, Vermieterweg 5, 20095 Hamburg', /^Hamburg, den \d{2}\.\d{2}\.\d{4}$/m],
+            ['address with a second line', { line1: 'Vermieterweg 5', line2: 'Hinterhaus', postal_code: '20095', city: 'Hamburg' }, 'Owner, Vermieterweg 5 Hinterhaus, 20095 Hamburg', /^Hamburg, den /m],
+            ['address with line breaks and tabs', { line1: 'Vermieterweg\r\n5', line2: '\tHinterhaus ', postal_code: '20095\n', city: ' Hamburg\tNord ' }, 'Owner, Vermieterweg 5 Hinterhaus, 20095 Hamburg Nord', /^Hamburg Nord, den /m],
+            ['foreign postal code', { line1: 'Vermieterweg 5', postal_code: '1010', city: 'Wien' }, 'Owner, Vermieterweg 5, 1010 Wien', /^Wien, den /m],
+            ['street only', { line1: 'Vermieterweg 5', line2: null, postal_code: null, city: null }, 'Owner, Vermieterweg 5', /^Datum: \d{2}\.\d{2}\.\d{4}$/m],
+            ['city only', { line1: null, line2: null, postal_code: null, city: 'Hamburg' }, 'Owner, Hamburg', /^Hamburg, den /m],
+            ['whitespace only', { line1: '   ', line2: '\t', postal_code: '  ', city: '\n ' }, 'Owner', /^Datum: \d{2}\.\d{2}\.\d{4}$/m],
+            ['non-string fields', { line1: 123, line2: true, postal_code: {}, city: [] }, 'Owner', /^Datum: \d{2}\.\d{2}\.\d{4}$/m],
+            ['no address', null, 'Owner', /^Datum: \d{2}\.\d{2}\.\d{4}$/m],
+        ])('should never use the house address as the sender: %s', async (_case, billingAddress, sender, dateLine) => {
+            const request = new Request('https://worker.com/export', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'pdf',
+                    tenantData: { tenantName: 'Erika Musterfrau', apartmentName: 'Wohnung 2', apartmentSize: 60, costItems: [] },
+                    nebenkostenItem: {
+                        startdatum: '2026-01-01', enddatum: '2026-12-31',
+                        Haeuser: { name: 'Haus A', strasse: 'Hausstraße 10', plz: 10115, ort: 'Berlin' }
+                    },
+                    ownerName: 'Owner',
+                    billingAddress,
+                    // Still sent by browser tabs that were opened before this change
+                    ownerAddress: 'Hausstraße 10, 10115 Berlin',
+                    houseCity: 'Hausstraße 10',
+                    filename: 'test.pdf'
+                })
+            });
+
+            const { response } = await collectPdfText(() =>
+                handleFileGeneration(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)
+            );
+            const lines = pdfTextLog.flat().map(String);
+
+            expect(response.status).toBe(200);
+            expect(lines).toContain(sender);
+            expect(lines.some(line => dateLine.test(line))).toBe(true);
+            // The house appears once, as the billed object
+            expect(lines.filter(line => line.includes('Hausstraße'))).toEqual(['Objekt: Hausstraße 10, 10115 Berlin, Wohnung 2, 60 qm']);
+        });
+
+        it('should omit a whitespace-only ownerName instead of printing a leading comma', async () => {
+            const request = new Request('https://worker.com/export', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'pdf',
+                    tenantData: { tenantName: 'Erika Musterfrau', apartmentName: 'Wohnung 2', apartmentSize: 60, costItems: [] },
+                    nebenkostenItem: {
+                        startdatum: '2026-01-01', enddatum: '2026-12-31',
+                        Haeuser: { name: 'Haus A', strasse: 'Hausstraße 10', plz: 10115, ort: 'Berlin' }
+                    },
+                    ownerName: '   ',
+                    billingAddress: { line1: 'Vermieterweg 5', postal_code: '20095', city: 'Hamburg' },
+                    filename: 'test.pdf'
+                })
+            });
+
+            const { response } = await collectPdfText(() =>
+                handleFileGeneration(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)
+            );
+            const lines = pdfTextLog.flat().map(String);
+
+            expect(response.status).toBe(200);
+            expect(lines).toContain('Vermieterweg 5, 20095 Hamburg');
+        });
+
+        it('should ignore legacy ownerAddress and houseCity in PDF ZIP exports', async () => {
+            const request = new Request('https://worker.com/export', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'zip',
+                    template: 'pdf',
+                    filename: 'export.zip',
+                    data: [{
+                        name: 'Abrechnung_1',
+                        data: {
+                            tenantData: { tenantName: 'Erika Musterfrau', apartmentName: 'Wohnung 2', apartmentSize: 60, costItems: [] },
+                            nebenkostenItem: {
+                                startdatum: '2026-01-01', enddatum: '2026-12-31',
+                                Haeuser: { name: 'Haus A', strasse: 'Hausstraße 10', plz: 10115, ort: 'Berlin' }
+                            },
+                            ownerName: 'Owner',
+                            billingAddress: null,
+                            ownerAddress: 'Hausstraße 10, 10115 Berlin',
+                            houseCity: 'Hausstraße 10',
+                        }
+                    }]
+                })
+            });
+
+            const { response } = await collectPdfText(() =>
+                handleFileGeneration(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)
+            );
+            const lines = pdfTextLog.flat().map(String);
+
+            expect(response.status).toBe(200);
+            expect(lines).toContain('Owner');
+            expect(lines.some(line => /^Datum: \d{2}\.\d{2}\.\d{4}$/m.test(line))).toBe(true);
+            expect(lines.filter(line => line.includes('Hausstraße'))).toEqual(['Objekt: Hausstraße 10, 10115 Berlin, Wohnung 2, 60 qm']);
         });
 
         it('should add the 360-day basis texts to the single-tenant PDF for rechenbasis 360_tage', async () => {
@@ -249,7 +348,6 @@ describe('Backend Worker Tests', () => {
                         rechenbasis: '360_tage'
                     },
                     ownerName: 'Owner',
-                    ownerAddress: 'Musterstraße 1, 12345 Musterstadt',
                     filename: 'test.pdf'
                 })
             });
@@ -293,7 +391,6 @@ describe('Backend Worker Tests', () => {
                         rechenbasis: '360_tage'
                     },
                     ownerName: 'Owner',
-                    ownerAddress: 'Musterstraße 1, 12345 Musterstadt',
                     filename: 'test.pdf'
                 })
             });

@@ -79,21 +79,21 @@ const RMS_LISTS: RmsList[] = [
     name: 'Typ Modul (lib/permissions-core.ts)',
     file: 'lib/permissions-core.ts',
     extract: (src) => matchAll(between(stripComments(src), /export type Modul\s*=/, /;/), /'([a-z_]+)'/g),
-    expected: sortedUnique([...CORE_MODULES, 'api_keys', 'kautionen', 'kontakte']),
-    note: 'Superset: zusätzlich api_keys (eigene Verwaltung), kautionen (GH-6) und kontakte (GH-30).',
+    expected: sortedUnique([...CORE_MODULES, 'api_keys', 'billing', 'kautionen', 'kontakte']),
+    note: 'Superset: zusätzlich api_keys (eigene Verwaltung), kautionen (GH-6) kontakte (GH-30) und billing (Abo und Rechnungen).',
   },
   {
     name: 'Rechte-Editor (module-permission-editor.tsx, MODULES)',
     file: 'components/organisation/module-permission-editor.tsx',
     extract: (src) => matchAll(between(stripComments(src), /const MODULES[^=]*=\s*\[/, /\]\s*as const;/), /key:\s*"([a-z_]+)"/g),
-    expected: sortedUnique([...CORE_MODULES, 'kautionen', 'kontakte']),
+    expected: sortedUnique([...CORE_MODULES, 'billing', 'kautionen', 'kontakte']),
     note: 'api_keys fehlt bewusst (eigene Oberfläche); kautionen mit deaktivierter Spalte "verwalten" (DECISION-35); kontakte (GH-30) mit allen Aktionen wie mieter.',
   },
   {
     name: 'MODULE_CONFIG (lib/organisation/permission-utils.tsx)',
     file: 'lib/organisation/permission-utils.tsx',
     extract: (src) => matchAll(between(stripComments(src), /export const MODULE_CONFIG[^=]*=\s*\{/, /\n\};/), /^\s*([a-z_]+):\s*\{\s*label/gm),
-    expected: sortedUnique([...CORE_MODULES, 'kautionen', 'kontakte']),
+    expected: sortedUnique([...CORE_MODULES, 'billing', 'kautionen', 'kontakte']),
     note: 'api_keys fehlt bewusst (kein Eintrag im Rechte-Editor).',
   },
   {
@@ -190,7 +190,7 @@ describe('Modullisten im RMS: Abgleich mit der Soll-Tabelle', () => {
 
   it('benennt kautionen in der serverseitigen Sperrliste für Agenten und API-Schlüssel (lib/blocked-modules.ts)', () => {
     const blocked = stripComments(readSource('lib/blocked-modules.ts'));
-    expect(blocked).toMatch(/BLOCKED_AGENT_API_MODULES\s*=\s*\[\s*'kautionen'\s*\]/);
+    expect(blocked).toMatch(/BLOCKED_AGENT_API_MODULES\s*=\s*\[\s*'kautionen',\s*'billing'\s*\]/);
   });
 
   it('wendet die Sperrliste in allen Routen an, die Agenten- oder API-Key-Rechte schreiben', () => {

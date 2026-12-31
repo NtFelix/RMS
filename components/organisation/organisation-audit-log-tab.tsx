@@ -88,6 +88,8 @@ const TABLE_NAME_MAP: Record<string, string> = {
   Kautionen_Bewegungen: "Kautionsbuchungen",
   Mieter_Mietverhaeltnisse: "Mietverhältnisse",
   Mieter_Mietverhaeltnisse_Mieten: "Miethistorie",
+  Wohnungen_Zimmer: "Zimmer",
+  Wohnungen_Zimmer_Zuordnungen: "Zimmerzuordnungen",
 };
 
 const FRIENDLY_COLUMN_MAP: Record<string, string> = {
@@ -184,6 +186,11 @@ const FRIENDLY_COLUMN_MAP: Record<string, string> = {
   vertrag_dokument_id: "Vertragsdokument",
   mietverhaeltnis_id: "Mietverhältnis",
   aenderungsart: "Änderungsart",
+  // Vertragsfläche und Zimmer (GH-33)
+  flaeche: "Fläche (m²)",
+  typ: "Typ",
+  zimmer_id: "Zimmer",
+  gueltig_bis: "Gültig bis",
 };
 
 

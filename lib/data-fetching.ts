@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "./supabase-server";
+import { getOrganisationAbo } from "@/lib/server/organisation-abo";
 import { isTestEnv } from "./test-utils";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
 import { MIETER_SPALTEN_OHNE_KAUTION } from "./mieter-columns";
@@ -411,11 +412,10 @@ export async function getDashboardSummary(supabaseClient?: SupabaseClient) {
 type Profile = {
   id: string;
   email?: string; // Email will come from auth.user primarily
-  stripe_customer_id?: string | null;
-  stripe_subscription_id?: string | null;
   stripe_subscription_status?: string | null;
   stripe_price_id?: string | null;
   stripe_current_period_end?: string | null; // Consider Date type if you parse it
+  darf_verwalten?: boolean;
 };
 
 export async function fetchUserProfile(): Promise<Profile | null> {
@@ -434,59 +434,28 @@ export async function fetchUserProfile(): Promise<Profile | null> {
       email: user.email!,
       stripe_subscription_status: 'active',
       stripe_price_id: 'price_mock_e2e', // Represents a standard plan
-      stripe_customer_id: 'cus_mock_e2e',
-      stripe_subscription_id: 'sub_mock_e2e',
+      darf_verwalten: true,
       stripe_current_period_end: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     };
   }
 
-  // Fetch profile data from 'profiles' table, excluding 'email'
-  const { data: profileData, error: profileError } = await supabase
-    .from('profiles')
-    .select(`
-      id,
-      stripe_customer_id,
-      stripe_subscription_id,
-      stripe_subscription_status,
-      stripe_price_id,
-      stripe_current_period_end
-    `)
-    .eq('id', user.id)
-    .single();
-
-  const baseUserProfile: Profile = {
-    id: user.id,
-    email: user.email!, // Assert email is non-null from auth user, or handle if it can be null
-    stripe_customer_id: null,
-    stripe_subscription_id: null,
-    stripe_subscription_status: null,
-    stripe_price_id: null,
-    stripe_current_period_end: null,
-  };
-
-  if (profileError) {
-    console.error('Error fetching user profile data from profiles table:', profileError.message);
-    // If profile row doesn't exist (PGRST116) or other error, return base user info with null Stripe fields
-    // This ensures the function always returns a consistently shaped object or null.
-    if (profileError.code === 'PGRST116') {
-      // Profile not found in 'profiles' table - this is expected for new users
-    } else {
-      console.error(`Unhandled error fetching profile data for user ${user.id}:`, profileError);
-    }
-    return baseUserProfile;
+  // Das Abo hängt an der aktiven Organisation
+  let abo = null;
+  try {
+    abo = await getOrganisationAbo();
+  } catch (error) {
+    // Null-Felder sperren alle Limit-Prüfungen (fail-closed)
+    console.error('Error fetching organisation subscription:', error);
   }
 
-  // If profileData is successfully fetched (not null and no error)
-  // Combine email from auth.user with data from profiles table
-  // profileData can be null if .single() finds no record but no actual error occurred (though typically PGRST116 error is set).
-  const profileDataToSpread = profileData ? profileData : {};
-
-  const finalProfile: Profile = {
-    ...baseUserProfile, // Start with base (id, email, nullified stripe fields)
-    ...profileDataToSpread, // Spread sanitized profile data
+  return {
+    id: user.id,
+    email: user.email!, // Assert email is non-null from auth user, or handle if it can be null
+    stripe_subscription_status: abo?.stripe_subscription_status ?? null,
+    stripe_price_id: abo?.stripe_price_id ?? null,
+    stripe_current_period_end: abo?.stripe_current_period_end ?? null,
+    darf_verwalten: abo?.darf_verwalten === true,
   };
-
-  return finalProfile;
 }
 
 /**

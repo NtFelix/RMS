@@ -263,8 +263,8 @@ function UsageOverviewCard({
 }) {
   return (
     <SettingsCard className="p-4 sm:p-5 min-w-0">
-      <div className="space-y-4 min-w-0">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between min-w-0">
+      <div className="@container space-y-4 min-w-0">
+        <div className="flex flex-col gap-3 @lg:flex-row @lg:items-center @lg:justify-between min-w-0">
           <div className="min-w-0">
             <p className="font-medium">Verlauf aller Keys</p>
             <p className="text-xs text-muted-foreground">{GRANULARITY_SUBTITLES[loaded.granularity]}</p>
@@ -276,6 +276,7 @@ function UsageOverviewCard({
             layoutId="active-api-key-usage-metric-pill"
             ariaLabel="Kennzahl"
             size="sm"
+            className="@max-[14rem]:flex-wrap @max-[14rem]:rounded-2xl"
           />
         </div>
         <ApiKeyUsageOverviewChart
@@ -335,7 +336,7 @@ export default function ApiKeyUsageSection() {
           <button
             type="button"
             onClick={retry}
-            className="font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
+            className="-my-1.5 inline-block py-1.5 font-medium underline underline-offset-4 hover:text-foreground text-muted-foreground cursor-pointer"
           >
             Erneut versuchen
           </button>

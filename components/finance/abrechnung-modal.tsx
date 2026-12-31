@@ -35,31 +35,21 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { usePostHog } from "posthog-js/react";
 
-// Function to fetch customer billing address
-const fetchCustomerBillingAddress = async () => {
-  try {
-    const response = await fetch('/api/stripe/customer');
-    if (!response.ok) {
-      throw new Error('Failed to fetch customer data');
-    }
-    const data = await response.json();
-    return data.customer?.address || null;
-  } catch (error) {
-    console.error('Error fetching billing address:', error);
-    return null;
-  }
-};
 import { isoToGermanDate } from "@/utils/date-calculations"; // New import for number formatting
 
 import { analysiereWgVerteilung, computeWgFactorsByTenant, getApartmentOccupants, type WgVerteilungJeWohnung } from "@/utils/wg-cost-calculations";
 import { wgVerteilungHinweise } from "@/utils/vertragsflaeche-hinweise";
+import { AbrechnungLadefehlerHinweis } from "@/components/finance/abrechnung-ladefehler-hinweis";
+import { AbrechnungAbsenderHinweis } from "@/components/finance/abrechnung-absender-hinweis";
+import { ladeVermieterAdresse } from "@/lib/vermieter-adresse";
+import type { AbrechnungLadefehler } from "@/types/optimized-betriebskosten";
 import { formatNumber, formatMonthlyPrepayment } from "@/utils/format"; // New import for number formatting
 import { roundToNearest5 } from "@/lib/utils";
 import { calculateCompleteTenantResult, findUnrecognisedBerechnungsarten, isAreaBasedBerechnungsart } from "@/utils/abrechnung-calculations";
 import { sumUniqueApartmentAreas } from "@/utils/cost-calculations";
 import { isRechenbasis360 } from "@/utils/rechentage";
 import type { TenantCalculationResult, RechentageDetails } from "@/types/optimized-betriebskosten";
-import type { SingleTenantPdfPayload } from "@/lib/worker-client";
+import type { PdfBillingAddress, SingleTenantPdfPayload } from "@/lib/worker-client";
 
 
 // Defined in Step 1:
@@ -70,33 +60,6 @@ import type { SingleTenantPdfPayload } from "@/lib/worker-client";
 const formatCurrency = (value: number | null | undefined) => {
   if (value == null) return "-";
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value);
-};
-
-/**
- * Extracts city from an address string.
- * Attempts to find a city component by looking for parts that:
- * - Are not just a German postal code (5 digits)
- * - Have more than 2 characters
- * Falls back to the last part of the address if no clear city is found.
- * Returns empty string if no extraction is possible.
- * 
- * NOTE: This logic mirrors the worker's city extraction for consistency.
- * @see workers/mietevo-backend/src/index.ts - generateSingleTenantPDF
- */
-const extractCityFromAddress = (address: string | null | undefined): string => {
-  if (!address) return '';
-
-  const parts = address.split(',').map(p => p.trim());
-  // Attempt to find a part that looks like a city (not just a postal code or street number)
-  const potentialCity = parts.find(p => !/^\d{5}$/.test(p) && p.length > 2);
-  if (potentialCity) {
-    return potentialCity;
-  }
-  // Fallback to the last part if no clear city is found
-  if (parts.length > 0) {
-    return parts[parts.length - 1];
-  }
-  return '';
 };
 
 // Financial calculation constants
@@ -197,6 +160,8 @@ interface TenantCostDetails {
   rechentage?: RechentageDetails;
 }
 
+type Exportart = "pdf" | "zip";
+
 interface AbrechnungModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -206,8 +171,8 @@ interface AbrechnungModalProps {
   meters?: Zaehler[]; // Updated to use new generic meter type
   readings?: ZaehlerAblesung[]; // Updated to use new generic reading type
   ownerName: string;
-  ownerAddress: string;
   actualPayments?: any[]; // Actual financial entries
+  ladefehler: AbrechnungLadefehler[] | undefined; // Tenancy data missing in this calculation, shown as a warning; required so no caller forgets it
 }
 
 export function AbrechnungModal({
@@ -219,14 +184,21 @@ export function AbrechnungModal({
   meters = [], // Default to empty array
   readings = [], // Default to empty array
   ownerName,
-  ownerAddress,
   actualPayments = [], // Default to empty array
+  ladefehler,
 }: AbrechnungModalProps) {
   const posthog = usePostHog();
   const { toast } = useToast();
   const [calculatedTenantData, setCalculatedTenantData] = useState<TenantCostDetails[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  // The export that was stopped because the landlord's address could not be read
+  const [absenderFehlerBei, setAbsenderFehlerBei] = useState<Exportart | null>(null);
+  const [absenderGesperrt, setAbsenderGesperrt] = useState(false);
+
+  useEffect(() => {
+    setAbsenderFehlerBei(null);
+  }, [isOpen, nebenkostenItem?.id]);
 
   // Ref for dropdown trigger
   const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
@@ -489,10 +461,8 @@ export function AbrechnungModal({
     tenantData: TenantCostDetails | TenantCostDetails[],
     nebenkostenItem: Nebenkosten,
     ownerName: string,
-    ownerAddress: string
+    billingAddress: PdfBillingAddress | null
   ) => {
-    // Fetch billing address for the worker
-    const billingAddress = await fetchCustomerBillingAddress();
     const currentPeriod = `${nebenkostenItem.startdatum}_${nebenkostenItem.enddatum}`;
 
     const { generatePDF } = await import('@/lib/worker-client');
@@ -505,16 +475,11 @@ export function AbrechnungModal({
 
     for (const singleTenant of dataForProcessing) {
       const filename = `Abrechnung_${currentPeriod}_${singleTenant.tenantName.replace(/\s+/g, '_')}.pdf`;
-      // Attempt to extract city from ownerAddress for houseCity
-      // If we can find a valid city, pass it directly; otherwise the worker will derive it
-      const houseCity = extractCityFromAddress(ownerAddress);
 
       const response = await generatePDF({
         tenantData: singleTenant,
         nebenkostenItem,
         ownerName,
-        ownerAddress,
-        houseCity,
         billingAddress,
         filename
       });
@@ -551,16 +516,11 @@ export function AbrechnungModal({
     tenantDataArray: TenantCostDetails[],
     nebenkostenItem: Nebenkosten,
     ownerName: string,
-    ownerAddress: string
+    billingAddress: PdfBillingAddress | null
   ) => {
-    const billingAddress = await fetchCustomerBillingAddress();
     const currentPeriod = `${nebenkostenItem.startdatum}_${nebenkostenItem.enddatum}`;
 
     const { generatePdfZIP } = await import('@/lib/worker-client');
-
-    // Attempt to extract city from ownerAddress for houseCity
-    // If we can find a valid city, pass it directly; otherwise the worker will derive it
-    const houseCity = extractCityFromAddress(ownerAddress);
 
     // Prepare data for the worker: array of { name, data }. Typed against the same payload
     // generatePDF uses (minus filename, which the ZIP entry's own `name` covers) so a mismatch
@@ -572,8 +532,6 @@ export function AbrechnungModal({
         tenantData: tenant,
         nebenkostenItem,
         ownerName,
-        ownerAddress,
-        houseCity,
         billingAddress
       }
     }));
@@ -614,6 +572,31 @@ export function AbrechnungModal({
     }
   };
 
+
+  // Stops before the export when the address could not be read, so that no settlement leaves the
+  // app without the sender unless the user decides so
+  const exportieren = (art: Exportart, ohneAdresse = false) => handleExportOperation(
+    async () => {
+      const ergebnis = ohneAdresse ? { status: "ok" as const, adresse: null } : await ladeVermieterAdresse();
+      if (ergebnis.status !== "ok") {
+        setAbsenderGesperrt(ergebnis.status === "keine-berechtigung");
+        setAbsenderFehlerBei(art);
+        return;
+      }
+      setAbsenderFehlerBei(null);
+
+      if (art === "pdf") {
+        await generateSettlementPDF(calculatedTenantData, nebenkostenItem!, ownerName, ergebnis.adresse);
+        return;
+      }
+      if (!calculateCostsForTenant) throw new Error("Kostenberechnung konnte nicht initialisiert werden.");
+      // Always use all tenants for ZIP export, not just the filtered/selected ones
+      const tenantCosts = (tenants || []).map(tenant => calculateCostsForTenant(tenant, pricePerCubicMeter));
+      await generateSettlementZIP(tenantCosts, nebenkostenItem!, ownerName, ergebnis.adresse);
+    },
+    art === "pdf" ? "Fehler bei PDF-Generierung" : "Fehler bei ZIP-Generierung",
+    art === "pdf" ? "Ein Fehler ist beim Erstellen der PDF aufgetreten." : "Ein Fehler ist beim Erstellen der ZIP-Datei aufgetreten."
+  );
 
   // Memoize tenant options to avoid recreating on every render
   const tenantOptions: ComboboxOption[] = useMemo(() =>
@@ -683,9 +666,10 @@ export function AbrechnungModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-4xl md:max-w-5xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="sm:max-w-4xl md:max-w-5xl max-h-[90vh] overflow-y-auto max-md:grid-cols-[minmax(0,1fr)]">
+        {/* max-md: die Rasterspalte darf nicht breiter als der Schirm werden; Platz für den Schließen-Knopf */}
+        <DialogHeader className="max-md:px-8">
+          <DialogTitle className="max-md:leading-snug">
             Betriebskostenabrechnung {isoToGermanDate(nebenkostenItem.startdatum)} bis {isoToGermanDate(nebenkostenItem.enddatum)}{periodSuffix} - Haus: {nebenkostenItem.Haeuser?.name || 'N/A'}
           </DialogTitle>
           <DialogDescription>
@@ -713,12 +697,14 @@ export function AbrechnungModal({
           </DialogDescription>
         </DialogHeader>
 
+        <AbrechnungLadefehlerHinweis ladefehler={ladefehler} />
+
         {tenants && tenants.length > 0 && (
           <div className="mt-4 mb-4"> {/* Adjusted margin for consistency */}
             <label htmlFor="tenant-combobox-trigger" className="block text-sm font-medium text-foreground mb-1">
               Mieter auswählen
             </label>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:space-x-0">
               <CustomCombobox
                 options={tenantOptions}
                 value={selectedTenantId}
@@ -798,7 +784,7 @@ export function AbrechnungModal({
           )}
 
           {calculatedTenantData.map((tenantData) => (
-            <div key={tenantData.tenantId} className="mb-6 p-4 border rounded-lg shadow-xs">
+            <div key={tenantData.tenantId} className="mb-6 p-4 border rounded-lg shadow-xs max-md:p-3">
               <h3 className="text-xl font-semibold mb-3 text-foreground">
                 Mieter: <span className="font-bold">{tenantData.tenantName}</span>
               </h3>
@@ -842,7 +828,7 @@ export function AbrechnungModal({
                           </p>
                           <div className="mt-2 space-y-1">
                             {roommates.map(rm => (
-                              <div key={rm.id} className="flex justify-between items-center text-sm">
+                              <div key={rm.id} className="flex justify-between items-center text-sm max-md:gap-3">
                                 <span className={rm.id === tenantData.tenantId ? "font-medium text-primary" : "text-muted-foreground"}>
                                   {rm.name} {rm.id === tenantData.tenantId && "(Sie)"}
                                 </span>
@@ -866,7 +852,7 @@ export function AbrechnungModal({
 
               {/* Occupancy Progress Bar and Text */}
               <div className="my-3">
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-1 max-md:gap-3">
                   <span className="text-sm font-medium text-foreground">
                     Anwesenheit im Abrechnungszeitraum ({is360
                       ? `${tenantData.daysOccupied} von ${tenantData.daysInBillingPeriod} Rechentagen`
@@ -1016,10 +1002,10 @@ export function AbrechnungModal({
                   );
                 })()}
               </div>
-              <Table>
+              <Table data-mobile-cards>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-foreground">Kostenart</TableHead>
+                    <TableHead data-mobile="title" className="text-foreground">Kostenart</TableHead>
                     <TableHead className="text-foreground">Abrechnungsart</TableHead>
                     <TableHead className="text-foreground">Preis/qm</TableHead> {/* New Header */}
                     <TableHead className="text-right text-foreground">Anteil Mieter</TableHead>
@@ -1027,25 +1013,34 @@ export function AbrechnungModal({
                 </TableHeader>
                 <TableBody>
                   {tenantData.costItems.map((item, index) => (
-                    <TableRow key={index} className={`${index % 2 === 0 ? "bg-muted/30" : ""} h-8`}>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.costName}</TableCell>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.calculationType}</TableCell>
-                      <TableCell className="py-0.5 px-3 align-top h-8">{item.pricePerSqm ? formatCurrency(item.pricePerSqm) : '-'}</TableCell> {/* New Cell */}
-                      <TableCell className="text-right py-0.5 px-3 align-top h-8">{formatCurrency(item.tenantShare)}</TableCell>
+                    <TableRow key={index} className={`${index % 2 === 0 ? "bg-muted/30" : ""} h-8 max-md:!h-auto max-md:!min-h-0`}>
+                      <TableCell data-mobile="title" className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.costName}</TableCell>
+                      <TableCell data-mobile={item.calculationType ? "meta" : "hide"} className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.calculationType}</TableCell>
+                      <TableCell data-mobile={item.pricePerSqm ? "meta" : "hide"} data-mobile-label="Preis/qm" className="py-0.5 px-3 align-top h-8 max-md:h-auto">{item.pricePerSqm ? formatCurrency(item.pricePerSqm) : '-'}</TableCell> {/* New Cell */}
+                      <TableCell data-mobile="value" className="text-right py-0.5 px-3 align-top h-8 max-md:h-auto">{formatCurrency(item.tenantShare)}</TableCell>
                     </TableRow>
                   ))}
                   {/* Wasserkosten row removed from here */}
-                  <TableRow className="font-semibold bg-primary/10 border-t-2 border-border h-10">
-                    <TableCell className="py-0.5 px-3 text-primary h-10">Gesamtkosten Mieter</TableCell>
-                    <TableCell className="py-0.5 px-3 text-primary h-10"></TableCell> {/* For Abrechnungsart */}
-                    <TableCell className="py-0.5 px-3 text-primary h-10"></TableCell> {/* New empty cell for Preis/qm */}
-                    <TableCell className="text-right py-0.5 px-3 text-primary h-10">{formatCurrency(tenantData.totalTenantCost)}</TableCell>
+                  <TableRow className="font-semibold bg-primary/10 border-t-2 border-border h-10 max-md:!h-auto max-md:!min-h-0">
+                    <TableCell data-mobile="title" className="py-0.5 px-3 text-primary h-10 max-md:h-auto">Gesamtkosten Mieter</TableCell>
+                    <TableCell data-mobile="hide" className="py-0.5 px-3 text-primary h-10"></TableCell> {/* For Abrechnungsart */}
+                    <TableCell data-mobile="hide" className="py-0.5 px-3 text-primary h-10"></TableCell> {/* New empty cell for Preis/qm */}
+                    <TableCell data-mobile="value" className="text-right py-0.5 px-3 text-primary h-10 max-md:h-auto">{formatCurrency(tenantData.totalTenantCost)}</TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
             </div>
           ))}
         </div>
+
+        {absenderFehlerBei && (
+          <AbrechnungAbsenderHinweis
+            onErneutVersuchen={() => exportieren(absenderFehlerBei)}
+            onOhneAdresse={() => exportieren(absenderFehlerBei, true)}
+            disabled={isGeneratingPDF}
+            keineBerechtigung={absenderGesperrt}
+          />
+        )}
 
         <DialogFooter className="mt-8 pt-4 border-t">
           <Button variant="outline" onClick={onClose} disabled={isGeneratingPDF}>
@@ -1054,44 +1049,8 @@ export function AbrechnungModal({
 
           {/* Export Button with Dropdown - Matches Create New button style */}
           <ExportAbrechnungDropdown
-            onPdfClick={() => handleExportOperation(
-              () => generateSettlementPDF(calculatedTenantData, nebenkostenItem!, ownerName, ownerAddress),
-              "Fehler bei PDF-Generierung",
-              "Ein Fehler ist beim Erstellen der PDF aufgetreten."
-            )}
-            onZipClick={async () => {
-              try {
-                if (!calculateCostsForTenant) {
-                  toast({
-                    title: "Fehler",
-                    description: "Kostenberechnung konnte nicht initialisiert werden.",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-
-                // Always use all tenants for ZIP export, not just the filtered/selected ones
-                const allTenants = tenants || [];
-
-                // Calculate costs for all tenants using the memoized function
-                const tenantCosts = allTenants.map(tenant =>
-                  calculateCostsForTenant(tenant, pricePerCubicMeter)
-                );
-
-                await handleExportOperation(
-                  () => generateSettlementZIP(tenantCosts, nebenkostenItem!, ownerName, ownerAddress),
-                  "Fehler bei ZIP-Generierung",
-                  "Ein Fehler ist beim Erstellen der ZIP-Datei aufgetreten."
-                );
-              } catch (error) {
-                console.error('Error during ZIP export:', error);
-                toast({
-                  title: "Fehler",
-                  description: "Bei der Vorbereitung des Exports ist ein Fehler aufgetreten.",
-                  variant: "destructive",
-                });
-              }
-            }}
+            onPdfClick={() => exportieren("pdf")}
+            onZipClick={() => exportieren("zip")}
             isGeneratingPDF={isGeneratingPDF}
             hasMultipleTenants={tenants?.length > 1}
             disabled={!tenants?.length}

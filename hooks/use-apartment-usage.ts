@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
-import { createClient } from '@/utils/supabase/client';
-import { StripePlan } from '@/types/stripe';
+import { getApartmentUsageAction } from '@/app/organisation-abo-actions';
+import { isAboAktiv } from '@/lib/organisation-abo';
+import { getEffectiveApartmentLimit } from '@/lib/utils/subscription';
 
 export interface ApartmentUsage {
   count: number;
@@ -24,8 +25,6 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
     error: null,
   });
 
-  const supabase = createClient();
-
   useEffect(() => {
     if (!user) {
       setState(prev => ({ ...prev, isLoading: false }));
@@ -36,43 +35,24 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
       try {
         setState(prev => ({ ...prev, isLoading: true }));
 
-        // Fetch apartment count
-        const { count, error: countError } = await supabase
-          .from('Wohnungen')
-          .select('*', { count: 'exact', head: true });
+        // Count and subscription of the active organisation; without a subscription the limit is 0
+        const { count, abo } = await getApartmentUsageAction();
+        const isTrialing = abo?.stripe_subscription_status === 'trialing';
+        let apartmentLimit: number | typeof Infinity = 0;
 
-        if (countError) throw countError;
-
-        // Fetch apartment limit from profile and plan details
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('stripe_subscription_status, stripe_price_id')
-          .eq('id', user.id)
-          .single();
-
-        if (profileError) throw profileError;
-
-        let apartmentLimit: number | null = null;
-
-        if (profile && profile.stripe_subscription_status === 'active' && profile.stripe_price_id) {
-            try {
-              const response = await fetch('/api/stripe/plans');
-              if (response.ok) {
-                const plans = await response.json() as StripePlan[];
-                const currentPlan = plans.find(plan => plan.priceId === profile.stripe_price_id);
-                
-                if (currentPlan && typeof currentPlan.limit_wohnungen === 'number' && currentPlan.limit_wohnungen > 0) {
-                  apartmentLimit = currentPlan.limit_wohnungen;
-                }
-              }
-            } catch (error) {
-              console.error("Error fetching plan details:", error);
-              // Don't throw here, just use the default unlimited state
-            }
+        if (abo && isAboAktiv(abo.stripe_subscription_status)) {
+          if (abo.stripe_price_id) {
+            const response = await fetch(`/api/stripe/plans/${abo.stripe_price_id}`);
+            if (!response.ok) throw new Error('Failed to fetch plan details');
+            const plan = await response.json() as { limit_wohnungen: number | null };
+            apartmentLimit = getEffectiveApartmentLimit(plan.limit_wohnungen, isTrialing);
+          } else if (isTrialing) {
+            apartmentLimit = 5;
           }
+        }
 
         setState({
-          count: count || 0,
+          count,
           limit: apartmentLimit,
           isLoading: false,
           error: null,
@@ -81,6 +61,7 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
         console.error('Error fetching apartment data:', error);
         setState(prev => ({
           ...prev,
+          limit: prev.limit ?? 0, // never "unlimited" after a failed lookup
           isLoading: false,
           error: error instanceof Error ? error.message : 'Failed to fetch apartment data',
         }));
@@ -88,7 +69,7 @@ export function useApartmentUsage(user: User | null, initialData?: Partial<Apart
     };
 
     fetchApartmentData();
-  }, [user, supabase]);
+  }, [user]);
 
   // Handle Infinity (unlimited) - no progress bar needed
   const progressPercentage = state.limit && state.limit !== Infinity 

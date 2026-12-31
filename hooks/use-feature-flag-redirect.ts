@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useFeatureFlagEnabled } from 'posthog-js/react';
+import { useFeatureFlagEnabled, usePostHog } from 'posthog-js/react';
 
 /**
  * Hook to redirect to a specified path if a feature flag is disabled.
@@ -19,16 +19,22 @@ export function useFeatureFlagRedirect(
     const router = useRouter();
     const isEnabled = useFeatureFlagEnabled(featureFlagKey);
 
+    const posthog = usePostHog();
+    const [flagsLoaded, setFlagsLoaded] = useState(false);
+
+    useEffect(() => posthog?.onFeatureFlags(() => setFlagsLoaded(true)), [posthog]);
+
+    // PostHog leaves disabled and unknown flags out of its response, so they stay undefined even after loading
+    const isDisabled = isEnabled === false || (flagsLoaded && isEnabled === undefined);
+
     useEffect(() => {
-        // PostHog returns undefined while loading, then true/false
-        if (isEnabled === false) {
+        if (isDisabled) {
             router.replace(redirectPath);
         }
-    }, [isEnabled, router, redirectPath]);
+    }, [isDisabled, router, redirectPath]);
 
     return {
-        // undefined means still loading from PostHog
-        isLoading: isEnabled === undefined,
+        isLoading: isEnabled === undefined && !flagsLoaded,
         isAllowed: isEnabled === true,
     };
 }

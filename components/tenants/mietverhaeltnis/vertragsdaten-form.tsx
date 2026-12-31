@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { format } from "date-fns";
 import { CalendarCheck, CalendarClock, CalendarX, Info, Loader2, Maximize2, StickyNote, UserRound } from "lucide-react";
 import { restflaecheVerteilenSetzenAction, vertragsdatenSpeichernAction } from "@/app/mietverhaeltnis-actions";
@@ -17,13 +17,29 @@ import { PropertyHeader } from "@/components/tenants/property-header";
 import { FEHLER_FLAECHE, NOTIZ_MAX_LAENGE, parseFlaecheEingabe, textOderNull, zeichenZahl } from "@/components/tenants/mietverhaeltnis/miete-format";
 import { DATUM, FEHLERTEXT, FELD, ZEILE, ZEILE_OBEN } from "@/components/tenants/mietverhaeltnis/stile";
 
+/** Result of saving the contract data. `gespeichert` is false when nothing had changed; `hinweise` are area notes to show. */
+export type VertragsdatenErgebnis =
+  | { ok: true; gespeichert: boolean; hinweise: string[] }
+  | { ok: false; titel: string; meldung: string };
+
+/** Access for the surrounding tenant dialog, whose main button saves changed contract data too. */
+export interface VertragsdatenFormHandle {
+  /** Saves changed contract data without a toast and without reloading: the caller shows one message for the whole dialog. */
+  speichern: () => Promise<VertragsdatenErgebnis>;
+  /** Reloads the section, for a dialog that stays open after the contract data were saved. */
+  neuLaden: () => void;
+}
+
 interface VertragsdatenFormProps {
+  ref?: Ref<VertragsdatenFormHandle>;
   mieterId: string;
   mietverhaeltnis: Mietverhaeltnis;
   /** Contract area notes and remaining area option of the apartment (from the overview); `null` if not loaded. */
   flaechen?: FlaechenStand | null;
   /** Called after a successful save so the section reloads. */
   onGespeichert: () => void;
+  /** Reports whether typed contract data is unsaved, so the dialog can ask before closing. Must be a stable function. */
+  onGeaendert?: (geaendert: boolean) => void;
 }
 
 type Durch = "" | "mieter" | "vermieter";
@@ -43,10 +59,11 @@ const NACH_SPEICHERN = new Set(["summe_zu_gross", "leerstand"]);
  * The contract area (optional, flat share with single contracts) includes the share of common areas the user agreed on. Notes
  * on the areas of the contracts running at the same time stay visible below the field (missing areas, vacancy, areas above the
  * apartment); the remaining area option of the apartment can be switched there (off by default, legal question).
- * Saved with its own button, which appears once something changed. The app calculates no deadlines and gives no
+ * Saved with its own button, which appears once something changed, or together with the tenant by the main button of the dialog
+ * (`ref`). The app calculates no deadlines and gives no
  * legal advice; the form only stores what the user enters.
  */
-export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, onGespeichert }: VertragsdatenFormProps) {
+export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, onGespeichert, onGeaendert, ref }: VertragsdatenFormProps) {
   const id = useId();
   const start = {
     vertragsende: mietverhaeltnis.vertragsende ?? "",
@@ -67,17 +84,22 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
   const setze = <K extends keyof typeof start>(feld: K, wert: (typeof start)[K]) => setWerte((alt) => ({ ...alt, [feld]: wert }));
   const geaendert = (Object.keys(start) as (keyof typeof start)[]).some((feld) => werte[feld] !== start[feld]);
 
-  const handleSpeichern = async () => {
-    if (isSaving) return;
+  useEffect(() => {
+    onGeaendert?.(geaendert);
+    return () => onGeaendert?.(false);
+  }, [geaendert, onGeaendert]);
+
+  const speichere = async (): Promise<VertragsdatenErgebnis> => {
     if (zeichenZahl(werte.notiz.trim()) > NOTIZ_MAX_LAENGE) {
-      setNotizFehler(`Die Notiz darf höchstens ${NOTIZ_MAX_LAENGE} Zeichen lang sein.`);
-      return;
+      const meldung = `Die Notiz darf höchstens ${NOTIZ_MAX_LAENGE} Zeichen lang sein.`;
+      setNotizFehler(meldung);
+      return { ok: false, titel: "Validierungsfehler", meldung: `Vertragsnotiz: ${meldung}` };
     }
     setNotizFehler(null);
     const flaeche = parseFlaecheEingabe(werte.flaeche);
     if (flaeche === undefined) {
       setFlaecheFehler(FEHLER_FLAECHE);
-      return;
+      return { ok: false, titel: "Validierungsfehler", meldung: `Vertragsfläche: ${FEHLER_FLAECHE}` };
     }
     setFlaecheFehler(null);
 
@@ -93,20 +115,41 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
         notiz: textOderNull(werte.notiz),
         flaeche,
       });
-      if (result.success) {
-        toast({ title: "Erfolg", description: "Die Vertragsdaten wurden gespeichert.", variant: "success" });
-        for (const hinweis of result.data?.flaechen.hinweise ?? []) {
-          if (NACH_SPEICHERN.has(hinweis.art)) toast({ title: "Hinweis zur Vertragsfläche", description: flaechenHinweisText(hinweis) });
-        }
-        onGespeichert();
-      } else {
-        toast({ title: "Fehler", description: result.error.message, variant: "destructive" });
-      }
+      if (!result.success) return { ok: false, titel: "Fehler", meldung: result.error.message };
+      const hinweise = (result.data?.flaechen.hinweise ?? []).filter((hinweis) => NACH_SPEICHERN.has(hinweis.art)).map(flaechenHinweisText);
+      return { ok: true, gespeichert: true, hinweise };
     } catch {
-      toast({ title: "Systemfehler", description: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.", variant: "destructive" });
+      return { ok: false, titel: "Systemfehler", meldung: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut." };
     } finally {
       setIsSaving(false);
     }
+  };
+
+  /** One save at a time: a second click (own button or main button of the dialog) gets the result of the running save. */
+  const laufend = useRef<Promise<VertragsdatenErgebnis> | null>(null);
+  const speichernEinmal = () => {
+    laufend.current ??= speichere().finally(() => {
+      laufend.current = null;
+    });
+    return laufend.current;
+  };
+
+  useImperativeHandle(ref, () => ({
+    speichern: async () => (geaendert ? speichernEinmal() : { ok: true, gespeichert: false, hinweise: [] }),
+    neuLaden: onGespeichert,
+  }));
+
+  const handleSpeichern = async () => {
+    if (isSaving) return;
+    const ergebnis = await speichernEinmal();
+    if (!ergebnis.ok) {
+      // Invalid input is already marked at the field
+      if (ergebnis.titel !== "Validierungsfehler") toast({ title: ergebnis.titel, description: ergebnis.meldung, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Erfolg", description: "Die Vertragsdaten wurden gespeichert.", variant: "success" });
+    for (const hinweis of ergebnis.hinweise) toast({ title: "Hinweis zur Vertragsfläche", description: hinweis });
+    onGespeichert();
   };
 
   const handleRestflaeche = async (wert: boolean) => {

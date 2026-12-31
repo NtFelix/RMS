@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { PropertyHeader } from "@/components/tenants/property-header";
 import { FEHLER_BETRAG, FEHLER_DATUM, FEHLER_FLAECHE, istGueltigesDatum, parseBetragEingabe, parseFlaecheEingabe } from "@/components/tenants/mietverhaeltnis/miete-format";
 import { DATUM, FEHLERTEXT, FELD, KARTE, UEBERSCHRIFT, ZEILE } from "@/components/tenants/mietverhaeltnis/stile";
+import { VertragsdatenOffenHinweis } from "@/components/tenants/mietverhaeltnis/vertragsdaten-offen-hinweis";
 import type { Mietverhaeltnis, MitmieterUebersicht } from "@/types/Mietverhaeltnis";
 
 interface MitmieterSectionProps {
@@ -23,6 +24,8 @@ interface MitmieterSectionProps {
   mietverhaeltnis: Mietverhaeltnis;
   /** Called after a change that affects the tenancy shown above (join, separate). */
   onGeaendert: () => void;
+  /** Typed contract data is unsaved: saving here is locked, because the values would be lost with the change of tenancy. */
+  vertragsdatenOffen?: boolean;
 }
 
 type Formular = "keins" | "zusammenfuehren" | "trennen";
@@ -44,7 +47,7 @@ const alsIso = (date: Date | undefined) => (date ? format(date, "yyyy-MM-dd") : 
  * together, for the period in which they shared it. Renders nothing when there is nobody to share with. The app checks no
  * legal rules: pair or shared-flat deposit, roles and the addressee of a shared settlement are legal questions (professional advice).
  */
-export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert }: MitmieterSectionProps) {
+export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert, vertragsdatenOffen = false }: MitmieterSectionProps) {
   const id = useId();
   const [daten, setDaten] = useState<MitmieterUebersicht | null>(null);
   const [formular, setFormular] = useState<Formular>("keins");
@@ -93,7 +96,7 @@ export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert }: Mit
   const melde = (message: string) => toast({ title: "Fehler", description: message, variant: "destructive" });
 
   const handleZusammenfuehren = async () => {
-    if (isSaving) return;
+    if (isSaving || vertragsdatenOffen) return;
     const neuerFehler: { ziel?: string; datum?: string } = {};
     if (ziel === "") neuerFehler.ziel = FEHLER_ZIEL;
     if (!istGueltigesDatum(datum)) neuerFehler.datum = FEHLER_DATUM;
@@ -117,7 +120,7 @@ export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert }: Mit
   };
 
   const handleTrennen = async () => {
-    if (isSaving) return;
+    if (isSaving || vertragsdatenOffen) return;
     const neuerFehler: Partial<Record<Feld, string>> = {};
     if (!istGueltigesDatum(datum)) neuerFehler.datum = FEHLER_DATUM;
     const betrag = miete.trim() === "" ? null : parseBetragEingabe(miete);
@@ -242,11 +245,12 @@ export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert }: Mit
               />
             </div>
           </div>
+          {vertragsdatenOffen && <VertragsdatenOffenHinweis id={`${id}-offen`} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={schliessen}>
               Abbrechen
             </Button>
-            <Button type="button" variant="outline" size="sm" disabled={isSaving} onClick={() => void handleZusammenfuehren()}>
+            <Button type="button" variant="outline" size="sm" disabled={isSaving || vertragsdatenOffen} aria-describedby={vertragsdatenOffen ? `${id}-offen` : undefined} onClick={() => void handleZusammenfuehren()}>
               {isSaving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
               Hinzufügen
             </Button>
@@ -300,11 +304,12 @@ export function MitmieterSection({ mieterId, mietverhaeltnis, onGeaendert }: Mit
               </div>
             </div>
           </div>
+          {vertragsdatenOffen && <VertragsdatenOffenHinweis id={`${id}-offen`} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={schliessen}>
               Abbrechen
             </Button>
-            <Button type="button" variant="outline" size="sm" disabled={isSaving} onClick={() => void handleTrennen()}>
+            <Button type="button" variant="outline" size="sm" disabled={isSaving || vertragsdatenOffen} aria-describedby={vertragsdatenOffen ? `${id}-offen` : undefined} onClick={() => void handleTrennen()}>
               {isSaving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
               Lösen
             </Button>
