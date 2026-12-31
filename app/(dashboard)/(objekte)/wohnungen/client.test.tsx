@@ -153,11 +153,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       // Die Häuserliste ist von hier aus ein Link, kein Ansichtsschalter
       expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser');
 
-      ['Häuser gesamt', 'Wohnungen gesamt', 'Ø Miete pro m²'].forEach((label) =>
-        expect(screen.getByText(label)).toBeInTheDocument(),
-      );
-      // "Freie Wohnungen" ist Kennzahl und Filter-Eintrag zugleich
-      expect(screen.getAllByText('Freie Wohnungen')).toHaveLength(2);
+      expect(screen.getByTestId('objekte-kennzahlen')).toBeInTheDocument();
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');
 
       expect(screen.getByTestId('filter-all')).toHaveTextContent('Alle Wohnungen');
@@ -169,9 +165,9 @@ describe('WohnungenClientView - Layout Changes', () => {
     it('takes the key figures from the server data of the frame and no longer has the "Kennzahlen" section', () => {
       renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
-      expect(screen.getByText('Wohnungen gesamt').parentElement).toHaveTextContent('2');
-      // Die Kennzahl steht vor dem gleichnamigen Filter-Eintrag
-      expect(screen.getAllByText('Freie Wohnungen')[0].parentElement).toHaveTextContent('1');
+      const kennzahlen = screen.getByTestId('objekte-kennzahlen');
+      expect(kennzahlen).toHaveTextContent('2 Wohnungen');
+      expect(kennzahlen).toHaveTextContent('1freifreie Wohnungen');
       expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('16,67 €');
 
       // Die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr

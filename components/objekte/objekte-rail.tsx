@@ -1,13 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building, Building2, Home, Key, TreePine } from "lucide-react";
-import { SecondaryRail, RailSection, RailNavItem, RailStats, RailStat, RailMeter } from "@/components/dashboard/shell";
-import { Skeleton } from "@/components/ui/skeleton";
+import { BarChart3, Building2, Home, TreePine } from "lucide-react";
+import { SecondaryRail, RailSection, RailNavItem } from "@/components/dashboard/shell";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
-import { useObjekteDaten, useObjekteRahmen, type ObjekteListe, type ObjekteSteuerung } from "./objekte-rahmen";
-import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
+import { ObjekteKennzahlen } from "./objekte-kennzahlen";
+import { useObjekteRahmen, type ObjekteListe, type ObjekteSteuerung } from "./objekte-rahmen";
 
 const LISTEN_PFAD: Record<ObjekteListe, string> = { haeuser: "/haeuser", wohnungen: "/wohnungen" };
 const LISTEN: ObjekteListe[] = ["haeuser", "wohnungen"];
@@ -25,61 +23,6 @@ const FILTER: Record<ObjekteListe, { value: string; label: string }[]> = {
     { value: "rented", label: "Vermietete Wohnungen" },
   ],
 };
-
-const zahlFormat = new Intl.NumberFormat("de-DE");
-const euroFormat = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** Zahl aus den Serverdaten; bis sie da ist ein Platzhalter in Zeilenhöhe (Beschriftungen stehen sofort). */
-function Kennzahl({ wert }: { wert: (daten: ObjekteUebersicht) => string }) {
-  return (
-    <Suspense fallback={<Skeleton className="inline-block h-4 w-8 align-middle" />}>
-      <KennzahlWert wert={wert} />
-    </Suspense>
-  );
-}
-
-function KennzahlWert({ wert }: { wert: (daten: ObjekteUebersicht) => string }) {
-  const daten = useObjekteDaten();
-  return <>{daten.verfuegbar ? wert(daten) : "–"}</>;
-}
-
-function Belegung() {
-  const daten = useObjekteDaten();
-  if (daten.wohnungen === 0) return null;
-  return <RailMeter embedded label="Belegung" value={(daten.wohnungen - daten.freieWohnungen) / daten.wohnungen} />;
-}
-
-function KennzahlenAbschnitt() {
-  return (
-    <RailSection label="Übersicht">
-      <RailStats>
-        <RailStat
-          label="Häuser gesamt"
-          value={<Kennzahl wert={(d) => zahlFormat.format(d.haeuser)} />}
-          icon={<Building className="size-4 text-muted-foreground" />}
-        />
-        <RailStat
-          label="Wohnungen gesamt"
-          value={<Kennzahl wert={(d) => zahlFormat.format(d.wohnungen)} />}
-          icon={<Home className="size-4 text-muted-foreground" />}
-        />
-        <RailStat
-          label="Freie Wohnungen"
-          value={<Kennzahl wert={(d) => zahlFormat.format(d.freieWohnungen)} />}
-          icon={<Key className="size-4 text-muted-foreground" />}
-        />
-        <RailStat
-          label="Ø Miete pro m²"
-          value={<Kennzahl wert={(d) => `${euroFormat.format(d.mieteProQm)} €`} />}
-          icon={<BarChart3 className="size-4 text-muted-foreground" />}
-        />
-        <Suspense fallback={null}>
-          <Belegung />
-        </Suspense>
-      </RailStats>
-    </RailSection>
-  );
-}
 
 function FilterAbschnitt({ steuerung }: { steuerung: ObjekteSteuerung }) {
   return (
@@ -126,7 +69,8 @@ export function ObjekteRail() {
 
   return (
     <SecondaryRail title="Objekte">
-      <KennzahlenAbschnitt />
+      {/* In Haus und Wohnung steht das Gebäude schon groß im Kopf der Seite */}
+      <ObjekteKennzahlen mitHaus={!pathname.startsWith("/haeuser/")} />
 
       <RailSection label="Ansichten">
         <RailNavItem icon={Building2} label="Häuser" active={haeuserAktiv} {...listenEintrag("haeuser")} />

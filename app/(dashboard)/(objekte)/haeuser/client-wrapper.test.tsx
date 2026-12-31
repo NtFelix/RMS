@@ -117,13 +117,11 @@ describe('HaeuserClientView', () => {
     it('renders the KPIs in the rail', () => {
       renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
 
-      expect(screen.getByText('Häuser gesamt')).toBeInTheDocument();
-      expect(screen.getByText('Wohnungen gesamt')).toBeInTheDocument();
-      expect(screen.getByText('Freie Wohnungen')).toBeInTheDocument();
-      expect(screen.getByText('Ø Miete pro m²')).toBeInTheDocument();
       // Die Werte kommen aus den Serverdaten des Rahmens, nicht aus den Daten der Seite
-      expect(screen.getByText('Häuser gesamt').parentElement).toHaveTextContent('2');
-      expect(screen.getByText('Wohnungen gesamt').parentElement).toHaveTextContent('7');
+      const kennzahlen = screen.getByTestId('objekte-kennzahlen');
+      expect(kennzahlen).toHaveTextContent('2 Häuser');
+      expect(kennzahlen).toHaveTextContent('7 Wohnungen');
+      expect(kennzahlen).toHaveTextContent('1freifreie Wohnungen');
       expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('15,50 €');
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '86');
     });
@@ -532,7 +530,7 @@ describe('HaeuserClientView', () => {
       expect(screen.queryByRole('button', { name: 'Suchen' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Haus hinzufügen/i })).toBeInTheDocument();
       // KPIs bleiben in der Rail sichtbar, die Übersicht zeigt ihre eigenen Kennzahlen
-      expect(screen.getByText('Häuser gesamt')).toBeInTheDocument();
+      expect(screen.getByTestId('objekte-kennzahlen')).toHaveTextContent('2 Häuser');
       expect(screen.getByText('Ø Hausgröße')).toBeInTheDocument();
     });
 
