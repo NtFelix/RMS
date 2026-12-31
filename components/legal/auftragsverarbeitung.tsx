@@ -32,7 +32,7 @@ const UNTERAUFTRAGSVERARBEITER = [
   {
     name: 'PostHog',
     aufgabe: 'Protokolle, Fehlersuche, Nutzungsanalyse und Support-Anfragen',
-    daten: 'Nutzungs- und Protokolldaten, Support-Nachrichten, Eingaben und Antworten der KI-Funktionen und der MCP-Schnittstelle, Sitzungsaufzeichnungen bei Einwilligung des Nutzers',
+    daten: 'Nutzungs- und Protokolldaten, Support-Nachrichten, Eingaben und Antworten der KI-Funktionen und der MCP-Schnittstelle',
     ort: 'EU',
   },
   {

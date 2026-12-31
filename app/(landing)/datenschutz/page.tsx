@@ -216,14 +216,14 @@ export default function DatenschutzPage() {
 
           <h3 className="text-xl font-semibold mt-6 mb-2">5.3 PostHog (Analyse, Protokolle und Support)</h3>
           <p>Wir nutzen PostHog, um Fehler zu finden, die Software zu verbessern und Support-Anfragen zu beantworten.</p>
-          <p><strong>Mit Ihrer Einwilligung:</strong> Nutzungsdaten mit Bezug zu Ihrem Nutzerkonto sowie Aufzeichnungen von Sitzungen. Eingaben in Formularfelder werden darin unkenntlich gemacht. Angezeigte Inhalte, auch Daten Ihrer Mieter, können in der Aufzeichnung sichtbar sein.</p>
+          <p><strong>Mit Ihrer Einwilligung:</strong> Nutzungsdaten mit Bezug zu Ihrem Nutzerkonto</p>
           <p><strong>Ohne Einwilligung:</strong> Anonyme Zählung von Seitenaufrufen ohne Cookies</p>
           <p><strong>Für Betrieb und Support:</strong> Technische Protokolle, Fehlermeldungen, Ihre Support-Nachrichten sowie Eingaben und Antworten der KI-Funktionen und der MCP-Schnittstelle</p>
-          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) für Nutzungsdaten und Aufzeichnungen, sonst Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</p>
+          <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) für Nutzungsdaten, sonst Art. 6 Abs. 1 lit. f DSGVO (berechtigte Interessen)</p>
           <p><strong>IP-Anonymisierung:</strong> Aktiviert</p>
           <p><strong>Serverstandort:</strong> EU</p>
           <p><strong>Widerruf:</strong> Über „Alle Cookies löschen“ am Ende dieser Datenschutzerklärung. Danach werden Sie erneut nach Ihrer Einwilligung gefragt.</p>
-          <p><strong>Aufbewahrung:</strong> Sitzungsaufzeichnungen 30 Tage, übrige Daten maximal 24 Monate</p>
+          <p><strong>Aufbewahrung:</strong> Maximal 24 Monate</p>
 
           <h3 className="text-xl font-semibold mt-6 mb-2">5.4 Cloudflare (Auslieferung, Schnittstellen und E-Mail-Empfang)</h3>
           <p>Wir nutzen Cloudflare Inc., um die Website auszuliefern und zu schützen. Auch unsere Schnittstellen (API und MCP), die Erstellung von Dokumenten und der Empfang von E-Mails an Mietevo-Adressen laufen dort.</p>
