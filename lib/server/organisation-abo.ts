@@ -5,7 +5,13 @@ import type { OrganisationAbo } from "@/types/supabase"
 
 /** Abo der aktiven Organisation, pro Request nur einmal geladen. Wirft bei einem Fehler. */
 export const getOrganisationAbo = cache(async (): Promise<OrganisationAbo | null> => {
-  return fetchOrganisationAbo(await createSupabaseServerClient())
+  const supabase = await createSupabaseServerClient()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error && error.name !== "AuthSessionMissingError") {
+    throw error
+  }
+  if (!user) return null
+  return fetchOrganisationAbo(supabase)
 })
 
 /** Stripe-Kennungen der Organisation. RLS liefert die Zeile nur mit billing:ansehen. */

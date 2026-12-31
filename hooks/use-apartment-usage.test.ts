@@ -4,6 +4,7 @@ import { useApartmentUsage } from '@/hooks/use-apartment-usage';
 
 const mockRpc = jest.fn();
 const mockClient = {
+  auth: { getUser: async () => ({ data: { user }, error: null }) },
   rpc: mockRpc,
   from: () => ({ select: async () => ({ count: 2, error: null }) }),
 };
