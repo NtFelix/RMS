@@ -48,11 +48,11 @@ export const sidebarNavGroups: SidebarNavGroupType[] = [
     ]
   },
   {
-    label: "Objekte",
+    label: "Verwaltung",
     items: [
       {
         // Häuser und Wohnungen sind eine Seite (Ansichten in der Rail, Wohnungen im geöffneten Haus)
-        title: "Häuser",
+        title: "Objekte",
         href: "/haeuser",
         icon: Building2,
         activePaths: ["/wohnungen"],

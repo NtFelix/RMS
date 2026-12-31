@@ -1,8 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import { leuchtendeWohnungen } from "./bestandshaus";
-import { ObjekteRahmenProvider } from "./objekte-rahmen";
+import { ObjekteAnsichtPille } from "./objekte-ansicht-pille";
+import { ObjekteRahmenProvider, useObjekteSteuerung } from "./objekte-rahmen";
 import { ObjekteRail } from "./objekte-rail";
 
 afterEach(() => jest.restoreAllMocks());
@@ -65,6 +67,72 @@ describe("ObjekteRail: Kennzahlen", () => {
   ])("%s: gezeichnetes Haus sichtbar = %s", (pathname, sichtbar) => {
     zeige({ haeuser: 1 }, pathname);
     expect(screen.getByTestId("uebersicht-haus").classList.contains("opacity-0")).toBe(!sichtbar);
+  });
+});
+
+describe("ObjekteRail: Bestand und Ansicht", () => {
+  it.each([
+    ["/haeuser", "Häuser"],
+    ["/wohnungen", "Wohnungen"],
+    ["/haeuser/h1", "Häuser"],
+    ["/haeuser/h1/wohnungen/w1", "Häuser"],
+  ])("%s: Bestand ist %s", (pathname, aktiv) => {
+    zeige({}, pathname);
+    // "Häuser" steht in einem Haus auch in der Breadcrumb
+    const bestand = within(screen.getByRole("link", { name: "Wohnungen" }).parentElement!);
+    for (const name of ["Häuser", "Wohnungen"]) {
+      const link = bestand.getByRole("link", { name });
+      if (name === aktiv) expect(link).toHaveAttribute("aria-current", "page");
+      else expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it("führt aus einem Haus in jede Ansicht der Häuser", () => {
+    zeige({}, "/haeuser/h1");
+    expect(screen.getByRole("link", { name: "Karte" })).toHaveAttribute("href", "/haeuser?tab=portfolio");
+    expect(screen.getByRole("link", { name: "Tabelle" })).toHaveAttribute("href", "/haeuser?tab=houses");
+    expect(screen.getByRole("link", { name: "Auswertung" })).toHaveAttribute("href", "/haeuser?tab=overview");
+  });
+
+  it("bietet für Wohnungen keine Karte an", () => {
+    zeige({}, "/wohnungen");
+    expect(screen.queryByRole("link", { name: "Karte" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tabelle" })).toHaveAttribute("href", "/wohnungen?tab=apartments");
+  });
+});
+
+describe("ObjekteAnsichtPille", () => {
+  const setTab = jest.fn();
+  const setFilter = jest.fn();
+  function Liste() {
+    useObjekteSteuerung({ liste: "haeuser", tab: "portfolio", setTab, filter: "all", setFilter, filterCounts: {} });
+    return null;
+  }
+  const pille = (pathname: string, geladen = true) => {
+    mockPathname(pathname);
+    return render(
+      <ObjekteRahmenProvider daten={createObjekteUebersicht()}>
+        <ObjekteAnsichtPille />
+        {geladen && <Liste />}
+      </ObjekteRahmenProvider>,
+    );
+  };
+
+  it("schaltet die offene Liste um", async () => {
+    pille("/haeuser");
+    expect(screen.getByRole("button", { name: "Karte" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Tabelle" }));
+    expect(setTab).toHaveBeenCalledWith("houses");
+  });
+
+  it("steht schon vor den Daten da, aber gesperrt", () => {
+    pille("/haeuser", false);
+    for (const name of ["Karte", "Tabelle", "Auswertung"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+  });
+
+  it("fehlt auf der Seite eines Hauses", () => {
+    pille("/haeuser/h1", false);
+    expect(screen.queryByRole("group", { name: "Ansicht" })).not.toBeInTheDocument();
   });
 });
 

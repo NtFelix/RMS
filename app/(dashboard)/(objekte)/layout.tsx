@@ -1,5 +1,6 @@
 import { ladeObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import { ObjekteRahmenProvider } from "@/components/objekte/objekte-rahmen";
+import { ObjekteAnsichtPille } from "@/components/objekte/objekte-ansicht-pille";
 import { ObjekteRail } from "@/components/objekte/objekte-rail";
 import { ObjekteTopBar } from "@/components/objekte/objekte-top-bar";
 
@@ -15,6 +16,7 @@ export default function ObjekteLayout({ children }: { children: React.ReactNode 
       {/* Top-Bar und Inhalt füllen zusammen <main>: eine Seite mit eigener voller Mindesthöhe wäre um die Bar zu hoch */}
       <div className="flex min-h-full flex-col">
         <ObjekteTopBar />
+        <ObjekteAnsichtPille />
         {children}
       </div>
     </ObjekteRahmenProvider>

@@ -24,21 +24,22 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /**
- * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Portfolio | Übersicht | Haus › Wohnung]. Aus einem
- * Haus führt "Häuser" in das Portfolio zurück, wenn man von dort kam.
+ * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Auswertung | Haus › Wohnung]. Karte und Tabelle
+ * zeigen denselben Bestand und stehen deshalb nicht darin. Aus einem Haus führt "Häuser" in die Ansicht zurück, aus
+ * der man kam.
  */
 function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTab: string | null = null): PageBreadcrumb[] {
-  const zeigtUebersicht = tab === "overview";
+  const zeigtAuswertung = tab === "overview";
   const haeuser: PageBreadcrumb =
     haeuserTab === "portfolio"
       ? { label: "Häuser", href: "/haeuser?tab=portfolio", transitionTypes: HAUS_WANDERT }
-      : { label: "Häuser", href: "/haeuser" };
+      : { label: "Häuser", href: haeuserTab ? `/haeuser?tab=${haeuserTab}` : "/haeuser" };
   const teile = pathname.split("/").filter(Boolean);
   const wurzel: PageBreadcrumb = { label: "Objekte" };
 
   if (teile[0] === "wohnungen") {
-    return zeigtUebersicht
-      ? [wurzel, { label: "Wohnungen", href: "/wohnungen" }, { label: "Übersicht" }]
+    return zeigtAuswertung
+      ? [wurzel, { label: "Wohnungen", href: "/wohnungen" }, { label: "Auswertung" }]
       : [wurzel, { label: "Wohnungen" }];
   }
   if (teile[0] === "haeuser" && teile[1]) {
@@ -49,9 +50,8 @@ function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTa
     }
     return [wurzel, haeuser, { label: haus.label }];
   }
-  if (tab === "portfolio") return [wurzel, { label: "Häuser" }, { label: "Portfolio" }];
-  return zeigtUebersicht
-    ? [wurzel, { label: "Häuser", href: "/haeuser" }, { label: "Übersicht" }]
+  return zeigtAuswertung
+    ? [wurzel, { label: "Häuser", href: "/haeuser?tab=portfolio" }, { label: "Auswertung" }]
     : [wurzel, { label: "Häuser" }];
 }
 

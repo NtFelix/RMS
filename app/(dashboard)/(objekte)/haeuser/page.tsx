@@ -5,9 +5,11 @@ import HaeuserClientView from "./client-wrapper"; // Import the default export c
 import { formatNumber } from "@/utils/format";
 import { House } from "@/components/tables/house-table"; // Type for enrichedHaeuser
 import { hasPermission } from "@/lib/permissions";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { pickCurrentTenantPerApartment } from "@/lib/tenant-access";
 import { isTenantActive } from "@/utils/date-calculations";
+import { HAEUSER_ANSICHT_COOKIE, alsHaeuserAnsicht } from "@/components/houses/ansicht";
 import { sortiereFuerGebaeude } from "@/components/houses/gebaeude/bauplan";
 
 import { Suspense } from "react";
@@ -145,5 +147,7 @@ async function HaeuserContent() {
     };
   });
 
-  return <HaeuserClientView enrichedHaeuser={enrichedHaeuser} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} />;
+  const startAnsicht = alsHaeuserAnsicht((await cookies()).get(HAEUSER_ANSICHT_COOKIE)?.value) ?? undefined;
+
+  return <HaeuserClientView enrichedHaeuser={enrichedHaeuser} startAnsicht={startAnsicht} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} />;
 }

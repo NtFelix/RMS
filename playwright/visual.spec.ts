@@ -208,12 +208,13 @@ const dashboardPages = [
 
 const pagesWithTabs: Record<string, Array<{ tabKey: string; tabText: string }>> = {
   '/haeuser': [
-    { tabKey: 'haeuser', tabText: 'Häuser' },
-    { tabKey: 'uebersicht', tabText: 'Übersicht' },
+    { tabKey: 'karte', tabText: 'Karte' },
+    { tabKey: 'haeuser', tabText: 'Tabelle' },
+    { tabKey: 'uebersicht', tabText: 'Auswertung' },
   ],
   '/wohnungen': [
-    { tabKey: 'wohnungen', tabText: 'Wohnungen' },
-    { tabKey: 'uebersicht', tabText: 'Übersicht' },
+    { tabKey: 'wohnungen', tabText: 'Tabelle' },
+    { tabKey: 'uebersicht', tabText: 'Auswertung' },
   ],
   '/mieter': [
     { tabKey: 'mieter', tabText: 'Mieter' },

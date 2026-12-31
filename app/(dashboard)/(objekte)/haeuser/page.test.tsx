@@ -16,6 +16,8 @@ jest.mock("@/lib/server/route-access", () => ({
     user: { id: "user-1" },
   })),
 }));
+const mockCookie = jest.fn();
+jest.mock("next/headers", () => ({ cookies: jest.fn(async () => ({ get: (name: string) => mockCookie(name) })) }));
 jest.mock("./client-wrapper", () => ({ __esModule: true, default: () => null }));
 jest.mock("./laden", () => ({ HaeuserLaden: () => null }));
 
@@ -52,7 +54,7 @@ function datenbank(kaputt?: string) {
 async function renderPage() {
   const suspense = HaeuserPage() as React.ReactElement<{ children: React.ReactElement }>;
   const inhalt = suspense.props.children;
-  return (await (inhalt.type as () => Promise<unknown>)()) as React.ReactElement<{ enrichedHaeuser?: House[]; role?: string }>;
+  return (await (inhalt.type as () => Promise<unknown>)()) as React.ReactElement<{ enrichedHaeuser?: House[]; startAnsicht?: string; role?: string }>;
 }
 
 beforeEach(() => {
@@ -79,6 +81,15 @@ describe("HaeuserPage", () => {
   it("zeigt kein Haus statt aller, wenn der Objekt-Umfang nicht ermittelt werden kann (fail-closed)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "rpc kaputt" } });
     expect((await renderPage()).props.enrichedHaeuser).toEqual([]);
+  });
+
+  it.each([
+    [undefined, undefined],
+    ["houses", "houses"],
+    ["kacheln", undefined],
+  ])("reicht die gemerkte Ansicht weiter: Cookie %s, Start %s", async (value, start) => {
+    mockCookie.mockImplementation((name) => (name === "haeuser_ansicht" && value ? { name, value } : undefined));
+    expect((await renderPage()).props.startAnsicht).toBe(start);
   });
 
   it.each(["Haeuser", "Wohnungen", "Mieter"])("meldet einen Fehler statt falscher Belegung, wenn %s fehlt", async (tabelle) => {

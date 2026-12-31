@@ -554,7 +554,7 @@ export default function WohnungenClientView({
       ) : (
         <>
           <ObjektePageBar
-            breadcrumbs={[{ label: "Objekte" }, { label: "Wohnungen" }, { label: "Übersicht" }]}
+            breadcrumbs={[{ label: "Objekte" }, { label: "Wohnungen" }, { label: "Auswertung" }]}
             actions={addAction}
           />
           <div className="flex flex-col gap-4 p-4 sm:p-6">

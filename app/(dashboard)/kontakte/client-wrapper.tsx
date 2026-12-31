@@ -111,7 +111,7 @@ export default function KontakteClientView({
   if (flagStatus === false) {
     return (
       <div className="flex min-h-full flex-col">
-        <PageTopBar breadcrumbs={[{ label: "Objekte" }, { label: "Kontakte" }]} />
+        <PageTopBar breadcrumbs={[{ label: "Verwaltung" }, { label: "Kontakte" }]} />
         <div className="flex flex-col gap-3 p-4 sm:p-6">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Dieser Bereich ist für Ihr Konto noch nicht verfügbar.
@@ -147,7 +147,7 @@ export default function KontakteClientView({
       </SecondaryRail>
 
       <PageTopBar
-        breadcrumbs={[{ label: "Objekte" }, { label: "Kontakte" }]}
+        breadcrumbs={[{ label: "Verwaltung" }, { label: "Kontakte" }]}
         tools={
           <>
             <ToolbarFilterMenu

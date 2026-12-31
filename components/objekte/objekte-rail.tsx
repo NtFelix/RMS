@@ -1,15 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { BarChart3, Building2, Home, TreePine } from "lucide-react";
+import { Building2, Home } from "lucide-react";
 import { SecondaryRail, RailSection, RailNavItem } from "@/components/dashboard/shell";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
+import { LISTEN_PFAD, OBJEKTE_ANSICHTEN, useObjekteListe } from "./ansichten";
 import { ObjekteKennzahlen } from "./objekte-kennzahlen";
 import { useObjekteRahmen, type ObjekteListe, type ObjekteSteuerung } from "./objekte-rahmen";
-
-const LISTEN_PFAD: Record<ObjekteListe, string> = { haeuser: "/haeuser", wohnungen: "/wohnungen" };
-const LISTEN: ObjekteListe[] = ["haeuser", "wohnungen"];
-const LISTEN_TAB: Record<ObjekteListe, string> = { haeuser: "houses", wohnungen: "apartments" };
 
 const FILTER: Record<ObjekteListe, { value: string; label: string }[]> = {
   haeuser: [
@@ -43,57 +39,51 @@ function FilterAbschnitt({ steuerung }: { steuerung: ObjekteSteuerung }) {
 
 /**
  * Sekundäre Leiste für Häuser und Wohnungen. Liegt im Layout der Route Group, bleibt also beim Wechsel zwischen
- * Häuserliste, Wohnungsliste, Haus und Wohnung stehen. Ansichten und Beschriftungen sind sofort da, nur die Zahlen
- * streamen nach. Die Filter erscheinen, solange eine Liste ihre Steuerung gemeldet hat.
+ * Häuserliste, Wohnungsliste, Haus und Wohnung stehen. "Bestand" wählt, was gezeigt wird, "Ansicht" wie. Die Zahlen
+ * streamen nach, die Filter erscheinen, solange eine Liste ihre Steuerung gemeldet hat.
  */
 export function ObjekteRail() {
-  const pathname = usePathname() ?? "";
-  const steuerung = useObjekteRahmen()?.steuerung ?? null;
-
-  // Welche Liste gerade offen ist und ob ihre Tabelle (nicht die Übersicht) gezeigt wird
-  const aktuelleListe: ObjekteListe | null =
-    LISTEN.find((liste) => LISTEN_PFAD[liste] === pathname) ?? null;
-  const aktiveSteuerung = steuerung && steuerung.liste === aktuelleListe ? steuerung : null;
-  const zeigtUebersicht = aktiveSteuerung?.tab === "overview";
-  const zeigtPortfolio = aktiveSteuerung?.liste === "haeuser" && aktiveSteuerung.tab === "portfolio";
-
-  // Auf der eigenen Liste schaltet ein Eintrag die Ansicht der Seite um (ohne Navigation), sonst ist er ein Link
-  const listenEintrag = (liste: ObjekteListe) =>
-    aktiveSteuerung && aktuelleListe === liste
-      ? { onClick: () => aktiveSteuerung.setTab(LISTEN_TAB[liste]) }
-      : { href: LISTEN_PFAD[liste] };
-
-  const haeuserAktiv =
-    (pathname === "/haeuser" && !zeigtUebersicht && !zeigtPortfolio) || pathname.startsWith("/haeuser/");
-  const wohnungenAktiv = pathname === "/wohnungen" && !zeigtUebersicht;
+  const { pathname, liste, steuerung } = useObjekteListe();
+  const haeuserTab = useObjekteRahmen()?.haeuserTab;
+  const imHaus = pathname.startsWith("/haeuser/");
+  // Aus einem Haus führen die Ansichten zurück zu den Häusern
+  const ansichtenVon: ObjekteListe = liste ?? "haeuser";
 
   return (
     <SecondaryRail title="Objekte">
       {/* In Haus und Wohnung steht das Gebäude schon groß im Kopf der Seite */}
-      <ObjekteKennzahlen mitHaus={!pathname.startsWith("/haeuser/")} />
+      <ObjekteKennzahlen mitHaus={!imHaus} />
 
-      <RailSection label="Ansichten">
-        <RailNavItem icon={Building2} label="Häuser" active={haeuserAktiv} {...listenEintrag("haeuser")} />
-        <RailNavItem icon={Home} label="Wohnungen" active={wohnungenAktiv} {...listenEintrag("wohnungen")} />
+      <RailSection label="Bestand">
         <RailNavItem
-          icon={TreePine}
-          label="Portfolio"
-          active={zeigtPortfolio}
-          {...(aktiveSteuerung?.liste === "haeuser"
-            ? { onClick: () => aktiveSteuerung.setTab("portfolio") }
-            : { href: "/haeuser?tab=portfolio", transitionTypes: HAUS_WANDERT })}
+          icon={Building2}
+          label="Häuser"
+          active={liste === "haeuser" || imHaus}
+          href={LISTEN_PFAD.haeuser}
+          transitionTypes={imHaus && haeuserTab === "portfolio" ? HAUS_WANDERT : undefined}
         />
-        <RailNavItem
-          icon={BarChart3}
-          label="Übersicht"
-          active={!!zeigtUebersicht}
-          {...(aktiveSteuerung
-            ? { onClick: () => aktiveSteuerung.setTab("overview") }
-            : { href: "/haeuser?tab=overview" })}
-        />
+        <RailNavItem icon={Home} label="Wohnungen" active={liste === "wohnungen"} href={LISTEN_PFAD.wohnungen} />
       </RailSection>
 
-      {aktiveSteuerung && !zeigtUebersicht && <FilterAbschnitt steuerung={aktiveSteuerung} />}
+      <RailSection label="Ansicht">
+        {OBJEKTE_ANSICHTEN[ansichtenVon].map(({ tab, label, icon }) => (
+          <RailNavItem
+            key={tab}
+            icon={icon}
+            label={label}
+            active={steuerung?.tab === tab}
+            // Auf der offenen Liste schaltet der Eintrag die Seite um (ohne Navigation), sonst ist er ein Link
+            {...(steuerung
+              ? { onClick: () => steuerung.setTab(tab) }
+              : {
+                  href: `${LISTEN_PFAD[ansichtenVon]}?tab=${tab}`,
+                  transitionTypes: imHaus && tab === "portfolio" ? HAUS_WANDERT : undefined,
+                })}
+          />
+        ))}
+      </RailSection>
+
+      {steuerung && steuerung.tab !== "overview" && <FilterAbschnitt steuerung={steuerung} />}
     </SecondaryRail>
   );
 }

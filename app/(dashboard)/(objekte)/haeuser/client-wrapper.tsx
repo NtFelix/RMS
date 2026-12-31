@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useTabParams } from "@/hooks/use-tab-params";
 import { House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { useHausVorschau, useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
 import { Portfolio } from "@/components/houses/gebaeude/portfolio";
+import { HAEUSER_ANSICHTEN, HAEUSER_START, gemerkteHaeuserAnsicht, merkeHaeuserAnsicht, type HaeuserAnsicht } from "@/components/houses/ansicht";
 import { filterHaeuser } from "@/components/houses/filter-haeuser";
 import { formatPlzOrt } from "@/lib/address";
 import { AddHouseButton, HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
@@ -17,16 +18,25 @@ import { useHouseBulkActions } from "./components/use-house-bulk-actions";
 
 interface HaeuserClientViewProps {
   enrichedHaeuser: House[];
+  /** Zuletzt gewählte Ansicht laut Cookie; gilt, wenn die Adresse keine nennt. */
+  startAnsicht?: HaeuserAnsicht;
   canCreate?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
 }
 
-type HaeuserTab = "houses" | "portfolio" | "overview";
-const VALID_HAEUSER_TABS = ["houses", "portfolio", "overview"] as const;
-
-export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, canEdit = true, canDelete = true }: HaeuserClientViewProps) {
-  const [currentTab, setCurrentTab] = useTabParams<HaeuserTab>("houses", VALID_HAEUSER_TABS);
+export default function HaeuserClientView({
+  enrichedHaeuser,
+  startAnsicht = HAEUSER_START,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
+}: HaeuserClientViewProps) {
+  // Die Wahl im Browser vor dem Wert vom Server: ohne Einwilligung kennt der Server sie nicht
+  const [gemerkt, setGemerkt] = useState(() => gemerkteHaeuserAnsicht() ?? startAnsicht);
+  const [currentTab, setCurrentTab] = useTabParams<HaeuserAnsicht>(gemerkt, HAEUSER_ANSICHTEN);
+  if (currentTab !== gemerkt) setGemerkt(currentTab);
+  useEffect(() => merkeHaeuserAnsicht(currentTab), [currentTab]);
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [cityFilter, setCityFilter] = useState<string[]>([]);
@@ -136,7 +146,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
       ) : currentTab === "portfolio" ? (
         <>
           <HaeuserWerkzeuge
-            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Portfolio" }]}
+            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }]}
             enrichedHaeuser={enrichedHaeuser}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -155,7 +165,7 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
       ) : (
         <>
           <ObjektePageBar
-            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Übersicht" }]}
+            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Auswertung" }]}
             actions={<AddHouseButton onAdd={handleAdd} canCreate={canCreate} />}
           />
           <div className="flex flex-col gap-4 p-4 sm:p-6">
