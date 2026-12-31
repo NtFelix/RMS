@@ -597,6 +597,41 @@ describe('HaeuserClientView', () => {
       renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
       expect(screen.getByRole('button', { name: 'Karte' })).toHaveAttribute('aria-pressed', 'true');
     });
+
+    it('right click on a house on the map opens the menu of the table for that house', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} canDelete={false} />);
+
+      fireEvent.contextMenu(screen.getByRole('link', { name: 'Haus Beta, Keine Wohnungen' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Löschen' })).toHaveAttribute('aria-disabled', 'true');
+      await user.click(screen.getByRole('menuitem', { name: 'Bearbeiten' }));
+      await waitFor(() =>
+        expect(mockOpenHouseModal).toHaveBeenCalledWith(expect.objectContaining({ name: 'Haus Beta' }), expect.any(Function), false),
+      );
+    });
+
+    it('releasing after a long press keeps the menu open instead of following the link', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      const haus = screen.getByRole('link', { name: 'Haus Beta, Keine Wohnungen' });
+
+      fireEvent.contextMenu(haus);
+      await screen.findByRole('menuitem', { name: 'Bearbeiten' });
+
+      // fireEvent liefert false, wenn der Klick abgefangen wurde
+      expect(fireEvent.click(haus)).toBe(false);
+      expect(screen.getByRole('menuitem', { name: 'Bearbeiten' })).toBeInTheDocument();
+    });
+
+    it('right click on the map respects a missing edit permission', async () => {
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} canEdit={false} />);
+
+      fireEvent.contextMenu(screen.getByRole('link', { name: 'Haus Alpha, Keine Wohnungen' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Bearbeiten' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('menuitem', { name: 'Löschen' })).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   describe('Empty state', () => {

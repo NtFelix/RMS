@@ -6,8 +6,9 @@ import { House, type SortKey, type SortDirection } from "@/components/tables/hou
 import { useModalStore } from "@/hooks/use-modal-store";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { useHausVorschau, useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
-import { Portfolio } from "@/components/houses/gebaeude/portfolio";
 import { HAEUSER_ANSICHTEN, HAEUSER_START, gemerkteHaeuserAnsicht, merkeHaeuserAnsicht, type HaeuserAnsicht } from "@/components/houses/ansicht";
+import { Portfolio, type HausHuelle } from "@/components/houses/gebaeude/portfolio";
+import { HouseContextMenu } from "@/components/houses/house-context-menu";
 import { filterHaeuser } from "@/components/houses/filter-haeuser";
 import { formatPlzOrt } from "@/lib/address";
 import { AddHouseButton, HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
@@ -115,6 +116,18 @@ export default function HaeuserClientView({
   );
   useHausVorschau(vorschau, portfolioHaeuser);
 
+  // Rechtsklick auf ein Haus im Portfolio: dasselbe Menü wie auf einer Tabellenzeile. Nach dem Löschen liefert die
+  // Server Action die Seite neu, einen eigenen Reload braucht es nicht.
+  const mitKontextmenue: HausHuelle = ({ id }, link) => {
+    const house = enrichedHaeuser.find((h) => h.id === id);
+    if (!house) return link;
+    return (
+      <HouseContextMenu house={house} onEdit={() => handleEdit(house)} onRefresh={() => {}} canEdit={canEdit} canDelete={canDelete}>
+        {link}
+      </HouseContextMenu>
+    );
+  };
+
   return (
     <div className="flex flex-1 flex-col">
       {currentTab === "houses" ? (
@@ -159,7 +172,7 @@ export default function HaeuserClientView({
             canCreate={canCreate}
           />
           <div className="flex flex-1 flex-col p-4 sm:p-6">
-            <Portfolio haeuser={portfolioHaeuser} gefiltert={enrichedHaeuser.length > 0} />
+            <Portfolio haeuser={portfolioHaeuser} gefiltert={enrichedHaeuser.length > 0} hausHuelle={mitKontextmenue} />
           </div>
         </>
       ) : (
