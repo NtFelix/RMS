@@ -161,7 +161,7 @@ function MeterCostItem({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 rounded-full transition-colors"
+          className="h-8 w-8 max-md:h-10 max-md:w-10 text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 rounded-full transition-colors"
           onClick={() => onRemove(typ)}
         >
           <Trash2 className="w-4 h-4" />
@@ -1279,7 +1279,7 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
 
             {/* Main Content Area */}
             <div className="flex-1 flex flex-col overflow-hidden min-h-0 relative">
-              <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-md px-8 pt-8 pb-4 flex items-center justify-between border-b border-gray-100 dark:border-gray-800/40 sm:border-none">
+              <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-md px-8 pt-8 pb-4 max-md:px-4 max-md:pt-4 max-md:pb-3 flex items-center justify-between border-b border-gray-100 dark:border-gray-800/40 sm:border-none">
                 <div className="space-y-0.5">
                   <h2 className="text-2xl font-black tracking-tight text-foreground/90">
                     {currentStep === 1 ? 'Objekt & Zeitraum' : currentStep === 2 ? 'Kostenaufstellung' : 'Erfolg'}
@@ -1296,9 +1296,9 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
                       transition={{ duration: 0.2, ease: "easeInOut" }}
-                      className="space-y-6 p-6"
+                      className="space-y-6 p-6 max-md:p-3"
                     >
-                      <div className="p-6 space-y-8 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
+                      <div className="p-6 space-y-8 max-md:p-4 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
                         {/* House Selection */}
                         <div className="space-y-2.5">
                           <LabelWithTooltip htmlFor="formHausId" infoText="Wählen Sie das Haus aus, für das die Nebenkostenabrechnung erstellt wird.">
@@ -1534,10 +1534,10 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -20 }}
                       transition={{ duration: 0.2, ease: "easeInOut" }}
-                      className="space-y-8 p-6"
+                      className="space-y-8 p-6 max-md:p-3"
                     >
                       {/* Meter Costs Section */}
-                      <div className="space-y-4 p-6 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
+                      <div className="space-y-4 p-6 max-md:p-3 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/20">
                             <Gauge className="w-5 h-5" />
@@ -1574,7 +1574,7 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
                       </div>
 
                       {/* Kostenaufstellung Section */}
-                      <div className="space-y-4 p-6 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
+                      <div className="space-y-4 p-6 max-md:p-3 bg-gray-50/30 dark:bg-gray-900/10 border border-gray-200/60 dark:border-gray-800/60 rounded-[2rem]">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/20">
@@ -1668,7 +1668,7 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
                 </AnimatePresence>
               </div>
 
-              <DialogFooter className="px-8 py-6 bg-transparent border-none gap-3 mt-auto">
+              <DialogFooter className="max-md:px-4 max-md:py-3 max-md:pb-4 px-8 py-6 bg-transparent border-none gap-3 mt-auto">
                 {currentStep === 1 ? (
                   <>
                     <Button type="button" variant="ghost" onClick={handleCancelClick} disabled={isSaving || isFormLoading} className="rounded-2xl h-11 px-6 font-semibold hover:bg-gray-100 dark:hover:bg-gray-800">

@@ -26,6 +26,8 @@ interface SettingsLayoutClientProps {
   canManageOrg?: boolean
   /** Data export is owner/admin only (enforced by POST /api/export; the tab is only a convenience) */
   canExportData?: boolean
+  /** Modul billing:ansehen; die Abo-Seite prüft selbst */
+  canViewAbo?: boolean
 }
 
 export function SettingsLayoutClient({
@@ -33,6 +35,7 @@ export function SettingsLayoutClient({
   apiZugriffAktiviert = false,
   canManageOrg = false,
   canExportData = false,
+  canViewAbo = false,
 }: SettingsLayoutClientProps) {
   const mailsEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.MAILS_TAB)
   const aiAgentEnabled = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.MIETEVO_AI_AGENT)
@@ -41,7 +44,7 @@ export function SettingsLayoutClient({
     () => [
       { value: "profil", label: "Profil", icon: UserIcon, group: "Konto" },
       { value: "sicherheit", label: "Sicherheit", icon: Lock, group: "Konto" },
-      { value: "abo", label: "Abo", icon: CreditCard, group: "Konto" },
+      ...(canViewAbo ? [{ value: "abo", label: "Abo", icon: CreditCard, group: "Konto" }] : []),
       ...(mailsEnabled ? [{ value: "mail", label: "E-Mail", icon: Mail, group: "Konto" }] : []),
       { value: "darstellung", label: "Darstellung", icon: Monitor, group: "Konto" },
       ...(canExportData ? [{ value: "datenexport", label: "Datenexport", icon: DownloadCloud, group: "Konto" }] : []),
@@ -53,7 +56,7 @@ export function SettingsLayoutClient({
       ...(apiZugriffAktiviert ? [{ value: "api-keys", label: "API-Keys", icon: Key, group: "Organisation" }] : []),
       ...(canManageOrg ? [{ value: "mcp", label: "MCP-Server", icon: Bot, group: "Organisation" }] : []),
     ],
-    [mailsEnabled, aiAgentEnabled, apiZugriffAktiviert, canManageOrg, canExportData],
+    [mailsEnabled, aiAgentEnabled, apiZugriffAktiviert, canManageOrg, canExportData, canViewAbo],
   )
 
   return (

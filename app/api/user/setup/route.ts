@@ -4,6 +4,7 @@ import { updateBillingAddress, getBillingAddress } from "@/app/user-billing-acti
 import { requireAuthenticatedUserForApi } from "@/lib/server/route-access";
 import { z } from "zod";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { getStripeZugriff } from "@/lib/server/organisation-abo";
 
 
 // Zod schema for request body validation with conditional validation
@@ -39,6 +40,19 @@ const setupBodySchema = z.object({
 });
 
 /**
+ * Stripe-Kunde der aktiven Organisation, nur für den Inhaber: nur er darf die Rechnungsadresse ändern.
+ * Bei einem Fehler wie ohne Kunde, damit die Einrichtung nicht daran scheitert.
+ */
+async function inhaberKundenId(): Promise<string | null> {
+    try {
+        return (await getStripeZugriff("verwalten"))?.customerId ?? null;
+    } catch (error) {
+        console.error("Error fetching organisation subscription:", error);
+        return null;
+    }
+}
+
+/**
  * GET /api/user/setup
  * Returns the current setup status and pre-filled data for the setup wizard
  */
@@ -50,10 +64,10 @@ export async function GET() {
     const { supabase, user } = authResult;
 
     try {
-        // Get profile to check setup_completed status and stripe_customer_id
+        // Get profile to check setup_completed status
         const { data: profile, error: profileError } = await supabase
             .from("profiles")
-            .select("setup_completed, stripe_customer_id")
+            .select("setup_completed")
             .eq("id", user.id)
             .single();
 
@@ -71,8 +85,9 @@ export async function GET() {
 
         // Get billing address from Stripe if customer exists
         let billingAddress = null;
-        if (profile?.stripe_customer_id) {
-            const addressResult = await getBillingAddress(profile.stripe_customer_id);
+        const stripeCustomerId = await inhaberKundenId();
+        if (stripeCustomerId) {
+            const addressResult = await getBillingAddress(stripeCustomerId);
             if (!('error' in addressResult)) {
                 billingAddress = addressResult;
             }
@@ -81,7 +96,7 @@ export async function GET() {
         return NextResponse.json(
             {
                 setupCompleted: !!profile?.setup_completed,
-                stripeCustomerId: profile?.stripe_customer_id || null,
+                stripeCustomerId,
                 firstName,
                 lastName,
                 billingAddress,
@@ -139,26 +154,14 @@ export async function POST(request: NextRequest) {
                 );
             }
 
-            // 2. Get stripe_customer_id from profile and update billing address
-            const { data: profile, error: profileError } = await supabase
-                .from("profiles")
-                .select("stripe_customer_id")
-                .eq("id", user.id)
-                .single();
-
-            if (profileError) {
-                console.error("Error fetching profile:", profileError);
-                return NextResponse.json(
-                    { error: "Failed to fetch profile" },
-                    { status: 500, headers: NO_CACHE_HEADERS }
-                );
-            }
+            // 2. Stripe customer of the organisation (owner only)
+            const stripeCustomerId = address ? await inhaberKundenId() : null;
 
             // 3. Update billing address in Stripe if customer exists and address provided
-            if (profile?.stripe_customer_id && address) {
+            if (stripeCustomerId && address) {
                 const fullName = `${firstName} ${lastName}`.trim();
                 const addressResult = await updateBillingAddress(
-                    profile.stripe_customer_id,
+                    stripeCustomerId,
                     {
                         name: fullName,
                         address: {

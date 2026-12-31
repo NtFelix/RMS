@@ -4,12 +4,12 @@ import { useState, useEffect, useCallback, useSyncExternalStore } from "react"
 // react-doctor-disable-next-line react-doctor/use-lazy-motion
 import { AnimatePresence, motion } from "framer-motion"
 import { useFeatureFlagEnabled } from "posthog-js/react"
-import { Menu, X, DollarSign, Home, User as UserIcon, LogIn, LogOut, Check, LayoutDashboard, BookOpen, Package, Wrench, Lightbulb, HelpCircle, FileText, Building2, Users, Calculator, TrendingUp, BarChart3, Shield, Zap, MessageSquare, Phone, Mail, ChevronDown, Settings, ArrowRight, Sparkles, type LucideIcon } from "lucide-react"
+import { Menu, X, DollarSign, Home, User as UserIcon, LogIn, LogOut, Check, LayoutDashboard, BookOpen, Package, Wrench, Lightbulb, HelpCircle, FileText, Building2, Users, Calculator, TrendingUp, BarChart3, Shield, Zap, MessageSquare, Phone, Mail, ChevronDown, Settings, ArrowRight, Sparkles, Bot, Code, type LucideIcon } from "lucide-react"
 
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
-import { LOGO_URL, BRAND_NAME_PART_1, BRAND_NAME_PART_2, INFO_EMAIL, ROUTES, EXTERNAL_LINKS } from "@/lib/constants"
+import { LOGO_URL, BRAND_NAME_PART_1, BRAND_NAME_PART_2, INFO_EMAIL, POSTHOG_FEATURE_FLAGS, ROUTES, EXTERNAL_LINKS } from "@/lib/constants"
 import { Button } from '@/components/ui/button'
 import { User } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
@@ -49,6 +49,9 @@ const funktionenItems: NavItem[] = [
   { name: "Betriebskosten", href: "/funktionen/betriebskosten", icon: Calculator, description: "Automatische Nebenkostenabrechnung" },
 ]
 
+const mcpItem: NavItem = { name: "MCP-Server", href: ROUTES.FEATURES_MCP_SERVER, icon: Bot, description: "Verbinden Sie Ihren KI-Assistenten" }
+const apiItem: NavItem = { name: "API", href: ROUTES.FEATURES_API, icon: Code, description: "Binden Sie eigene Programme an" }
+
 const loesungenItems: NavItem[] = [
   { name: "Für Privatvermieter", href: "/loesungen/privatvermieter", icon: Home, description: "Perfekt für private Vermieter" },
   { name: "Für kleine bis mittlere Hausverwaltungen", href: "/loesungen/kleine-mittlere-hausverwaltungen", icon: Building2, description: "Professionelle Verwaltungslösung" },
@@ -81,6 +84,9 @@ export default function Navigation({ onLogin }: NavigationProps) {
   const { ref: navRef, isOverflowing } = useIsOverflowing();
   const showProdukte = useFeatureFlagEnabled('show-produkte-dropdown');
   const showLoesungen = useFeatureFlagEnabled('show-loesungen-dropdown');
+  const showMcpServer = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER);
+  const showApi = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_API);
+  const sichtbareFunktionen = [...funktionenItems, ...(showMcpServer ? [mcpItem] : []), ...(showApi ? [apiItem] : [])];
 
   const checkIfMobile = useCallback(() => {
     if (typeof window === 'undefined' || !hasMounted) return;
@@ -317,7 +323,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                     <DropdownMenuContent align="start" className="w-[600px] p-0">
                       <div className="grid grid-cols-2">
                         <div className="p-2">
-                          {funktionenItems.map((item) => (
+                          {sichtbareFunktionen.map((item) => (
                             <DropdownMenuItem key={item.name} asChild>
                               <Link href={item.href} onClick={() => trackNavLinkClicked(item.name, item.href, 'funktionen')}>
                                 <item.icon className="size-4 shrink-0" />
@@ -568,7 +574,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                     <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Funktionen
                     </div>
-                    {funktionenItems.map((item) => renderNavItem(item))}
+                    {sichtbareFunktionen.map((item) => renderNavItem(item))}
                   </div>
 
                   {/* Lösungen Section */}

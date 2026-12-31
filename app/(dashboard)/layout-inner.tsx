@@ -31,9 +31,11 @@ function LazyCommandMenu() {
 export default function DashboardInnerLayout({
   children,
   sidebarData,
+  hinweis,
 }: Readonly<{
   children: React.ReactNode
   sidebarData: SidebarUserData
+  hinweis?: React.ReactNode
 }>) {
   return (
     <AuthProvider>
@@ -42,7 +44,7 @@ export default function DashboardInnerLayout({
           <EmailVerificationNotifier />
         </Suspense>
         <LazyCommandMenu />
-        <DashboardLayout sidebarData={sidebarData}>{children}</DashboardLayout>
+        <DashboardLayout sidebarData={sidebarData} hinweis={hinweis}>{children}</DashboardLayout>
         {/* Render modals: They control their own open/close state via the store */}
         <GlobalModals />
       </NestedDialogProvider>

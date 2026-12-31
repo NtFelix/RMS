@@ -34,10 +34,13 @@ const SupportLauncher = dynamic(
 
 export function DashboardLayout({
   children,
-  sidebarData
+  sidebarData,
+  hinweis,
 }: {
   children: React.ReactNode
   sidebarData: SidebarUserData
+  /** Strip above the container, outside the scroll area, so pages keep their own height. */
+  hinweis?: React.ReactNode
 }) {
   // Only the push margin waits for hydration (persisted store, media query); the shell renders on the server
   const mounted = useHydrated()
@@ -60,8 +63,10 @@ export function DashboardLayout({
           <div className={cn(
             DASHBOARD_FRAME_CLASS,
             // Push mode: shift content by adding right margin matching sidebar width
-            isPushMode && "md:mr-[450px]"
+            isPushMode && "md:mr-[450px]",
+            hinweis && "flex flex-col"
           )}>
+            {hinweis}
             <ShellContainer>{children}</ShellContainer>
           </div>
 

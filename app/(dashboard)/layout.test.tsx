@@ -18,6 +18,7 @@ import { DashboardGate } from "./dashboard-gate";
 import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton";
 import { KautionenRechtSync } from "@/components/kaution/kautionen-recht-sync";
 import DashboardInnerLayout from "./layout-inner";
+import { AboUebergabeHinweis } from "@/components/dashboard/abo-uebergabe-hinweis";
 
 jest.mock("next/headers", () => ({
   headers: jest.fn(async () => ({ get: () => "nonce-test" })),
@@ -59,6 +60,31 @@ const layoutProps = () => childProps(KautionenRechtSync);
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetSidebarUserData.mockResolvedValue(SIDEBAR_DATA);
+});
+
+describe("DashboardGate - Hinweis nach einem Inhaberwechsel", () => {
+  const abo = {
+    stripe_subscription_status: "active",
+    stripe_price_id: null,
+    stripe_current_period_end: "2027-01-28T10:00:00+00:00",
+    stripe_cancel_at_period_end: true,
+    darf_verwalten: true,
+    inhaberwechsel_am: "2026-12-28T10:00:00+00:00",
+  };
+  const mitAbo = (profile: object) =>
+    (requireActiveSubscription as jest.Mock).mockResolvedValueOnce({ supabase: {}, user: { id: "user-1" }, profile });
+
+  it("zeigt dem neuen Inhaber, wann das Abo endet", async () => {
+    mitAbo(abo);
+    const hinweis = (await childProps(DashboardInnerLayout)).hinweis as React.ReactElement;
+    expect(hinweis.type).toBe(AboUebergabeHinweis);
+    expect(hinweis.props).toEqual({ endetAm: abo.stripe_current_period_end });
+  });
+
+  it("zeigt anderen Mitgliedern nichts", async () => {
+    mitAbo({ ...abo, darf_verwalten: false });
+    expect((await childProps(DashboardInnerLayout)).hinweis).toBeUndefined();
+  });
 });
 
 describe("DashboardGate - Modulrecht Kautionen (GH-6)", () => {

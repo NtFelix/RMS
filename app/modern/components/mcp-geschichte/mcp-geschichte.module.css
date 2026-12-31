@@ -1,0 +1,152 @@
+/*
+  MCP-Seite: Der Assistent klingelt, jedes Fenster ist eine Freigabe. Offene Fenster zeigen einen Ausschnitt aus klingel-offen.png.
+  Farben, Fokusrahmen und Bausteine stehen in ../pixel-geschichte.
+*/
+.klingel { background-image: url('./klingel-zu.png'); }
+.stecker { background-image: url('./stecker.png'); }
+
+:global(html:not(.dark)) .klingel { background-image: url('./tag/klingel-zu.png'); }
+:global(html:not(.dark)) .stecker { background-image: url('./tag/stecker.png'); }
+
+/* Der Laden fährt von unten nach oben auf */
+.fenster span {
+  position: absolute;
+  inset: 0;
+  background: url('./klingel-offen.png') calc(var(--l) * -1 * var(--px)) calc(var(--t) * -1 * var(--px)) / calc(640 * var(--px)) calc(270 * var(--px));
+  image-rendering: pixelated;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 0.6s steps(9);
+}
+
+:global(html:not(.dark)) .fenster span {
+  background-image: url('./tag/klingel-offen.png');
+}
+
+.fenster[aria-pressed='true']:not(:focus-visible, :hover) {
+  outline: 0;
+}
+
+.fenster[aria-pressed='true'] span {
+  clip-path: inset(0);
+}
+
+.recht {
+  display: grid;
+  gap: 12px 28px;
+  padding: 18px 0;
+  border-bottom: 2px solid var(--linie);
+}
+
+.recht:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Gespräch ---------- */
+
+.frage {
+  min-height: 56px;
+  padding: 10px 18px;
+  border: 3px solid var(--taste-rand);
+  background: var(--taste);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.frage:hover {
+  background: var(--taste-hover);
+}
+
+.frage[aria-pressed='true'] {
+  border-color: var(--taste-an-rand);
+  color: var(--licht-text);
+  background: #f7c062;
+}
+
+.gespraech {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 328px;
+}
+
+.ich,
+.er {
+  max-width: 88%;
+  padding: 14px 20px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.ich {
+  align-self: flex-end;
+  color: var(--licht-text);
+  background: #f7c062;
+}
+
+.er {
+  align-self: flex-start;
+  background: var(--taste-hover);
+}
+
+.er[data-nein='true'] {
+  color: #fff;
+  background: #43566a;
+}
+
+/* ---------- Türen und Adresse ---------- */
+
+.tuer {
+  width: 144px;
+  height: 176px;
+}
+
+.zu { background-image: url('./tuer-zu.png'); }
+.spalt { background-image: url('./tuer-spalt.png'); }
+.auf { background-image: url('./tuer-auf.png'); }
+
+:global(html:not(.dark)) .zu { background-image: url('./tag/tuer-zu.png'); }
+:global(html:not(.dark)) .spalt { background-image: url('./tag/tuer-spalt.png'); }
+:global(html:not(.dark)) .auf { background-image: url('./tag/tuer-auf.png'); }
+
+.adresse {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 20px;
+  color: #f1f3f3;
+  background: #0f162b;
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.kopieren {
+  min-width: 150px;
+  min-height: 56px;
+  padding: 0 24px;
+  color: var(--licht-text);
+  background: var(--knopf);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kopieren:hover {
+  background: var(--knopf-hover);
+}
+
+@media (max-width: 767px) {
+  .recht :global(button) {
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fenster span {
+    transition: none;
+  }
+}

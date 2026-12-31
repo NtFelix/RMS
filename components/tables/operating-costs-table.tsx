@@ -13,7 +13,6 @@ import {
   ContextMenuItem,
   ContextMenuSeparator
 } from "@/components/ui/context-menu"
-import type { Haus } from "@/lib/types";
 import { OptimizedNebenkosten, AbrechnungModalData } from "@/types/optimized-betriebskosten"; // Removed WasserzaehlerModalData
 import { isoToGermanDate } from "@/utils/date-calculations"
 import { isRechenbasis360 } from "@/utils/rechentage"
@@ -29,7 +28,6 @@ import { toast } from "@/hooks/use-toast"
 import { useModalStore } from "@/hooks/use-modal-store"
 import { ActionMenu } from "@/components/ui/action-menu"
 import { sumAllZaehlerValues } from "@/lib/zaehler-utils"
-import { formatPlzOrt } from "@/lib/address"
 import {
   OPERATING_COSTS_TABLE_COLUMNS,
   OPERATING_COSTS_TABLE_HAUS_MIN,
@@ -52,7 +50,6 @@ interface OperatingCostsTableProps {
   onEdit?: (item: OptimizedNebenkosten) => void;
   onDeleteItem: (id: string) => void;
   ownerName: string;
-  allHaeuser: Haus[];
   selectedItems?: Set<string>;
   onSelectionChange?: (selected: Set<string>) => void;
   /** Sortierung von außen (Toolbar): gesteuert nur, wenn alle drei Props gesetzt sind, sonst hält die Tabelle sie selbst. */
@@ -111,7 +108,6 @@ export function OperatingCostsTable({
   onEdit,
   onDeleteItem,
   ownerName,
-  allHaeuser,
   selectedItems: externalSelectedItems,
   onSelectionChange,
   sortKey: controlledSortKey,
@@ -296,7 +292,7 @@ export function OperatingCostsTable({
         <div className="min-w-full align-middle">
           {/* table-fixed mit festem Spaltenraster (<colgroup>): bei jeder Breite und mit jedem Inhalt gleich, nur Haus
               ist flexibel. Unter der Mindestbreite scrollt der Wrapper, statt die Spalten zu quetschen. */}
-          <Table className="table-fixed" style={{ minWidth: OPERATING_COSTS_TABLE_MIN_WIDTH }}>
+          <Table data-mobile-cards className="table-fixed" style={{ minWidth: OPERATING_COSTS_TABLE_MIN_WIDTH }}>
             <colgroup>
               <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.select }} />
               <col style={{ width: OPERATING_COSTS_TABLE_COLUMNS.zeitraum }} />
@@ -310,7 +306,7 @@ export function OperatingCostsTable({
             <TableHeader>
               {/* Kopfzeile ohne Hintergrund: fette Beschriftung und eine kräftigere Linie trennen sie von den Daten */}
               <TableRow className="border-b border-foreground/15 hover:bg-transparent dark:hover:bg-transparent">
-                <TableHead className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
+                <TableHead data-mobile="select" className="h-10 pl-0 pr-0 -ml-2 hover:bg-transparent dark:hover:bg-transparent">
                   <div className="flex items-center justify-start w-6 h-6 rounded-md">
                     <Checkbox
                       aria-label="Alle Abrechnungen auswählen"
@@ -370,6 +366,7 @@ export function OperatingCostsTable({
                           }}
                         >
                           <TableCell
+                            data-mobile="select"
                             className={`py-4 ${isSelected && isLastRow ? 'rounded-bl-lg' : ''}`}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -384,8 +381,8 @@ export function OperatingCostsTable({
                           </TableCell>
                           {/* Alle Textzellen einzeilig mit Ellipsis (truncate in einem Block-Element mit min-w-0): bei table-fixed
                               bestimmen allein die <col>-Breiten das Raster. Der volle Text steht im Tooltip (title). */}
-                          <TableCell className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-                            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                          <TableCell data-mobile="title" className={`font-medium py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <div className="flex min-w-0 items-center gap-2 whitespace-nowrap max-md:flex-wrap max-md:gap-y-0">
                               <span className="min-w-0 truncate" title={periodLabel}>
                                 {periodLabel}
                               </span>
@@ -396,19 +393,19 @@ export function OperatingCostsTable({
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
-                            <span className="block truncate" title={item.haus_name || undefined}>
+                          <TableCell data-mobile="meta" className={`py-4 px-3 md:px-3 dark:text-[#f3f4f6]`}>
+                            <span className="block truncate max-md:min-w-0" title={item.haus_name || undefined}>
                               {item.haus_name || 'N/A'}
                             </span>
                           </TableCell>
-                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell data-mobile={item.nebenkostenart?.length ? "meta" : "hide"} className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.nebenkostenart && item.nebenkostenart.length > 0 ? (
                               <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 dark:bg-blue-900/30 dark:text-blue-400">
                                 {item.nebenkostenart.length} {item.nebenkostenart.length === 1 ? 'Kostenart' : 'Kostenarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell data-mobile={item.betrag?.length ? "meta" : "hide"} data-mobile-label="Kosten" className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.betrag && item.betrag.length > 0 ? (
                               <>
                                 <span className="font-medium">
@@ -422,15 +419,16 @@ export function OperatingCostsTable({
                               </>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
+                          <TableCell data-mobile={item.berechnungsart?.length ? "meta" : "hide"} className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>
                             {item.berechnungsart && item.berechnungsart.length > 0 ? (
                               <Badge variant="outline" className="bg-gray-100 text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300">
                                 {item.berechnungsart.length} {item.berechnungsart.length === 1 ? 'Berechnungsart' : 'Berechnungsarten'}
                               </Badge>
                             ) : '-'}
                           </TableCell>
-                          <TableCell className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
+                          <TableCell data-mobile={sumAllZaehlerValues(item.zaehlerkosten) ? "meta" : "hide"} data-mobile-label="Zähler" className={`py-4 px-3 md:px-3 whitespace-nowrap dark:text-[#f3f4f6]`}>{formatCurrency(sumAllZaehlerValues(item.zaehlerkosten) || null)}</TableCell>
                           <TableCell
+                            data-mobile="actions"
                             className={`py-2 pl-0 pr-2 text-right ${isSelected && isLastRow ? 'rounded-br-lg' : ''}`}
                             onClick={(event) => event.stopPropagation()}
                           >
@@ -563,15 +561,6 @@ export function OperatingCostsTable({
           actualPayments={abrechnungModalData.actualPayments ?? []}
           ladefehler={abrechnungModalData.ladefehler}
           ownerName={ownerName}
-          ownerAddress={(() => {
-            const selectedHaus = allHaeuser.find(h => h.id === selectedNebenkostenForAbrechnung.haeuser_id);
-            if (!selectedHaus) {
-              return "Platzhalter Adresse";
-            }
-            const plzOrt = formatPlzOrt(selectedHaus.plz, selectedHaus.ort);
-            const addressParts = [selectedHaus.strasse, plzOrt].filter(Boolean);
-            return addressParts.length > 0 ? addressParts.join(', ') : "Platzhalter Adresse";
-          })()}
         />
       )}
 

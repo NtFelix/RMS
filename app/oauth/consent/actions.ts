@@ -120,7 +120,7 @@ export async function getAuthorizationDetailsAction(authorizationId: string): Pr
             }
             if (response.status === 400) {
                 // Any 400 from GET /oauth/authorizations/{id} means the authorization
-                // is in a terminal state — already consumed by a prior auto_approved redirect.
+                // is in a terminal state: approved, denied or auto-approved before. The response is the same for all.
                 return { success: true, alreadyProcessed: true, error: null, data: null };
             }
             if (response.status === 401 || response.status === 403) {

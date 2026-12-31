@@ -23,7 +23,7 @@ export function ShellTopBarSkeleton() {
           <Skeleton className="size-8 rounded-full" />
           <Skeleton className="size-8 rounded-full" />
         </div>
-        <Skeleton className="h-8 w-8 rounded-full sm:w-28" />
+        <Skeleton className="h-8 w-8 rounded-full max-sm:size-10 sm:w-28" />
       </div>
     </div>
   )

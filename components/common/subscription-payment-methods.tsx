@@ -33,6 +33,7 @@ interface UserProfile {
   stripe_subscription_status?: string | null;
   stripe_current_period_end?: string | null;
   stripe_cancel_at_period_end?: boolean | null;
+  darf_verwalten?: boolean;
   currentWohnungenCount?: number;
 }
 
@@ -315,13 +316,15 @@ export default function SubscriptionPaymentMethods({ profile }: SubscriptionPaym
           <p className="text-muted-foreground mb-4">
             Sie haben noch keine Zahlungsmethoden gespeichert.
           </p>
-          <Button
-            onClick={createCustomerPortalSession}
-            disabled={isCreatingPortalSession}
-            className="h-auto min-h-10 max-w-full whitespace-normal"
-          >
-            Zahlungsmethode hinzufügen
-          </Button>
+          {profile.darf_verwalten && (
+            <Button
+              onClick={createCustomerPortalSession}
+              disabled={isCreatingPortalSession}
+              className="h-auto min-h-10 max-w-full whitespace-normal"
+            >
+              Zahlungsmethode hinzufügen
+            </Button>
+          )}
         </div>
       )}
     </div>

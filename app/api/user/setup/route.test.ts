@@ -4,14 +4,17 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { GET, POST } from "./route"
 import { getBillingAddress, updateBillingAddress } from "@/app/user-billing-actions"
+import { getStripeZugriff } from "@/lib/server/organisation-abo"
 import { requireAuthenticatedUserForApi } from "@/lib/server/route-access"
 
 jest.mock("@/lib/supabase-server", () => ({ createSupabaseServerClient: jest.fn() }))
+jest.mock("@/lib/server/organisation-abo", () => ({ getStripeZugriff: jest.fn() }))
 jest.mock("@/lib/server/route-access", () => ({ requireAuthenticatedUserForApi: jest.fn() }))
 jest.mock("@/app/user-billing-actions", () => ({ getBillingAddress: jest.fn(), updateBillingAddress: jest.fn() }))
 
 const auth = requireAuthenticatedUserForApi as jest.Mock
 const updateAddress = updateBillingAddress as jest.Mock
+const stripeZugriff = getStripeZugriff as jest.Mock
 const updateUser = jest.fn()
 const updateProfile = jest.fn()
 const updateProfileFilter = jest.fn()
@@ -27,7 +30,8 @@ const post = (body: unknown) =>
 beforeEach(() => {
   jest.clearAllMocks()
   jest.spyOn(console, "error").mockImplementation(() => {})
-  profile = { setup_completed: false, stripe_customer_id: "cus_test" }
+  profile = { setup_completed: false }
+  stripeZugriff.mockResolvedValue({ customerId: "cus_test" })
   updateUser.mockResolvedValue({ error: null })
   updateAddress.mockResolvedValue({ success: true })
   updateProfileFilter.mockResolvedValue({ error: null })
@@ -65,6 +69,7 @@ describe("/api/user/setup", () => {
     const response = await post({ firstName: " Maria ", lastName: "Mustermann", address: { ...address, line2: "Hinterhaus", country: "AT" } })
     expect(await response.json()).toEqual({ success: true, skipped: false, addressSaved: true })
     expect(updateUser).toHaveBeenCalledWith({ data: { first_name: "Maria", last_name: "Mustermann" } })
+    expect(stripeZugriff).toHaveBeenCalledWith("verwalten")
     expect(updateAddress).toHaveBeenCalledWith("cus_test", {
       name: "Maria Mustermann",
       address: { line1: "Musterweg 1", line2: "Hinterhaus", city: "Musterstadt", state: null, postal_code: "12345", country: "AT" },
@@ -79,6 +84,18 @@ describe("/api/user/setup", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ addressSaved: false })
     expect(updateProfile).toHaveBeenCalled()
+  })
+
+  // The billing address belongs to the organisation: only its owner may write it
+  it.each([
+    ["ein anderes Mitglied", () => stripeZugriff.mockResolvedValue(null)],
+    ["einen fehlgeschlagenen Abruf", () => stripeZugriff.mockRejectedValue(new Error("timeout"))],
+  ])("schließt die Einrichtung ohne Anschrift ab für %s", async (_title, arrange) => {
+    arrange()
+    expect((await post({ ...name, address })).status).toBe(200)
+    expect(updateAddress).not.toHaveBeenCalled()
+    expect(updateProfile).toHaveBeenCalledWith({ setup_completed: true })
+    expect(await (await GET()).json()).toMatchObject({ stripeCustomerId: null, billingAddress: null })
   })
 
   it("schließt beim Überspringen nur die Einrichtung ab", async () => {

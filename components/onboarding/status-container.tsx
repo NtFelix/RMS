@@ -39,7 +39,9 @@ export function FloatingTour() {
   const isDrawer = useMediaQuery(RAIL_IS_DRAWER);
   if (!isTourRunning || !isDrawer) return null;
   return (
-    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 sm:right-auto sm:w-80 md:bottom-4 md:left-[76px]">
+    // On phones above the navigation pill and the AI button: `--mobile-bottom-space` (dashboard-layout-classes.ts) plus
+    // 0.75rem. Written out, because the variable is only set inside of the dashboard root and the card is outside of it.
+    <div className="fixed inset-x-3 bottom-[calc(5.25rem+max(0.75rem,env(safe-area-inset-bottom)))] z-40 max-md:[body:has([data-ai-button])_&]:bottom-[calc(9.75rem+max(0.75rem,env(safe-area-inset-bottom)))] sm:right-auto sm:w-80 md:bottom-4 md:left-[76px]">
       <TourCard />
     </div>
   );

@@ -3,7 +3,9 @@
 import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { DayPicker, type MonthCaptionProps, useDayPicker } from "react-day-picker"
-import { getYear, getMonth, setYear, setMonth, addMonths, subMonths } from "date-fns"
+import { getYear, getMonth, setYear, setMonth, addMonths, subMonths, type Month } from "date-fns"
+
+const MONTH_INDICES: readonly Month[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 import { de } from "date-fns/locale"
 
 import { cn } from "@/lib/utils"
@@ -70,9 +72,9 @@ function CustomMonthCaption({
 
   const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: i,
-    label: (de.localize?.month(i, { width: 'abbreviated' }) ?? `Monat ${i + 1}`).slice(0, 3)
+  const months = MONTH_INDICES.map((monthIndex) => ({
+    value: monthIndex,
+    label: (de.localize?.month(monthIndex, { width: 'abbreviated' }) ?? `Monat ${monthIndex + 1}`).slice(0, 3)
   }));
 
   return (

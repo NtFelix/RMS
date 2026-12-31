@@ -429,8 +429,8 @@ export function MeterImportModal({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[800px] max-h-[85vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>Zähler-Ablesungen importieren</DialogTitle>
+        <DialogHeader className="max-md:px-8">
+          <DialogTitle className="max-md:leading-snug">Zähler-Ablesungen importieren</DialogTitle>
           <DialogDescription>
             {step === "upload" && "Laden Sie eine CSV oder Excel Datei hoch."}
             {step === "mapping" && "Ordnen Sie die Spalten aus Ihrer Datei den Feldern zu."}

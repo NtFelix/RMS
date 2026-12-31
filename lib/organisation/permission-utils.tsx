@@ -14,6 +14,7 @@ export const MODULE_CONFIG: Record<string, { label: string; icon: LucideIcon }> 
   vorlagen:       { label: "Vorlagen",       icon: Layout },
   organisation:   { label: "Organisation",   icon: Shield },
   kautionen:      { label: "Kautionen",      icon: Landmark },
+  billing:        { label: "Abo und Rechnungen", icon: CreditCard },
 };
 
 export const ACTION_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
@@ -51,6 +52,8 @@ export function getTableIcon(tableName: string): LucideIcon {
     case 'Haeuser':
       return Home;
     case 'Wohnungen':
+    case 'Wohnungen_Zimmer':
+    case 'Wohnungen_Zimmer_Zuordnungen':
       return Building;
     case 'Mieter':
     case 'Mieter_Mietverhaeltnisse':

@@ -12,6 +12,7 @@ import { isOrgAdminOrOwner, hasPermission } from "@/lib/permissions";
 import { SettingsLayoutClient } from "./settings-layout-client";
 import { SettingsLayoutGate } from "./settings-layout-gate";
 import EinstellungenLayout from "./layout";
+import { getOrganisationAbo } from "@/lib/server/organisation-abo";
 
 jest.mock("@/lib/supabase-server", () => ({
   createSupabaseServerClient: jest.fn(),
@@ -20,6 +21,10 @@ jest.mock("@/lib/supabase-server", () => ({
 jest.mock("@/lib/permissions", () => ({
   isOrgAdminOrOwner: jest.fn(),
   hasPermission: jest.fn(),
+}));
+
+jest.mock("@/lib/server/organisation-abo", () => ({
+  getOrganisationAbo: jest.fn(),
 }));
 
 jest.mock("./settings-layout-client", () => ({
@@ -42,6 +47,7 @@ beforeEach(() => {
   });
   mockIsOrgAdminOrOwner.mockResolvedValue(false);
   mockHasPermission.mockResolvedValue(false);
+  (getOrganisationAbo as jest.Mock).mockResolvedValue(null);
 });
 
 /** Führt das Gate aus und gibt die Props des zurückgegebenen SettingsLayoutClient zurück. */
@@ -104,6 +110,23 @@ describe("SettingsLayoutGate", () => {
     mockHasPermission.mockResolvedValue(true);
 
     expect((await gateProps()).canExportData).toBe(expected);
+  });
+
+  it.each([
+    [{ darf_ansehen: true }, true],
+    [{ darf_ansehen: false }, false],
+    [null, false],
+  ])("canViewAbo bei Abo %p ist %s", async (abo, expected) => {
+    (getOrganisationAbo as jest.Mock).mockResolvedValue(abo);
+
+    expect((await gateProps()).canViewAbo).toBe(expected);
+  });
+
+  it("blendet den Abo-Tab aus, wenn das Abo nicht geladen werden kann", async () => {
+    jest.spyOn(console, "error").mockImplementationOnce(() => {});
+    (getOrganisationAbo as jest.Mock).mockRejectedValue(new Error("timeout"));
+
+    expect((await gateProps()).canViewAbo).toBe(false);
   });
 
   it("reicht children unverändert an SettingsLayoutClient weiter", async () => {
