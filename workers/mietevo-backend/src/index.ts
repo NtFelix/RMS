@@ -267,6 +267,16 @@ export function generateSingleTenantPDF(doc: jsPDF, payload: SingleTenantPayload
     const col4Start = leftMargin + (tableWidth * 0.65);
     const col5End = leftMargin + tableWidth;
 
+    // The footer below the table is drawn with doc.text, which never breaks the page on its own.
+    // If it would run over the edge, it moves to a new page as a whole. Its height is the sum of the
+    // line offsets used below, from here down to the date.
+    const fussHoehe = 4 + 10 + 14 + 8 + 8 + 26;
+    const fussUnten = doc.internal.pageSize.getHeight() - 10;
+    if (startY + fussHoehe > fussUnten) {
+        doc.addPage();
+        startY = 20;
+    }
+
     // 5. Betriebskosten gesamt (ohne Doppelpunkt)
     startY += 4;
     doc.setFontSize(9.5);
