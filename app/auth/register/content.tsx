@@ -372,6 +372,22 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              <p className="text-xs text-center text-muted-foreground pt-2">
+                Mit der Registrierung stimmen Sie unseren{" "}
+                <Link href={ROUTES.TERMS} className="text-foreground hover:underline">
+                  Nutzungsbedingungen
+                </Link>{" "}
+                und dem{" "}
+                <Link href={ROUTES.DATA_PROCESSING} className="text-foreground hover:underline">
+                  Vertrag zur Auftragsverarbeitung
+                </Link>{" "}
+                zu. Wie wir Ihre Daten verarbeiten, steht in der{" "}
+                <Link href={ROUTES.PRIVACY} className="text-foreground hover:underline">
+                  Datenschutzerklärung
+                </Link>
+                .
+              </p>
+
               <Button
                 type="submit"
                 className="w-full h-12 rounded-xl text-base font-semibold mt-2"
@@ -429,22 +445,6 @@ export default function RegisterPage() {
                   </div>
                 </div>
               }
-
-              <p className="text-xs text-center text-muted-foreground pt-2">
-                Mit der Registrierung stimmen Sie unseren{" "}
-                <Link href={ROUTES.TERMS} className="text-foreground hover:underline">
-                  Nutzungsbedingungen
-                </Link>{" "}
-                und dem{" "}
-                <Link href={ROUTES.DATA_PROCESSING} className="text-foreground hover:underline">
-                  Vertrag zur Auftragsverarbeitung
-                </Link>{" "}
-                zu. Wie wir Ihre Daten verarbeiten, steht in der{" "}
-                <Link href={ROUTES.PRIVACY} className="text-foreground hover:underline">
-                  Datenschutzerklärung
-                </Link>
-                .
-              </p>
 
               <p className="text-center text-sm text-muted-foreground pt-2">
                 Bereits ein Konto?{" "}
