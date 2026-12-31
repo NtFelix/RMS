@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, SearchX } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
 import { zahl } from "@/components/houses/detail/format";
-import { hausPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
+import { hausPfad } from "@/components/houses/detail/pfade";
 import { cn } from "@/lib/utils";
 import { BodenRaster } from "./boden-raster";
 import { Formen } from "./formen";

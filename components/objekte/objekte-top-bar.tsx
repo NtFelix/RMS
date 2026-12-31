@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { PageTopBar, type PageBreadcrumb } from "@/components/dashboard/shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { bereichLabel } from "@/components/houses/detail/haus-bereiche";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
 import { useObjekteDaten, useObjekteRahmen } from "./objekte-rahmen";
 
@@ -24,7 +25,7 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /**
- * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Portfolio | Übersicht | Haus › Wohnung]. Aus einem
+ * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Portfolio | Übersicht | Haus › Wohnung|Bereich]. Aus einem
  * Haus führt "Häuser" in das Portfolio zurück, wenn man von dort kam.
  */
 function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTab: string | null = null): PageBreadcrumb[] {
@@ -47,6 +48,8 @@ function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTa
     if (teile[2] === "wohnungen" && teile[3]) {
       return [wurzel, haeuser, haus, { label: <NamensCrumb art="wohnung" id={teile[3]} /> }];
     }
+    const bereich = bereichLabel(teile[2]);
+    if (bereich) return [wurzel, haeuser, haus, { label: bereich }];
     return [wurzel, haeuser, { label: haus.label }];
   }
   if (tab === "portfolio") return [wurzel, { label: "Häuser" }, { label: "Portfolio" }];

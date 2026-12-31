@@ -4,21 +4,12 @@ import { Suspense, use } from "react";
 import type { HausDetail } from "@/lib/server/haus-detail";
 import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
-import type { VerlaufMonat } from "@/lib/haus-verlauf";
-import { euro, euroKurz } from "./format";
+import { euro, euroKurz, monatKurz, monatLang } from "./format";
 import { DetailKarte } from "./haus-detail-ui";
 import { VerlaufHinweis, VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
 import { EinnahmenDiagramm } from "./haus-verlauf-diagramme-lazy";
 import { VerbrauchKarte } from "./haus-verbrauch-karte";
 import { useAktiverIndex } from "./use-aktiver-index";
-
-const kurzFormat = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
-const langFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
-
-const monatsDatum = (m: VerlaufMonat) => new Date(Date.UTC(m.jahr, m.monat - 1, 1));
-/** "Dez" statt "Dez." für die Achse. */
-const monatKurz = (m: VerlaufMonat) => kurzFormat.format(monatsDatum(m)).replace(/\.$/, "");
-const monatLang = (m: VerlaufMonat) => langFormat.format(monatsDatum(m));
 
 function EinnahmenKarteInhalt({
   daten,

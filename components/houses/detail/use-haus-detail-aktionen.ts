@@ -4,18 +4,9 @@ import { useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useModalStore } from "@/hooks/use-modal-store";
 import type { HausDetail, HausDetailWohnung } from "@/lib/server/haus-detail";
+import { hausPfad, wohnungPfad } from "./pfade";
 
 export type HausDetailAktionenDaten = Pick<HausDetail, "haus" | "haeuserAuswahl" | "wohnungsLimit" | "rechte">;
-
-/** Pfad der Haus-Übersicht und einer Wohnung im Haus. */
-export const hausPfad = (hausId: string) => `/haeuser/${hausId}`;
-export const wohnungPfad = (hausId: string, wohnungId: string) => `/haeuser/${hausId}/wohnungen/${wohnungId}`;
-
-/** Wohnung aus dem Pfad /haeuser/[id]/wohnungen/[wohnungId]; auf der Hausseite null. */
-export function wohnungAusPfad(pathname: string | null): string | null {
-  const teile = (pathname ?? "").split("/");
-  return teile[3] === "wohnungen" ? (teile[4] ?? null) : null;
-}
 
 /**
  * Bearbeiten-Funktionen der Haus-Detailansicht (Rail, Übersicht, Wohnungsansicht): öffnen die bestehenden Modals und

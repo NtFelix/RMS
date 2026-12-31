@@ -9,7 +9,8 @@ import type { HausDetail, HausDetailWohnung } from "@/lib/server/haus-detail";
 import { cn } from "@/lib/utils";
 import { datum, euro, qm } from "./format";
 import { DATEN_FLAECHE_CLASS, DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
-import { hausPfad, useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
+import { hausPfad, wohnungPfad } from "./pfade";
+import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
 
 function AktuellerMieterKarte({ mieter, rechte }: { mieter: HausDetailWohnung["mieter"]; rechte: HausDetail["rechte"] }) {
   return (

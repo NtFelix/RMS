@@ -13,3 +13,12 @@ const ART_FARBEN: Record<string, { light: string; dark: string }> = {
 };
 const UNBEKANNT_FARBE = { light: "#6a4ce2", dark: "#9887ef" };
 export const farbeVon = (typ: string) => ART_FARBEN[typ] ?? UNBEKANNT_FARBE;
+
+/** Hell die Primärfarbe; im Dark Mode ist sie zu dunkel für Marken auf der Karte, dort eine hellere Stufe desselben Blaus. */
+export const EINNAHMEN_FARBE = { light: "hsl(var(--primary))", dark: "hsl(212 55% 66%)" };
+export const AUSGABEN_FARBE = { light: "#f47230", dark: "#e76624" };
+
+/** Für Legendenpunkte: dieselbe Farbe wie die Balken, auch im Dark Mode. Zusammen mit `punktStil` verwenden. */
+export const PUNKT_CLASS = "size-2.5 shrink-0 rounded-full bg-(--punkt) dark:bg-(--punkt-dunkel)";
+export const punktStil = (farbe: { light: string; dark: string }) =>
+  ({ "--punkt": farbe.light, "--punkt-dunkel": farbe.dark }) as React.CSSProperties;

@@ -9,3 +9,4 @@ const Platzhalter = () => <Skeleton className="w-full flex-1 bg-surface-containe
 
 export const EinnahmenDiagramm = dynamic(() => ladeDiagramme().then((mod) => mod.EinnahmenDiagramm), { ssr: false, loading: Platzhalter });
 export const VerbrauchDiagramm = dynamic(() => ladeDiagramme().then((mod) => mod.VerbrauchDiagramm), { ssr: false, loading: Platzhalter });
+export const FinanzenDiagramm = dynamic(() => ladeDiagramme().then((mod) => mod.FinanzenDiagramm), { ssr: false, loading: Platzhalter });

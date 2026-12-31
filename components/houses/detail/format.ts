@@ -1,3 +1,4 @@
+import type { VerlaufMonat } from "@/lib/haus-verlauf";
 import type { HausDetailHaus } from "@/lib/server/haus-detail";
 
 const euroFormat = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
@@ -24,3 +25,11 @@ export function adresse(haus: Pick<HausDetailHaus, "strasse" | "plz" | "ort">): 
   const ortZeile = [plz, haus.ort ?? ""].filter(Boolean).join(" ");
   return [haus.strasse ?? "", ortZeile].filter(Boolean).join(", ");
 }
+
+const monatKurzFormat = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
+const monatLangFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
+const monatsDatum = (m: VerlaufMonat) => new Date(Date.UTC(m.jahr, m.monat - 1, 1));
+
+/** "Dez" statt "Dez." für die Achse. */
+export const monatKurz = (m: VerlaufMonat) => monatKurzFormat.format(monatsDatum(m)).replace(/\.$/, "");
+export const monatLang = (m: VerlaufMonat) => monatLangFormat.format(monatsDatum(m));

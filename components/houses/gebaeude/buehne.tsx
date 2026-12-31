@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, Building2, Euro, Home, KeyRound, MapPin, Ruler } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
 import { euroKurz, qm, zahl } from "@/components/houses/detail/format";
-import { hausPfad, wohnungAusPfad, wohnungPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
+import { hausPfad, wohnungAusPfad, wohnungPfad } from "@/components/houses/detail/pfade";
 import { WohnungStatusBadge } from "@/components/houses/detail/wohnung-status-badge";
 import { useObjekteRahmen, type HausVorschau } from "@/components/objekte/objekte-rahmen";
 import { Skeleton } from "@/components/ui/skeleton";

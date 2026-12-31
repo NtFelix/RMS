@@ -12,7 +12,8 @@ import { euro, qm, zahl } from "./format";
 import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
 import { VerlaufKarten } from "./haus-verlauf-karten";
 import { WohnungKarte } from "./wohnung-karte";
-import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
+import { wohnungPfad } from "./pfade";
+import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
 
 /** Inhalt von /haeuser/[id] unter dem Gebäude (Layout): Verläufe, Kennzahlen und die Wohnungen des Hauses mit ihren Bearbeiten-Funktionen. */
 export function HausUebersicht({

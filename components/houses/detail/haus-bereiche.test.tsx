@@ -1,0 +1,92 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
+import { letzteMonate } from "@/lib/haus-verlauf";
+import type { HausDetailRechte } from "@/lib/server/haus-detail";
+import type { HausBuchung } from "@/lib/server/haus-bereiche";
+import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
+import { HausAbrechnungenBereich } from "./haus-abrechnungen";
+import { HausBereichSchalter } from "./haus-bereich-schalter";
+import { erlaubteBereiche } from "./haus-bereiche";
+import { HausFinanzenBereich } from "./haus-finanzen";
+
+const HAUS = { id: "h1", name: "Testhaus" };
+const rechte = (an: Partial<HausDetailRechte>) => an as HausDetailRechte;
+const ALLE = rechte({ finanzenAnsehen: true, betriebskostenAnsehen: true, zaehlerAnsehen: true });
+
+afterEach(() => jest.restoreAllMocks());
+
+describe("HausBereichSchalter", () => {
+  it("verlinkt alle erlaubten Bereiche und markiert den offenen", () => {
+    mockPathname("/haeuser/h1/abrechnungen");
+    render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", ALLE)} />);
+    expect(screen.getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["Übersicht", "/haeuser/h1"],
+      ["Finanzen", "/haeuser/h1/finanzen"],
+      ["Abrechnungen", "/haeuser/h1/abrechnungen"],
+      ["Zähler", "/haeuser/h1/zaehler"],
+    ]);
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Abrechnungen");
+  });
+
+  it("zeigt nur Bereiche mit Leserecht, ohne einen einzigen gar keinen Umschalter", () => {
+    mockPathname("/haeuser/h1");
+    const { rerender } = render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", rechte({ zaehlerAnsehen: true }))} />);
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Übersicht", "Zähler"]);
+    rerender(<HausBereichSchalter bereiche={erlaubteBereiche("h1", rechte({}))} />);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+
+  it("entfällt in einer Wohnung", () => {
+    mockPathname("/haeuser/h1/wohnungen/w1");
+    render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", ALLE)} />);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  });
+});
+
+describe("HausFinanzenBereich", () => {
+  const monate = letzteMonate("2026-12-31");
+  const buchung = (i: number): HausBuchung => ({ id: `f${i}`, name: `Buchung ${i}`, datum: "2026-12-01", betrag: 10, einnahme: i % 2 === 0, wohnung: "EG" });
+  const ergebnis = {
+    status: "ok" as const,
+    daten: { monate, einnahmen: [...Array(11).fill(0), 1000], ausgaben: [...Array(11).fill(0), 250], buchungen: Array.from({ length: 30 }, (_, i) => buchung(i)) },
+  };
+
+  it("nennt den Überschuss, lädt weitere Buchungen nach und erklärt, was fehlt", async () => {
+    renderInObjekteRahmen(<HausFinanzenBereich haus={HAUS} ergebnis={ergebnis} />, {
+      pathname: "/haeuser/h1/finanzen",
+      daten: createObjekteUebersicht({ hausNamen: { h1: "Testhaus" } }),
+    });
+    expect(screen.getByText(/^750,00\s€$/)).toBeInTheDocument();
+    expect(screen.getByText(/Buchungen ohne Wohnung stehen unter Finanzen/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Testhaus" })).toHaveAttribute("href", "/haeuser/h1");
+    expect(screen.getAllByText(/^Buchung \d+$/)).toHaveLength(25);
+    await userEvent.click(screen.getByRole("button", { name: "Weitere 5 anzeigen" }));
+    expect(screen.getAllByText(/^Buchung \d+$/)).toHaveLength(30);
+  });
+
+  it("zeigt eine negative Ausgabe als Zufluss, passend zur Summe", () => {
+    const erstattung: HausBuchung = { id: "e", name: "Erstattung", datum: "2026-12-01", betrag: -150, einnahme: false, wohnung: null };
+    render(<HausFinanzenBereich haus={HAUS} ergebnis={{ status: "ok", daten: { ...ergebnis.daten, buchungen: [erstattung] } }} />);
+    expect(screen.getByText("Erstattung").closest("li")).toHaveTextContent(/Ausgabe \+150,00\s€$/);
+  });
+
+  it("meldet einen Ladefehler", () => {
+    render(<HausFinanzenBereich haus={HAUS} ergebnis={{ status: "fehler" }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("konnte nicht geladen werden");
+  });
+});
+
+describe("HausAbrechnungenBereich", () => {
+  it("summiert Kostenarten und Zählerkosten", () => {
+    const abrechnung = {
+      id: "n1", startdatum: "2025-01-01", enddatum: "2025-12-31", nebenkostenart: ["Grundsteuer", "Müll"], betrag: [800, 100],
+      zaehlerkosten: { kaltwasser: 100 }, gesamt_flaeche: 100,
+    } as unknown as OptimizedNebenkosten;
+    render(<HausAbrechnungenBereich haus={HAUS} ergebnis={{ status: "ok", daten: [abrechnung] }} />);
+    const karte = within(screen.getByRole("list", { name: "Abrechnungen des Hauses" }));
+    expect(karte.getByText(/^1\.000,00\s€$/)).toBeInTheDocument();
+    expect(karte.getByText(/^10,00\s€ pro m²$/)).toBeInTheDocument();
+    expect(karte.getByRole("button", { name: "Abrechnung 01.01.2025 – 31.12.2025 öffnen" })).toBeInTheDocument();
+  });
+});

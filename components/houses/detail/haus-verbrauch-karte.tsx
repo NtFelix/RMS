@@ -45,7 +45,7 @@ function EinheitAuswahl({ einheiten, aktiv, onWaehlen }: { einheiten: string[]; 
   );
 }
 
-function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
+function VerbrauchKarteInhalt({ daten, className }: { daten: HausVerbrauch; className?: string }) {
   const [gewaehlteEinheit, setGewaehlteEinheit] = useState<string | null>(null);
   const { aktiv, handlers } = useAktiverIndex();
   const gruppen = useMemo(() => (daten.status === "ok" ? gruppiereNachEinheit(daten.arten) : []), [daten]);
@@ -83,6 +83,7 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
 
   return (
     <VerlaufKarte
+      className={className}
       titel={`Verbrauch ${jahre[index]}`}
       wert={`${zahl(gesamt[index])} ${gruppe.einheit}`}
       zusatz={
@@ -147,15 +148,15 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
   );
 }
 
-function VerbrauchGeladen({ verbrauch }: { verbrauch: Promise<HausVerbrauch> }) {
-  return <VerbrauchKarteInhalt daten={use(verbrauch)} />;
+function VerbrauchGeladen({ verbrauch, className }: { verbrauch: Promise<HausVerbrauch>; className?: string }) {
+  return <VerbrauchKarteInhalt daten={use(verbrauch)} className={className} />;
 }
 
 /** Verbrauch der Zähler im Haus je Zählerart (gestapelt) und Jahr; bis die Daten gestreamt sind ein Platzhalter. */
-export function VerbrauchKarte({ verbrauch }: { verbrauch: Promise<HausVerbrauch> }) {
+export function VerbrauchKarte({ verbrauch, className }: { verbrauch: Promise<HausVerbrauch>; className?: string }) {
   return (
-    <Suspense fallback={<VerlaufKarteSkeleton />}>
-      <VerbrauchGeladen verbrauch={verbrauch} />
+    <Suspense fallback={<VerlaufKarteSkeleton className={className} />}>
+      <VerbrauchGeladen verbrauch={verbrauch} className={className} />
     </Suspense>
   );
 }

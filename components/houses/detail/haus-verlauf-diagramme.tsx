@@ -6,12 +6,9 @@ import { Bar, BarChart, ReferenceLine, XAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { VerbrauchArt } from "@/lib/server/haus-verbrauch";
 import type { ZeigerHandler } from "./use-aktiver-index";
-import { farbeVon } from "./verbrauch-farben";
+import { AUSGABEN_FARBE, EINNAHMEN_FARBE, farbeVon } from "./verbrauch-farben";
 
-/** Hell die Primärfarbe; im Dark Mode ist sie zu dunkel für Marken auf der Karte, dort eine hellere Stufe desselben Blaus. */
-const SERIEN_FARBE = { light: "hsl(var(--primary))", dark: "hsl(212 55% 66%)" };
-
-const EINNAHMEN_CONFIG = { betrag: { label: "Einnahmen", theme: SERIEN_FARBE } } satisfies ChartConfig;
+const EINNAHMEN_CONFIG = { betrag: { label: "Einnahmen", theme: EINNAHMEN_FARBE } } satisfies ChartConfig;
 
 /** Einnahmen je Monat mit der Soll-Miete als gestrichelter Linie. */
 export function EinnahmenDiagramm({
@@ -46,6 +43,39 @@ export function EinnahmenDiagramm({
           ifOverflow="extendDomain"
         />
         <Bar dataKey="betrag" fill="var(--color-betrag)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+const FINANZEN_CONFIG = {
+  einnahmen: { label: "Einnahmen", theme: EINNAHMEN_FARBE },
+  ausgaben: { label: "Ausgaben", theme: AUSGABEN_FARBE },
+} satisfies ChartConfig;
+
+/** Einnahmen und Ausgaben nebeneinander je Monat. */
+export function FinanzenDiagramm({
+  punkte,
+  handlers,
+}: {
+  punkte: { monat: string; einnahmen: number; ausgaben: number }[];
+  handlers: ZeigerHandler;
+}) {
+  return (
+    <ChartContainer config={FINANZEN_CONFIG} className="absolute inset-0 aspect-auto">
+      <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" barGap={2} {...handlers}>
+        <XAxis
+          dataKey="monat"
+          tickLine={false}
+          axisLine={false}
+          tickMargin={6}
+          interval="equidistantPreserveStart"
+          minTickGap={4}
+          fontSize={11}
+        />
+        <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
+        <Bar dataKey="einnahmen" fill="var(--color-einnahmen)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+        <Bar dataKey="ausgaben" fill="var(--color-ausgaben)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
       </BarChart>
     </ChartContainer>
   );

@@ -63,6 +63,8 @@ export interface HausDetailRechte {
   zaehlerAnsehen: boolean;
   /** finanzen:ansehen: zeigt die Einnahmen-Karte der Haus-Übersicht. */
   finanzenAnsehen: boolean;
+  /** betriebskosten:ansehen: zeigt den Bereich „Abrechnungen“ des Hauses. */
+  betriebskostenAnsehen: boolean;
   mieterAnsehen: boolean;
   /** The `mieter:ansehen` check failed twice: tenants are hidden, but the right may be there. */
   mieterPruefungFehlgeschlagen: boolean;
@@ -123,6 +125,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     wohnungLoeschen,
     zaehlerAnsehen,
     finanzenAnsehen,
+    betriebskostenAnsehen,
     tenantAccess,
     accessibleIdsResult,
   ] = await Promise.all([
@@ -135,6 +138,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     hasPermission("wohnungen", "loeschen"),
     hasPermission("zaehler", "ansehen"),
     hasPermission("finanzen", "ansehen"),
+    hasPermission("betriebskosten", "ansehen"),
     checkTenantViewAccess(),
     supabase.rpc("get_accessible_haeuser_ids"),
   ]);
@@ -274,6 +278,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
         wohnungLoeschen,
         zaehlerAnsehen,
         finanzenAnsehen,
+        betriebskostenAnsehen,
         mieterAnsehen: tenantAccess.canViewTenants,
         mieterPruefungFehlgeschlagen: !tenantAccess.canViewTenants && tenantAccess.permissionCheckFailed,
       },
