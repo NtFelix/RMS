@@ -552,6 +552,45 @@ describe('HaeuserClientView', () => {
       expect(screen.queryByRole('link', { name: /Haus Alpha/ })).not.toBeInTheDocument();
       expect(screen.getByText('Kein Haus passt zu Suche und Filter')).toBeInTheDocument();
     });
+
+    it('right click on a house in the portfolio opens the menu of the table for that house', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} canDelete={false} />);
+      await user.click(screen.getByRole('button', { name: 'Portfolio' }));
+
+      fireEvent.contextMenu(screen.getByRole('link', { name: 'Haus Beta, Keine Wohnungen' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Löschen' })).toHaveAttribute('aria-disabled', 'true');
+      await user.click(screen.getByRole('menuitem', { name: 'Bearbeiten' }));
+      await waitFor(() =>
+        expect(mockOpenHouseModal).toHaveBeenCalledWith(expect.objectContaining({ name: 'Haus Beta' }), expect.any(Function), false),
+      );
+    });
+
+    it('releasing after a long press keeps the menu open instead of following the link', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
+      await user.click(screen.getByRole('button', { name: 'Portfolio' }));
+      const haus = screen.getByRole('link', { name: 'Haus Beta, Keine Wohnungen' });
+
+      fireEvent.contextMenu(haus);
+      await screen.findByRole('menuitem', { name: 'Bearbeiten' });
+
+      // fireEvent liefert false, wenn der Klick abgefangen wurde
+      expect(fireEvent.click(haus)).toBe(false);
+      expect(screen.getByRole('menuitem', { name: 'Bearbeiten' })).toBeInTheDocument();
+    });
+
+    it('right click in the portfolio respects a missing edit permission', async () => {
+      const user = userEvent.setup();
+      renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} canEdit={false} />);
+      await user.click(screen.getByRole('button', { name: 'Portfolio' }));
+
+      fireEvent.contextMenu(screen.getByRole('link', { name: 'Haus Alpha, Keine Wohnungen' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Bearbeiten' })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('menuitem', { name: 'Löschen' })).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   describe('Empty state', () => {
