@@ -53,7 +53,7 @@ async function ladeBereich<T>(
   } catch (error) {
     // Weiterleitungen (z. B. nicht angemeldet) dürfen nicht geschluckt werden
     unstable_rethrow(error);
-    console.error(`Haus-Bereich ${modul} konnte nicht geladen werden:`, error);
+    console.error("Haus-Bereich konnte nicht geladen werden:", modul, error);
     return { status: "fehler" };
   }
 }
