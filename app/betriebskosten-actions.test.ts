@@ -19,6 +19,7 @@ import { safeRpcCall } from '@/lib/error-handling';
 import { revalidatePath } from 'next/cache';
 import { logAction } from '@/lib/logging-middleware';
 import { logger } from '@/utils/logger';
+import { calculateTenantCosts } from '@/utils/abrechnung-calculations';
 
 // Mock dependencies
 jest.mock('@/lib/supabase-server', () => ({
@@ -805,6 +806,22 @@ describe('Abrechnung actions — nach Rechnung', () => {
     expect(result.data?.nebenkosten_data.anzahlWohnungen).toBe(3);
     expect(result.data?.nebenkosten_data.gesamtFlaeche).toBe(170);
     expect(result.data?.houseApartments).toEqual(houseApartments);
+  });
+
+  // 3 apartments are created; a manual total below that must not raise the shares
+  it.each([[5, 5], [2, 3], [null, 3]])('uses the manual total %p as %p apartments in the fallback path', async (wohnungen_gesamt, expected) => {
+    mockSupabaseWithTables({
+      Nebenkosten: { data: { ...proWohnungNebenkosten, Haeuser: { name: 'H', groesse: null, wohnungen_gesamt } }, error: null },
+      Mieter: { data: tenants, error: null },
+      Wohnungen: { data: houseApartments, error: null }
+    });
+    (safeRpcCall as jest.Mock).mockResolvedValue({ success: false, message: 'rpc down' });
+
+    const result = await getAbrechnungModalDataAction('nk1');
+
+    expect(result.data?.nebenkosten_data.anzahlWohnungen).toBe(expected);
+    const costs = calculateTenantCosts(tenants[0] as any, result.data!.nebenkosten_data, tenants as any);
+    expect(costs.costItems[0].tenantShare).toBeCloseTo(300 / expected, 2);
   });
 
   it('falls back to the tenant apartments when the house apartments cannot be loaded', async () => {

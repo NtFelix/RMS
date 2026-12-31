@@ -3,6 +3,7 @@ import { ensureAuth } from "@/lib/auth-utils";
 import { revalidatePath } from "next/cache";
 import { logAction } from '@/lib/logging-middleware';
 import { parsePlz } from '@/lib/address';
+import { parseWohnungenGesamt } from '@/lib/haus-wohnungen';
 
 // Update function signature to accept id as the first parameter
 // Define the expected fields and their types
@@ -12,6 +13,7 @@ interface HouseData {
   plz?: number | null;
   strasse?: string | null;
   groesse: number | null;
+  wohnungen_gesamt?: number | null;
   user_id?: string;
 }
 
@@ -69,6 +71,13 @@ export async function handleSubmit(id: string | null, formData: FormData): Promi
     }
     const processedPlz = formData.has("plz") ? parsedPlz.value : undefined;
 
+    // Like the PLZ: an absent key leaves the stored number untouched; an empty value clears it
+    const parsedWohnungen = parseWohnungenGesamt(formData.get("wohnungen_gesamt"));
+    if ('error' in parsedWohnungen) {
+      logAction(actionName, 'failed', { ...(id && { house_id: id }), error_message: parsedWohnungen.error });
+      return { success: false, error: { message: parsedWohnungen.error } };
+    }
+
     // Get form data
     const name = formData.get('name')?.toString();
     const ort = formData.get('ort')?.toString() || '';
@@ -86,6 +95,7 @@ export async function handleSubmit(id: string | null, formData: FormData): Promi
       plz: processedPlz,
       strasse: formData.get('strasse')?.toString() || null,
       groesse: processedGroesse,
+      ...(formData.has("wohnungen_gesamt") && { wohnungen_gesamt: parsedWohnungen.value }),
     };
 
     if (id) {

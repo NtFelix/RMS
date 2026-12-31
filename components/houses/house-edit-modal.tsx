@@ -17,7 +17,7 @@ import { toast } from "@/hooks/use-toast";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Building2, MapPin, Ruler, Info, Trash2 } from "lucide-react";
+import { Building2, Home, MapPin, Ruler, Info, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -34,6 +34,7 @@ import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
 import { padPlz, parsePlz } from "@/lib/address";
+import { parseWohnungenGesamt } from "@/lib/haus-wohnungen";
 
 interface House {
   id: string;
@@ -42,6 +43,8 @@ interface House {
   plz?: number | string | null;
   ort: string;
   groesse?: number | null;
+  wohnungen_gesamt?: number | null;
+  totalApartments?: number; // Apartments created for this house; missing when opened from the search
 }
 
 interface HouseFormData {
@@ -50,6 +53,7 @@ interface HouseFormData {
   plz: string;
   ort: string;
   groesse: number | null;
+  wohnungenGesamt: string;
 }
 
 interface HouseEditModalProps {
@@ -256,6 +260,26 @@ function FormFields({
                 </div>
               </div>
             )}
+
+            <div className="sm:grid sm:grid-cols-[140px_1fr] sm:items-center sm:gap-4 space-y-1 sm:space-y-0">
+              <PropertyHeader
+                icon={Home}
+                label="Wohnungen"
+                htmlFor="wohnungenGesamt"
+                infoText="Zahl aller Wohnungen im Haus. Nur nötig, wenn das Haus mehr Wohnungen hat, als Sie in Mietevo angelegt haben. Kosten je Wohnung werden durch diese Zahl geteilt. Leer: Es zählen die angelegten Wohnungen."
+              />
+              <Input
+                id="wohnungenGesamt"
+                name="wohnungenGesamt"
+                value={formData.wohnungenGesamt}
+                onChange={onFieldChange}
+                inputMode="numeric"
+                maxLength={5}
+                placeholder={houseInitialData?.totalApartments ? `Automatisch (${houseInitialData.totalApartments} angelegt)` : "Automatisch"}
+                disabled={isSubmitting}
+                className="bg-transparent border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 hover:bg-muted/10 focus:bg-muted/20 px-2 py-1 -mx-2 rounded-lg transition-colors h-auto text-sm focus-visible:scale-100 hover:border-transparent focus:border-transparent"
+              />
+            </div>
           </div>
         </div>
 
@@ -449,6 +473,7 @@ export function HouseEditModal(props: HouseEditModalProps) {
     plz: "",
     ort: "",
     groesse: null,
+    wohnungenGesamt: "",
   });
 
   useEffect(() => {
@@ -460,6 +485,7 @@ export function HouseEditModal(props: HouseEditModalProps) {
           plz: padPlz(houseInitialData.plz),
           ort: houseInitialData.ort,
           groesse: houseInitialData.groesse ?? null,
+          wohnungenGesamt: String(houseInitialData.wohnungen_gesamt ?? ""),
         });
         if (houseInitialData.groesse != null) {
           setAutomaticSize(false);
@@ -469,7 +495,7 @@ export function HouseEditModal(props: HouseEditModalProps) {
           setManualGroesse('');
         }
       } else {
-        setFormData({ name: "", strasse: "", plz: "", ort: "", groesse: null });
+        setFormData({ name: "", strasse: "", plz: "", ort: "", groesse: null, wohnungenGesamt: "" });
         setAutomaticSize(true);
         setManualGroesse('');
       }
@@ -568,6 +594,22 @@ export function HouseEditModal(props: HouseEditModalProps) {
       return;
     }
 
+    // Only validate and send the number of apartments when it was changed, like the PLZ
+    const wohnungenChanged = formData.wohnungenGesamt.trim() !== String(houseInitialData?.wohnungen_gesamt ?? "");
+    if (wohnungenChanged) {
+      const parsed = parseWohnungenGesamt(formData.wohnungenGesamt);
+      const angelegt = houseInitialData?.totalApartments ?? 0;
+      const fehler = 'error' in parsed
+        ? parsed.error
+        : parsed.value !== null && parsed.value < angelegt
+          ? `Für dieses Haus sind bereits ${angelegt} Wohnungen angelegt. Bitte geben Sie mindestens ${angelegt} ein oder lassen Sie das Feld leer.`
+          : null;
+      if (fehler) {
+        toast({ title: "Eingabefehler", description: fehler, variant: "destructive" });
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     const form = new FormData();
@@ -575,6 +617,7 @@ export function HouseEditModal(props: HouseEditModalProps) {
     form.append("strasse", formData.strasse);
     if (plzChanged) form.append("plz", formData.plz.trim());
     form.append("ort", formData.ort);
+    if (wohnungenChanged) form.append("wohnungen_gesamt", formData.wohnungenGesamt.trim());
 
     if (automaticSize) {
       form.append("groesse", "");
