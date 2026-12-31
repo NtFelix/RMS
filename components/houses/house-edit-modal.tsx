@@ -29,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteHouseAction } from "@/app/(dashboard)/haeuser/actions";
+import { deleteHouseAction } from "@/app/(dashboard)/(objekte)/haeuser/actions";
 import { PropertyHeader } from "@/components/ui/property-header";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";

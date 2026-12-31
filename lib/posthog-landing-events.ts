@@ -14,9 +14,6 @@ import posthog from 'posthog-js';
 export const LANDING_EVENTS = {
     // CTA Events
     CTA_CLICKED: 'cta_clicked',
-    EXAMPLE_PDF_DOWNLOADED: 'example_pdf_downloaded',
-    DEMO_REQUEST_CLICKED: 'demo_request_clicked',
-    DEMO_CONFIRMED: 'demo_confirmed',
 
     // Navigation Events
     NAV_LINK_CLICKED: 'nav_link_clicked',
@@ -111,43 +108,6 @@ export function trackCTAClicked(source: CTASource, buttonText: string = 'Jetzt l
         ...getCommonProperties(),
         source,
         button_text: buttonText,
-    });
-}
-
-/**
- * Track example PDF download
- */
-export function trackExamplePDFDownloaded(pdfUrl: string) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.EXAMPLE_PDF_DOWNLOADED, {
-        ...getCommonProperties(),
-        pdf_url: pdfUrl,
-        source: 'hero',
-    });
-}
-
-/**
- * Track demo request button click (opens modal)
- */
-export function trackDemoRequestClicked(source: CTASource) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.DEMO_REQUEST_CLICKED, {
-        ...getCommonProperties(),
-        source,
-    });
-}
-
-/**
- * Track demo confirmation (user confirms redirect to calendar)
- */
-export function trackDemoConfirmed(calendarUrl: string) {
-    if (!canTrack()) return;
-
-    posthog.capture(LANDING_EVENTS.DEMO_CONFIRMED, {
-        ...getCommonProperties(),
-        calendar_url: calendarUrl,
     });
 }
 

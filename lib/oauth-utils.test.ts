@@ -1,4 +1,7 @@
-import { isValidRedirect, isValidSupabaseRedirect } from "./oauth-utils";
+import { redirect } from "next/navigation";
+import { isValidRedirect, isValidSupabaseRedirect, safeServerRedirect } from "./oauth-utils";
+
+jest.mock("next/navigation", () => ({ redirect: jest.fn() }));
 
 describe("isValidRedirect", () => {
     it("should return false for invalid or missing URLs", () => {
@@ -43,5 +46,15 @@ describe("isValidSupabaseRedirect", () => {
 
     it("should return false for other origins", () => {
         expect(isValidSupabaseRedirect("https://other.supabase.co/auth/v1/callback")).toBe(false);
+    });
+});
+
+describe("safeServerRedirect", () => {
+    it("sends blocked targets to the consent page with an error code instead of a text", () => {
+        jest.spyOn(console, "error").mockImplementation(() => {});
+
+        safeServerRedirect("https://evil.com");
+
+        expect(redirect).toHaveBeenCalledWith("/oauth/consent?error=invalid_redirect");
     });
 });

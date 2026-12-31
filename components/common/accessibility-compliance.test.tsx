@@ -152,7 +152,7 @@ global.fetch = jest.fn(() =>
 describe('Accessibility Compliance Tests', () => {
   describe('Keyboard Navigation', () => {
     it('Wohnungen page has proper keyboard navigation flow', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],
@@ -171,7 +171,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('Häuser page has proper keyboard navigation flow', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
 
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
@@ -227,7 +227,7 @@ describe('Accessibility Compliance Tests', () => {
 
   describe('Screen Reader Compatibility', () => {
     it('buttons have proper accessible names', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],
@@ -245,7 +245,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('headers have proper hierarchy', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
 
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
@@ -277,7 +277,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('disabled buttons have proper aria attributes', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],
@@ -336,7 +336,7 @@ describe('Accessibility Compliance Tests', () => {
 
   describe('ARIA Compliance', () => {
     it('Wohnungen page has no accessibility violations', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],
@@ -353,7 +353,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('Häuser page has no accessibility violations', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
 
       const props = { enrichedHaeuser: [] };
       const { container } = render(<HaeuserClientView {...props} />);
@@ -415,7 +415,7 @@ describe('Accessibility Compliance Tests', () => {
 
   describe('Color Contrast and Visual Accessibility', () => {
     it('buttons maintain proper contrast ratios', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],
@@ -435,7 +435,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('disabled buttons have proper visual indicators', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
 
       const props = { enrichedHaeuser: [] };
       render(<HaeuserClientView {...props} />);
@@ -519,7 +519,7 @@ describe('Accessibility Compliance Tests', () => {
     });
 
     it('touch targets are appropriately sized', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
 
       const props = {
         initialWohnungenData: [],

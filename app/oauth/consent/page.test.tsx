@@ -46,12 +46,28 @@ describe('OAuth consent page', () => {
         jest.clearAllMocks();
     });
 
-    it('renders the error state for an error/message pair', async () => {
-        const element = await runConsent(Promise.resolve({ error: 'x', message: 'boom' }));
+    it('has a dedicated text for a rejected redirect target', async () => {
+        const element = await runConsent(Promise.resolve({ error: 'invalid_redirect' }));
 
-        expect(element.type).toBe(ConsentUI);
         expect(element.props.type).toBe('error');
-        expect(element.props.error).toBe('boom');
+        expect(element.props.error).toBe(
+            'Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen.'
+        );
+        expect(createSupabaseServerClient).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['an unknown code', 'access_denied'],
+        ['words joined by underscores', 'bitte_rufen_sie_uns_an'],
+        ['free text', 'Bitte rufen Sie uns an'],
+        ['markup', '<b>x</b>'],
+        ['an object internal', 'constructor'],
+        ['a repeated parameter', ['abc', 'def'] as unknown as string],
+    ])('shows only its own text for %s', async (_label, error) => {
+        const element = await runConsent(Promise.resolve({ error, message: 'Text aus dem Link' }));
+
+        expect(element.props.type).toBe('error');
+        expect(element.props.error).toBe('Die Autorisierung konnte nicht abgeschlossen werden.');
     });
 
     it('renders the missing authorization_id error when no id is given', async () => {
@@ -59,7 +75,7 @@ describe('OAuth consent page', () => {
 
         expect(element.type).toBe(ConsentUI);
         expect(element.props.type).toBe('error');
-        expect(element.props.error).toMatch(/^Missing authorization_id/);
+        expect(element.props.error).toMatch(/^Die Autorisierungsanfrage ist unvollständig/);
         expect(createSupabaseServerClient).not.toHaveBeenCalled();
     });
 
@@ -145,12 +161,12 @@ describe('OAuth consent page', () => {
             expect(element.props.type).toBe('error');
         });
 
-        it('renders the success screen when the authorization was already processed', async () => {
+        it('renders the neutral screen when the authorization was already processed', async () => {
             (getAuthorizationDetailsAction as jest.Mock).mockResolvedValue({ success: false, alreadyProcessed: true });
 
             const element = await runConsent(Promise.resolve({ authorization_id: 'auth_123' }));
 
-            expect(element.props.type).toBe('success');
+            expect(element.props.type).toBe('processed');
         });
     });
 });

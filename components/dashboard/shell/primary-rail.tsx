@@ -36,7 +36,7 @@ import {
   useSidebarOrganisations,
   useVisibleNavGroups,
 } from "@/components/dashboard/sidebar-shared"
-import { getNavItemId, handleNavItemClick } from "@/components/dashboard/sidebar-utils"
+import { getNavItemId, handleNavItemClick, isNavItemActive } from "@/components/dashboard/sidebar-utils"
 import { UserSettings } from "@/components/common/user-settings"
 import { MobileMoreMenu } from "@/components/dashboard/shell/mobile-more-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -98,7 +98,7 @@ export function PrimaryRail({ sidebarData }: { sidebarData: SidebarUserData }) {
               <RailLink
                 key={item.href}
                 item={item}
-                isActive={isRouteActive(item.href)}
+                isActive={isNavItemActive(item, isRouteActive)}
                 showLabel={showLabels}
                 hasMobileTab={mobileTabs.has(item.href)}
                 openCommandMenu={setCommandMenuOpen}

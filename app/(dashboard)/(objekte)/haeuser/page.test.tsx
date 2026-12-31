@@ -1,0 +1,90 @@
+/** @jest-environment node */
+
+/** Häuser-Seite (Server Component): Objekt-Umfang und Ladefehler. Alle Daten sind synthetische Platzhalter. */
+
+import React from "react";
+import type { House } from "@/components/tables/house-table";
+import { hasPermission } from "@/lib/permissions";
+import HaeuserPage from "./page";
+
+const mockFrom = jest.fn();
+const mockRpc = jest.fn();
+
+jest.mock("@/lib/server/route-access", () => ({
+  requireAuthenticatedUser: jest.fn(async () => ({
+    supabase: { from: (...args: unknown[]) => mockFrom(...args), rpc: (...args: unknown[]) => mockRpc(...args) },
+    user: { id: "user-1" },
+  })),
+}));
+jest.mock("./client-wrapper", () => ({ __esModule: true, default: () => null }));
+jest.mock("./laden", () => ({ HaeuserLaden: () => null }));
+
+type Zeile = Record<string, unknown>;
+const DATEN: Record<string, Zeile[]> = {
+  Haeuser: [{ id: "h1", name: "Musterhaus", ort: "Musterstadt" }, { id: "h2", name: "Fremdes Haus", ort: "Musterstadt" }],
+  Wohnungen: [
+    { id: "w1", name: "EG", haus_id: "h1", groesse: 50, miete: 500 },
+    { id: "w2", name: "1. OG", haus_id: "h1", groesse: 50, miete: 500 },
+  ],
+  Mieter: [
+    { wohnung_id: "w1", einzug: "2015-01-01", auszug: "2016-01-01" },
+    { wohnung_id: "w1", einzug: "2020-01-01", auszug: null },
+  ],
+};
+
+/** Abfrage-Attrappe, die `in` wie PostgREST anwendet; `kaputt` nennt die Tabelle, deren Abfrage fehlschlägt. */
+function datenbank(kaputt?: string) {
+  mockFrom.mockImplementation((tabelle: string) => {
+    let zeilen = DATEN[tabelle];
+    const query = {
+      select: () => query,
+      in: (spalte: string, werte: unknown[]) => {
+        zeilen = zeilen.filter((z) => werte.includes(z[spalte]));
+        return query;
+      },
+      then: (ok: (v: unknown) => unknown) =>
+        Promise.resolve(tabelle === kaputt ? { data: null, error: { message: "kaputt" } } : { data: zeilen, error: null }).then(ok),
+    };
+    return query;
+  });
+}
+
+async function renderPage() {
+  const suspense = HaeuserPage() as React.ReactElement<{ children: React.ReactElement }>;
+  const inhalt = suspense.props.children;
+  return (await (inhalt.type as () => Promise<unknown>)()) as React.ReactElement<{ enrichedHaeuser?: House[]; role?: string }>;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(console, "error").mockImplementation();
+  (hasPermission as jest.Mock).mockResolvedValue(true);
+  mockRpc.mockResolvedValue({ data: null, error: null });
+  datenbank();
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+describe("HaeuserPage", () => {
+  it("zählt nach einem Mieterwechsel den aktuellen Mieter", async () => {
+    const { enrichedHaeuser } = (await renderPage()).props;
+    expect(enrichedHaeuser?.[0]).toMatchObject({ totalApartments: 2, freeApartments: 1, belegung: [true, false] });
+  });
+
+  it("zeigt nur Häuser im Objekt-Umfang", async () => {
+    mockRpc.mockResolvedValue({ data: ["h1"], error: null });
+    expect((await renderPage()).props.enrichedHaeuser?.map((h) => h.id)).toEqual(["h1"]);
+  });
+
+  it("zeigt kein Haus statt aller, wenn der Objekt-Umfang nicht ermittelt werden kann (fail-closed)", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "rpc kaputt" } });
+    expect((await renderPage()).props.enrichedHaeuser).toEqual([]);
+  });
+
+  it.each(["Haeuser", "Wohnungen", "Mieter"])("meldet einen Fehler statt falscher Belegung, wenn %s fehlt", async (tabelle) => {
+    datenbank(tabelle);
+    const { props } = await renderPage();
+    expect(props.role).toBe("alert");
+    expect(props.enrichedHaeuser).toBeUndefined();
+  });
+});

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderInObjekteRahmen } from '@/__tests__/utils/objekte-rahmen';
 
 // Create mock functions that can be tracked
 const mockOpenWohnungModal = jest.fn();
@@ -82,7 +83,7 @@ global.fetch = jest.fn(() =>
 describe('Layout Changes Integration Tests', () => {
   describe('Header-Button Layout Structure', () => {
     it('Wohnungen page has correct inline header-button layout', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -102,7 +103,7 @@ describe('Layout Changes Integration Tests', () => {
     });
 
     it('Häuser page has correct inline header-button layout', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
       
       const props = { enrichedHaeuser: [] };
       const { container } = render(<HaeuserClientView {...props} />);
@@ -195,7 +196,7 @@ describe('Layout Changes Integration Tests', () => {
     it('all pages have consistent responsive layout classes', async () => {
       const components = [
         { 
-          component: (await import('@/app/(dashboard)/wohnungen/client')).default,
+          component: (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default,
           props: { 
             initialWohnungenData: [], 
             housesData: [], 
@@ -206,7 +207,7 @@ describe('Layout Changes Integration Tests', () => {
           }
         },
         { 
-          component: (await import('@/app/(dashboard)/haeuser/client-wrapper')).default,
+          component: (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default,
           props: { enrichedHaeuser: [] }
         },
         { 
@@ -239,7 +240,7 @@ describe('Layout Changes Integration Tests', () => {
     });
 
     it('buttons have responsive width classes', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -263,7 +264,7 @@ describe('Layout Changes Integration Tests', () => {
       // Clear any previous calls
       mockOpenWohnungModal.mockClear();
 
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -285,8 +286,13 @@ describe('Layout Changes Integration Tests', () => {
   });
 
   describe('Accessibility Basics', () => {
+    // Spy auf usePathname aus renderInObjekteRahmen zurücksetzen
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it('buttons have proper roles and are keyboard accessible', async () => {
-      const WohnungenClientView = (await import('@/app/(dashboard)/wohnungen/client')).default;
+      const WohnungenClientView = (await import('@/app/(dashboard)/(objekte)/wohnungen/client')).default;
       
       const props = {
         initialWohnungenData: [],
@@ -310,13 +316,14 @@ describe('Layout Changes Integration Tests', () => {
     });
 
     it('maintains proper heading structure', async () => {
-      const HaeuserClientView = (await import('@/app/(dashboard)/haeuser/client-wrapper')).default;
+      const HaeuserClientView = (await import('@/app/(dashboard)/(objekte)/haeuser/client-wrapper')).default;
       
       const props = { enrichedHaeuser: [] };
-      render(<HaeuserClientView {...props} />);
+      renderInObjekteRahmen(<HaeuserClientView {...props} />, { pathname: '/haeuser' });
 
-      // Seitentitel als Überschrift in der Rail
-      expect(screen.getByRole('heading', { name: 'Häuser' })).toBeInTheDocument();
+      // Der Bereichstitel steht als Überschrift in der Rail des Layouts (objekte), der Seitenname in der Breadcrumb
+      expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
+      expect(screen.getByRole('banner')).toHaveTextContent('Häuser');
     });
   });
 

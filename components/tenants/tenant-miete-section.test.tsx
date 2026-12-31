@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { TenantMieteSection } from "@/components/tenants/tenant-miete-section";
 import {
   getMietverhaeltnisUebersichtAction,
@@ -628,5 +628,94 @@ describe("TenantMieteSection with tenancy", () => {
     const enter = fireEvent.keyDown(feld(container, "vertragsende"), { key: "Enter" });
     expect(enter).toBe(false); // default prevented
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("TenantMieteSection keeps typed values when the section reloads", () => {
+  /** Waits until the overview was read `anzahl` times and the result is rendered. */
+  const neuGeladen = async (anzahl: number) => {
+    await waitFor(() => expect(mockUebersicht).toHaveBeenCalledTimes(anzahl));
+    await act(async () => {});
+  };
+  const erfasseMiete = (container: HTMLElement) => {
+    setze(feld(container, "betrag"), "900");
+    setze(feld(container, "wirksamAb"), "01.02.2027");
+    fireEvent.click(screen.getByRole("button", { name: "Mietänderung speichern" }));
+  };
+
+  it("keeps typed contract data after a rent change was saved, and they still count as unsaved", async () => {
+    const { container } = await mitOffenerMietaenderung();
+    setze(feld(container, "flaeche"), "33");
+    erfasseMiete(container);
+    await neuGeladen(2);
+
+    expect(feld(container, "flaeche")).toHaveValue("33");
+    fireEvent.click(screen.getByRole("button", { name: "Vertragsdaten speichern" }));
+    await waitFor(() => expect(mockVertragsdaten).toHaveBeenCalledWith(expect.objectContaining({ flaeche: 33 })));
+  });
+
+  it("keeps typed contract data after a rent entry was removed", async () => {
+    const { container } = await mitVertrag();
+    setze(feld(container, "notiz"), "Nachtrag");
+    fireEvent.click(screen.getByRole("button", { name: "Miete ab 01.06.2024 entfernen" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Entfernen" }));
+    await neuGeladen(2);
+
+    expect(feld(container, "notiz")).toHaveValue("Nachtrag");
+  });
+
+  it("keeps a half-filled rent change after the contract data were saved", async () => {
+    const { container } = await mitOffenerMietaenderung();
+    setze(feld(container, "betrag"), "900");
+    setze(feld(container, "flaeche"), "33");
+    mockUebersicht.mockResolvedValue({ success: true, data: { ...mitMietverhaeltnis, mietverhaeltnis: { ...mietverhaeltnis, flaeche: 33 } } });
+    fireEvent.click(screen.getByRole("button", { name: "Vertragsdaten speichern" }));
+    await neuGeladen(2);
+
+    expect(feld(container, "betrag")).toHaveValue("900");
+    expect(feld(container, "flaeche")).toHaveValue("33");
+    expect(screen.queryByRole("button", { name: "Vertragsdaten speichern" })).not.toBeInTheDocument();
+  });
+
+  it("shows the stored values after saving, even if they equal the ones before", async () => {
+    const { container } = await mitVertrag();
+    setze(feld(container, "notiz"), "   "); // saved as empty, as before
+    fireEvent.click(screen.getByRole("button", { name: "Vertragsdaten speichern" }));
+    await neuGeladen(2);
+
+    expect(feld(container, "notiz")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Vertragsdaten speichern" })).not.toBeInTheDocument();
+  });
+
+  it("shows the new stored values when they changed in the meantime", async () => {
+    const { container } = await mitOffenerMietaenderung();
+    setze(feld(container, "notiz"), "Nachtrag");
+    mockUebersicht.mockResolvedValue({ success: true, data: { ...mitMietverhaeltnis, mietverhaeltnis: { ...mietverhaeltnis, vertragsende: "2029-12-31" } } });
+    erfasseMiete(container);
+    await neuGeladen(2);
+
+    expect(feld(container, "vertragsende")).toHaveValue("31.12.2029");
+    expect(feld(container, "notiz")).toHaveValue("");
+  });
+
+  it("locks the move while contract data is unsaved and unlocks it after discarding", async () => {
+    mockUebersicht.mockResolvedValue({ success: true, data: mitMietverhaeltnis });
+    const { container } = render(<TenantMieteSection mieterId={MIETER_ID} wohnungen={WOHNUNGEN} />);
+    await screen.findByRole("list");
+    fireEvent.click(screen.getByRole("button", { name: "Umzug in eine andere Wohnung" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dachgeschoss" }));
+    setze(feld(container, "umzugDatum"), "01.03.2027");
+    setze(feld(container, "flaeche"), "33");
+
+    const umzug = screen.getByRole("button", { name: "Umzug speichern" });
+    expect(umzug).toBeDisabled();
+    expect(umzug).toHaveAccessibleDescription(/speichern oder verwerfen Sie zuerst/);
+    fireEvent.click(umzug);
+    expect(mockUmzug).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    expect(umzug).toBeEnabled();
+    fireEvent.click(umzug);
+    await waitFor(() => expect(mockUmzug).toHaveBeenCalledTimes(1));
   });
 });

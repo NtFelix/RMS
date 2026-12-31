@@ -90,5 +90,5 @@ export function safeServerRedirect(url: string | undefined | null): never {
     }
 
     console.error('[OAuth] Blocked server-side redirect to untrusted origin:', url);
-    redirect(`/oauth/consent?error=true&message=${encodeURIComponent('Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen.')}`);
+    redirect('/oauth/consent?error=invalid_redirect');
 }

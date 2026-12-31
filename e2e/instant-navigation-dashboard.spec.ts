@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './diagnostics';
 import { instant } from '@next/playwright';
 import { hasTestCredentials } from './utils';
@@ -17,11 +18,13 @@ import { sharedAuthState } from './auth-state';
  */
 test.skip(process.env.EXPOSE_TESTING_API !== '1', 'needs a build with EXPOSE_TESTING_API=1');
 
-const ROUTES = [
-  { path: '/mieter', skeleton: 'Mieter werden geladen', heading: 'Mieter gesamt' },
-  // Neues Layout: kein Card-Titel mehr, die Kennzahl in der Secondary Rail erscheint erst mit den Daten
-  { path: '/haeuser', skeleton: 'Häuser werden geladen', heading: 'Häuser gesamt' },
-  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', heading: 'Wohnungen gesamt' },
+// `daten`: ein Element, das erst mit den Daten der Seite erscheint. Bei /haeuser und /wohnungen taugt die Kennzahl
+// dafür nicht: ihre Beschriftung gehört zum gemeinsamen Rahmen (Layout "(objekte)") und steht absichtlich sofort da,
+// nur die Zahl streamt nach. Die Filter meldet dagegen erst die geladene Seite an die Rail.
+const ROUTES: { path: string; skeleton: string; daten: (page: Page) => Locator }[] = [
+  { path: '/mieter', skeleton: 'Mieter werden geladen', daten: (page) => page.getByText('Mieter gesamt') },
+  { path: '/haeuser', skeleton: 'Häuser werden geladen', daten: (page) => page.getByTestId('filter-all') },
+  { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', daten: (page) => page.getByTestId('filter-all') },
 ];
 
 test.describe('Instant navigation: dashboard list routes', { tag: '@instant' }, () => {
@@ -33,7 +36,7 @@ test.describe('Instant navigation: dashboard list routes', { tag: '@instant' }, 
     test.skip(!hasTestCredentials(), 'No test credentials provided in environment');
   });
 
-  for (const { path, skeleton, heading } of ROUTES) {
+  for (const { path, skeleton, daten } of ROUTES) {
     test(`sidebar navigation to ${path} shows its own skeleton before any data`, async ({ page, baseURL }) => {
       await page.goto('/dashboard');
       await instant(
@@ -42,10 +45,12 @@ test.describe('Instant navigation: dashboard list routes', { tag: '@instant' }, 
           await page.locator(`a[href="${path}"]:visible`).first().click();
           await page.waitForURL((url) => url.pathname === path);
           await expect(page.getByRole('status', { name: skeleton })).toBeVisible();
-          await expect(page.getByText(heading)).toHaveCount(0);
+          await expect(daten(page)).toHaveCount(0);
         },
         { baseURL },
       );
+      // Gegenprobe: mit den Daten erscheint das Element, sonst wäre "nicht da" oben ohne Aussage
+      await expect(daten(page).first()).toBeAttached({ timeout: 20000 });
     });
   }
 });

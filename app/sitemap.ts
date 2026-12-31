@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next'
+import { ROUTES } from '@/lib/constants'
 import { getFeatureFlagsForSEO } from '@/lib/posthog-feature-flags'
 
 
@@ -6,7 +7,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://mietevo.de'
 
 // Static last modified date for pages that don't change frequently
 // Update this when making significant content changes to static pages
-const STATIC_PAGES_LAST_MODIFIED = new Date('2024-12-23')
+const STATIC_PAGES_LAST_MODIFIED = new Date('2026-12-24')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Fetch feature flags from PostHog at build time
@@ -46,6 +47,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             changeFrequency: 'monthly',
             priority: 0.8,
         },
+        // MCP-Server und API - Controlled by 'show-mcp-server' and 'show-api' PostHog feature flags
+        ...(featureFlags.showMcpServer ? [
+            {
+                url: `${BASE_URL}${ROUTES.FEATURES_MCP_SERVER}`,
+                lastModified: STATIC_PAGES_LAST_MODIFIED,
+                changeFrequency: 'monthly' as const,
+                priority: 0.8,
+            },
+        ] : []),
+        ...(featureFlags.showApi ? [
+            {
+                url: `${BASE_URL}${ROUTES.FEATURES_API}`,
+                lastModified: STATIC_PAGES_LAST_MODIFIED,
+                changeFrequency: 'monthly' as const,
+                priority: 0.8,
+            },
+        ] : []),
         // Lösungen (Solutions) - Controlled by 'show-loesungen-dropdown' PostHog feature flag
         ...(featureFlags.showLoesungen ? [
             {

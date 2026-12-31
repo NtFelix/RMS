@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { toast } from "@/hooks/use-toast"
-import { loescheWohnung } from "@/app/(dashboard)/wohnungen/actions"; // Added import
+import { loescheWohnung } from "@/app/(dashboard)/(objekte)/wohnungen/actions"; // Added import
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen";
 import type { Apartment } from "@/components/tables/apartment-table"; // Import the shared type
 import { useOnboardingStore } from "@/hooks/use-onboarding-store";

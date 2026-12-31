@@ -17,6 +17,8 @@ const POSTHOG_API_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY
 interface FeatureFlagResult {
     showLoesungen: boolean
     showProdukte: boolean
+    showMcpServer: boolean
+    showApi: boolean
 }
 
 // Upper bound for the PostHog request so a hanging connection can't stall prerendering
@@ -25,6 +27,8 @@ const POSTHOG_TIMEOUT_MS = 5000
 const DEFAULT_FLAGS: FeatureFlagResult = {
     showLoesungen: false,
     showProdukte: false,
+    showMcpServer: false,
+    showApi: false,
 }
 
 // Last successfully fetched flags of this server instance. Used as stale-on-error fallback so a
@@ -82,6 +86,8 @@ async function fetchFeatureFlagsForSEO(): Promise<FeatureFlagResult> {
         const result: FeatureFlagResult = {
             showLoesungen: featureFlags[POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN] === true,
             showProdukte: featureFlags[POSTHOG_FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN] === true,
+            showMcpServer: featureFlags[POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER] === true,
+            showApi: featureFlags[POSTHOG_FEATURE_FLAGS.SHOW_API] === true,
         }
 
         console.log('[SEO] Feature flags fetched for sitemap:', result)

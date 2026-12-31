@@ -1,0 +1,6 @@
+[
+  { "name": "Haus Lindenhof", "ort": "Heidelberg", "breite": 34, "hoehe": 57, "links": -73, "fenster": [[6, 15], [19, 15], [6, 28], [19, 28], [6, 41], [19, 41]], "leer": [] },
+  { "name": "Haus am Wehr", "ort": "Tübingen", "breite": 30, "hoehe": 43, "links": -32, "fenster": [[4, 14], [16, 14], [4, 27], [16, 27]], "leer": [1] },
+  { "name": "Haus Marktblick", "ort": "Karlsruhe", "breite": 34, "hoehe": 64, "links": 5, "fenster": [[6, 9], [19, 9], [6, 22], [19, 22], [6, 35], [19, 35], [6, 48], [19, 48]], "leer": [] },
+  { "name": "Haus Rosengarten", "ort": "Ulm", "breite": 24, "hoehe": 57, "links": 46, "fenster": [[8, 15], [8, 28], [8, 41]], "leer": [1] }
+]
