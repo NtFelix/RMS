@@ -6,6 +6,7 @@
  */
 
 import { BASE_URL, BRAND_NAME, SUPPORT_EMAIL, FAVICON_URL, OG_IMAGE_URL } from '@/lib/constants'
+import { PREVIEW_PHASE_COPY } from '@/lib/constants/preview-phase'
 
 /**
  * Organization Schema
@@ -103,7 +104,7 @@ export function getSoftwareApplicationSchema() {
             '@type': 'Offer',
             price: '0',
             priceCurrency: 'EUR',
-            description: '14 Tage kostenlos testen',
+            description: PREVIEW_PHASE_COPY.seo,
             availability: 'https://schema.org/OnlineOnly',
         },
         provider: {
@@ -290,29 +291,3 @@ export function getHowToSchema(
         inLanguage: 'de-DE',
     }
 }
-
-/**
- * Default FAQs for pricing page
- */
-export const pricingPageFAQs = [
-    {
-        question: 'Kann ich Mietevo kostenlos testen?',
-        answer: 'Ja, Sie können Mietevo 14 Tage lang kostenlos und unverbindlich testen. Keine Kreditkarte erforderlich.',
-    },
-    {
-        question: 'Gibt es eine Mindestvertragslaufzeit?',
-        answer: 'Nein, Sie können monatlich kündigen. Es gibt keine Mindestvertragslaufzeit.',
-    },
-    {
-        question: 'Für wie viele Wohnungen kann ich Mietevo nutzen?',
-        answer: 'Die Anzahl der Wohnungen hängt von Ihrem gewählten Tarif ab. Kontaktieren Sie uns für individuelle Lösungen bei größeren Portfolios.',
-    },
-    {
-        question: 'Ist meine Betriebskostenabrechnung korrekt erstellt?',
-        answer: 'Ja, unsere Betriebskostenabrechnungen werden nach den gängigen Verteilerschlüsseln erstellt und im professionellen PDF-Format für Ihre Mieter exportiert.',
-    },
-    {
-        question: 'Kann ich meine bestehenden Daten importieren?',
-        answer: 'Ja, Sie können Ihre Daten aus Excel oder anderen Systemen importieren. Unser Support hilft Ihnen dabei.',
-    },
-]

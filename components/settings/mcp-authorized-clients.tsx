@@ -120,7 +120,7 @@ export function McpAuthorizedClientsCard({
       title="Verbundene Dienste & KI-Assistenten"
       description="Hier sehen Sie alle externen Anwendungen und Assistenten, denen Sie Zugriff auf Ihre Mietevo-Daten gewährt haben."
     >
-      <SettingsCard>
+      <SettingsCard className="@container">
         {authorizations.length === 0 ? (
           <div className="py-8 text-center space-y-3">
             <div className="mx-auto size-12 rounded-2xl bg-muted/60 border border-border/50 flex items-center justify-center text-muted-foreground">
@@ -155,7 +155,7 @@ export function McpAuthorizedClientsCard({
               return (
                 <div
                   key={auth.id || auth.client_id}
-                  className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="py-4 first:pt-0 last:pb-0 flex flex-col @lg:flex-row @lg:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <ClientLogo src={auth.client_icon} name={displayName} />
@@ -172,7 +172,7 @@ export function McpAuthorizedClientsCard({
                         </Badge>
                       </div>
 
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+                      <div className="flex items-center gap-x-4 gap-y-1 text-xs text-muted-foreground flex-wrap">
                         {host && (
                           <span className="flex items-center gap-1 truncate max-w-xs">
                             <Globe className="size-3 shrink-0" />
@@ -187,7 +187,7 @@ export function McpAuthorizedClientsCard({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <div className="flex items-center gap-2 shrink-0 self-end @lg:self-center">
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button

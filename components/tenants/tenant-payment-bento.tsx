@@ -35,7 +35,7 @@ export function TenantPaymentBento() {
 
   return (
     <Card className="h-full flex flex-col overflow-hidden bg-gray-50 dark:bg-[#22272e] border border-gray-200 dark:border-[#3C4251] shadow-xs rounded-[2rem]">
-      <CardHeader className="shrink-0 pb-2">
+      <CardHeader className="shrink-0 pb-2 max-md:p-4 max-md:pb-2">
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg">Mietzahlungen</CardTitle>
@@ -43,7 +43,7 @@ export function TenantPaymentBento() {
           </div>
           <button
             type="button"
-            className="p-2 rounded-lg hover:bg-hover-bg transition-colors duration-150"
+            className="p-2 rounded-lg hover:bg-hover-bg transition-colors duration-150 max-md:p-3"
             onClick={() => openTenantPaymentOverviewModal()}
             title="Maximieren"
           >
@@ -51,7 +51,7 @@ export function TenantPaymentBento() {
           </button>
         </div>
       </CardHeader>
-      <CardContent className="flex-1 overflow-y-auto">
+      <CardContent className="flex-1 overflow-y-auto max-md:px-3 max-md:pb-3">
         {loading ? (
           <div className="flex justify-center items-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary" />
@@ -69,7 +69,7 @@ export function TenantPaymentBento() {
               data.map((tenant) => (
                 <div
                   key={tenant.id}
-                  className={`w-full flex flex-col p-4 rounded-2xl shadow-md bg-card border transition-colors duration-200 ${!tenant.paid
+                  className={`w-full flex flex-col p-4 max-md:p-3 rounded-2xl shadow-md bg-card border transition-colors duration-200 ${!tenant.paid
                     ? 'border-red-200 dark:border-red-800 hover:bg-red-50/50 dark:hover:bg-red-900/20'
                     : hasDifferentPayments(tenant)
                       ? 'border-orange-200 dark:border-orange-800 hover:bg-orange-50/50 dark:hover:bg-orange-900/20'
@@ -77,7 +77,7 @@ export function TenantPaymentBento() {
                     }`}
                 >
                   {/* Top section: Tenant info and price */}
-                  <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-start justify-between mb-3 max-sm:flex-col max-sm:gap-1">
                     {/* Left side: Tenant name and apartment */}
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-1 font-semibold text-foreground">
@@ -105,7 +105,7 @@ export function TenantPaymentBento() {
                     </div>
 
                     {/* Right side: Price tags - aligned with tenant name */}
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3">
                       {/* Main rent price */}
                       <div className={`flex items-center gap-1 font-medium ${!tenant.paid ? 'text-red-600 dark:text-red-400' :
                         hasDifferentPayments(tenant) ? 'text-orange-600 dark:text-orange-400' :
@@ -151,7 +151,7 @@ export function TenantPaymentBento() {
                     {/* Anpassen button (left) */}
                     <button
                       type="button"
-                      className="flex-1 px-2 py-1 rounded-full text-xs font-medium border transition-colors duration-150 bg-gray-50 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-900/50 flex items-center justify-center gap-1"
+                      className="flex-1 max-md:min-h-10 px-2 py-1 rounded-full text-xs font-medium border transition-colors duration-150 bg-gray-50 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-900/50 flex items-center justify-center gap-1"
                       disabled={updatingStatus === tenant.id || !tenant.apartmentId}
                       onClick={() => openTenantPaymentEditModal({
                         id: tenant.id,
@@ -171,7 +171,7 @@ export function TenantPaymentBento() {
                     <button
                       type="button"
                       className={
-                        `flex-1 px-2 py-1 rounded-full text-xs font-medium border transition-colors duration-150 flex items-center justify-center gap-1 ${!tenant.paid
+                        `flex-1 max-md:min-h-10 px-2 py-1 rounded-full text-xs font-medium border transition-colors duration-150 flex items-center justify-center gap-1 ${!tenant.paid
                           ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-700 hover:bg-red-100 dark:hover:bg-red-900/50'
                           : hasDifferentPayments(tenant)
                             ? 'bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-700 hover:bg-orange-100 dark:hover:bg-orange-900/50'

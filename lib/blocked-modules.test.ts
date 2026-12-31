@@ -1,8 +1,8 @@
 import { BLOCKED_AGENT_API_MODULES, findBlockedModules } from './blocked-modules';
 
 describe('BLOCKED_AGENT_API_MODULES', () => {
-  it('sperrt genau das Modul kautionen', () => {
-    expect([...BLOCKED_AGENT_API_MODULES]).toEqual(['kautionen']);
+  it('sperrt genau die Module kautionen und billing', () => {
+    expect([...BLOCKED_AGENT_API_MODULES]).toEqual(['kautionen', 'billing']);
   });
 });
 

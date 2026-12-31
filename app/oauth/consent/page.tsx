@@ -24,9 +24,14 @@ interface PageProps {
     searchParams: Promise<{
         authorization_id?: string;
         error?: string;
-        message?: string;
     }>;
 }
+
+// Codes that may appear in the URL. Nothing from the URL is shown, or any link could put its own words on mietevo.de.
+// A Map, so that codes like "constructor" do not resolve to object internals.
+const ERROR_TEXTS = new Map([
+    ['invalid_redirect', 'Ungültige Weiterleitungs-URL. Zugriff verweigert aus Sicherheitsgründen.'],
+]);
 
 // Static shell: searchParams is passed down un-awaited so the shell is not blocked by request data.
 export default function ConsentPage({ searchParams }: PageProps) {
@@ -41,13 +46,12 @@ async function ConsentContent({ searchParams }: PageProps) {
     const params = await searchParams;
     const authorizationId = params.authorization_id;
     const error = params.error;
-    const message = params.message;
 
     // Handle error state
-    if (error && message) {
+    if (error) {
         return <ConsentUI
             type="error"
-            error={message}
+            error={ERROR_TEXTS.get(error) ?? 'Die Autorisierung konnte nicht abgeschlossen werden.'}
         />;
     }
 
@@ -55,7 +59,7 @@ async function ConsentContent({ searchParams }: PageProps) {
     if (!authorizationId) {
         return <ConsentUI
             type="error"
-            error="Missing authorization_id. This page requires an OAuth authorization request."
+            error="Die Autorisierungsanfrage ist unvollständig. Bitte starten Sie die Verbindung in Ihrer Anwendung neu."
         />;
     }
 
@@ -84,11 +88,9 @@ async function ConsentContent({ searchParams }: PageProps) {
     // or 400 Validation Failed. Instead, redirect directly.
     const { success, data, error: fetchError, alreadyProcessed } = await getAuthorizationDetailsAction(authorizationId);
 
-    // When the authorization was already consumed (400 from Supabase or already processed), it means
-    // the auto_approved redirect already completed the OAuth flow successfully.
-    // Show a success screen instead of an error.
+    // The request was already approved or denied. Supabase does not tell which, so the screen stays neutral.
     if (alreadyProcessed) {
-        return <ConsentUI type="success" />;
+        return <ConsentUI type="processed" />;
     }
 
     // Detect auto-approval: Supabase successfully returned a payload without client details.

@@ -35,15 +35,15 @@ interface MailAccountRowProps {
 function MailAccountRow({ account, isLastRow, onToggleActive, onDelete }: MailAccountRowProps) {
     return (
         <div
-            className={`group relative flex items-center justify-between p-5 border rounded-xl bg-gray-50/50 dark:bg-gray-800/30 hover:bg-gray-100/80 dark:hover:bg-gray-800/50 transition-all duration-200 ease-out transform hover:scale-[1.002] active:scale-[0.998] hover:shadow-xs ${isLastRow ? 'mb-0' : ''}`}
+            className={`group relative flex justify-between p-5 border @max-lg:flex-col @max-lg:gap-3 @max-lg:p-4 @lg:items-center rounded-xl bg-gray-50/50 dark:bg-gray-800/30 hover:bg-gray-100/80 dark:hover:bg-gray-800/50 transition-all duration-200 ease-out transform hover:scale-[1.002] active:scale-[0.998] hover:shadow-xs ${isLastRow ? 'mb-0' : ''}`}
         >
-            <div className="flex items-center gap-4 flex-1">
+            <div className="flex min-w-0 items-center gap-4 flex-1">
                 <div className="p-3 rounded-full bg-primary/10 group-hover:bg-primary/15 transition-colors">
                     <Mail className="h-5 w-5 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                        <p className="font-medium text-sm truncate">{account.mailadresse}</p>
+                    <div className="flex items-center gap-2 mb-1 @max-lg:flex-wrap">
+                        <p className="font-medium text-sm truncate @max-lg:whitespace-normal @max-lg:wrap-anywhere">{account.mailadresse}</p>
                         {account.ist_aktiv ? (
                             <Badge variant="default" className="text-xs shrink-0 bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20">
                                 <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -61,7 +61,7 @@ function MailAccountRow({ account, isLastRow, onToggleActive, onDelete }: MailAc
                     </p>
                 </div>
             </div>
-            <div className="flex items-center gap-2 ml-4">
+            <div className="flex items-center gap-2 @max-lg:justify-end @lg:ml-4">
                 <Button
                     variant="outline"
                     size="sm"
@@ -74,7 +74,8 @@ function MailAccountRow({ account, isLastRow, onToggleActive, onDelete }: MailAc
                     variant="ghost"
                     size="sm"
                     onClick={() => onDelete(account)}
-                    className="h-9 w-9 p-0 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600"
+                    aria-label={`${account.mailadresse} löschen`}
+                    className="h-9 w-9 shrink-0 p-0 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600"
                 >
                     <Trash2 className="h-4 w-4" />
                 </Button>
@@ -87,15 +88,15 @@ function LoadingSkeleton() {
     return (
         <div className="space-y-3 mt-6">
             {[1, 2].map((i) => (
-                <div key={i} className="flex items-center justify-between p-5 border rounded-xl bg-gray-50/50 dark:bg-gray-800/30">
+                <div key={i} className="flex justify-between p-5 border rounded-xl bg-gray-50/50 dark:bg-gray-800/30 @max-lg:flex-col @max-lg:gap-3 @max-lg:p-4 @lg:items-center">
                     <div className="flex items-center gap-4 flex-1">
                         <Skeleton className="h-12 w-12 rounded-full" />
                         <div className="space-y-2 flex-1">
-                            <Skeleton className="h-4 w-48" />
+                            <Skeleton className="h-4 w-48 max-w-full" />
                             <Skeleton className="h-3 w-32" />
                         </div>
                     </div>
-                    <Skeleton className="h-9 w-24" />
+                    <Skeleton className="h-9 w-24 @max-lg:self-end" />
                 </div>
             ))}
         </div>
@@ -140,15 +141,16 @@ export function MietevoAccountsSection() {
                 description={`Erstellen und verwalten Sie Ihre @mietevo.de E-Mail-Adressen. (${mailAccounts.length}/2 erstellt)`}
             >
                 <SettingsCard>
-                    <div className="space-y-4">
+                    {/* Container statt Bildschirmbreite: neben der Seitenleiste ist die Karte auch auf dem Tablet schmal */}
+                    <div className="@container space-y-4">
                         {/* Create new account form */}
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <div className="flex-1 flex gap-2">
+                        <div className="flex flex-col @lg:flex-row gap-3">
+                            <div className="flex-1 flex gap-2 @max-lg:flex-col">
                                 <Input
                                     value={newMailPrefix}
                                     onChange={(e) => setNewMailPrefix(e.target.value.toLowerCase())}
                                     placeholder="vorname.nachname"
-                                    className="flex-1"
+                                    className="@lg:flex-1"
                                     disabled={isCreating || mailAccounts.length >= 2}
                                     onKeyDown={(e) => {
                                         if (e.key === "Enter") {
@@ -161,7 +163,7 @@ export function MietevoAccountsSection() {
                                     onValueChange={setSelectedDomain}
                                     disabled={true}
                                 >
-                                    <SelectTrigger className="w-[180px]">
+                                    <SelectTrigger className="@lg:w-[180px]">
                                         <SelectValue placeholder="Domain wählen" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -173,7 +175,7 @@ export function MietevoAccountsSection() {
                                 onClick={handleCreateMailAccount}
                                 disabled={isCreating || !newMailPrefix.trim() || mailAccounts.length >= 2}
                                 size="sm"
-                                className="w-full sm:w-auto"
+                                className="w-full @lg:w-auto"
                             >
                                 <Plus className="h-4 w-4 mr-2" />
                                 {isCreating ? "Erstellen..." : mailAccounts.length >= 2 ? "Limit erreicht (2/2)" : "E-Mail erstellen"}

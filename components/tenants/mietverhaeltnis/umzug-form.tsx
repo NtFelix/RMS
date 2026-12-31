@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { PropertyHeader } from "@/components/tenants/property-header";
 import { FEHLER_BETRAG, FEHLER_DATUM, istGueltigesDatum, parseBetragEingabe } from "@/components/tenants/mietverhaeltnis/miete-format";
 import { DATUM, FEHLERTEXT, FELD, ZEILE } from "@/components/tenants/mietverhaeltnis/stile";
+import { VertragsdatenOffenHinweis } from "@/components/tenants/mietverhaeltnis/vertragsdaten-offen-hinweis";
 
 interface UmzugFormProps {
   mieterId: string;
@@ -21,6 +22,8 @@ interface UmzugFormProps {
   onUmgezogen: (wohnungId: string) => void;
   /** Closes the form without saving. */
   onAbbrechen: () => void;
+  /** Typed contract data is unsaved: saving here is locked, because the values would be lost with the change of tenancy. */
+  vertragsdatenOffen?: boolean;
 }
 
 interface Fehler {
@@ -37,7 +40,7 @@ const alsIso = (date: Date | undefined) => (date ? format(date, "yyyy-MM-dd") : 
  * Moves a tenant with a tenancy into another apartment: new apartment, move date and optional rent of the new
  * tenancy. Shown in a card inside the tenancy section. No deadlines or legal hints are checked here.
  */
-export function UmzugForm({ mieterId, wohnungen, onUmgezogen, onAbbrechen }: UmzugFormProps) {
+export function UmzugForm({ mieterId, wohnungen, onUmgezogen, onAbbrechen, vertragsdatenOffen = false }: UmzugFormProps) {
   const id = useId();
   const [wohnungId, setWohnungId] = useState("");
   const [datum, setDatum] = useState("");
@@ -46,7 +49,7 @@ export function UmzugForm({ mieterId, wohnungen, onUmgezogen, onAbbrechen }: Umz
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSpeichern = async () => {
-    if (isSaving) return;
+    if (isSaving || vertragsdatenOffen) return;
     const neuerFehler: Fehler = {};
     if (wohnungId === "") neuerFehler.wohnung = FEHLER_WOHNUNG;
     if (!istGueltigesDatum(datum)) neuerFehler.datum = FEHLER_DATUM;
@@ -134,11 +137,12 @@ export function UmzugForm({ mieterId, wohnungen, onUmgezogen, onAbbrechen }: Umz
           </div>
         </div>
       </div>
+      {vertragsdatenOffen && <VertragsdatenOffenHinweis id={`${id}-offen`} />}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={onAbbrechen}>
           Abbrechen
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={isSaving} onClick={() => void handleSpeichern()}>
+        <Button type="button" variant="outline" size="sm" disabled={isSaving || vertragsdatenOffen} aria-describedby={vertragsdatenOffen ? `${id}-offen` : undefined} onClick={() => void handleSpeichern()}>
           {isSaving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
           Umzug speichern
         </Button>

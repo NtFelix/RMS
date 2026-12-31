@@ -165,7 +165,7 @@ const SubscriptionSection = () => {
   }, []);
 
   useEffect(() => {
-    if (profile?.stripe_customer_id) {
+    if (profile?.darf_verwalten && profile.stripe_customer_id) {
       const fetchClientSecret = async () => {
         const result = await createSetupIntent(profile.stripe_customer_id!);
         if ('error' in result) {
@@ -377,16 +377,24 @@ const SubscriptionSection = () => {
             </div>
           </SettingsCard>
         </SettingsSection>
+      ) : !profile.darf_ansehen ? (
+        <SettingsSection title="Abonnement" description="Abo und Rechnungen Ihrer Organisation">
+          <SettingsCard>
+            <p className="text-sm text-muted-foreground">
+              Sie haben keine Berechtigung, das Abo dieser Organisation einzusehen.
+            </p>
+          </SettingsCard>
+        </SettingsSection>
       ) : (
         <>
           <SettingsSection
             title="Abonnement-Übersicht"
             description="Verwalten Sie Ihr Abonnement und Ihre Zahlungsdetails"
           >
-            <SettingsCard className="space-y-6">
+            <SettingsCard className="@container space-y-6">
               {profile.activePlan ? (
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3 @max-xs:flex-col">
                     <div className="space-y-2">
                       <div className="flex items-center gap-3">
                         <h3 className="text-lg font-semibold">
@@ -423,7 +431,7 @@ const SubscriptionSection = () => {
                         </p>
                       )}
                     </div>
-                    <div className="text-right">
+                    <div className="text-right @max-xs:text-left">
                       {profile.activePlan.price && (
                         <div className="text-2xl font-bold">
                           {(profile.activePlan.price / 100).toFixed(2)} {profile.activePlan.currency.toUpperCase()}
@@ -480,8 +488,10 @@ const SubscriptionSection = () => {
                             Kündigung geplant
                           </h4>
                           <p className="text-sm text-orange-700 dark:text-orange-300 mt-1">
-                            Ihr Abonnement endet am {new Date(profile.stripe_current_period_end).toLocaleDateString('de-DE')}.
-                            Sie können es jederzeit über das Kundenportal reaktivieren.
+                            Ihr Abonnement endet am {new Date(profile.stripe_current_period_end).toLocaleDateString('de-DE')}.{' '}
+                            {profile.darf_verwalten
+                              ? 'Sie können es jederzeit über das Kundenportal reaktivieren.'
+                              : 'Der Inhaber der Organisation kann es reaktivieren.'}
                           </p>
                         </div>
                       </div>
@@ -524,7 +534,7 @@ const SubscriptionSection = () => {
               />
             </SettingsCard>
           </SettingsSection>
-          {profile.stripe_customer_id && (
+          {profile.darf_verwalten && profile.stripe_customer_id && (
             <SettingsSection
               title="Erweiterte Verwaltung"
               description="Zusätzliche Optionen für Ihr Abonnement"
@@ -537,7 +547,7 @@ const SubscriptionSection = () => {
                   <Button
                     onClick={handleManageSubscription}
                     disabled={isManagingSubscription}
-                    className="w-full"
+                    className="h-auto min-h-10 w-full whitespace-normal"
                     variant="default"
                   >
                     {isManagingSubscription ? 'Wird geladen...' : 'Abonnement verwalten (Stripe Portal)'}

@@ -123,14 +123,16 @@ export function UserSettings({
     <>
       <CustomDropdown
         align={collapsed ? "start" : "end"}
-        className="w-56"
+        // Handy: Der Auslöser sitzt am rechten Rand, ohne Abstand klebte das Menü am Bildschirmrand
+        className="w-56 max-md:mr-2"
         trigger={
           <div
             // Plain div: `m` without LazyMotion applied none of its variants (no inline styles, measured), so the
             // classes alone always set the geometry; framer-motion stays out of the rail
             className={cn(
               "flex items-center cursor-pointer transition-colors duration-200 select-none outline-none hover:bg-hover-bg data-[state=open]:bg-hover-bg focus-visible:ring-2 focus-visible:ring-ring rounded-xl",
-              collapsed ? "justify-center p-0" : "pl-1 pr-2 p-1 w-full justify-start"
+              // Phones: fills the round glass button of the floating navigation, so its rim reacts too
+              collapsed ? "justify-center p-0 max-md:size-full max-md:rounded-full" : "pl-1 pr-2 p-1 w-full justify-start"
             )}
             // div (not button) keeps the geometry above; role and tabIndex make it reachable by keyboard,
             // Radix' trigger handles Enter, Space and ArrowDown
@@ -145,7 +147,7 @@ export function UserSettings({
                 </AvatarFallback>
               </Avatar>
               {supportButtonEnabled && supportUnreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-white dark:ring-[#181818]" />
+                <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#181818]" />
               )}
             </div>
             {!collapsed && (

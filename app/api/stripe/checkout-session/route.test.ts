@@ -13,6 +13,8 @@ import { POST } from './route';
 
 const mockRetrieve = jest.fn();
 const mockSessionCreate = jest.fn();
+const mockRpc = jest.fn();
+const mockKennungen = jest.fn();
 
 jest.mock('stripe', () =>
   jest.fn().mockImplementation(() => ({
@@ -26,19 +28,31 @@ jest.mock('@/lib/supabase-server', () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: 'user-1', email: 'user@example.test' } } }),
     },
-    from: () => {
-      const chain: Record<string, unknown> = {};
-      chain.select = () => chain;
-      chain.eq = () => chain;
-      chain.single = async () => ({ data: null, error: { code: 'PGRST116' } });
-      return chain;
-    },
+    rpc: mockRpc,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mockKennungen }) }) }),
   })),
 }));
 
 jest.mock('@/lib/logging-middleware', () => ({ logApiRoute: jest.fn() }));
 
 const PRICE_ID = 'price_test_123';
+
+const ORG_ID = 'org-1';
+
+function abo(overrides: Record<string, unknown> = {}) {
+  return {
+    data: [{
+      organisation_id: ORG_ID,
+      stripe_subscription_status: 'inactive',
+      stripe_price_id: null,
+      stripe_current_period_end: null,
+      darf_ansehen: true,
+      darf_verwalten: true,
+      ...overrides,
+    }],
+    error: null,
+  };
+}
 
 function request() {
   // Plain object instead of `new Request(...)`: the jest request polyfill has no json().
@@ -65,6 +79,8 @@ describe('POST /api/stripe/checkout-session plan status guard', () => {
     jest.clearAllMocks();
     process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
     mockSessionCreate.mockResolvedValue({ id: 'cs_1', url: 'https://checkout.example.test/cs_1' });
+    mockRpc.mockResolvedValue(abo());
+    mockKennungen.mockResolvedValue({ data: null, error: null });
   });
 
   afterAll(() => {
@@ -132,6 +148,86 @@ describe('POST /api/stripe/checkout-session plan status guard', () => {
     const response = await POST(request());
 
     expect(response.status).toBe(403);
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/stripe/checkout-session Abo der Organisation', () => {
+  const originalKey = process.env.STRIPE_SECRET_KEY;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
+    mockRetrieve.mockResolvedValue(price({}));
+    mockSessionCreate.mockResolvedValue({ id: 'cs_1', url: 'https://checkout.example.test/cs_1' });
+    mockRpc.mockResolvedValue(abo());
+    mockKennungen.mockResolvedValue({ data: null, error: null });
+  });
+
+  afterAll(() => {
+    if (originalKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = originalKey;
+  });
+
+  it.each([
+    ['an employee', abo({ darf_ansehen: false, darf_verwalten: false })],
+    ['an administrator, who may only view', abo({ darf_ansehen: true, darf_verwalten: false })],
+    ['someone without a membership', { data: [], error: null }],
+  ])('answers 403 to %s', async (_label, result) => {
+    mockRpc.mockResolvedValue(result);
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(403);
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates no session when the subscription cannot be read', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'timeout' } });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(500);
+    expect(mockSessionCreate).not.toHaveBeenCalled();
+  });
+
+  it('sets userId and organisationId and grants the trial to a new organisation', async () => {
+    await POST(request());
+
+    expect(mockSessionCreate).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: { userId: 'user-1', organisationId: ORG_ID },
+      customer_email: 'user@example.test',
+      subscription_data: { metadata: { organisationId: ORG_ID }, trial_period_days: 14 },
+    }));
+  });
+
+  it('uses the Stripe customer of the organisation and grants no second trial', async () => {
+    mockRpc.mockResolvedValue(abo({ stripe_price_id: 'price_old', stripe_subscription_status: 'canceled' }));
+    mockKennungen.mockResolvedValue({ data: { stripe_customer_id: 'cus_org', stripe_subscription_id: 'sub_org' }, error: null });
+
+    await POST(request());
+
+    const params = mockSessionCreate.mock.calls[0][0];
+    expect(params.customer).toBe('cus_org');
+    expect(params).not.toHaveProperty('customer_email');
+    expect(params.subscription_data).toEqual({ metadata: { organisationId: ORG_ID } });
+  });
+
+  it('sets the organisationId on the subscription of a free plan, without a trial', async () => {
+    mockRetrieve.mockResolvedValue(price({}, { unit_amount: 0 }));
+
+    await POST(request());
+
+    expect(mockSessionCreate.mock.calls[0][0].subscription_data).toEqual({ metadata: { organisationId: ORG_ID } });
+  });
+
+  it('answers 409 when the organisation already has this plan', async () => {
+    mockRpc.mockResolvedValue(abo({ stripe_price_id: PRICE_ID, stripe_subscription_status: 'active' }));
+    mockKennungen.mockResolvedValue({ data: { stripe_customer_id: 'cus_org', stripe_subscription_id: 'sub_org' }, error: null });
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(409);
     expect(mockSessionCreate).not.toHaveBeenCalled();
   });
 });

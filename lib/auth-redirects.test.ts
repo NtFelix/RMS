@@ -1,7 +1,16 @@
-import { appendSafeAuthRedirect, getSafeAuthRedirect } from './auth-redirects'
+import { appendSafeAuthRedirect, getEmailConfirmationUrl, getSafeAuthRedirect, isEmailConfirmation } from './auth-redirects'
 
 describe('auth redirect helpers', () => {
   const origin = 'https://mietevo.de'
+
+  it('marks the confirmation link so that the callback recognises it', () => {
+    const url = new URL(getEmailConfirmationUrl(origin))
+
+    expect(url.origin + url.pathname).toBe('https://mietevo.de/auth/callback')
+    expect(url.searchParams.get('origin')).toBe(origin)
+    expect(isEmailConfirmation(url.searchParams)).toBe(true)
+    expect(isEmailConfirmation(new URLSearchParams({ origin }))).toBe(false)
+  })
 
   describe('getSafeAuthRedirect', () => {
     it('returns the dashboard route when redirect is missing', () => {

@@ -12,7 +12,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
-import { SettingsCard, SettingsSection } from "@/components/settings/shared";
+import { SWITCH_TOUCH_CLASS, SettingsCard, SettingsSection } from "@/components/settings/shared";
 import { setOrganisationMcpAccessAction } from "@/app/organisation-actions";
 import type { UserMcpAuthorizationRecord } from "@/app/oauth/consent/actions";
 import { McpAuthorizedClientsCard } from "./mcp-authorized-clients";
@@ -104,10 +104,10 @@ export default function McpSection({
         title="Model Context Protocol (MCP)"
         description="Steuern Sie den Zugriff von externen KI-Assistenten (z. B. Claude, Cursor, ChatGPT) auf die Daten dieser Organisation."
       >
-        <SettingsCard>
+        <SettingsCard className="@container">
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
+              <div className="flex items-start gap-3.5 @max-xs:flex-col">
                 <div className="p-2.5 rounded-2xl bg-primary/10 text-primary mt-0.5 border border-primary/20 shrink-0">
                   <Bot className="size-5" />
                 </div>
@@ -125,6 +125,7 @@ export default function McpSection({
                 <Switch
                   id="mcp-access-switch"
                   aria-label="MCP Server Zugriff umschalten"
+                  className={SWITCH_TOUCH_CLASS}
                   checked={mcpEnabled}
                   onCheckedChange={handleToggle}
                   disabled={!hasVerwaltenPermission || isUpdating || !organisationId}
@@ -149,14 +150,14 @@ export default function McpSection({
         title="Verbindungsinformationen & Sicherheit"
         description="Technische Details zur Anbindung von MCP-kompatiblen Clients."
       >
-        <SettingsCard>
+        <SettingsCard className="@container">
           <div className="space-y-4">
             <div className="space-y-2">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                 MCP Server Endpunkt (SSE / HTTP)
               </span>
-              <div className="flex items-center gap-2 max-w-xl">
-                <div className="flex-1 h-9 rounded-lg bg-muted/60 border border-border/50 px-3 flex items-center font-mono text-xs text-foreground overflow-x-auto select-all">
+              <div className="flex items-center gap-2 max-w-xl @max-xs:flex-col @max-xs:items-stretch">
+                <div className="flex-1 h-9 @max-xs:h-auto @max-xs:min-h-9 @max-xs:flex-none @max-xs:py-2 @max-xs:wrap-anywhere rounded-lg bg-muted/60 border border-border/50 px-3 flex items-center font-mono text-xs text-foreground overflow-x-auto select-all">
                   {MCP_SERVER_URL}
                 </div>
                 <Button
@@ -172,10 +173,10 @@ export default function McpSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 @lg:grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-xl bg-card/60 border border-border/50 space-y-1.5">
                 <div className="flex items-center gap-2 text-primary font-medium text-sm">
-                  <Shield className="size-4" />
+                  <Shield className="size-4 shrink-0" />
                   <span>Granulare Scopes & Autorisierung</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -185,7 +186,7 @@ export default function McpSection({
 
               <div className="p-4 rounded-xl bg-card/60 border border-border/50 space-y-1.5">
                 <div className="flex items-center gap-2 text-primary font-medium text-sm">
-                  <Lock className="size-4" />
+                  <Lock className="size-4 shrink-0" />
                   <span>Audit-Log & Schutz vor Datenverlust</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">

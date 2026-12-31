@@ -56,7 +56,7 @@ export async function requireAuthenticatedTemplateClient(
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    console.error(`${routeLabel} auth error:`, authError);
+    console.error('%s auth error:', routeLabel, authError);
     return {
       response: templateJsonResponse(
         {
@@ -80,7 +80,7 @@ export async function parseAndValidateTemplatePayload(
   try {
     rawBody = await request.json();
   } catch (parseError) {
-    console.error(`${routeLabel} JSON parse error:`, parseError);
+    console.error('%s JSON parse error:', routeLabel, parseError);
     return {
       response: templateJsonResponse(
         {
@@ -131,7 +131,7 @@ export function mapTemplateDatabaseError(
     accessDeniedMessage = "Keine Berechtigung zum Zugriff auf diese Vorlage.",
   }: MapTemplateDatabaseErrorOptions
 ): NextResponse {
-  console.error(`${logContext}:`, error);
+  console.error('%s:', logContext, error);
 
   switch (error.code) {
     case "PGRST116":
@@ -191,7 +191,7 @@ export function handleUnexpectedTemplateError(
   routeLabel: string,
   message: string
 ): NextResponse {
-  console.error(`Server error ${routeLabel}:`, error);
+  console.error('Server error %s:', routeLabel, error);
   return templateJsonResponse(
     {
       error: message,

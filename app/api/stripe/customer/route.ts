@@ -7,6 +7,7 @@ import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 
 import { isTestEnv, isStripeMocked } from '@/lib/test-utils';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
+import { getStripeZugriff } from '@/lib/server/organisation-abo';
 
 export async function GET() {
   if (isStripeMocked()) {
@@ -61,19 +62,16 @@ export async function GET() {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_CACHE_HEADERS });
     }
 
-    // Get user profile to find customer ID
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('stripe_customer_id')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile?.stripe_customer_id) {
+    const zugriff = await getStripeZugriff('ansehen');
+    if (!zugriff) {
+      return NextResponse.json({ error: 'Not allowed to view billing data' }, { status: 403, headers: NO_CACHE_HEADERS });
+    }
+    if (!zugriff.customerId) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404, headers: NO_CACHE_HEADERS });
     }
 
     // Fetch customer details from Stripe
-    const customer = await stripe.customers.retrieve(profile.stripe_customer_id, {
+    const customer = await stripe.customers.retrieve(zugriff.customerId, {
       expand: ['invoice_settings.default_payment_method']
     });
 
@@ -125,10 +123,6 @@ export async function GET() {
   } catch (error) {
     unstable_rethrow(error);
     console.error('Error fetching customer data:', error);
-    const errorMessage = error instanceof Stripe.errors.StripeError
-      ? error.message
-      : 'Failed to fetch customer data';
-
-    return NextResponse.json({ error: errorMessage }, { status: 500, headers: NO_CACHE_HEADERS });
+    return NextResponse.json({ error: 'Failed to fetch customer data' }, { status: 500, headers: NO_CACHE_HEADERS });
   }
 }

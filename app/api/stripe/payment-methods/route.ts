@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
 import { NO_CACHE_HEADERS } from '@/lib/constants/http';
+import { getStripeZugriff } from '@/lib/server/organisation-abo';
 
 export async function GET() {
   if (!process.env.STRIPE_SECRET_KEY) {
@@ -20,20 +21,17 @@ export async function GET() {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_CACHE_HEADERS });
     }
 
-    // Get user profile to find customer ID
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('stripe_customer_id')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile?.stripe_customer_id) {
+    const zugriff = await getStripeZugriff('ansehen');
+    if (!zugriff) {
+      return NextResponse.json({ error: 'Not allowed to view billing data' }, { status: 403, headers: NO_CACHE_HEADERS });
+    }
+    if (!zugriff.customerId) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404, headers: NO_CACHE_HEADERS });
     }
 
     // Fetch payment methods from Stripe
     const paymentMethods = await stripe.paymentMethods.list({
-      customer: profile.stripe_customer_id,
+      customer: zugriff.customerId,
       type: 'card',
     });
 

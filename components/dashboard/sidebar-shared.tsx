@@ -124,7 +124,8 @@ export function useSidebarOrganisations(userId?: string) {
   return state
 }
 
-export function useOrganisationSwitch(currentOrgId: string | null, userId?: string) {
+/** `zielPfad`: nach dem Wechsel dorthin navigieren statt die Seite neu zu laden. */
+export function useOrganisationSwitch(currentOrgId: string | null, userId?: string, zielPfad?: string) {
   const { toast } = useToast()
   const [isSwitching, setIsSwitching] = useState(false)
 
@@ -136,7 +137,8 @@ export function useOrganisationSwitch(currentOrgId: string | null, userId?: stri
       if (res.success) {
         // Clear the cached organisations under the user-specific key to prevent a stale flash on reload
         sessionStorage.removeItem(organisationsCacheKey(userId))
-        window.location.reload()
+        if (zielPfad) window.location.assign(zielPfad)
+        else window.location.reload()
       } else {
         console.error("Failed to switch organisation:", res.error?.message)
         toast({

@@ -1,6 +1,6 @@
 import { handleGoogleSignIn, handleMicrosoftSignIn } from './auth-helpers';
 import { createClient } from '@/utils/supabase/client';
-import { trackGoogleAuthInitiated, trackGoogleAuthFailed, trackSocialAuthInitiated, trackSocialAuthFailed } from './posthog-auth-events';
+import { trackSocialAuthInitiated, trackSocialAuthFailed } from './posthog-auth-events';
 
 // Mock dependencies
 jest.mock('@/utils/supabase/client', () => ({
@@ -15,8 +15,6 @@ jest.mock('./constants', () => ({
 }));
 
 jest.mock('./posthog-auth-events', () => ({
-  trackGoogleAuthInitiated: jest.fn(),
-  trackGoogleAuthFailed: jest.fn(),
   trackSocialAuthInitiated: jest.fn(),
   trackSocialAuthFailed: jest.fn(),
 }));
@@ -43,7 +41,7 @@ describe('auth-helpers', () => {
       const result = await handleGoogleSignIn('login');
 
       expect(result).toEqual({ error: null });
-      expect(trackGoogleAuthInitiated).toHaveBeenCalledWith('login');
+      expect(trackSocialAuthInitiated).toHaveBeenCalledWith('google', 'login');
       expect(mockSupabase.auth.signInWithOAuth).toHaveBeenCalledWith({
         provider: 'google',
         options: {
@@ -63,8 +61,8 @@ describe('auth-helpers', () => {
       const result = await handleGoogleSignIn('signup');
 
       expect(result).toEqual({ error: 'Auth failed' });
-      expect(trackGoogleAuthInitiated).toHaveBeenCalledWith('signup');
-      expect(trackGoogleAuthFailed).toHaveBeenCalledWith('signup', 'oauth_error', 'Auth failed');
+      expect(trackSocialAuthInitiated).toHaveBeenCalledWith('google', 'signup');
+      expect(trackSocialAuthFailed).toHaveBeenCalledWith('google', 'signup', 'oauth_error', 'Auth failed');
     });
 
     it('should preserve a safe redirect for Google sign-in', async () => {

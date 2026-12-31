@@ -74,21 +74,22 @@ function SelectionPillFrame({
       : undefined
 
   return (
-    <div className={cn("pointer-events-none sticky bottom-0 z-20 mt-auto flex justify-center px-4 pb-4", className)}>
+    <div className={cn("pointer-events-none sticky bottom-0 z-20 mt-auto flex justify-center px-4 pb-4 max-md:pb-0", className)}>
       <div
         role="toolbar"
         aria-label="Aktionen für die Auswahl"
-        className="pointer-events-auto flex min-w-0 max-w-full items-center gap-1 rounded-full border border-border-subtle bg-popover p-1.5 pl-4 text-popover-foreground shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200"
+        className="pointer-events-auto flex min-w-0 max-w-full items-center gap-1 rounded-full border border-border-subtle bg-popover p-1.5 pl-4 max-sm:gap-0 max-sm:rounded-3xl text-popover-foreground shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200"
       >
         <span className="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums" aria-live="polite">
           {count}
-          <span className="max-sm:hidden"> {count === 1 ? noun[0] : noun[1]}</span> ausgewählt
+          <span className="max-sm:hidden"> {count === 1 ? noun[0] : noun[1]}</span>
+          <span className="max-sm:sr-only"> ausgewählt</span>
         </span>
         <button
           type="button"
           onClick={onClear}
           aria-label="Auswahl aufheben"
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-8 max-md:size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" />
         </button>
@@ -97,7 +98,7 @@ function SelectionPillFrame({
           ref={scrollRef}
           onScroll={updateFade}
           style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-          className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain rounded-full max-sm:gap-0 max-sm:rounded-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {children}
         </div>
@@ -122,7 +123,9 @@ export const SelectionPillAction = forwardRef<HTMLButtonElement, SelectionPillAc
       ref={ref}
       type="button"
       className={cn(
-        "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
+        "inline-flex h-8 max-md:h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
+        // Handy: Symbol über Beschriftung, damit alle Aktionen nebeneinander passen
+        "max-sm:h-12 max-sm:min-w-12 max-sm:flex-col max-sm:justify-center max-sm:gap-1 max-sm:rounded-2xl max-sm:px-1.5 max-sm:text-[11px] max-sm:leading-none",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         variant === "destructive" ? "text-destructive hover:bg-destructive/10" : "text-foreground hover:bg-muted",
         className,

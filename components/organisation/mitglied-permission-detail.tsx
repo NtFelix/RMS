@@ -40,6 +40,8 @@ interface Props {
   onRoleChange?: (memberId: string, name: string, newRole: string) => void;
   onStatusChange?: (memberId: string, name: string, newStatus: string) => void;
   onRemove?: (memberId: string, name: string) => void;
+  /** Nur für den Inhaber gesetzt. */
+  onTransferOwnership?: (memberId: string, name: string, email: string) => void;
   isPending?: boolean;
 }
 
@@ -55,6 +57,7 @@ export function MitgliedPermissionDetail({
   onRoleChange,
   onStatusChange,
   onRemove,
+  onTransferOwnership,
   isPending = false,
 }: Props) {
   const [permissions, setPermissions] = useState<MemberPermissions | null>(null);
@@ -498,6 +501,25 @@ export function MitgliedPermissionDetail({
                 <SelectItem value="deaktiviert">Deaktiviert</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+        )}
+
+        {/* Transfer Ownership Row */}
+        {onTransferOwnership && status === "aktiv" && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 border-b border-zinc-200/50 dark:border-zinc-800/30">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Inhaberschaft übertragen</span>
+              <span className="text-xs text-muted-foreground">Macht dieses Mitglied zum Inhaber, auch für Abo und Zahlung.</span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onTransferOwnership(mitgliedId, memberName, email ?? "")}
+              disabled={isPending}
+              className="rounded-xl font-semibold h-9 px-4 shrink-0"
+            >
+              Zum Inhaber machen
+            </Button>
           </div>
         )}
 

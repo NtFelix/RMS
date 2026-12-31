@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { acceptCookieConsent } from '../e2e/utils';
 import { sharedAuthState } from '../e2e/auth-state';
+import { POSTHOG_FEATURE_FLAGS } from '../lib/constants';
 import path from 'path';
 import fs from 'fs';
 
@@ -43,6 +44,18 @@ async function freezeLongTimers(page: Page) {
 }
 
 /**
+ * Pages whose layout depends on the current day, mapped to the day the screenshots show.
+ * /todos marks today in the calendar, so without a fixed day PostHog reports a visual change every day.
+ *
+ * Only the browser clock is fixed, the server still renders the real date. A page listed here must therefore
+ * determine today in the browser (see useHydrated in task-calendar.tsx): React keeps differing class names from
+ * the server HTML when hydrating.
+ */
+const fixedDates: Record<string, string> = {
+  '/todos': '2026-12-18T12:00:00Z',
+};
+
+/**
  * Scrolls the page from top to bottom incrementally to trigger lazy-loaded images
  * and scroll-based animations (like Intersection Observers).
  */
@@ -61,6 +74,51 @@ async function triggerScrollAnimations(page: Page) {
     window.scrollTo(0, 0);
     // Increased settling time
     await new Promise(r => setTimeout(r, 500));
+  });
+}
+
+/**
+ * Waits until every entry animation has finished.
+ * framer-motion fades sections in through the Web Animations API, which `disableAnimations` does not reach
+ * (`animation: none` only stops CSS animations). Without this wait the screenshot catches sections half faded in, or
+ * misses those whose delay has not passed yet, and PostHog reports a visual change depending on the runner's speed.
+ * Endless and scroll-driven animations (hero on /funktionen/betriebskosten) never finish and are ignored.
+ */
+async function waitForEntryAnimations(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every(animation => {
+      const endless = animation.effect?.getComputedTiming().endTime === Infinity;
+      const scrollDriven = animation.timeline !== document.timeline;
+      return endless || scrollDriven || animation.playState !== 'running';
+    }),
+  undefined, { timeout: 10000 });
+}
+
+/**
+ * Waits until all visible images are loaded, including CSS backgrounds.
+ * `waitForLoadState('networkidle')` does not cover this: it resolves immediately once the page has been idle before,
+ * so a slow image that starts loading late would be missing in the screenshot. An image that never loads fails the
+ * test instead of ending up as an empty area in a snapshot someone might approve.
+ */
+async function waitForImages(page: Page) {
+  // The predicate must stay synchronous: waitForFunction treats a returned promise as truthy
+  await page.waitForFunction(() =>
+    [...document.images]
+      .filter(image => image.getClientRects().length > 0)
+      .every(image => image.complete && image.naturalWidth > 0),
+  undefined, { timeout: 15000 });
+
+  // CSS backgrounds report no loading state; decoding the same URL waits for the pending request. Rejects if it fails.
+  await page.evaluate(async () => {
+    const urls = [...document.querySelectorAll('*')]
+      .filter(element => element.getClientRects().length > 0)
+      .flatMap(element => [...getComputedStyle(element).backgroundImage.matchAll(/url\("([^"]+)"\)/g)])
+      .map(([, url]) => url);
+    await Promise.all([...new Set(urls)].map(url => {
+      const image = new Image();
+      image.src = url;
+      return image.decode();
+    }));
   });
 }
 
@@ -108,9 +166,32 @@ const publicPages = [
   '/funktionen/wohnungsverwaltung',
   '/funktionen/finanzverwaltung',
   '/funktionen/betriebskosten',
+  '/funktionen/mcp-server',
+  '/funktionen/api',
   '/warteliste/mobile-app',
   '/warteliste/browser-erweiterung',
 ];
+
+// Pages behind a feature flag. Without the flag they redirect to the homepage, so the screenshot would show that instead.
+const pageFlags: Record<string, string> = {
+  '/loesungen/privatvermieter': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/loesungen/kleine-mittlere-hausverwaltungen': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/loesungen/grosse-hausverwaltungen': POSTHOG_FEATURE_FLAGS.SHOW_LOESUNGEN_DROPDOWN,
+  '/funktionen/mcp-server': POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER,
+  '/funktionen/api': POSTHOG_FEATURE_FLAGS.SHOW_API,
+  '/warteliste/mobile-app': POSTHOG_FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN,
+  '/warteliste/browser-erweiterung': POSTHOG_FEATURE_FLAGS.SHOW_PRODUKTE_DROPDOWN,
+};
+
+/** Answers PostHog's flag request with only this flag switched on. Must run before `page.goto`. */
+async function enableFlag(page: Page, key: string) {
+  await page.route(/\/flags\/\?/, route => route.fulfill({
+    json: {
+      flags: { [key]: { key, enabled: true, reason: { code: 'condition_match' }, metadata: { id: 1, version: 1 } } },
+      errorsWhileComputingFlags: false,
+    },
+  }));
+}
 
 // Array of authenticated dashboard pages to screenshot
 const dashboardPages = [
@@ -183,8 +264,10 @@ for (const theme of themes) {
 
       test(`Public Page: ${pathStr}`, async ({ page }, testInfo) => {
         await freezeLongTimers(page);
+        if (pageFlags[pathStr]) await enableFlag(page, pageFlags[pathStr]);
         await page.goto(pathStr);
         await page.waitForLoadState('networkidle');
+        if (pageFlags[pathStr]) await page.locator('main h1').first().waitFor({ state: 'visible' });
         await acceptCookieConsent(page);
         await disableAnimations(page);
 
@@ -204,7 +287,8 @@ for (const theme of themes) {
         await page.waitForLoadState('networkidle');
         // Wait for footer as a signal that the long page has rendered
         await page.locator('footer').first().waitFor({ state: 'visible' }).catch(() => {});
-
+        await waitForImages(page);
+        await waitForEntryAnimations(page);
 
         // Capture screenshot for PostHog Visual Review
         // We use page.screenshot instead of expect().toHaveScreenshot to avoid 
@@ -239,6 +323,10 @@ for (const theme of themes) {
         : `Dashboard Page: ${pathStr}`;
 
       test(testTitle, async ({ page }, testInfo) => {
+        const fixedDate = fixedDates[pathStr];
+        // Only fixes Date, timers keep running. Must be set before page.goto.
+        if (fixedDate) await page.clock.setFixedTime(new Date(fixedDate));
+
         await page.goto(pathStr);
         // Dashboard pages keep background requests open (e.g. slow external APIs); a request that never
         // settles must not fail the test, the waits for main content below decide when the page is ready

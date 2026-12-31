@@ -1,5 +1,7 @@
 'use server';
 import { ensureAuth } from "@/lib/auth-utils";
+import { unstable_rethrow } from 'next/navigation';
+import { getStripeZugriff } from '@/lib/server/organisation-abo';
 
 import Stripe from 'stripe';
 import { STRIPE_CONFIG } from '@/lib/constants/stripe';
@@ -53,25 +55,29 @@ export interface UpdateBillingAddressParams {
   companyName?: string;
 }
 
+/** Die Kunden-ID des Clients zählt nur, wenn sie die der Organisation ist und das Recht vorliegt. */
+async function istEigenerKunde(aktion: 'ansehen' | 'verwalten', stripeCustomerId: string): Promise<boolean> {
+  try {
+    const zugriff = await getStripeZugriff(aktion);
+    return zugriff !== null && zugriff.customerId === stripeCustomerId;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error('Error checking billing access:', error);
+    return false;
+  }
+}
+
 export async function getBillingAddress(
   stripeCustomerId: string,
 ): Promise<BillingAddress | BillingAddressError> {
-  let user, supabase;
   try {
-    ({ user, supabase } = await ensureAuth());
+    await ensureAuth();
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { error: errorMessage };
   }
 
-  // Verify ownership
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('stripe_customer_id')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.stripe_customer_id !== stripeCustomerId) {
+  if (!(await istEigenerKunde('ansehen', stripeCustomerId))) {
     return { error: "Nicht autorisiert" };
   }
 
@@ -156,22 +162,14 @@ export async function updateBillingAddress(
   stripeCustomerId: string,
   details: UpdateBillingAddressParams,
 ): Promise<{ success: boolean; error?: string }> {
-  let user, supabase;
   try {
-    ({ user, supabase } = await ensureAuth());
+    await ensureAuth();
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { success: false, error: errorMessage };
   }
 
-  // Verify ownership
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('stripe_customer_id')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.stripe_customer_id !== stripeCustomerId) {
+  if (!(await istEigenerKunde('verwalten', stripeCustomerId))) {
     return { success: false, error: "Nicht autorisiert" };
   }
 
@@ -222,22 +220,14 @@ export async function updateBillingAddress(
 export async function createSetupIntent(
   stripeCustomerId: string,
 ): Promise<{ clientSecret: string } | { error: string }> {
-  let user, supabase;
   try {
-    ({ user, supabase } = await ensureAuth());
+    await ensureAuth();
   } catch (authError: unknown) {
     const errorMessage = authError instanceof Error ? authError.message : "Nicht authentifiziert";
     return { error: errorMessage };
   }
 
-  // Verify ownership
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('stripe_customer_id')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.stripe_customer_id !== stripeCustomerId) {
+  if (!(await istEigenerKunde('verwalten', stripeCustomerId))) {
     return { error: "Nicht autorisiert" };
   }
 
