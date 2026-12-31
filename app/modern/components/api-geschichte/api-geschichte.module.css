@@ -1,0 +1,145 @@
+/* API-Seite: ein Güterzug, jeder Wagen ist ein Endpunkt. Farben, Fokusrahmen und Bausteine stehen in ../pixel-geschichte. */
+.gleis { background-image: url('./gleis.png'); }
+.hebel { background-image: url('./hebel.png'); }
+
+:global(html:not(.dark)) .gleis { background-image: url('./tag/gleis.png'); }
+:global(html:not(.dark)) .hebel { background-image: url('./tag/hebel.png'); }
+
+.signal {
+  width: 144px;
+  height: 200px;
+}
+
+.beantragt { background-image: url('./signal-beantragt.png'); }
+.genehmigt { background-image: url('./signal-genehmigt.png'); }
+.aktiv { background-image: url('./signal-aktiv.png'); }
+.pausiert { background-image: url('./signal-pausiert.png'); }
+
+:global(html:not(.dark)) .beantragt { background-image: url('./tag/signal-beantragt.png'); }
+:global(html:not(.dark)) .genehmigt { background-image: url('./tag/signal-genehmigt.png'); }
+:global(html:not(.dark)) .aktiv { background-image: url('./tag/signal-aktiv.png'); }
+:global(html:not(.dark)) .pausiert { background-image: url('./tag/signal-pausiert.png'); }
+
+.code {
+  width: 100%;
+  padding: 22px 24px;
+  color: #f1f3f3;
+  background: #0f162b;
+  font: 500 15px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.antwort {
+  padding: 19px 21px;
+  border: 3px solid var(--karte-rand);
+  color: inherit;
+  background: var(--karte);
+}
+
+/* So hoch wie die längste Anfrage mit Antwort, damit beim Umschalten nichts springt */
+.verlauf {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 590px;
+}
+
+/* ---------- Rechte ---------- */
+
+.rechte :is(td, thead th + th) {
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.rechte thead th {
+  color: var(--zusatz);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rechte tbody th {
+  padding: 8px 8px 8px 0;
+}
+
+.recht {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--taste-rand);
+  background: var(--karte);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.recht:hover {
+  background: var(--taste-hover);
+}
+
+.recht[aria-pressed='true'] {
+  background: #f7c062;
+  box-shadow: inset 0 0 0 5px var(--karte);
+}
+
+/* ---------- Fahrplan: Anzeigetafel, in beiden Designs dunkel ---------- */
+
+.fahrplan {
+  --linie: #43566a;
+  border-color: #5f7287;
+  color: #f1f3f3;
+  background: #1d2a42;
+}
+
+.fahrplan :is(th, td) {
+  vertical-align: top;
+}
+
+.fahrplan tbody th {
+  color: #ffdc93;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .code {
+    padding: 18px 16px;
+    font-size: 13px;
+  }
+
+  .verlauf {
+    min-height: 520px;
+  }
+
+  .recht {
+    width: 44px;
+    height: 44px;
+  }
+
+  .rechte thead th {
+    font-size: 12px;
+  }
+
+  .fahrplan tbody th {
+    width: 34%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 400px) {
+  .rechte {
+    padding-inline: 10px;
+  }
+
+  .rechte :is(td, thead th + th) {
+    padding: 6px 0;
+  }
+
+  .rechte tbody th {
+    padding-right: 4px;
+    font-size: 13px;
+    hyphens: auto;
+  }
+
+  .rechte thead th {
+    font-size: 10.5px;
+  }
+}

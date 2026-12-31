@@ -10,7 +10,7 @@
 - [Preise & Pakete](https://mietevo.de/preise): Übersicht der Preismodelle und enthaltenen Funktionen
 
 ## Hilfe & Ressourcen
-- [Kostenlos testen](https://mietevo.de/auth/register): 14 Tage kostenlos testen, keine Kreditkarte erforderlich
+- [Kostenlos nutzen](https://mietevo.de/auth/register): Kostenloses Konto anlegen, keine Kreditkarte erforderlich
 - [Login](https://mietevo.de/auth/login): Anmeldung für bestehende Nutzer
 - [Handbuch & Dokumentation](https://docs.mietevo.de): Übersicht aller Hilfethemen
 

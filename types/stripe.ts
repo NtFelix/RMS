@@ -13,7 +13,6 @@ export interface StripePlan {
   limit_wohnungen: number | null;
   storage_limit: number; // Storage limit in bytes, 0 means no storage access
   features: string[];
-  mostPopular?: boolean;
   description: string;
   position?: number;
   /** Aus Product-Metadata `status`; fehlt der Schlüssel, gilt `active`. */

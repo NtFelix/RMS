@@ -51,7 +51,7 @@ describe('getFeatureFlagsForSEO', () => {
 
         const result = await getFeatureFlagsForSEO()
 
-        expect(result).toEqual({ showLoesungen: false, showProdukte: false })
+        expect(result).toEqual({ showLoesungen: false, showProdukte: false, showMcpServer: false, showApi: false })
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
@@ -81,7 +81,7 @@ describe('getFeatureFlagsForSEO', () => {
 
         const result = await getFeatureFlagsForSEO()
 
-        expect(result).toEqual({ showLoesungen: true, showProdukte: false })
+        expect(result).toEqual({ showLoesungen: true, showProdukte: false, showMcpServer: false, showApi: false })
         expect(fetchMock).toHaveBeenCalledTimes(1)
         expect(cache.cacheTag).toHaveBeenCalledWith('posthog:flags:seo')
         expect(cache.cacheLife).toHaveBeenCalledWith('hours')
@@ -101,7 +101,7 @@ describe('getFeatureFlagsForSEO', () => {
         const cache = require('next/cache')
         fetchMock.mockRejectedValue(new TypeError('network down'))
 
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false, showMcpServer: false, showApi: false })
         expect(warnSpy).toHaveBeenCalled()
         expect(cache.cacheTag).toHaveBeenCalledWith('posthog:flags:seo')
         // The fallback must only be cached briefly, never for hours
@@ -120,7 +120,7 @@ describe('getFeatureFlagsForSEO', () => {
             },
         })
 
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false, showMcpServer: false, showApi: false })
         expect(cache.cacheLife).toHaveBeenCalledWith('minutes')
         expect(cache.cacheLife).not.toHaveBeenCalledWith('hours')
     })
@@ -129,7 +129,7 @@ describe('getFeatureFlagsForSEO', () => {
         const { getFeatureFlagsForSEO } = loadModule('phc_test_key')
         fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
 
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false, showMcpServer: false, showApi: false })
     })
 
     it('keeps the last known flags when a later request fails', async () => {
@@ -148,11 +148,11 @@ describe('getFeatureFlagsForSEO', () => {
         await getFeatureFlagsForSEO()
 
         fetchMock.mockRejectedValueOnce(new TypeError('network down'))
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: true, showProdukte: true })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: true, showProdukte: true, showMcpServer: false, showApi: false })
         expect(cache.cacheLife).toHaveBeenLastCalledWith('minutes')
 
         fetchMock.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: true, showProdukte: true })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: true, showProdukte: true, showMcpServer: false, showApi: false })
     })
 
     it('returns all-false defaults when the response is not ok', async () => {
@@ -164,7 +164,7 @@ describe('getFeatureFlagsForSEO', () => {
             json: async () => ({}),
         })
 
-        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false })
+        await expect(getFeatureFlagsForSEO()).resolves.toEqual({ showLoesungen: false, showProdukte: false, showMcpServer: false, showApi: false })
         expect(warnSpy).toHaveBeenCalled()
         expect(cache.cacheTag).toHaveBeenCalledWith('posthog:flags:seo')
         expect(cache.cacheLife).toHaveBeenCalledWith('minutes')

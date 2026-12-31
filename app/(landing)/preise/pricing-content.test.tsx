@@ -1,86 +1,37 @@
-import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render } from "@testing-library/react"
+import { useSubscriptionUser } from "@/hooks/use-subscription-user"
+import PricingPage from "./pricing-content"
 
-const mockHandleAuthFlow = jest.fn()
-const mockUseSearchParams = jest.fn()
-const mockUseSubscriptionUser = jest.fn()
-
-jest.mock('next/navigation', () => ({
-    useSearchParams: () => mockUseSearchParams(),
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn(), refresh: jest.fn() }),
+const mockAuthFlow = jest.fn()
+jest.mock("@/hooks/use-subscription-user", () => ({ useSubscriptionUser: jest.fn() }))
+// Wie im echten Hook entsteht handleAuthFlow bei jedem Render neu
+jest.mock("@/hooks/use-subscription-checkout", () => ({
+  useSubscriptionCheckout: () => ({ isProcessingCheckout: false, handleAuthFlow: (...args: unknown[]) => mockAuthFlow(...args) }),
 }))
+jest.mock("@/hooks/use-auth-redirect-handler", () => ({ useAuthRedirects: jest.fn() }))
+jest.mock("@/components/auth/email-verification-notifier", () => ({ EmailVerificationNotifier: () => null }))
+jest.mock("@/app/modern/components/preis-geschichte", () => ({ __esModule: true, default: () => null }))
 
-jest.mock('@/app/modern/components/pricing', () => ({
-    __esModule: true,
-    default: () => <section data-testid="pricing-section">Preise &amp; Tarife</section>,
-}))
+const nutzer = (daten: object) => jest.mocked(useSubscriptionUser).mockReturnValue({ user: null, profile: null, isLoading: false, ...daten } as ReturnType<typeof useSubscriptionUser>)
 
-jest.mock('@/components/auth/email-verification-notifier', () => ({
-    EmailVerificationNotifier: () => null,
-}))
+beforeEach(() => {
+  jest.clearAllMocks()
+  window.history.replaceState({}, "", "/preise?priceId=price_basis&utm_source=mail")
+})
 
-jest.mock('@/hooks/use-subscription-user', () => ({
-    useSubscriptionUser: () => mockUseSubscriptionUser(),
-}))
+it("startet nach der Anmeldung genau einmal den Checkout für den Tarif aus der Adresse", () => {
+  const user = { id: "nutzer" }
+  const profile = { id: "nutzer" }
+  nutzer({ user, profile })
+  const { rerender } = render(<PricingPage />)
+  rerender(<PricingPage />)
+  expect(mockAuthFlow.mock.calls).toEqual([[user, profile, "price_basis", "/preise", `${window.location.origin}/preise`]])
+  expect(window.location.search).toBe("?utm_source=mail")
+})
 
-jest.mock('@/hooks/use-subscription-checkout', () => ({
-    useSubscriptionCheckout: () => ({ isProcessingCheckout: false, handleAuthFlow: mockHandleAuthFlow }),
-}))
-
-jest.mock('@/hooks/use-auth-redirect-handler', () => ({
-    useAuthRedirects: jest.fn(),
-}))
-
-import { useAuthRedirects } from '@/hooks/use-auth-redirect-handler'
-import PricingPage from './pricing-content'
-
-describe('PricingPage SSR / Suspense isolation', () => {
-    beforeEach(() => {
-        jest.clearAllMocks()
-        mockUseSubscriptionUser.mockReturnValue({ user: null, profile: null, isLoading: false })
-    })
-
-    it('renders the pricing section even when useSearchParams suspends', () => {
-        mockUseSearchParams.mockImplementation(() => {
-            throw new Promise(() => {})
-        })
-
-        render(<PricingPage />)
-
-        expect(screen.getByTestId('pricing-section')).toBeInTheDocument()
-    })
-
-    it('runs the auth redirect handling once useSearchParams resolves', () => {
-        mockUseSearchParams.mockReturnValue(new URLSearchParams())
-
-        render(<PricingPage />)
-
-        expect(screen.getByTestId('pricing-section')).toBeInTheDocument()
-        expect(useAuthRedirects).toHaveBeenCalledWith(null, false)
-        expect(mockHandleAuthFlow).not.toHaveBeenCalled()
-    })
-
-    it('continues the checkout for ?priceId after login and removes the parameter from the URL', () => {
-        const user = { id: 'user-1' }
-        const profile = { id: 'user-1' }
-        mockUseSubscriptionUser.mockReturnValue({ user, profile, isLoading: false })
-        mockUseSearchParams.mockReturnValue(new URLSearchParams('priceId=price_123&ref=mail'))
-        const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => {})
-
-        try {
-            render(<PricingPage />)
-
-            expect(mockHandleAuthFlow).toHaveBeenCalledTimes(1)
-            expect(mockHandleAuthFlow).toHaveBeenCalledWith(
-                user,
-                profile,
-                'price_123',
-                window.location.pathname,
-                `${window.location.origin}/preise`
-            )
-            expect(replaceState).toHaveBeenCalledWith({}, '', `${window.location.pathname}?ref=mail`)
-        } finally {
-            replaceState.mockRestore()
-        }
-    })
+it.each([["ohne Anmeldung", {}], ["solange das Profil lädt", { user: { id: "nutzer" } }]])("wartet %s und behält den Tarif in der Adresse", (_, daten) => {
+  nutzer(daten)
+  render(<PricingPage />)
+  expect(mockAuthFlow).not.toHaveBeenCalled()
+  expect(window.location.search).toContain("priceId=price_basis")
 })

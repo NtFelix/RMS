@@ -6,7 +6,7 @@ import { ChevronDown, Mail } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useFeatureFlagEnabled } from "posthog-js/react"
-import { BRAND_NAME, SUPPORT_EMAIL, ROUTES, EXTERNAL_LINKS, LOGO_URL } from "@/lib/constants"
+import { BRAND_NAME, SUPPORT_EMAIL, ROUTES, EXTERNAL_LINKS, LOGO_URL, POSTHOG_FEATURE_FLAGS } from "@/lib/constants"
 import { trackFooterLinkClicked, trackFooterSocialClicked, type FooterCategory } from "@/lib/posthog-landing-events"
 import type { FooterLink } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -25,6 +25,8 @@ const specialLinks: Record<string, FooterLink> = {
   "Wohnungsverwaltung": { href: ROUTES.FEATURES_WOHNUNGSVERWALTUNG, text: "Wohnungsverwaltung" },
   "Finanzverwaltung": { href: ROUTES.FEATURES_FINANZVERWALTUNG, text: "Finanzverwaltung" },
   "Betriebskosten": { href: ROUTES.FEATURES_BETRIEBSKOSTEN, text: "Betriebskosten" },
+  "MCP-Server": { href: ROUTES.FEATURES_MCP_SERVER, text: "MCP-Server" },
+  "API": { href: ROUTES.FEATURES_API, text: "API" },
   "Hilfezentrum": { href: EXTERNAL_LINKS.DOCUMENTATION, text: "Dokumentation", target: "_blank", rel: "noopener noreferrer" },
   "Datenschutz": { href: ROUTES.PRIVACY, text: "Datenschutz" },
   "AGB": { href: ROUTES.TERMS, text: "AGB" },
@@ -50,6 +52,8 @@ const categoryMap: Record<string, FooterCategory> = {
 
 export default function Footer() {
   const showLoesungen = useFeatureFlagEnabled('show-loesungen-dropdown')
+  const showMcpServer = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_MCP_SERVER)
+  const showApi = useFeatureFlagEnabled(POSTHOG_FEATURE_FLAGS.SHOW_API)
 
   // Dynamic link categories depending on the feature flag
   const activeFooterLinks = {
@@ -57,6 +61,8 @@ export default function Footer() {
       "Wohnungsverwaltung",
       "Finanzverwaltung",
       "Betriebskosten",
+      ...(showMcpServer ? ["MCP-Server"] : []),
+      ...(showApi ? ["API"] : []),
     ],
     Ressourcen: [
       "Preise",

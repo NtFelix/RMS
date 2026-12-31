@@ -54,7 +54,6 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "ima
 export const POSTHOG_FEATURE_FLAGS = {
   // Pricing page
   SHOW_WAITLIST_BUTTON: 'show-waitlist-button',
-  PRICING_PAGE_PREVIEW_LIMIT_NOTICE: 'pricing-page-preview-limit-notice',
   // Navigation
   DOCUMENTS_TAB_ACCESS: 'documents_tab_access',
   MAILS_TAB: 'mails-tab',
@@ -78,6 +77,9 @@ export const POSTHOG_FEATURE_FLAGS = {
   // Landing page
   SHOW_PRODUKTE_DROPDOWN: 'show-produkte-dropdown',
   SHOW_LOESUNGEN_DROPDOWN: 'show-loesungen-dropdown',
+  // Seiten /funktionen/mcp-server und /funktionen/api samt aller Verweise darauf
+  SHOW_MCP_SERVER: 'show-mcp-server',
+  SHOW_API: 'show-api',
   // Auth features
   AUTH_PASSKEY: 'auth-passkey',
 } as const;
@@ -106,6 +108,8 @@ export const ROUTES = {
   FEATURES_WOHNUNGSVERWALTUNG: '/funktionen/wohnungsverwaltung',
   FEATURES_FINANZVERWALTUNG: '/funktionen/finanzverwaltung',
   FEATURES_BETRIEBSKOSTEN: '/funktionen/betriebskosten',
+  FEATURES_MCP_SERVER: '/funktionen/mcp-server',
+  FEATURES_API: '/funktionen/api',
   // Legal & Resources
   DOCUMENTATION: '/hilfe/dokumentation',
   PRIVACY: '/datenschutz',
@@ -131,14 +135,8 @@ export const SUPABASE_API_PATHS = {
   OAUTH_AUTHORIZE: '/auth/v1/oauth/authorize',
 } as const;
 
-// Video URLs
-export const HERO_VIDEO_URL = 'https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/nebenkosten-overview.mp4';
-
 // Document URLs
 export const EXAMPLE_BILL_PDF_URL = 'https://ocubnwzybybcbrhsnqqs.supabase.co/storage/v1/object/public/pwa-images/Beispielabrechnung.pdf';
-
-// Demo calendar URL
-export const DEMO_CALENDAR_URL = 'https://calendar.notion.so/meet/felix-b0111/demo-anfordern';
 
 // Countries for billing address
 export const BILLING_COUNTRIES = {

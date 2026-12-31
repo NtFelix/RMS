@@ -29,7 +29,7 @@ jest.mock('@/app/(landing)/landing-content', () => ({
 import LandingLayout from '@/app/(landing)/layout'
 import LandingHomePage from '@/app/(landing)/page'
 import PreiseLayout from '@/app/(landing)/preise/layout'
-import { faqItems } from '@/app/modern/components/faq-items'
+import { faqItems } from '@/app/modern/components/preis-geschichte/faq-eintraege'
 import {
     FeaturePageJsonLd,
     FeatureSubPageJsonLd,
@@ -147,13 +147,13 @@ describe('JSON-LD components and landing deduplication', () => {
     })
 
     it('imports faqItems on /preise from a server-safe module and renders FAQPage entries', () => {
-        const faqItemsPath = path.join(process.cwd(), 'app/modern/components/faq-items.ts')
+        const faqItemsPath = path.join(process.cwd(), 'app/modern/components/preis-geschichte/faq-eintraege.ts')
         const faqItemsSource = fs.readFileSync(faqItemsPath, 'utf-8')
         expect(faqItemsSource).not.toMatch(/^\s*['"]use client['"]/m)
 
         const preiseLayoutPath = path.join(process.cwd(), 'app/(landing)/preise/layout.tsx')
         const preiseLayoutSource = fs.readFileSync(preiseLayoutPath, 'utf-8')
-        expect(preiseLayoutSource).toContain('@/app/modern/components/faq-items')
+        expect(preiseLayoutSource).toContain('@/app/modern/components/preis-geschichte/faq-eintraege')
 
         const { container } = render(
             <LandingLayout>

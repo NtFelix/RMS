@@ -20,6 +20,8 @@ describe("app/sitemap.ts", () => {
     mockGetFeatureFlagsForSEO.mockResolvedValue({
       showLoesungen: false,
       showProdukte: false,
+      showMcpServer: false,
+      showApi: false,
     })
 
     const entries = await sitemap()
@@ -43,6 +45,8 @@ describe("app/sitemap.ts", () => {
 
     expect(paths).not.toContain("/loesungen/privatvermieter")
     expect(paths).not.toContain("/warteliste/mobile-app")
+    expect(paths).not.toContain("/funktionen/mcp-server")
+    expect(paths).not.toContain("/funktionen/api")
     expect(new Set(urls).size).toBe(urls.length)
   })
 
@@ -50,6 +54,8 @@ describe("app/sitemap.ts", () => {
     mockGetFeatureFlagsForSEO.mockResolvedValue({
       showLoesungen: true,
       showProdukte: true,
+      showMcpServer: true,
+      showApi: true,
     })
 
     const entries = await sitemap()
@@ -62,6 +68,8 @@ describe("app/sitemap.ts", () => {
         "/loesungen/grosse-hausverwaltungen",
         "/warteliste/browser-erweiterung",
         "/warteliste/mobile-app",
+        "/funktionen/mcp-server",
+        "/funktionen/api",
         "/auth/register",
       ]),
     )
