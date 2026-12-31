@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
-import { HausBuehne, wohnungAusPfad, type BuehnenHaus } from "./buehne";
+import { wohnungAusPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
+import { HausBuehne, type BuehnenHaus } from "./buehne";
 
 const haus: BuehnenHaus = {
   id: "h1",

@@ -16,7 +16,7 @@ import {
   useSidebarOrganisations,
   useVisibleNavGroups,
 } from "@/components/dashboard/sidebar-shared"
-import { getActiveOrganisationLabel, getNavItemId, handleNavItemClick } from "@/components/dashboard/sidebar-utils"
+import { getActiveOrganisationLabel, getNavItemId, handleNavItemClick, isNavItemActive } from "@/components/dashboard/sidebar-utils"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { UserSettings, type OrganisationItem } from "@/components/common/user-settings"
@@ -410,7 +410,7 @@ function SidebarNavLink({
   isRouteActive: (href: string) => boolean
   getActiveStateClasses: (href: string) => string
 }) {
-  const isActive = isRouteActive(item.href) || !!item.activePaths?.some(isRouteActive);
+  const isActive = isNavItemActive(item, isRouteActive);
 
   const safeId = getNavItemId(item.href)
 

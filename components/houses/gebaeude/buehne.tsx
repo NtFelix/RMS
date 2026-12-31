@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, Building2, Euro, Home, KeyRound, MapPin, Ruler } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
 import { euroKurz, qm, zahl } from "@/components/houses/detail/format";
-import { hausPfad, wohnungPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
+import { hausPfad, wohnungAusPfad, wohnungPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
 import { WohnungStatusBadge } from "@/components/houses/detail/wohnung-status-badge";
 import { useObjekteRahmen, type HausVorschau } from "@/components/objekte/objekte-rahmen";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,8 +14,9 @@ import { BodenRaster } from "./boden-raster";
 import { planeGebaeude, type Bauplan, type Einheit } from "./bauplan";
 import { Gebaeude, type Schublade } from "./gebaeude";
 import { planVon } from "./insel";
+import { TOTALE, kameraAuf } from "./kamera";
 import { HAUS_WANDERT_KLASSE } from "./uebergang";
-import { projiziere, type Rahmen } from "./zeichner";
+import { projiziere } from "./zeichner";
 import { zeichneGebaeude, zeichneSchublade } from "./zeichnung";
 
 export interface BuehnenWohnung {
@@ -37,21 +38,6 @@ export interface BuehnenHaus {
 
 /** So lange fährt eine Wohnung zurück ins Haus (siehe .gebaeude-schublade in styles/gebaeude.css). */
 const SCHLIESSEN_MS = 1000;
-interface Kamera {
-  zoom: number;
-  /** Verschiebung in Prozent der Szene. */
-  x: number;
-  y: number;
-}
-const TOTALE: Kamera = { zoom: 1, x: 0, y: 0 };
-
-/** Kamera, die auf die herausgefahrene Wohnung blickt und etwas vom Haus rechts daneben im Bild lässt. */
-export function kameraAuf(rahmen: Rahmen, ziel: Rahmen): Kamera {
-  const zoom = Math.min(3, Math.max(1, Math.min((rahmen.h * 0.86) / ziel.h, (rahmen.h * 1.1) / ziel.w)));
-  const cx = (ziel.x + ziel.w * 0.56 - rahmen.x) / rahmen.w;
-  const cy = (ziel.y + ziel.h / 2 - rahmen.y) / rahmen.h;
-  return { zoom, x: (0.5 - zoom * cx) * 100, y: (0.5 - zoom * cy) * 100 };
-}
 
 /** Offene Wohnung plus die, die gerade noch zurückfährt. */
 function useSchubladen(aktivId: string | null, wohnungen: readonly BuehnenWohnung[]): Schublade[] {
@@ -213,12 +199,6 @@ function BuehnenRahmen({ szene, children }: { szene: React.ReactNode; children: 
       </header>
     </div>
   );
-}
-
-/** Wohnung aus dem Pfad /haeuser/[id]/wohnungen/[wohnungId]; auf der Hausseite null. */
-export function wohnungAusPfad(pathname: string | null): string | null {
-  const teile = (pathname ?? "").split("/");
-  return teile[3] === "wohnungen" ? (teile[4] ?? null) : null;
 }
 
 /** Ohne Leserecht für Wohnungen steht hier ein neutrales Haus: seine Größe und die Fenster sagen nichts aus. */

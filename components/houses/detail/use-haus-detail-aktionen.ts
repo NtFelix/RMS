@@ -11,6 +11,12 @@ export type HausDetailAktionenDaten = Pick<HausDetail, "haus" | "haeuserAuswahl"
 export const hausPfad = (hausId: string) => `/haeuser/${hausId}`;
 export const wohnungPfad = (hausId: string, wohnungId: string) => `/haeuser/${hausId}/wohnungen/${wohnungId}`;
 
+/** Wohnung aus dem Pfad /haeuser/[id]/wohnungen/[wohnungId]; auf der Hausseite null. */
+export function wohnungAusPfad(pathname: string | null): string | null {
+  const teile = (pathname ?? "").split("/");
+  return teile[3] === "wohnungen" ? (teile[4] ?? null) : null;
+}
+
 /**
  * Bearbeiten-Funktionen der Haus-Detailansicht (Rail, Übersicht, Wohnungsansicht): öffnen die bestehenden Modals und
  * laden danach die Serverdaten neu. Wird das gerade offene Haus oder die offene Wohnung gelöscht, geht es eine Ebene

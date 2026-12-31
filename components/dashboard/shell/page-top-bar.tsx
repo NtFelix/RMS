@@ -25,6 +25,9 @@ export interface PageBreadcrumb {
   transitionTypes?: string[]
 }
 
+/** Only the current page (last crumb) has neither a link nor a plain text label. */
+const breadcrumbKey = ({ href, label }: PageBreadcrumb) => href ?? (typeof label === "string" ? label : "current-page")
+
 /**
  * Slim bar on top of the work area: breadcrumb on the left, table tools (filter, sort, search) and the primary
  * action on the right. Height and right inset follow the container radius, so the action in the corner is
@@ -88,7 +91,7 @@ export function PageTopBar({
             // Below sm only the page and its parent fit
             const isDistant = index < breadcrumbs.length - 2
             return (
-              <Fragment key={crumb.href ?? index}>
+              <Fragment key={breadcrumbKey(crumb)}>
                 <BreadcrumbItem className={cn("min-w-0", isDistant && "max-sm:hidden")}>
                   {isLast ? (
                     <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>

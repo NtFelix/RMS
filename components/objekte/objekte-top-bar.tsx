@@ -27,7 +27,7 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
  * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Portfolio | Übersicht | Haus › Wohnung]. Aus einem
  * Haus führt "Häuser" in das Portfolio zurück, wenn man von dort kam.
  */
-export function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTab: string | null = null): PageBreadcrumb[] {
+function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTab: string | null = null): PageBreadcrumb[] {
   const zeigtUebersicht = tab === "overview";
   const haeuser: PageBreadcrumb =
     haeuserTab === "portfolio"

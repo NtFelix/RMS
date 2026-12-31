@@ -1,27 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { DetailKarte } from "./haus-detail-ui";
-
-/** Hell die Primärfarbe; im Dark Mode ist sie zu dunkel für Marken auf der Karte, dort eine hellere Stufe desselben Blaus. */
-export const SERIEN_FARBE = { light: "hsl(var(--primary))", dark: "hsl(212 55% 66%)" };
-
-/** Merkt sich den Datenpunkt (Monat, Jahr) unter dem Zeiger; ohne Zeiger (null) zeigt die Karte ihre Gesamtsicht. */
-export function useAktiverIndex() {
-  const [aktiv, setAktiv] = useState<number | null>(null);
-  return {
-    aktiv,
-    handlers: {
-      onMouseMove: (state: { activeIndex?: number | string | null }) => {
-        const index = Number(state.activeIndex);
-        setAktiv(Number.isInteger(index) && index >= 0 ? index : null);
-      },
-      onMouseLeave: () => setAktiv(null),
-    },
-  };
-}
 
 /**
  * Rahmen einer Verlaufskarte: Titel, großer Wert (bei Hover der des Monats unter dem Zeiger), Diagramm und eine

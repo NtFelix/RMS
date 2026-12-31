@@ -1,51 +1,14 @@
 "use client";
 
 import { Suspense, use, useMemo, useState } from "react";
-import { Bar, BarChart, XAxis } from "recharts";
-import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { HausVerbrauch, VerbrauchArt } from "@/lib/server/haus-verbrauch";
 import { cn } from "@/lib/utils";
 import { DetailKarte } from "./haus-detail-ui";
 import { zahl } from "./format";
-import { VerlaufKarte, VerlaufKarteSkeleton, useAktiverIndex } from "./haus-verlauf-bausteine";
-
-/**
- * Farbe je Zählerart (die Farbe gehört zur Art, nicht zur Position: sie ändert sich nicht, wenn eine Art fehlt).
- * Die Reihenfolge ist die des validierten Kategorienschemas (blau, orange, aqua, gelb, magenta, grün); im Dark Mode
- * die zugehörigen dunklen Stufen.
- */
-const ART_FARBEN: Record<string, { light: string; dark: string }> = {
-  kaltwasser: { light: "#257de0", dark: "#338ced" },
-  warmwasser: { light: "#f47230", dark: "#e76624" },
-  gas: { light: "#00b894", dark: "#00a888" },
-  strom: { light: "#f2a600", dark: "#d28e05" },
-  waermemenge: { light: "#ee7fac", dark: "#e24d8b" },
-  heizkostenverteiler: { light: "#008a17", dark: "#0aac23" },
-};
-const UNBEKANNT_FARBE = { light: "#6a4ce2", dark: "#9887ef" };
-const farbeVon = (typ: string) => ART_FARBEN[typ] ?? UNBEKANNT_FARBE;
-
-/** Ein Balkensegment mit 2 px Abstand zur Karte; nur das oberste Segment des Stapels ist oben abgerundet. */
-interface SegmentProps {
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  fill?: string;
-}
-
-function Segment({ x = 0, y = 0, width = 0, height = 0, fill, oberstes }: SegmentProps & { oberstes: boolean }) {
-  if (height <= 0 || width <= 0) return null;
-  const r = oberstes ? Math.min(4, width / 2, height) : 0;
-  return (
-    <path
-      d={`M${x},${y + height} V${y + r} Q${x},${y} ${x + r},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height} Z`}
-      fill={fill}
-      stroke="hsl(var(--surface-outer))"
-      strokeWidth={2}
-    />
-  );
-}
+import { VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { VerbrauchDiagramm } from "./haus-verlauf-diagramme-lazy";
+import { useAktiverIndex } from "./use-aktiver-index";
+import { farbeVon } from "./verbrauch-farben";
 
 /** Gruppiert die Zählerarten nach Einheit: m³ und kWh lassen sich nicht auf einer Achse stapeln. */
 function gruppiereNachEinheit(arten: VerbrauchArt[]) {
@@ -118,14 +81,6 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
   const veraenderung = vorjahr > 0 ? Math.round(((gesamt[index] - vorjahr) / vorjahr) * 100) : null;
   const zaehlerGesamt = gruppe.arten.reduce((summe, art) => summe + art.zaehler, 0);
 
-  const punkte = jahre.map((jahr, i) => ({
-    jahr: String(jahr),
-    ...Object.fromEntries(gruppe.arten.map((art) => [art.typ, art.summen[i]])),
-  }));
-  const config = Object.fromEntries(
-    gruppe.arten.map((art) => [art.typ, { label: art.label, theme: farbeVon(art.typ) }]),
-  ) satisfies ChartConfig;
-
   return (
     <VerlaufKarte
       titel={`Verbrauch ${jahre[index]}`}
@@ -154,31 +109,7 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
       }
       chart={
         hatWerte ? (
-          <ChartContainer config={config} className="aspect-auto h-28 w-full">
-            <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
-              <XAxis dataKey="jahr" tickLine={false} axisLine={false} tickMargin={6} interval={0} fontSize={11} />
-              <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
-              {gruppe.arten.map((art, artIndex) => (
-                <Bar
-                  key={art.schluessel}
-                  dataKey={art.typ}
-                  stackId="verbrauch"
-                  fill={`var(--color-${art.typ})`}
-                  maxBarSize={36}
-                  isAnimationActive={false}
-                  shape={(props: unknown) => {
-                    const { payload, ...geometrie } = props as SegmentProps & { payload?: Record<string, number> };
-                    return (
-                      <Segment
-                        {...geometrie}
-                        oberstes={gruppe.arten.slice(artIndex + 1).every((spaeter) => !((payload?.[spaeter.typ] ?? 0) > 0))}
-                      />
-                    );
-                  }}
-                />
-              ))}
-            </BarChart>
-          </ChartContainer>
+          <VerbrauchDiagramm jahre={jahre} arten={gruppe.arten} handlers={handlers} />
         ) : (
           <p className="flex h-28 items-center justify-center rounded-xl bg-surface-container px-4 text-center text-sm text-muted-foreground">
             Für diese Zähler liegen seit {jahre[0]} keine Ablesungen vor.
