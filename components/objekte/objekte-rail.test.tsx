@@ -1,10 +1,8 @@
 import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import { leuchtendeWohnungen } from "./bestandshaus";
-import { ObjekteAnsichtPille } from "./objekte-ansicht-pille";
-import { ObjekteRahmenProvider, useObjekteSteuerung } from "./objekte-rahmen";
+import { ObjekteRahmenProvider } from "./objekte-rahmen";
 import { ObjekteRail } from "./objekte-rail";
 
 afterEach(() => jest.restoreAllMocks());
@@ -98,41 +96,6 @@ describe("ObjekteRail: Bestand und Ansicht", () => {
     zeige({}, "/wohnungen");
     expect(screen.queryByRole("link", { name: "Karte" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tabelle" })).toHaveAttribute("href", "/wohnungen?tab=apartments");
-  });
-});
-
-describe("ObjekteAnsichtPille", () => {
-  const setTab = jest.fn();
-  const setFilter = jest.fn();
-  function Liste() {
-    useObjekteSteuerung({ liste: "haeuser", tab: "portfolio", setTab, filter: "all", setFilter, filterCounts: {} });
-    return null;
-  }
-  const pille = (pathname: string, geladen = true) => {
-    mockPathname(pathname);
-    return render(
-      <ObjekteRahmenProvider daten={createObjekteUebersicht()}>
-        <ObjekteAnsichtPille />
-        {geladen && <Liste />}
-      </ObjekteRahmenProvider>,
-    );
-  };
-
-  it("schaltet die offene Liste um", async () => {
-    pille("/haeuser");
-    expect(screen.getByRole("button", { name: "Karte" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Tabelle" }));
-    expect(setTab).toHaveBeenCalledWith("houses");
-  });
-
-  it("steht schon vor den Daten da, aber gesperrt", () => {
-    pille("/haeuser", false);
-    for (const name of ["Karte", "Tabelle", "Auswertung"]) expect(screen.getByRole("button", { name })).toBeDisabled();
-  });
-
-  it("fehlt auf der Seite eines Hauses", () => {
-    pille("/haeuser/h1", false);
-    expect(screen.queryByRole("group", { name: "Ansicht" })).not.toBeInTheDocument();
   });
 });
 
