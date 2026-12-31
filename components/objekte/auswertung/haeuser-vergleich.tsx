@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AuswertungHaus } from "@/lib/objekte-auswertung";
 import { Block, KACHEL_CLASS, Leer } from "./block";
@@ -18,10 +18,14 @@ const SPALTEN: { id: Spalte; label: string; className?: string }[] = [
   { id: "name", label: "Haus" },
   { id: "belegung", label: "Belegung", className: AB_MITTEL },
   { id: "soll", label: "Soll-Miete", className: "text-right" },
-  { id: "leerstand", label: "Leerstand", className: "text-right" },
+  { id: "leerstand", label: "Leerstand", className: "text-right pr-2 @3xl:pr-0" },
   { id: "proQm", label: "pro m²", className: cn("text-right", AB_BREIT) },
-  { id: "flaeche", label: "Fläche", className: cn("text-right", AB_BREIT) },
+  { id: "flaeche", label: "Fläche", className: cn("text-right pr-2", AB_BREIT) },
 ];
+
+/** Abstand der letzten sichtbaren Spalte zum Rand: Leerstand, solange Fläche und Miete pro m² fehlen, sonst Fläche. */
+const RAND_LEERSTAND = "pl-2 pr-4 @2xl:pl-3 @2xl:pr-5 @3xl:pr-3";
+const RAND_FLAECHE = "pl-3 pr-5";
 
 const ZUERST = 10;
 
@@ -49,7 +53,8 @@ function Leerstand({ wert }: { wert: number }) {
 function Einheiten({ haus }: { haus: AuswertungHaus }) {
   return haus.einheiten.map((w) => (
     <tr key={w.id} className="bg-muted/40 text-[13px]">
-      <td className="max-w-0 py-1.5 pl-7 pr-3">
+      <td />
+      <td className="max-w-0 py-1.5 pr-3">
         {haus.id ? (
           <Link href={`/haeuser/${haus.id}/wohnungen/${w.id}`} className="block wrap-break-word hyphens-auto hover:underline @2xl:truncate">{w.name}</Link>
         ) : (
@@ -59,10 +64,9 @@ function Einheiten({ haus }: { haus: AuswertungHaus }) {
       </td>
       <td className={cn("px-3", AB_MITTEL, w.belegt ? "text-muted-foreground" : LEERSTAND_TEXT)}>{w.belegt ? "vermietet" : "frei"}</td>
       <td className="px-2 text-right @2xl:px-3">{euro(w.miete)}</td>
-      <td className={cn("px-2 text-right @2xl:px-3", LEERSTAND_TEXT)}>{w.belegt ? "" : euro(w.miete)}</td>
+      <td className={cn("text-right", RAND_LEERSTAND, LEERSTAND_TEXT)}>{w.belegt ? "" : euro(w.miete)}</td>
       <td className={cn("px-3 text-right", AB_BREIT)}>{proQm(w.groesse > 0 ? w.miete / w.groesse : null)}</td>
-      <td className={cn("px-3 text-right text-muted-foreground", AB_BREIT)}>{qm(w.groesse)}</td>
-      <td />
+      <td className={cn("text-right text-muted-foreground", RAND_FLAECHE, AB_BREIT)}>{qm(w.groesse)}</td>
     </tr>
   ));
 }
@@ -79,6 +83,8 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
 
   const sortiert = sortiere(haeuser, sortierung.spalte, sortierung.absteigend);
   const gezeigt = alle ? sortiert : sortiert.slice(0, ZUERST);
+  // Ohne Leserecht für Wohnungen gibt es nichts aufzuklappen, dann entfällt die Spalte mit den Pfeilen
+  const mitPfeil = haeuser.some((h) => h.einheiten.length > 0);
   const klappe = (schluessel: string) =>
     setOffen((bisher) => {
       const neu = new Set(bisher);
@@ -92,6 +98,7 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
         <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="border-b border-border-subtle text-xs text-muted-foreground">
+              {mitPfeil && <th className="w-11 min-w-11"><span className="sr-only">Wohnungen anzeigen</span></th>}
               {SPALTEN.map(({ id, label, className }) => {
                 const aktiv = sortierung.spalte === id;
                 const Pfeil = sortierung.absteigend ? ArrowDown : ArrowUp;
@@ -100,13 +107,13 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
                     key={id}
                     scope="col"
                     aria-sort={aktiv ? (sortierung.absteigend ? "descending" : "ascending") : undefined}
-                    className={cn("font-normal", id === "name" ? "w-full pl-1 text-left @2xl:pl-0 @2xl:w-[32%]" : "text-left", className)}
+                    className={cn("font-normal", id === "name" ? cn("w-full text-left @2xl:w-[32%]", !mitPfeil && "pl-3") : "text-left", className)}
                   >
                     <button
                       type="button"
                       // Zahlen zuerst absteigend, Namen zuerst von A bis Z
                       onClick={() => setSortierung({ spalte: id, absteigend: aktiv ? !sortierung.absteigend : id !== "name" })}
-                      className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-2.5 @2xl:px-3 hover:text-foreground"
+                      className={cn("inline-flex items-center gap-1 whitespace-nowrap py-2.5 hover:text-foreground", id === "name" ? "pr-2" : "px-2 @2xl:px-3")}
                     >
                       {label}
                       {aktiv && <Pfeil aria-hidden="true" className="size-3" />}
@@ -114,7 +121,6 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
                   </th>
                 );
               })}
-              <th className="w-11"><span className="sr-only">Wohnungen anzeigen</span></th>
             </tr>
           </thead>
           <tbody>
@@ -125,7 +131,22 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
               return (
                 <Fragment key={schluessel}>
                   <tr className="border-t border-border-subtle first:border-t-0">
-                    <td className="max-w-0 py-2.5 pl-3 pr-3">
+                    {mitPfeil && (
+                      <td className="w-11 min-w-11">
+                        {klappbar && (
+                          <button
+                            type="button"
+                            aria-expanded={istOffen}
+                            aria-label={`Wohnungen von ${h.name}`}
+                            onClick={() => klappe(schluessel)}
+                            className="flex size-11 items-center justify-center text-muted-foreground hover:text-foreground"
+                          >
+                            <ChevronRight aria-hidden="true" className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", istOffen && "rotate-90")} />
+                          </button>
+                        )}
+                      </td>
+                    )}
+                    <td className={cn("max-w-0 py-2.5 pr-3", !mitPfeil && "pl-3")}>
                       {h.id ? (
                         <Link href={`/haeuser/${h.id}`} className="block font-semibold wrap-break-word hyphens-auto @max-md:text-[13px] hover:underline @2xl:truncate">{h.name}</Link>
                       ) : (
@@ -145,22 +166,9 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-2 text-right @2xl:px-3">{euro(h.soll)}</td>
-                    <td className="whitespace-nowrap px-2 text-right @2xl:px-3"><Leerstand wert={h.leerstand} /></td>
+                    <td className={cn("whitespace-nowrap text-right", RAND_LEERSTAND)}><Leerstand wert={h.leerstand} /></td>
                     <td className={cn("whitespace-nowrap px-3 text-right", AB_BREIT)}>{proQm(h.proQm)}</td>
-                    <td className={cn("whitespace-nowrap px-3 text-right text-muted-foreground", AB_BREIT)}>{qm(h.flaeche)}</td>
-                    <td>
-                      {klappbar && (
-                        <button
-                          type="button"
-                          aria-expanded={istOffen}
-                          aria-label={`Wohnungen von ${h.name}`}
-                          onClick={() => klappe(schluessel)}
-                          className="flex size-11 items-center justify-center text-muted-foreground hover:text-foreground"
-                        >
-                          <ChevronDown aria-hidden="true" className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", istOffen && "rotate-180")} />
-                        </button>
-                      )}
-                    </td>
+                    <td className={cn("whitespace-nowrap text-right text-muted-foreground", RAND_FLAECHE, AB_BREIT)}>{qm(h.flaeche)}</td>
                   </tr>
                   {istOffen && <Einheiten haus={h} />}
                 </Fragment>

@@ -48,6 +48,8 @@ describe("AuswertungAnsicht", () => {
     zeige();
     const tabelle = block("Häuser im Vergleich");
     const knopf = tabelle.getByRole("button", { name: "Wohnungen von Haus 1" });
+    // Der Pfeil steht vor dem Namen des Hauses
+    expect(knopf.compareDocumentPosition(tabelle.getByRole("link", { name: "Haus 1" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(tabelle.queryByText("Wohnung a")).not.toBeInTheDocument();
     await userEvent.click(knopf);
     expect(knopf).toHaveAttribute("aria-expanded", "true");
@@ -105,6 +107,7 @@ describe("AuswertungAnsicht", () => {
     zeige(undefined, undefined, { wohnungenAnsehen: false });
     expect(hausZeilen()).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /Wohnungen von/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")[0]).toHaveTextContent("Haus");
     for (const name of ["Wohnungen nach Größe", "Miete pro m² nach Wohnungsgröße", "Teuerster Leerstand"]) {
       expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
     }
