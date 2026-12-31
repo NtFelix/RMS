@@ -75,9 +75,11 @@ const customJestConfig = {
   ],
   // Force exit after tests complete
   forceExit: true,
-  // Off: detectOpenHandles forces --runInBand, so all files share one process, maxWorkers and
-  // workerIdleMemoryLimit do nothing, and a full run dies with "heap out of memory".
-  // To hunt a leaking handle, run single files with: npx jest --detectOpenHandles <file>
+  // Off by default for local runs: detectOpenHandles forces --runInBand, so all files share one
+  // process, maxWorkers and workerIdleMemoryLimit do nothing, and a full local run dies with
+  // "heap out of memory". In CI (.github/workflows/ci.yml), Jest runs with --runInBand
+  // --detectOpenHandles across a 3-group matrix so each job only handles a third of the suite.
+  // To hunt a leaking handle locally, run single files with: npx jest --detectOpenHandles <file>
   detectOpenHandles: false,
 }
 

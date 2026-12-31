@@ -192,7 +192,7 @@ export async function proxy(request: NextRequest) {
 
       if (secret) {
         const userData = JSON.stringify(user)
-        // Use standard Web Crypto API (available in Cloudflare Edge) for HMAC
+        // Use standard Web Crypto API (works in Node.js and edge runtimes) for HMAC
         const encoder = new TextEncoder()
         const keyData = encoder.encode(secret)
         const msgData = encoder.encode(userData)

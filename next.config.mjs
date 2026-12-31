@@ -62,7 +62,7 @@ const nextConfig = {
   },
   outputFileTracingRoot: projectRoot,
   reactStrictMode: true,
-  // swcMinify is now enabled by default in Next.js 15
+  // SWC minification is always enabled in Next.js 15+ (the swcMinify option was removed).
   productionBrowserSourceMaps: true,
   compress: true,
   poweredByHeader: false,
@@ -108,7 +108,7 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    // If Cloudflare edge rewrites are problematic, force the route-handler proxy instead.
+    // If Next.js rewrites are problematic, force the route-handler proxy (app/assets/v2/[...path]) instead.
     if (POSTHOG_PROXY_MODE === "route") {
       return [];
     }
