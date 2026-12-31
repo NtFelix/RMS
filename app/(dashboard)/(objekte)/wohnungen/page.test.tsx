@@ -208,3 +208,16 @@ describe("WohnungenPage - mieter:ansehen", () => {
     });
   });
 });
+
+describe("WohnungenPage - Objekt-Umfang", () => {
+  it("schränkt auf kein Haus ein statt auf alle, wenn der Umfang nicht ermittelt werden kann (fail-closed)", async () => {
+    setup("denied");
+    mockRpc.mockResolvedValue({ data: null, error: { message: "rpc kaputt" } });
+    await renderPage();
+
+    const abfragen = mockFrom.mock.calls.map(([name], i) => ({ name, query: mockFrom.mock.results[i].value }));
+    for (const { query } of abfragen.filter(({ name }) => name === "Wohnungen")) expect(query.in).toHaveBeenCalledWith("haus_id", []);
+    for (const { query } of abfragen.filter(({ name }) => name === "Haeuser")) expect(query.in).toHaveBeenCalledWith("id", []);
+    expect(abfragen.filter(({ name }) => name === "Wohnungen")).toHaveLength(2);
+  });
+});

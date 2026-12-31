@@ -24,7 +24,10 @@ function supabaseMock({ rpc, tabellen }: { rpc: Ergebnis; tabellen: Record<strin
   const from = jest.fn((tabelle: string) => {
     const ergebnis = tabellen[tabelle] ?? { data: [], error: null };
     const kette: Record<string, unknown> = {};
-    for (const methode of ["select", "eq", "order", "gte", "range"]) kette[methode] = () => kette;
+    for (const methode of ["select", "eq", "order", "gte"]) kette[methode] = () => kette;
+    // Wie PostgREST: `range` liefert nur diesen Ausschnitt
+    kette.range = (von: number, bis: number) =>
+      Promise.resolve(Array.isArray(ergebnis.data) ? { ...ergebnis, data: ergebnis.data.slice(von, bis + 1) } : ergebnis);
     kette.in = (spalte: string, werte: unknown[]) => {
       inFilter.push({ tabelle, spalte, werte });
       return kette;
@@ -128,8 +131,58 @@ describe("ladeHausDetail: Objekt-Umfang", () => {
   });
 });
 
-describe("ladeObjekteUebersicht: Objekt-Umfang", () => {
-  beforeEach(() => jest.clearAllMocks());
+describe("ladeObjekteUebersicht: Rechte und Objekt-Umfang", () => {
+  const nurRechte = (...module: string[]) =>
+    (hasPermission as jest.Mock).mockImplementation(async (modul: string, aktion: string) => aktion === "ansehen" && module.includes(modul));
+  const BESTAND = {
+    Haeuser: { data: [{ id: HAUS_ID, name: "Testhaus" }], error: null },
+    Wohnungen: { data: [{ id: "w1", name: "Geheime Wohnung", haus_id: HAUS_ID, groesse: 50, miete: 500 }], error: null },
+    Mieter: { data: [{ wohnung_id: "w1", einzug: "2020-01-01", auszug: null }], error: null },
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    nurRechte("haeuser", "wohnungen");
+  });
+
+  it("liest ohne haeuser:ansehen und wohnungen:ansehen gar nichts (RLS trennt nur Organisationen)", async () => {
+    nurRechte();
+    const mock = supabaseMock({ rpc: { data: null, error: null }, tabellen: BESTAND });
+    anmelden(mock);
+
+    await expect(ladeObjekteUebersicht()).resolves.toEqual(LEERE_OBJEKTE_UEBERSICHT);
+    expect(mock.from).not.toHaveBeenCalled();
+  });
+
+  it("gibt Wohnungsnamen nur mit wohnungen:ansehen heraus, Summen wie die Häusertabelle", async () => {
+    nurRechte("haeuser");
+    anmelden(supabaseMock({ rpc: { data: null, error: null }, tabellen: BESTAND }));
+
+    const ergebnis = await ladeObjekteUebersicht();
+    expect(ergebnis).toMatchObject({ verfuegbar: true, wohnungen: 1, freieWohnungen: 0, hausNamen: { [HAUS_ID]: "Testhaus" }, wohnungNamen: {} });
+    expect(JSON.stringify(ergebnis)).not.toContain("Geheime Wohnung");
+
+    nurRechte("wohnungen");
+    anmelden(supabaseMock({ rpc: { data: null, error: null }, tabellen: BESTAND }));
+    await expect(ladeObjekteUebersicht()).resolves.toMatchObject({ wohnungNamen: { w1: "Geheime Wohnung" } });
+  });
+
+  it.each(["Haeuser", "Wohnungen", "Mieter"])("meldet keine Zahlen statt falscher, wenn %s nicht geladen werden kann", async (tabelle) => {
+    anmelden(supabaseMock({ rpc: { data: null, error: null }, tabellen: { ...BESTAND, [tabelle]: { data: null, error: { message: "kaputt" } } } }));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(ladeObjekteUebersicht()).resolves.toEqual(LEERE_OBJEKTE_UEBERSICHT);
+  });
+
+  it("findet den aktuellen Mieter auch hinter der ersten Seite von 1000 Zeilen", async () => {
+    const alte = Array.from({ length: 1000 }, () => ({ wohnung_id: "w0", einzug: "2010-01-01", auszug: "2011-01-01" }));
+    anmelden(supabaseMock({
+      rpc: { data: null, error: null },
+      tabellen: { ...BESTAND, Mieter: { data: [...alte, ...BESTAND.Mieter.data], error: null } },
+    }));
+
+    await expect(ladeObjekteUebersicht()).resolves.toMatchObject({ wohnungen: 1, freieWohnungen: 0 });
+  });
 
   it("liefert leere Zahlen statt ungefilterter, wenn get_accessible_haeuser_ids fehlschlägt (fail-closed)", async () => {
     const mock = supabaseMock({

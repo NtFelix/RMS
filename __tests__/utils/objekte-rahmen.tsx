@@ -7,7 +7,7 @@ import { LEERE_OBJEKTE_UEBERSICHT, type ObjekteUebersicht } from '@/lib/server/o
 
 /** Synchrone Kennzahlen für den Rahmen; der Provider nimmt einen fertigen Wert (kein Suspense nötig). */
 export function createObjekteUebersicht(overrides: Partial<ObjekteUebersicht> = {}): ObjekteUebersicht {
-  return { ...LEERE_OBJEKTE_UEBERSICHT, ...overrides };
+  return { ...LEERE_OBJEKTE_UEBERSICHT, verfuegbar: true, ...overrides };
 }
 
 /** Der Rahmen des Route-Group-Layouts (objekte): Rail, feste Top-Bar und die Seite darin. */

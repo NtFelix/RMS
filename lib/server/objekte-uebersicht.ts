@@ -1,11 +1,15 @@
 import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { hasPermission } from "@/lib/permissions";
+import { ladeAlleSeiten } from "@/lib/server/alle-seiten";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
 import { pickCurrentTenantPerApartment } from "@/lib/tenant-access";
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations";
 
 /** Kennzahlen, Filter-Zähler und Namen für den gemeinsamen Rahmen von /haeuser und /wohnungen (Rail, Breadcrumb). */
 export interface ObjekteUebersicht {
+  /** false: ohne Leserecht oder nach einem Ladefehler; die Rail zeigt dann "–" statt einer falschen Null. */
+  verfuegbar: boolean;
   haeuser: number;
   wohnungen: number;
   freieWohnungen: number;
@@ -19,6 +23,7 @@ export interface ObjekteUebersicht {
 }
 
 export const LEERE_OBJEKTE_UEBERSICHT: ObjekteUebersicht = {
+  verfuegbar: false,
   haeuser: 0,
   wohnungen: 0,
   freieWohnungen: 0,
@@ -29,51 +34,58 @@ export const LEERE_OBJEKTE_UEBERSICHT: ObjekteUebersicht = {
   wohnungNamen: {},
 };
 
+type HausZeile = { id: string; name: string };
+type WohnungZeile = { id: string; name: string; haus_id: string | null; groesse: number | null; miete: number | null };
+type BelegungZeile = { wohnung_id: string | null; einzug: string | null; auszug: string | null };
+
 /**
- * Lädt die Daten des Rahmens einmal pro Request, gefiltert wie die Seiten (get_accessible_haeuser_ids). Rechte prüfen
- * die Seiten selbst (sie leiten um); ohne Leserecht liefert RLS hier leere Listen, und die Rail zeigt Nullen.
- * Fehler führen zu leeren Zahlen statt zu einer Fehlerseite: der Rahmen soll die Seite nie blockieren.
+ * Lädt die Daten des Rahmens einmal pro Request, gefiltert wie die Seiten (get_accessible_haeuser_ids). Prüft die
+ * Leserechte selbst: RLS trennt nur Organisationen, und das Layout wird auch dann ausgeliefert, wenn die Seite darin
+ * umleitet. Summen über Wohnungen gibt es wie in der Häusertabelle auch ohne wohnungen:ansehen, ihre Namen nicht.
+ * Fehler führen zu fehlenden Zahlen statt zu einer Fehlerseite: der Rahmen soll die Seite nie blockieren.
  */
 export const ladeObjekteUebersicht = cache(async (): Promise<ObjekteUebersicht> => {
   try {
     const { supabase } = await requireAuthenticatedUser();
-    const { data: accessibleIds, error: scopeError } = await supabase.rpc("get_accessible_haeuser_ids");
+    const [haeuserAnsehen, wohnungenAnsehen, { data: accessibleIds, error: scopeError }] = await Promise.all([
+      hasPermission("haeuser", "ansehen"),
+      hasPermission("wohnungen", "ansehen"),
+      supabase.rpc("get_accessible_haeuser_ids"),
+    ]);
+    if (!haeuserAnsehen && !wohnungenAnsehen) return LEERE_OBJEKTE_UEBERSICHT;
     // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang keine Zahlen statt ungefilterter Zahlen
     if (scopeError) {
       console.error("ladeObjekteUebersicht: get_accessible_haeuser_ids fehlgeschlagen:", scopeError);
       return LEERE_OBJEKTE_UEBERSICHT;
     }
 
-    let haeuserQuery = supabase.from("Haeuser").select("id,name");
-    let wohnungenQuery = supabase.from("Wohnungen").select("id,name,haus_id,groesse,miete");
-    if (accessibleIds !== null && accessibleIds !== undefined) {
-      haeuserQuery = haeuserQuery.in("id", accessibleIds);
-      wohnungenQuery = wohnungenQuery.in("haus_id", accessibleIds);
-    }
+    const umfang: string[] | null = accessibleIds ?? null;
 
     const [haeuserResult, wohnungenResult, mieterResult] = await Promise.all([
-      haeuserQuery,
-      wohnungenQuery,
+      ladeAlleSeiten<HausZeile>((von, bis) => {
+        const q = supabase.from("Haeuser").select("id,name");
+        return (umfang ? q.in("id", umfang) : q).order("id").range(von, bis);
+      }),
+      ladeAlleSeiten<WohnungZeile>((von, bis) => {
+        const q = supabase.from("Wohnungen").select("id,name,haus_id,groesse,miete");
+        return (umfang ? q.in("haus_id", umfang) : q).order("id").range(von, bis);
+      }),
       // Nur die Daten für den Status: kein Name, keine id (wie auf /wohnungen ohne mieter:ansehen)
-      supabase.from("Mieter").select("wohnung_id,einzug,auszug"),
+      ladeAlleSeiten<BelegungZeile>((von, bis) =>
+        supabase.from("Mieter").select("wohnung_id,einzug,auszug").order("id").range(von, bis),
+      ),
     ]);
-    if (haeuserResult.error) console.error("ladeObjekteUebersicht: Häuser:", haeuserResult.error);
-    if (wohnungenResult.error) console.error("ladeObjekteUebersicht: Wohnungen:", wohnungenResult.error);
-    if (mieterResult.error) console.error("ladeObjekteUebersicht: Mieter:", mieterResult.error);
+    // Fehlt ein Teil, wären die Zahlen falsch (ohne Mieter z. B. jede Wohnung frei): dann lieber gar keine
+    const fehler = haeuserResult.error ?? wohnungenResult.error ?? mieterResult.error;
+    if (fehler) {
+      console.error("ladeObjekteUebersicht: Daten konnten nicht geladen werden:", fehler);
+      return LEERE_OBJEKTE_UEBERSICHT;
+    }
 
-    const haeuser = (haeuserResult.data ?? []) as { id: string; name: string }[];
-    const wohnungen = (wohnungenResult.data ?? []) as {
-      id: string;
-      name: string;
-      haus_id: string | null;
-      groesse: number | null;
-      miete: number | null;
-    }[];
+    const haeuser = haeuserResult.data;
+    const wohnungen = wohnungenResult.data;
     const heute = getTodayISOString();
-    const aktuelle = pickCurrentTenantPerApartment(
-      (mieterResult.data ?? []) as { wohnung_id: string | null; auszug: string | null }[],
-      heute,
-    );
+    const aktuelle = pickCurrentTenantPerApartment(mieterResult.data, heute);
     const istVermietet = (wohnungId: string) => {
       const mieter = aktuelle.get(wohnungId);
       return !!mieter && isTenantActive(mieter.auszug, heute);
@@ -97,6 +109,7 @@ export const ladeObjekteUebersicht = cache(async (): Promise<ObjekteUebersicht> 
     const vacant = haeuser.filter((h) => (freieJeHaus.get(h.id) ?? 0) > 0).length;
 
     return {
+      verfuegbar: true,
       haeuser: haeuser.length,
       wohnungen: wohnungen.length,
       freieWohnungen: wohnungen.length - vermietet,
@@ -104,7 +117,7 @@ export const ladeObjekteUebersicht = cache(async (): Promise<ObjekteUebersicht> 
       hausFilter: { all: haeuser.length, full: haeuser.length - vacant, vacant },
       wohnungFilter: { all: wohnungen.length, free: wohnungen.length - vermietet, rented: vermietet },
       hausNamen: Object.fromEntries(haeuser.map((h) => [h.id, h.name])),
-      wohnungNamen: Object.fromEntries(wohnungen.map((w) => [w.id, w.name])),
+      wohnungNamen: wohnungenAnsehen ? Object.fromEntries(wohnungen.map((w) => [w.id, w.name])) : {},
     };
   } catch (error) {
     // Umleitungen (z. B. zum Login) durchreichen, nur echte Fehler abfangen

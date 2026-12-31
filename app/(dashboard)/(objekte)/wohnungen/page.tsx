@@ -40,7 +40,9 @@ async function WohnungenContent() {
     checkTenantViewAccess(),
     supabase.rpc('get_accessible_haeuser_ids'),
   ]);
-  const accessibleIds = accessibleIdsResult.data;
+  // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang kein Haus statt aller Häuser der Organisation
+  if (accessibleIdsResult.error) console.error('get_accessible_haeuser_ids fehlgeschlagen:', accessibleIdsResult.error);
+  const accessibleIds = accessibleIdsResult.error ? [] : accessibleIdsResult.data;
   if (!canView) {
     redirect('/unauthorized');
   }

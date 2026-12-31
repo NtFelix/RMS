@@ -31,7 +31,9 @@ async function HaeuserContent() {
     hasPermission('haeuser', 'loeschen'),
     supabase.rpc('get_accessible_haeuser_ids'),
   ]);
-  const accessibleIds = accessibleIdsResult.data;
+  // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang kein Haus statt aller Häuser der Organisation
+  if (accessibleIdsResult.error) console.error('get_accessible_haeuser_ids fehlgeschlagen:', accessibleIdsResult.error);
+  const accessibleIds = accessibleIdsResult.error ? [] : accessibleIdsResult.data;
   if (!canView) {
     redirect('/unauthorized');
   }
@@ -88,13 +90,14 @@ async function HaeuserContent() {
     fetchScopedTenants(),
   ]);
 
-  if (housesData === null) {
+  // Ohne Wohnungen oder Mieter wären Belegung und Miete jedes Hauses falsch: lieber ein Fehler als falsche Zahlen
+  if (housesData === null || apartmentsData === null || tenantsData === null) {
     return <div role="alert" className="p-8 text-center text-muted-foreground">Fehler beim Laden der Häuser. Bitte versuchen Sie es später erneut.</div>;
   }
 
-  const houses = housesData ?? [];
-  const apartments = apartmentsData ?? [];
-  const tenants = tenantsData ?? [];
+  const houses = housesData;
+  const apartments = apartmentsData;
+  const tenants = tenantsData;
 
   // Get today's date in YYYY-MM-DD format in local time
   const now = new Date()

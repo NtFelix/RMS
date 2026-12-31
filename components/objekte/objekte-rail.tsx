@@ -39,7 +39,8 @@ function Kennzahl({ wert }: { wert: (daten: ObjekteUebersicht) => string }) {
 }
 
 function KennzahlWert({ wert }: { wert: (daten: ObjekteUebersicht) => string }) {
-  return <>{wert(useObjekteDaten())}</>;
+  const daten = useObjekteDaten();
+  return <>{daten.verfuegbar ? wert(daten) : "–"}</>;
 }
 
 function Belegung() {
