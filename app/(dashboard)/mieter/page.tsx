@@ -38,7 +38,9 @@ async function MieterContent() {
     ladeCanViewKautionen(),
     supabase.rpc('get_accessible_haeuser_ids'),
   ]);
-  const accessibleIds = accessibleIdsResult.data;
+  // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang kein Haus statt aller Häuser der Organisation
+  if (accessibleIdsResult.error) console.error('get_accessible_haeuser_ids fehlgeschlagen:', accessibleIdsResult.error);
+  const accessibleIds = accessibleIdsResult.error ? [] : accessibleIdsResult.data;
   if (!canView) {
     redirect('/unauthorized');
   }
@@ -54,7 +56,8 @@ async function MieterContent() {
       {},
       async () => {
         let q = supabase.from('Wohnungen').select('id,name,groesse,miete,haus_id,Haeuser(name)');
-        if (accessibleIds !== null && accessibleIds.length > 0) {
+        // Leere Liste heißt "kein Haus" und muss filtern; nur null ist uneingeschränkt.
+        if (accessibleIds !== null) {
           q = q.in('haus_id', accessibleIds);
         }
         const { data, error } = await q;
@@ -75,10 +78,9 @@ async function MieterContent() {
         // umgehen und eingefrorene Altwerte anzeigen (GH-6). Name, E-Mail und Telefon kommen aus der eingebetteten
         // Person (GH-30); Bewerber werden hier nicht geladen (eigene Tabelle "Bewerber").
         let q = supabase.from('Mieter').select(`id,wohnung_id,person_id,einzug,auszug,nebenkosten,notiz,${MIETER_PERSON_EMBED}`);
-        if (accessibleIds !== null && accessibleIds.length > 0) {
+        if (accessibleIds !== null) {
           const { data: whgIds } = await supabase.from('Wohnungen').select('id').in('haus_id', accessibleIds);
-          const ids = whgIds?.map(w => w.id) ?? [];
-          q = ids.length > 0 ? q.in('wohnung_id', ids) : q;
+          q = q.in('wohnung_id', whgIds?.map(w => w.id) ?? []);
         }
         const { data, error } = await q;
         if (error) {
