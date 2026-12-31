@@ -55,7 +55,7 @@ it("lädt auf dem Handy nichts und bricht beim Verlassen ab", () => {
 it("Rundgang: öffnet die Seite, markiert die Zeile, sobald sie da ist, und räumt auf", async () => {
   load.mockResolvedValue(null);
   const seite = document.body.appendChild(document.createElement("div"));
-  seite.innerHTML = '<button id="add-tenant-btn"></button>';
+  seite.innerHTML = '<button data-tour="mieter-anlegen"></button>';
   const { rerender } = render(<OnboardingGate allowedModules={null} />);
   act(() => useOnboardingStore.getState().startTour());
   expect(push).toHaveBeenCalledWith("/mieter");

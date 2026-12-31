@@ -62,7 +62,7 @@ async function postJson(url: string, body: object): Promise<void> {
         });
         if (!response.ok) throw new Error(`Status ${response.status}`);
     } catch (error) {
-        console.error(`Failed to save the onboarding status (${url}):`, error);
+        console.error('Failed to save the onboarding status:', url, error);
     }
 }
 

@@ -14,7 +14,7 @@ export const TOUR_STATIONS: TourStation[] = [
   {
     id: "mieter",
     path: "/mieter",
-    elements: ["[data-tenant-id]", "#add-tenant-btn"],
+    elements: ["[data-tenant-id]", '[data-tour="mieter-anlegen"]'],
     title: "Ihre Mieter",
     description: "Hier stehen alle Mieter mit Wohnung und Kontaktdaten. Ein Klick auf eine Zeile öffnet die Angaben.",
     module: "mieter",

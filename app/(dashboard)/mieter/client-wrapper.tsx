@@ -113,7 +113,7 @@ function NoCreatePermissionTooltip({ children }: { children: React.ReactNode }) 
 function AddTenantButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
   const button = (
     <ToolbarPrimaryButton
-      id="add-tenant-btn"
+      data-tour="mieter-anlegen"
       icon={Plus}
       aria-label="Mieter hinzufügen"
       disabled={!canCreate}
