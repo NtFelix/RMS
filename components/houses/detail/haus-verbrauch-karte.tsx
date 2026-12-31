@@ -5,7 +5,7 @@ import type { HausVerbrauch, VerbrauchArt } from "@/lib/server/haus-verbrauch";
 import { cn } from "@/lib/utils";
 import { DetailKarte } from "./haus-detail-ui";
 import { zahl } from "./format";
-import { VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { VerlaufHinweis, VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
 import { VerbrauchDiagramm } from "./haus-verlauf-diagramme-lazy";
 import { useAktiverIndex } from "./use-aktiver-index";
 import { farbeVon } from "./verbrauch-farben";
@@ -63,9 +63,9 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
   if (gruppen.length === 0) {
     return (
       <DetailKarte titel="Verbrauch" className="gap-3">
-        <p className="flex min-h-28 items-center justify-center rounded-xl bg-surface-container px-4 text-center text-sm text-muted-foreground">
+        <VerlaufHinweis>
           In diesem Haus sind noch keine Zähler angelegt. Zähler verwaltest du über das Menü einer Wohnung.
-        </p>
+        </VerlaufHinweis>
       </DetailKarte>
     );
   }
@@ -111,9 +111,9 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
         hatWerte ? (
           <VerbrauchDiagramm jahre={jahre} arten={gruppe.arten} handlers={handlers} />
         ) : (
-          <p className="flex h-28 items-center justify-center rounded-xl bg-surface-container px-4 text-center text-sm text-muted-foreground">
+          <VerlaufHinweis>
             Für diese Zähler liegen seit {jahre[0]} keine Ablesungen vor.
-          </p>
+          </VerlaufHinweis>
         )
       }
       tabellenTitel={`Verbrauch je Jahr in ${gruppe.einheit}`}

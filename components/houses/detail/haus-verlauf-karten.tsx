@@ -7,7 +7,7 @@ import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
 import type { VerlaufMonat } from "@/lib/haus-verlauf";
 import { euro, euroKurz } from "./format";
 import { DetailKarte } from "./haus-detail-ui";
-import { VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { VerlaufHinweis, VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
 import { EinnahmenDiagramm } from "./haus-verlauf-diagramme-lazy";
 import { VerbrauchKarte } from "./haus-verbrauch-karte";
 import { useAktiverIndex } from "./use-aktiver-index";
@@ -65,9 +65,9 @@ function EinnahmenKarteInhalt({
         hatEinnahmen ? (
           <EinnahmenDiagramm punkte={punkte} sollMiete={sollMiete} handlers={handlers} />
         ) : (
-          <p className="flex h-28 items-center justify-center rounded-xl bg-surface-container px-4 text-center text-sm text-muted-foreground">
+          <VerlaufHinweis>
             In den letzten 12 Monaten sind für dieses Haus noch keine Einnahmen gebucht.
-          </p>
+          </VerlaufHinweis>
         )
       }
       tabellenTitel="Einnahmen der letzten 12 Monate"
