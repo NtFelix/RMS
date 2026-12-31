@@ -21,7 +21,6 @@ describe("HaeuserLaden", () => {
     [null, "Karte lädt"],
     ["portfolio", "Karte lädt"],
     ["houses", "Tabelle lädt"],
-    ["overview", "Tabelle lädt"],
   ] as const)("gemerkte Ansicht %s: %s", (ansicht, platzhalter) => {
     mockPathname("/haeuser");
     if (ansicht) merkeHaeuserAnsicht(ansicht);
@@ -35,7 +34,7 @@ describe("HaeuserLaden", () => {
 });
 
 describe("Breadcrumb in einem Haus", () => {
-  it.each(["portfolio", "houses", "overview"] as const)("führt nach %s zurück, wenn man von dort kam", (ansicht) => {
+  it.each(["portfolio", "houses"] as const)("führt nach %s zurück, wenn man von dort kam", (ansicht) => {
     const pfad = mockPathname("/haeuser");
     const seite = (inhalt: React.ReactNode) => (
       <ObjekteRahmenProvider daten={createObjekteUebersicht({ hausNamen: { h1: "Musterhaus" } })}>

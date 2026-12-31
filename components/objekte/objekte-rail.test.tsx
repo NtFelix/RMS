@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import { leuchtendeWohnungen } from "./bestandshaus";
@@ -68,34 +69,51 @@ describe("ObjekteRail: Kennzahlen", () => {
   });
 });
 
-describe("ObjekteRail: Bestand und Ansicht", () => {
+describe("ObjekteRail: Ansicht", () => {
+  const ZIELE = {
+    Karte: "/haeuser?tab=portfolio",
+    Häuser: "/haeuser?tab=houses",
+    Wohnungen: "/wohnungen",
+    Auswertung: "/objekte/auswertung",
+  };
+  // "Häuser" steht in einem Haus auch in der Breadcrumb
+  const eintrag = (name: string) => within(screen.getByRole("link", { name: "Karte" }).parentElement!).getByRole("link", { name });
+
   it.each([
-    ["/haeuser", "Häuser"],
+    ["/haeuser", "Karte"],
     ["/wohnungen", "Wohnungen"],
-    ["/haeuser/h1", "Häuser"],
-    ["/haeuser/h1/wohnungen/w1", "Häuser"],
-  ])("%s: Bestand ist %s", (pathname, aktiv) => {
+    ["/objekte/auswertung", "Auswertung"],
+    ["/haeuser/h1", "Karte"],
+    ["/haeuser/h1/wohnungen/w1", "Karte"],
+  ])("%s: %s ist markiert, alle Einträge führen an ihr Ziel", (pathname, aktiv) => {
     zeige({}, pathname);
-    // "Häuser" steht in einem Haus auch in der Breadcrumb
-    const bestand = within(screen.getByRole("link", { name: "Wohnungen" }).parentElement!);
-    for (const name of ["Häuser", "Wohnungen"]) {
-      const link = bestand.getByRole("link", { name });
-      if (name === aktiv) expect(link).toHaveAttribute("aria-current", "page");
-      else expect(link).not.toHaveAttribute("aria-current");
+    for (const [name, href] of Object.entries(ZIELE)) {
+      expect(eintrag(name)).toHaveAttribute("href", href);
+      if (name === aktiv) expect(eintrag(name)).toHaveAttribute("aria-current", "page");
+      else expect(eintrag(name)).not.toHaveAttribute("aria-current");
     }
   });
 
-  it("führt aus einem Haus in jede Ansicht der Häuser", () => {
-    zeige({}, "/haeuser/h1");
-    expect(screen.getByRole("link", { name: "Karte" })).toHaveAttribute("href", "/haeuser?tab=portfolio");
-    expect(screen.getByRole("link", { name: "Tabelle" })).toHaveAttribute("href", "/haeuser?tab=houses");
-    expect(screen.getByRole("link", { name: "Auswertung" })).toHaveAttribute("href", "/haeuser?tab=overview");
+  it("markiert die gewählte Ansicht der Häuser schon, bevor ihre Seite geladen ist", async () => {
+    const pfad = mockPathname("/objekte/auswertung");
+    const rahmen = () => (
+      <ObjekteRahmenProvider daten={createObjekteUebersicht()}>
+        <ObjekteRail />
+      </ObjekteRahmenProvider>
+    );
+    const { rerender } = render(rahmen());
+    await userEvent.click(eintrag("Häuser"));
+    pfad.mockReturnValue("/haeuser");
+    rerender(rahmen());
+    expect(eintrag("Häuser")).toHaveAttribute("aria-current", "page");
+    expect(eintrag("Karte")).not.toHaveAttribute("aria-current");
   });
 
-  it("bietet für Wohnungen keine Karte an", () => {
-    zeige({}, "/wohnungen");
-    expect(screen.queryByRole("link", { name: "Karte" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Tabelle" })).toHaveAttribute("href", "/wohnungen?tab=apartments");
+  it("zeigt in der Auswertung keine Filter und die kurze Breadcrumb", () => {
+    zeige({}, "/objekte/auswertung");
+    expect(screen.queryByTestId("filter-all")).not.toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveTextContent(/Objekte.*Auswertung/);
+    expect(screen.getByRole("banner")).not.toHaveTextContent("Häuser");
   });
 });
 

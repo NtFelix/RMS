@@ -55,7 +55,7 @@ export const sidebarNavGroups: SidebarNavGroupType[] = [
         title: "Objekte",
         href: "/haeuser",
         icon: Building2,
-        activePaths: ["/wohnungen"],
+        activePaths: ["/wohnungen", "/objekte"],
         fallbackHref: "/wohnungen",
       },
       {

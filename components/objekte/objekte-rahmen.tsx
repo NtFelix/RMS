@@ -5,7 +5,7 @@ import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import type { PortfolioHaus } from "@/components/houses/gebaeude/insel";
 
 /**
- * Gemeinsamer Rahmen von /haeuser und /wohnungen (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
+ * Gemeinsamer Rahmen von /haeuser, /wohnungen und /objekte/auswertung (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
  * am Layout und bleiben beim Seitenwechsel stehen. Die Seiten bleiben Eigentümer ihrer Ansicht und ihres Filters und
  * melden beides hier an (useObjekteSteuerung); die Rail liest es und schaltet über die gemeldeten Setter um. Werkzeuge
  * und Aktionen der Seite landen per Portal in der festen Top-Bar (ObjektePageBar).
@@ -16,8 +16,9 @@ export type ObjekteListe = "haeuser" | "wohnungen";
 /** Was eine Listen-Seite (Häuser- oder Wohnungstabelle) der Rail meldet. */
 export interface ObjekteSteuerung {
   liste: ObjekteListe;
-  tab: string;
-  setTab: (tab: string) => void;
+  /** Nur die Häuserseite hat mehrere Ansichten (Karte, Tabelle). */
+  tab?: string;
+  setTab?: (tab: string) => void;
   filter: string;
   setFilter: (filter: string) => void;
   /** Zähler der Filter-Einträge, aus den Daten der Seite (gleiche Prädikate wie die Tabelle). */
@@ -41,6 +42,7 @@ interface ObjekteRahmenValue {
   setPortfolio: (haeuser: readonly PortfolioHaus[]) => void;
   /** Zuletzt offene Ansicht der Häuserseite: dorthin führt "Häuser" in der Breadcrumb zurück. */
   haeuserTab: string | null;
+  setHaeuserTab: (tab: string) => void;
   daten: Promise<ObjekteUebersicht> | ObjekteUebersicht;
   steuerung: ObjekteSteuerung | null;
   setSteuerung: (steuerung: ObjekteSteuerung | null) => void;
@@ -66,7 +68,7 @@ export function ObjekteRahmenProvider({
   const [portfolio, setPortfolio] = useState<readonly PortfolioHaus[]>([]);
   const setSteuerung = useCallback((neu: ObjekteSteuerung | null) => {
     setSteuerungRoh(neu);
-    if (neu?.liste === "haeuser") setHaeuserTab(neu.tab);
+    if (neu?.liste === "haeuser" && neu.tab) setHaeuserTab(neu.tab);
   }, []);
   const [toolsNode, setToolsNode] = useState<HTMLElement | null>(null);
   const [actionsNode, setActionsNode] = useState<HTMLElement | null>(null);
@@ -85,6 +87,7 @@ export function ObjekteRahmenProvider({
       portfolio,
       setPortfolio,
       haeuserTab,
+      setHaeuserTab,
     }),
     [daten, steuerung, setSteuerung, toolsNode, actionsNode, hausVorschau, portfolio, haeuserTab],
   );

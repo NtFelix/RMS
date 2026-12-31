@@ -115,9 +115,9 @@ describe('HaeuserClientView', () => {
     it('renders the view switch as buttons with the table active', () => {
       renderMitRahmen(<HaeuserClientView startAnsicht="houses" enrichedHaeuser={mockHouses} />);
 
-      expect(screen.getByRole('button', { name: 'Tabelle' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Häuser' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: 'Karte' })).toHaveAttribute('aria-pressed', 'false');
-      expect(screen.getByRole('button', { name: 'Auswertung' })).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('link', { name: 'Auswertung' })).toHaveAttribute('href', '/objekte/auswertung');
     });
 
     it('renders the KPIs in the rail', () => {
@@ -522,24 +522,6 @@ describe('HaeuserClientView', () => {
   });
 
   describe('View switch', () => {
-    it('switches to the overview and hides filters and search', async () => {
-      const user = userEvent.setup();
-      renderMitRahmen(<HaeuserClientView startAnsicht="houses" enrichedHaeuser={mockHouses} />);
-
-      await user.click(screen.getByRole('button', { name: 'Auswertung' }));
-
-      expect(screen.getByRole('button', { name: 'Auswertung' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.queryByTestId('house-table')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('filter-all')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('search-input')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Suchen' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Haus hinzufügen/i })).toBeInTheDocument();
-      // KPIs bleiben in der Rail sichtbar, die Auswertung zeigt ihre eigenen Kennzahlen
-      expect(screen.getByTestId('objekte-kennzahlen')).toHaveTextContent('2 Häuser');
-      expect(screen.getByText('Ø Hausgröße')).toBeInTheDocument();
-    });
-
     it('shows the map with the same search as the table', async () => {
       const user = userEvent.setup();
       renderMitRahmen(<HaeuserClientView startAnsicht="houses" enrichedHaeuser={mockHouses.map((h) => ({ ...h, belegung: [true, false] }))} />);
@@ -547,7 +529,7 @@ describe('HaeuserClientView', () => {
       await user.click(screen.getByRole('button', { name: 'Karte' }));
 
       expect(screen.getByRole('button', { name: 'Karte' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('button', { name: 'Tabelle' })).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByRole('button', { name: 'Häuser' })).toHaveAttribute('aria-pressed', 'false');
       expect(screen.queryByTestId('house-table')).not.toBeInTheDocument();
       expect(screen.getByTestId('filter-all')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Haus Alpha, 1 von 2 belegt' })).toHaveAttribute('href', '/haeuser/1');
@@ -570,7 +552,7 @@ describe('HaeuserClientView', () => {
       localStorage.setItem('cookieConsent', 'all');
       const user = userEvent.setup();
       const { unmount } = renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
-      await user.click(screen.getByRole('button', { name: 'Tabelle' }));
+      await user.click(screen.getByRole('button', { name: 'Häuser' }));
       expect(getCookie(HAEUSER_ANSICHT_COOKIE)).toBe('houses');
       unmount();
 
@@ -584,7 +566,7 @@ describe('HaeuserClientView', () => {
       if (consent) localStorage.setItem('cookieConsent', consent);
       const user = userEvent.setup();
       const { unmount } = renderMitRahmen(<HaeuserClientView enrichedHaeuser={mockHouses} />);
-      await user.click(screen.getByRole('button', { name: 'Tabelle' }));
+      await user.click(screen.getByRole('button', { name: 'Häuser' }));
       expect(getCookie(HAEUSER_ANSICHT_COOKIE)).toBeNull();
       unmount();
 
@@ -639,7 +621,7 @@ describe('HaeuserClientView', () => {
       renderMitRahmen(<HaeuserClientView startAnsicht="houses" enrichedHaeuser={[]} />);
 
       expect(screen.getByTestId('houses-count')).toHaveTextContent('0');
-      expect(screen.getByRole('button', { name: 'Tabelle' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Häuser' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Haus hinzufügen/i })).toBeInTheDocument();
     });
 

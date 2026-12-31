@@ -4,17 +4,15 @@ import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useTabParams } from "@/hooks/use-tab-params";
 import { House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import { useModalStore } from "@/hooks/use-modal-store";
-import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { useHausVorschau, useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
 import { HAEUSER_ANSICHTEN, HAEUSER_START, gemerkteHaeuserAnsicht, merkeHaeuserAnsicht, type HaeuserAnsicht } from "@/components/houses/ansicht";
 import { Portfolio, type HausHuelle } from "@/components/houses/gebaeude/portfolio";
 import { HouseContextMenu } from "@/components/houses/house-context-menu";
 import { filterHaeuser } from "@/components/houses/filter-haeuser";
 import { formatPlzOrt } from "@/lib/address";
-import { AddHouseButton, HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
-import { OverviewTab } from "./components/haeuser-overview-tab";
+import { HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
 import { HouseBulkDeleteDialog } from "./components/house-bulk-delete-dialog";
-import { useHaeuserMetrics } from "./components/use-haeuser-metrics";
+import { useFilterCounts } from "./components/use-filter-counts";
 import { useHouseBulkActions } from "./components/use-house-bulk-actions";
 
 interface HaeuserClientViewProps {
@@ -63,7 +61,7 @@ export default function HaeuserClientView({
     handleBulkDelete,
     handleBulkDeleteClick,
   } = useHouseBulkActions(enrichedHaeuser, refreshTable);
-  const { summary, financialMetrics, efficiencyMetrics, filterCounts } = useHaeuserMetrics(enrichedHaeuser);
+  const filterCounts = useFilterCounts(enrichedHaeuser);
 
   const handleAdd = useCallback(() => {
     try {
@@ -161,7 +159,7 @@ export default function HaeuserClientView({
           enrichedHaeuser={enrichedHaeuser}
           tableReloadRef={tableReloadRef}
         />
-      ) : currentTab === "portfolio" ? (
+      ) : (
         <>
           <HaeuserWerkzeuge
             breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }]}
@@ -178,21 +176,6 @@ export default function HaeuserClientView({
           />
           <div className="flex flex-1 flex-col p-4 sm:p-6">
             <Portfolio haeuser={portfolioHaeuser} gefiltert={enrichedHaeuser.length > 0} hausHuelle={mitKontextmenue} />
-          </div>
-        </>
-      ) : (
-        <>
-          <ObjektePageBar
-            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Auswertung" }]}
-            actions={<AddHouseButton onAdd={handleAdd} canCreate={canCreate} />}
-          />
-          <div className="flex flex-col gap-4 p-4 sm:p-6">
-            <OverviewTab
-              enrichedHaeuser={enrichedHaeuser}
-              summary={summary}
-              financialMetrics={financialMetrics}
-              efficiencyMetrics={efficiencyMetrics}
-            />
           </div>
         </>
       )}

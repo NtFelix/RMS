@@ -131,6 +131,13 @@ const nextConfig = {
     // Interne Dokumentation wurde durch Mintlify (docs.mietevo.de) abgelöst.
     // Permanente Weiterleitungen verhindern 404-Fehler für alte Links und Bookmarks.
     return [
+      // Häuser und Wohnungen hatten je eine eigene Auswertung; gespeicherte Links führen zur gemeinsamen
+      ...['/haeuser', '/wohnungen'].map((source) => ({
+        source,
+        has: [{ type: 'query', key: 'tab', value: 'overview' }],
+        destination: '/objekte/auswertung',
+        permanent: false,
+      })),
       {
         source: '/hilfe/dokumentation',
         destination: 'https://docs.mietevo.de/',

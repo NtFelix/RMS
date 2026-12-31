@@ -1,7 +1,7 @@
 import { deleteCookie, getCookie, setCookie } from "@/utils/cookies";
 
-/** Ansichten von /haeuser, wie sie in ?tab= stehen: Karte, Tabelle, Auswertung. */
-export const HAEUSER_ANSICHTEN = ["portfolio", "houses", "overview"] as const;
+/** Ansichten von /haeuser, wie sie in ?tab= stehen: Karte und Tabelle. */
+export const HAEUSER_ANSICHTEN = ["portfolio", "houses"] as const;
 export type HaeuserAnsicht = (typeof HAEUSER_ANSICHTEN)[number];
 
 /** Ohne gemerkte Wahl öffnet die Seite mit der Karte. */

@@ -24,12 +24,11 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /**
- * Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Auswertung | Haus › Wohnung]. Karte und Tabelle
- * zeigen denselben Bestand und stehen deshalb nicht darin. Aus einem Haus führt "Häuser" in die Ansicht zurück, aus
- * der man kam.
+ * Breadcrumb aus dem Pfad: Objekte › Häuser | Wohnungen | Auswertung, in einem Haus Objekte › Häuser › Haus › Wohnung.
+ * Karte und Tabelle zeigen beide die Häuser und stehen deshalb nicht darin. Aus einem Haus führt "Häuser" in die
+ * Ansicht zurück, aus der man kam.
  */
-function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTab: string | null = null): PageBreadcrumb[] {
-  const zeigtAuswertung = tab === "overview";
+function objekteBreadcrumbs(pathname: string, haeuserTab: string | null = null): PageBreadcrumb[] {
   const haeuser: PageBreadcrumb =
     haeuserTab === "portfolio"
       ? { label: "Häuser", href: "/haeuser?tab=portfolio", transitionTypes: HAUS_WANDERT }
@@ -37,11 +36,8 @@ function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTa
   const teile = pathname.split("/").filter(Boolean);
   const wurzel: PageBreadcrumb = { label: "Objekte" };
 
-  if (teile[0] === "wohnungen") {
-    return zeigtAuswertung
-      ? [wurzel, { label: "Wohnungen", href: "/wohnungen" }, { label: "Auswertung" }]
-      : [wurzel, { label: "Wohnungen" }];
-  }
+  if (teile[0] === "objekte") return [wurzel, { label: "Auswertung" }];
+  if (teile[0] === "wohnungen") return [wurzel, { label: "Wohnungen" }];
   if (teile[0] === "haeuser" && teile[1]) {
     const hausId = teile[1];
     const haus: PageBreadcrumb = { label: <NamensCrumb art="haus" id={hausId} />, href: `/haeuser/${hausId}` };
@@ -50,9 +46,7 @@ function objekteBreadcrumbs(pathname: string, tab: string | undefined, haeuserTa
     }
     return [wurzel, haeuser, { label: haus.label }];
   }
-  return zeigtAuswertung
-    ? [wurzel, { label: "Häuser", href: "/haeuser?tab=portfolio" }, { label: "Auswertung" }]
-    : [wurzel, { label: "Häuser" }];
+  return [wurzel, { label: "Häuser" }];
 }
 
 /**
@@ -65,7 +59,7 @@ export function ObjekteTopBar() {
 
   return (
     <PageTopBar
-      breadcrumbs={objekteBreadcrumbs(pathname, rahmen?.steuerung?.tab, rahmen?.haeuserTab)}
+      breadcrumbs={objekteBreadcrumbs(pathname, rahmen?.haeuserTab)}
       tools={<div ref={rahmen?.setToolsNode} className="contents" />}
       actions={<div ref={rahmen?.setActionsNode} className="contents" />}
     />

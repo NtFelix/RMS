@@ -198,6 +198,7 @@ const dashboardPages = [
   '/dashboard',
   '/haeuser',
   '/wohnungen',
+  '/objekte/auswertung',
   '/mieter',
   '/finanzen',
   '/betriebskosten',
@@ -209,12 +210,7 @@ const dashboardPages = [
 const pagesWithTabs: Record<string, Array<{ tabKey: string; tabText: string }>> = {
   '/haeuser': [
     { tabKey: 'karte', tabText: 'Karte' },
-    { tabKey: 'haeuser', tabText: 'Tabelle' },
-    { tabKey: 'uebersicht', tabText: 'Auswertung' },
-  ],
-  '/wohnungen': [
-    { tabKey: 'wohnungen', tabText: 'Tabelle' },
-    { tabKey: 'uebersicht', tabText: 'Auswertung' },
+    { tabKey: 'haeuser', tabText: 'Häuser' },
   ],
   '/mieter': [
     { tabKey: 'mieter', tabText: 'Mieter' },

@@ -148,11 +148,9 @@ describe('WohnungenClientView - Layout Changes', () => {
 
       // Die Rail gehört dem Layout und trägt den Titel des Bereichs, nicht der einzelnen Liste
       expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Tabelle' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('button', { name: 'Auswertung' })).toHaveAttribute('aria-pressed', 'false');
-      // Für Wohnungen gibt es keine Karte; der Bestand besteht aus Links
-      expect(screen.queryByRole('button', { name: 'Karte' })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser');
+      expect(screen.getByRole('link', { name: 'Wohnungen' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser?tab=houses');
+      expect(screen.getByRole('link', { name: 'Auswertung' })).toHaveAttribute('href', '/objekte/auswertung');
 
       expect(screen.getByTestId('objekte-kennzahlen')).toBeInTheDocument();
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');
@@ -193,23 +191,6 @@ describe('WohnungenClientView - Layout Changes', () => {
       await user.click(screen.getByTestId('filter-all'));
       expect(screen.getByText('Apartment A')).toBeInTheDocument();
       expect(screen.getByText('Apartment B')).toBeInTheDocument();
-    });
-
-    it('switches to the overview and back', async () => {
-      const user = userEvent.setup();
-      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
-
-      await user.click(screen.getByRole('button', { name: 'Auswertung' }));
-      expect(screen.getByRole('banner')).toHaveTextContent('Auswertung');
-      expect(screen.getByText('Leerstandsquote')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      // Quick filters belong to the list view only
-      expect(screen.queryByTestId('filter-free')).not.toBeInTheDocument();
-      // The add button stays available
-      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: 'Tabelle' }));
-      expect(screen.getByRole('table')).toBeInTheDocument();
     });
   });
 
