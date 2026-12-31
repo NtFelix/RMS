@@ -245,8 +245,31 @@ describe('Golden house 2025 — full Abrechnung without mocks', () => {
 
         expect(grundsteuer.pricePerSqm).toBe(9.125); // 3650 / 400
         expect(versicherung.pricePerSqm).toBe(2.5); // 1000 / 400
-        expect(grundsteuer.distributionBasis).toBe('400 m²');
       }
+    });
+
+    it('prints for pro Fläche what each tenant needs to recalculate the share', () => {
+      const printed = Object.fromEntries(
+        TENANT_IDS.map(id => [
+          id,
+          results[id].operatingCosts.costItems.find(i => i.costName === 'Grundsteuer')!.distributionBasis,
+        ])
+      );
+
+      // Apartment area of the 400 m², then days alone (days/365) or the WG share (share-days/365 in %)
+      expect(printed).toEqual({
+        'tenant-a': '50 von 400 × 212/365 Tage',
+        'tenant-b': '50 von 400 × 153/365 Tage',
+        'tenant-c': '40 von 400 × 135/365 Tage',
+        'tenant-d': '40 von 400 × 214/365 Tage',
+        'tenant-wg1': '120 von 400 × 26,76 %',
+        'tenant-wg2': '120 von 400 × 22,37 %',
+        'tenant-wg3': '120 von 400 × 22,37 %',
+        'tenant-wg4': '90 von 400 × 54,11 %',
+        'tenant-wg5': '90 von 400 × 12,33 %',
+        'tenant-wg6': '90 von 400 × 33,56 %',
+        'tenant-s': '400 m²',
+      });
     });
 
     it.each(TENANT_IDS)('%s: operating cost total', id => {

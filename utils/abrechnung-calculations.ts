@@ -225,25 +225,33 @@ function formatMieterVerteiler(distribution: MieterDistribution, tenantId: strin
 }
 
 /**
- * Verteiler for 'pro Wohnung': one of the house's apartments, times the tenant's part of it
- * (wgFactor) unless that is the whole period. A tenant alone in the apartment bears it by days;
- * co-tenants (WG, contract areas) get the percentage, which no day count would reproduce.
+ * The tenant's part of the period as the Verteiler prints it, '' for the whole period. A tenant
+ * alone in the apartment bears it by days; co-tenants (WG, contract areas) get the percentage,
+ * which no day count would reproduce. The Verteiler stays one line: a second line per row would
+ * push the totals of a long settlement off the page.
  */
-function formatWohnungVerteiler(
-  apartmentCount: number,
-  wgFactor: number,
-  daysOccupied: number,
-  periodDays: number
-): string {
+function formatZeitanteil(factor: number, daysOccupied: number, periodDays: number): string {
   const isSame = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-  if (isSame(wgFactor, 1)) {
-    return `1 von ${formatZahl(apartmentCount)} ${apartmentCount === 1 ? 'Wohnung' : 'Wohnungen'}`;
-  }
-  const part = periodDays > 0 && isSame(wgFactor, daysOccupied / periodDays)
+  if (isSame(factor, 1)) return '';
+  return periodDays > 0 && isSame(factor, daysOccupied / periodDays)
     ? `${daysOccupied}/${periodDays} Tage`
-    : `${formatZahl(wgFactor * 100)} %`;
-  // One line: a second line per row would push the totals of a long settlement off the page
-  return `1 von ${formatZahl(apartmentCount)} Whg. × ${part}`;
+    : `${formatZahl(factor * 100)} %`;
+}
+
+/**
+ * Verteiler for 'pro Fläche': the house area. A tenant who doesn't bear the apartment for the
+ * whole period alone also needs their apartment's area and that part to recalculate the share.
+ */
+function formatFlaecheVerteiler(houseArea: number, apartmentArea: number, anteil: string): string {
+  if (!(houseArea > 0)) return '-';
+  return anteil ? `${formatZahl(apartmentArea)} von ${formatZahl(houseArea)} × ${anteil}` : `${houseArea} m²`;
+}
+
+/** Verteiler for 'pro Wohnung': one of the house's apartments, times the tenant's part of it */
+function formatWohnungVerteiler(apartmentCount: number, anteil: string): string {
+  return anteil
+    ? `1 von ${formatZahl(apartmentCount)} Whg. × ${anteil}`
+    : `1 von ${formatZahl(apartmentCount)} ${apartmentCount === 1 ? 'Wohnung' : 'Wohnungen'}`;
 }
 
 /**
@@ -278,6 +286,8 @@ export function calculateTenantCosts(
   let wgFactors = precomputedWgFactors;
   const getWgFactors = () =>
     wgFactors ??= computeWgFactorsByTenant(tenants, nebenkosten.startdatum, nebenkosten.enddatum, rechenbasis);
+  const getWgFactor = () => getWgFactors()[tenant.id] || 0;
+  const zeitanteil = (factor: number) => formatZeitanteil(factor, occupancy.daysOccupied, occupancy.daysInPeriod);
 
   // Process each cost item
   // A missing Berechnungsart is billed by area like an empty one (findUnrecognisedBerechnungsarten warns)
@@ -315,8 +325,7 @@ export function calculateTenantCosts(
           pricePerSqm = (houseArea > 0 && occupancy.percentage > 0)
             ? Math.round((totalCostForItem / houseArea) * 10000) / 10000
             : undefined;
-          // Verteiler shows physical area vs total house area (for PDF column)
-          distributionBasis = houseArea > 0 ? `${houseArea} m²` : '-';
+          distributionBasis = formatFlaecheVerteiler(houseArea, tenant.Wohnungen?.groesse || 0, zeitanteil(getWgFactor()));
           break;
         }
 
@@ -345,9 +354,7 @@ export function calculateTenantCosts(
           tenantShare = wohnungDistribution[tenant.id]?.amount || 0;
           distributionBasis = formatWohnungVerteiler(
             effectiveApartmentCount(nebenkosten.anzahlWohnungen, tenants),
-            tenant.wohnung_id ? getWgFactors()[tenant.id] || 0 : 0,
-            occupancy.daysOccupied,
-            occupancy.daysInPeriod
+            zeitanteil(tenant.wohnung_id ? getWgFactor() : 0)
           );
           break;
 
@@ -363,7 +370,11 @@ export function calculateTenantCosts(
           // Tenants without an Einzugsdatum have 0 occupancy; keep their entered amount in full.
           const occupancyRatio = tenant.einzug ? occupancy.percentage / 100 : 1;
           tenantShare = (matching?.betrag ?? 0) * occupancyRatio;
-          distributionBasis = '-';
+          // '-' is printed as "Rechnung": enough when the share is the invoice amount. A reduced
+          // share needs that amount, which the settlement shows nowhere else, and the part. The
+          // amount comes last: the PDF font draws text following '€' without the gap.
+          const anteil = zeitanteil(occupancyRatio);
+          distributionBasis = matching?.betrag && anteil ? `${anteil} × Rg. ${formatCurrency(matching.betrag)}` : '-';
           break;
         }
       }
