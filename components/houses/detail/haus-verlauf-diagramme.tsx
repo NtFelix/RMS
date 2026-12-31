@@ -24,7 +24,7 @@ export function EinnahmenDiagramm({
   handlers: ZeigerHandler;
 }) {
   return (
-    <ChartContainer config={EINNAHMEN_CONFIG} className="aspect-auto h-28 w-full">
+    <ChartContainer config={EINNAHMEN_CONFIG} className="absolute inset-0 aspect-auto">
       <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
         {/* Alle zwölf Monate, wenn sie passen; auf schmalen Karten jeder zweite statt ineinanderlaufender Namen */}
         <XAxis
@@ -84,7 +84,7 @@ export function VerbrauchDiagramm({ jahre, arten, handlers }: { jahre: number[];
   ) satisfies ChartConfig;
 
   return (
-    <ChartContainer config={config} className="aspect-auto h-28 w-full">
+    <ChartContainer config={config} className="absolute inset-0 aspect-auto">
       <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
         <XAxis dataKey="jahr" tickLine={false} axisLine={false} tickMargin={6} interval={0} fontSize={11} />
         <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
