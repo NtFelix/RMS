@@ -543,7 +543,7 @@ function CostFields({ formId, jahr, jahre, kosten, fehler, disabled, onJahr, onK
                 onChange={(event) => change(id, { art: event.target.value })}
                 className="h-11 min-w-0 flex-1 md:text-[15px]"
               />
-              <WithSuffix suffix="€" className="w-32 shrink-0 sm:w-44">
+              <WithSuffix suffix="€" className="w-32 shrink-0 sm:w-36">
                 <Input
                   {...aria(betragId)}
                   aria-label={`Betrag für ${art || "diese Kostenart"} in Euro`}
