@@ -45,9 +45,11 @@ export interface House {
   freeApartments?: number
   /** Je Wohnung: vermietet? In der Reihenfolge der gezeichneten Häuser (sortiereFuerGebaeude). */
   belegung?: boolean[]
+  /** Monatlich in Euro; `leerstand` ist die Miete der leeren Wohnungen und in `soll` enthalten. */
+  mieten?: { soll: number; proQm: number; leerstand: number }
 }
 
-export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung'> | 'status'
+export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung' | 'mieten'> | 'status'
 export type SortDirection = "asc" | "desc"
 
 interface HouseTableProps {

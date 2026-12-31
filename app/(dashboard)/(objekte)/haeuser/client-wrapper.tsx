@@ -26,6 +26,8 @@ interface HaeuserClientViewProps {
   canDelete?: boolean;
 }
 
+const anschriftVon = (h: House) => [h.strasse, formatPlzOrt(h.plz, h.ort)].filter(Boolean).join(", ");
+
 export default function HaeuserClientView({
   enrichedHaeuser,
   startAnsicht = HAEUSER_START,
@@ -98,7 +100,7 @@ export default function HaeuserClientView({
       enrichedHaeuser.map((h) => ({
         id: h.id,
         name: h.name,
-        anschrift: [h.strasse, formatPlzOrt(h.plz, h.ort)].filter(Boolean).join(", "),
+        anschrift: anschriftVon(h),
         belegung: h.belegung ?? [],
       })),
     [enrichedHaeuser],
@@ -111,6 +113,9 @@ export default function HaeuserClientView({
         name: h.name,
         ort: h.ort,
         belegung: h.belegung ?? [],
+        anschrift: anschriftVon(h),
+        flaeche: Number(h.size) || 0,
+        mieten: h.mieten,
       })),
     [enrichedHaeuser, filter, cityFilter, searchQuery],
   );

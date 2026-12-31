@@ -26,7 +26,7 @@ const DATEN: Record<string, Zeile[]> = {
   Haeuser: [{ id: "h1", name: "Musterhaus", ort: "Musterstadt" }, { id: "h2", name: "Fremdes Haus", ort: "Musterstadt" }],
   Wohnungen: [
     { id: "w1", name: "EG", haus_id: "h1", groesse: 50, miete: 500 },
-    { id: "w2", name: "1. OG", haus_id: "h1", groesse: 50, miete: 500 },
+    { id: "w2", name: "1. OG", haus_id: "h1", groesse: 50, miete: 620 },
   ],
   Mieter: [
     { wohnung_id: "w1", einzug: "2015-01-01", auszug: "2016-01-01" },
@@ -71,6 +71,12 @@ describe("HaeuserPage", () => {
   it("zählt nach einem Mieterwechsel den aktuellen Mieter", async () => {
     const { enrichedHaeuser } = (await renderPage()).props;
     expect(enrichedHaeuser?.[0]).toMatchObject({ totalApartments: 2, freeApartments: 1, belegung: [true, false] });
+  });
+
+  it("rechnet die Miete leerer Wohnungen als Leerstand, in der Soll-Miete ist sie enthalten", async () => {
+    const { enrichedHaeuser } = (await renderPage()).props;
+    expect(enrichedHaeuser?.[0].mieten).toEqual({ soll: 1120, proQm: 11.2, leerstand: 620 });
+    expect(enrichedHaeuser?.[1].mieten).toEqual({ soll: 0, proQm: 0, leerstand: 0 });
   });
 
   it("zeigt nur Häuser im Objekt-Umfang", async () => {

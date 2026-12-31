@@ -230,6 +230,11 @@
   }
 }
 
+/* Lässt die Maus durch: sonst hielte die Karte sich selbst offen und verdeckte das Nachbarhaus. */
+[data-radix-popper-content-wrapper]:has(> .haus-infokarte) {
+  pointer-events: none;
+}
+
 /* Insel im Portfolio */
 .insel-haus {
   transform-origin: 50% 90%;

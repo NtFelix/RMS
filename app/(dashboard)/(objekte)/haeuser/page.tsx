@@ -116,11 +116,13 @@ async function HaeuserContent() {
     const apts = apartments.filter(a => a.haus_id === house.id);
     const totalApartments = apts.length;
     // Der aktuelle Mieter je Wohnung (nicht die erste Zeile: ausgezogene Mieter können zuerst kommen), wie auf /wohnungen
-    const belegung = sortiereFuerGebaeude(apts).map((apt) => {
+    const sortiert = sortiereFuerGebaeude(apts);
+    const belegung = sortiert.map((apt) => {
       const tenant = currentTenants.get(apt.id);
       return !!tenant && isTenantActive(tenant.auszug, todayStr);
     });
     const freeApartments = belegung.filter((belegt) => !belegt).length;
+    const leerstand = sortiert.reduce((sum, apt, i) => (belegung[i] ? sum : sum + Number(apt.miete)), 0);
 
     let displaySize;
     if (typeof house.groesse === 'number') {
@@ -144,6 +146,7 @@ async function HaeuserContent() {
       size: displaySize,
       rent: formatNumber(totalRent),
       pricePerSqm: formatNumber(avgRentPerSqm),
+      mieten: { soll: totalRent, proQm: avgRentPerSqm, leerstand },
     };
   });
 

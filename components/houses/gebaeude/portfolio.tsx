@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, SearchX } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
-import { zahl } from "@/components/houses/detail/format";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { qm } from "@/components/houses/detail/format";
 import { hausPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
 import { cn } from "@/lib/utils";
 import { BodenRaster } from "./boden-raster";
 import { Formen } from "./formen";
 import { Gebaeude } from "./gebaeude";
+import { HausInfokarte } from "./infokarte";
 import { planeInsel, verteileAufInseln, type Insel, type InselHaus, type PortfolioHaus } from "./insel";
 import { HAUS_WANDERT, HAUS_WANDERT_KLASSE } from "./uebergang";
 import type { Rahmen } from "./zeichner";
@@ -22,6 +24,9 @@ const massstab = (haeuser: number) => (haeuser <= 4 ? 1.5 : haeuser <= 9 ? 1.3 :
  * im ersten Bild noch leer, und das Haus hätte beim Zurückwandern kein Ziel.
  */
 const VIELE_HAEUSER = 30;
+
+/** Erst beim Verweilen: beim Überfahren der Karte sollen nicht ständig Karten aufgehen. */
+const VERWEILEN_MS = 600;
 
 const belegtVon = (haus: PortfolioHaus) => haus.belegung.filter(Boolean).length;
 
@@ -54,42 +59,67 @@ function HausAufInsel({
   hausHuelle?: HausHuelle;
 }) {
   const { haus, plan, rahmen, spitze } = eintrag;
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const [infoOffen, setInfoOffen] = useState(false);
+  const menueOffen = () => linkRef.current?.dataset.state === "open";
   const link = (
     <Link
+      ref={linkRef}
       href={hausPfad(haus.id)}
       transitionTypes={HAUS_WANDERT}
       aria-label={`${haus.name}, ${belegungText(haus)}`}
       // Langes Tippen öffnet das Kontextmenü; das Loslassen danach ist noch ein Klick und würde ins Haus führen
       onClick={(e) => {
-        if (e.currentTarget.dataset.state === "open") e.preventDefault();
+        if (menueOffen()) e.preventDefault();
+        setInfoOffen(false);
       }}
+      // Nicht bei jedem Fokus: nach dem Schließen des Menüs kehrt er hierher zurück, und die Karte bliebe stehen
+      onKeyUp={(e) => {
+        if (e.key === "Tab") setInfoOffen(true);
+      }}
+      onBlur={() => setInfoOffen(false)}
       className="insel-link group/haus pointer-events-none absolute outline-none"
       style={anteil(rahmen, insel.rahmen)}
     >
-      <ViewTransition name={`haus-${haus.id}`} share={HAUS_WANDERT_KLASSE} default="none">
-        <div className="insel-haus size-full">
-          <div className={cn("size-full", waechst && "insel-bau")} style={{ "--platz": platz } as React.CSSProperties}>
-            <Gebaeude plan={plan} detail="klein" className="[&_path]:pointer-events-auto" />
-          </div>
+      {/* Eigenes Element statt des Links: data-state des Links gehört dem Kontextmenü */}
+      <HoverCardTrigger asChild>
+        <div className="size-full" onContextMenu={() => setInfoOffen(false)}>
+          <ViewTransition name={`haus-${haus.id}`} share={HAUS_WANDERT_KLASSE} default="none">
+            <div className="insel-haus size-full">
+              <div className={cn("size-full", waechst && "insel-bau")} style={{ "--platz": platz } as React.CSSProperties}>
+                <Gebaeude plan={plan} detail="klein" className="[&_path]:pointer-events-auto" />
+              </div>
+            </div>
+          </ViewTransition>
+          {/* Schild über dem Dach, auf schmalen Bildschirmen steht stattdessen die Liste unter der Insel */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-auto absolute z-10 hidden max-w-52 -translate-x-1/2 -translate-y-[calc(100%+6px)] items-center gap-1.5 rounded-full border border-border-subtle bg-surface-container px-2.5 py-1 text-xs font-medium shadow-sm transition-colors group-focus-visible/haus:ring-2 group-focus-visible/haus:ring-ring group-hover/haus:bg-foreground group-hover/haus:text-background group-data-[state=open]/haus:bg-foreground group-data-[state=open]/haus:text-background sm:flex"
+            style={{
+              left: `${((spitze.x - rahmen.x) / rahmen.w) * 100}%`,
+              top: `${((spitze.y - rahmen.y) / rahmen.h) * 100}%`,
+            }}
+          >
+            <span className="truncate">{haus.name}</span>
+            <span className="shrink-0 tabular-nums opacity-60">
+              {belegtVon(haus)}/{haus.belegung.length}
+            </span>
+          </span>
         </div>
-      </ViewTransition>
-      {/* Schild über dem Dach, auf schmalen Bildschirmen steht stattdessen die Liste unter der Insel */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-auto absolute z-10 hidden max-w-52 -translate-x-1/2 -translate-y-[calc(100%+6px)] items-center gap-1.5 rounded-full border border-border-subtle bg-surface-container px-2.5 py-1 text-xs font-medium shadow-sm transition-colors group-focus-visible/haus:ring-2 group-focus-visible/haus:ring-ring group-hover/haus:bg-foreground group-hover/haus:text-background group-data-[state=open]/haus:bg-foreground group-data-[state=open]/haus:text-background sm:flex"
-        style={{
-          left: `${((spitze.x - rahmen.x) / rahmen.w) * 100}%`,
-          top: `${((spitze.y - rahmen.y) / rahmen.h) * 100}%`,
-        }}
-      >
-        <span className="truncate">{haus.name}</span>
-        <span className="shrink-0 tabular-nums opacity-60">
-          {belegtVon(haus)}/{haus.belegung.length}
-        </span>
-      </span>
+      </HoverCardTrigger>
     </Link>
   );
-  return <li className="contents">{hausHuelle ? hausHuelle(haus, link) : link}</li>;
+  return (
+    <li className="contents">
+      <HoverCard open={infoOffen} onOpenChange={(offen) => setInfoOffen(offen && !menueOffen())} openDelay={VERWEILEN_MS} closeDelay={100}>
+        {hausHuelle ? hausHuelle(haus, link) : link}
+        {/* Unter dem Haus liegt nur die Straße; daneben stünde die Karte vor dem Nachbarhaus */}
+        <HoverCardContent side="bottom" collisionPadding={12} className="haus-infokarte w-72 rounded-2xl bg-surface-outer p-0">
+          <HausInfokarte haus={haus} />
+        </HoverCardContent>
+      </HoverCard>
+    </li>
+  );
 }
 
 function InselKarte({
@@ -108,9 +138,7 @@ function InselKarte({
   hausHuelle?: HausHuelle;
 }) {
   const { rahmen, auto } = insel;
-  const wohnungen = insel.haeuser.reduce((summe, h) => summe + h.haus.belegung.length, 0);
-  const belegt = insel.haeuser.reduce((summe, h) => summe + belegtVon(h.haus), 0);
-  const anzahl = insel.haeuser.length;
+  const flaeche = insel.haeuser.reduce((summe, h) => summe + (h.haus.flaeche ?? 0), 0);
 
   return (
     <section
@@ -145,10 +173,7 @@ function InselKarte({
       </ul>
       <div className="flex flex-col items-center text-center">
         <h2 className="text-lg font-semibold tracking-tight">{insel.ort ?? "Ohne Ort"}</h2>
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {zahl(anzahl)} {anzahl === 1 ? "Haus" : "Häuser"}
-          {wohnungen > 0 && ` · ${belegt} von ${wohnungen} Wohnungen belegt`}
-        </p>
+        {flaeche > 0 && <p className="text-sm tabular-nums text-muted-foreground">{qm(flaeche)}</p>}
       </div>
       <ul className="flex w-full flex-col gap-1 sm:hidden" aria-label={`Häuser in ${insel.ort ?? "Ohne Ort"}`}>
         {insel.haeuser.map(({ haus }) => (
