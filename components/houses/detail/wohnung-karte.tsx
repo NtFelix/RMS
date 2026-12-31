@@ -70,7 +70,8 @@ export function WohnungKarte({
     >
       <article
         ref={karteRef}
-        className="relative flex h-full flex-col gap-3 rounded-[32px] border border-transparent bg-surface-container p-4 transition-colors hover:border-primary/30"
+        // isolate: das Menü (z-10) bleibt beim Scrollen unter der Top-Bar
+        className="relative isolate flex h-full flex-col gap-3 rounded-[32px] border border-transparent bg-surface-container p-4 transition-colors hover:border-primary/30"
       >
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 pt-1 text-sm font-semibold leading-snug">
