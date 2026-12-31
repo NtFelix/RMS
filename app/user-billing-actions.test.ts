@@ -51,6 +51,9 @@ describe('user-billing-actions', () => {
     jest.clearAllMocks();
 
     mockSupabase = {
+      auth: {
+        getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'test-user-id' } }, error: null })
+      },
       from: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
