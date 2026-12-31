@@ -13,7 +13,6 @@ import {
   SelectionPill,
   SelectionPillAction,
 } from "@/components/dashboard/shell";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
 import type { HouseFilterCounts } from "./use-haeuser-metrics";
 
 export function AddHouseButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
@@ -23,10 +22,7 @@ export function AddHouseButton({ onAdd, canCreate }: { onAdd: () => void; canCre
       icon={Plus}
       aria-label="Haus hinzufügen"
       disabled={!canCreate}
-      onClick={() => {
-        useOnboardingStore.getState().completeStep('create-house-start');
-        onAdd();
-      }}
+      onClick={onAdd}
     >
       Neues Haus
     </ToolbarPrimaryButton>

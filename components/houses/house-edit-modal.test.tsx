@@ -13,7 +13,7 @@ jest.mock('@/lib/kautionen-loeschen', () => ({
   starteLoeschenMitKautionen: jest.fn(async (_tabelle, _ids, handlers) => handlers.einfach()),
 }));
 jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: Object.assign(jest.fn(() => ({})), { getState: () => ({ completeStep: jest.fn() }) }),
+  useOnboardingStore: Object.assign(jest.fn(() => ({})), { getState: () => ({ refresh: jest.fn() }) }),
 }));
 
 // jsdom kennt ResizeObserver nicht (ScrollArea)

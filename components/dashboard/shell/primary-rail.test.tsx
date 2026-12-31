@@ -121,7 +121,7 @@ describe('PrimaryRail', () => {
     expect(label).toHaveClass('text-[10px]')
   })
 
-  it('keeps the ids the onboarding tour looks for', () => {
+  it('keeps the ids of the entries', () => {
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
     expect(container.querySelector('#sidebar-nav-dashboard')).toHaveAttribute('href', '/dashboard')

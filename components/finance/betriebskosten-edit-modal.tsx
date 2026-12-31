@@ -1070,7 +1070,7 @@ export function BetriebskostenEditModal({ }: BetriebskostenEditModalPropsRefacto
       if (betriebskostenModalOnSuccess) {
         betriebskostenModalOnSuccess();
       }
-      useOnboardingStore.getState().completeStep('create-bill-form');
+      useOnboardingStore.getState().refresh();
       // No longer close modal immediately - wait for Step 3
     } else {
       toast({ title: "Fehler beim Speichern", description: response.message, variant: "destructive" });

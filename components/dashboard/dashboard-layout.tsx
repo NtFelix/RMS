@@ -17,11 +17,15 @@ import { useSidebarOrganisations } from "@/components/dashboard/sidebar-shared"
 import { SecondaryRailProvider, useSecondaryRail } from "@/components/dashboard/shell/secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "@/components/dashboard/shell/secondary-rail-context-value"
 import { routeHasRail } from "@/components/dashboard/shell/rail-routes"
+import { OnboardingStatusContainer } from "@/components/onboarding/status-container"
 import { cn } from "@/lib/utils"
 import type { SidebarUserData } from "@/lib/server/user-data"
 import { useAIChatStore } from "@/hooks/use-ai-chat-store"
 import { useHydrated } from "@/hooks/use-hydrated"
 import { useMediaQuery } from "@/hooks/use-media-query"
+
+// One element for all renders, so the rails do not re-render with the layout
+const ONBOARDING_STATUS = <OnboardingStatusContainer />
 
 const SupportLauncher = dynamic(
   () => import("@/components/support/support-launcher").then((mod) => mod.SupportLauncher),
@@ -51,6 +55,7 @@ export function DashboardLayout({
         orgSwitch={
           <OrganisationSwitch organisations={organisations} currentOrgId={currentOrgId} userId={sidebarData.user?.id} />
         }
+        footer={ONBOARDING_STATUS}
       >
         <div className={DASHBOARD_ROOT_CLASS}>
           <PrimaryRail sidebarData={sidebarData} />

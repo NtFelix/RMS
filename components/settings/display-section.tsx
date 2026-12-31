@@ -21,6 +21,15 @@ const DisplaySection = () => {
   const darkModeEnabled = useFeatureFlagEnabled('dark-mode')
   const showRailLabels = useRailLabelsStore((state) => state.showLabels)
   const setShowRailLabels = useRailLabelsStore((state) => state.setShowLabels)
+  const [isRestarting, setIsRestarting] = useState(false)
+  const handleRestart = async () => {
+    setIsRestarting(true)
+    const started = await useOnboardingStore.getState().restart()
+    setIsRestarting(false)
+    if (!started) {
+      toast({ title: "Einführung nicht gestartet", description: "Bitte versuchen Sie es erneut.", variant: "destructive" })
+    }
+  }
   const [betriebskostenGuideEnabled, setBetriebskostenGuideEnabled] = useState<boolean>(() => {
     const hidden = getCookie(BETRIEBSKOSTEN_GUIDE_COOKIE);
     return hidden !== 'true';
@@ -108,14 +117,14 @@ const DisplaySection = () => {
               <div className="flex items-center gap-2">
                 <Play className="size-4 shrink-0 text-muted-foreground" />
                 <span className="text-sm font-medium leading-none max-sm:leading-tight">
-                  Tutorial neu starten
+                  Einführung neu starten
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Startet die interaktive Einführungstour erneut.
+                Führt Sie zur ersten Abrechnung oder zeigt in einem kurzen Rundgang, wo alles liegt.
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => useOnboardingStore.getState().resetTour()}>
+            <Button variant="outline" size="sm" disabled={isRestarting} onClick={handleRestart}>
               Neustart
             </Button>
           </div>

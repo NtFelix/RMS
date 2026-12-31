@@ -15,7 +15,7 @@ jest.mock("@/app/mieter-actions", () => ({ deleteTenantAction: jest.fn() }));
 jest.mock("@/app/bewerber-actions", () => ({ bewerberLoeschenAction: jest.fn() }));
 jest.mock("@/lib/kautionen-loeschen", () => ({ starteLoeschenMitKautionen: jest.fn() }));
 jest.mock("@/hooks/use-kaution-oeffnen", () => ({ useKautionOeffnen: () => jest.fn() }));
-jest.mock("@/hooks/use-onboarding-store", () => ({ useOnboardingStore: { getState: () => ({ completeStep: jest.fn() }) } }));
+jest.mock("@/hooks/use-onboarding-store", () => ({ useOnboardingStore: { getState: () => ({ refresh: jest.fn() }) } }));
 jest.mock("@/hooks/use-toast", () => ({ toast: jest.fn() }));
 jest.mock("posthog-js/react", () => ({
   useFeatureFlagEnabled: (key: string) => key === "mietverhaeltnis-miethistorie",

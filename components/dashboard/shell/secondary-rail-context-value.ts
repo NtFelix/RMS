@@ -17,6 +17,8 @@ export interface SecondaryRailContextValue {
   setDrawerOpen: (open: boolean) => void
   /** Organisation switch for the head of the rail (built by the layout); null without one. */
   orgSwitch: React.ReactNode
+  /** Fixed below the scrolling content of every rail (onboarding status); null without one. */
+  footer: React.ReactNode
 }
 
 /** id of the rail host; the drawer toggle points at it via aria-controls. */
@@ -32,8 +34,8 @@ export type SecondaryRailActions = Pick<
 >
 export const SecondaryRailActionsContext = createContext<SecondaryRailActions | null>(null)
 
-/** What the portal of SecondaryRail needs: the host element and the head of the rail. */
-export type SecondaryRailHost = Pick<SecondaryRailContextValue, "hostNode" | "orgSwitch">
+/** What the portal of SecondaryRail needs: the host element, the head and the foot of the rail. */
+export type SecondaryRailHost = Pick<SecondaryRailContextValue, "hostNode" | "orgSwitch" | "footer">
 export const SecondaryRailHostContext = createContext<SecondaryRailHost | null>(null)
 
 // Fallback outside the shell (e.g. unit tests of pages): no rail, nothing to open.
@@ -46,4 +48,5 @@ export const NO_SHELL: SecondaryRailContextValue = {
   drawerOpen: false,
   setDrawerOpen: () => {},
   orgSwitch: null,
+  footer: null,
 }

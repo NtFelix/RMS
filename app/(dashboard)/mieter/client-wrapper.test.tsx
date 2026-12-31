@@ -20,13 +20,6 @@ jest.mock('@/hooks/use-kaution-flag', () => ({
   useKautionenSichtbar: (hatModulrecht: boolean) => hatModulrecht && mockKautionFlagAktiv,
   useKautionFlagGeladen: () => mockKautionFlagGeladen,
 }));
-const mockCompleteStep = jest.fn();
-jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: Object.assign(
-    jest.fn(() => ({ getState: () => ({ completeStep: mockCompleteStep }) })),
-    { getState: jest.fn(() => ({ completeStep: mockCompleteStep })) }
-  ),
-}));
 jest.mock('@/hooks/use-toast', () => ({
   useToast: () => ({
     toast: jest.fn(),

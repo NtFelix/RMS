@@ -14,9 +14,11 @@ import {
 export function SecondaryRailProvider({
   children,
   orgSwitch = null,
+  footer = null,
 }: {
   children: React.ReactNode
   orgSwitch?: React.ReactNode
+  footer?: React.ReactNode
 }) {
   const [hostNode, setHostNode] = useState<HTMLElement | null>(null)
   const [railCount, setRailCount] = useState(0)
@@ -48,8 +50,8 @@ export function SecondaryRailProvider({
   })
 
   const value = useMemo<SecondaryRailContextValue>(
-    () => ({ hostNode, setHostNode, hasRail, registerRail, registerHold, drawerOpen, setDrawerOpen, orgSwitch }),
-    [hostNode, hasRail, registerRail, registerHold, drawerOpen, orgSwitch],
+    () => ({ hostNode, setHostNode, hasRail, registerRail, registerHold, drawerOpen, setDrawerOpen, orgSwitch, footer }),
+    [hostNode, hasRail, registerRail, registerHold, drawerOpen, orgSwitch, footer],
   )
 
   // State setters and register callbacks are stable: this value is created once
@@ -57,7 +59,7 @@ export function SecondaryRailProvider({
     () => ({ setHostNode, registerRail, registerHold, setDrawerOpen }),
     [registerRail, registerHold],
   )
-  const host = useMemo<SecondaryRailHost>(() => ({ hostNode, orgSwitch }), [hostNode, orgSwitch])
+  const host = useMemo<SecondaryRailHost>(() => ({ hostNode, orgSwitch, footer }), [hostNode, orgSwitch, footer])
 
   return (
     <SecondaryRailActionsContext.Provider value={actions}>
@@ -73,7 +75,7 @@ export function useSecondaryRailActions() {
   return useContext(SecondaryRailActionsContext)
 }
 
-/** Host element and head of the rail; null outside of a provider. */
+/** Host element, head and foot of the rail; null outside of a provider. */
 export function useSecondaryRailHost() {
   return useContext(SecondaryRailHostContext)
 }

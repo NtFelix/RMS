@@ -7,7 +7,7 @@ import { useFeatureFlagEnabled } from 'posthog-js/react';
 jest.mock('@/app/(dashboard)/wohnungen/actions', () => ({ loescheWohnung: jest.fn() }));
 jest.mock('@/lib/kautionen-loeschen', () => ({ starteLoeschenMitKautionen: jest.fn() }));
 jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: { getState: () => ({ completeStep: jest.fn() }) },
+  useOnboardingStore: { getState: () => ({ refresh: jest.fn() }) },
 }));
 jest.mock('@/components/ui/custom-dropdown', () => ({
   CustomDropdown: ({ children }: any) => <div>{children}</div>,

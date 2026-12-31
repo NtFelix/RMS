@@ -14,7 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 
 interface DatePickerProps {
   value?: Date | null | string // Allow Date, null, or string (ISO or DD.MM.YYYY)
@@ -52,6 +52,8 @@ export function DatePicker({
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [inputValue, setInputValue] = useState<string>("");
   const [isOpen, setIsOpen] = useState(false);
+  /** Whether the field holds a complete date. */
+  const hasDate = useRef(false);
 
   // Effect to synchronize internal state with external value prop
   useEffect(() => {
@@ -80,11 +82,15 @@ export function DatePicker({
       }
     }
 
+    // The value is empty because the user is editing the date: what is left of it stays in the field
+    if (!initialDate && !hasDate.current) return;
+    hasDate.current = Boolean(initialDate);
     setSelectedDate(initialDate);
     setInputValue(initialDate ? format(initialDate, "dd.MM.yyyy", { locale: de }) : "");
   }, [value]);
 
   const handleSelect = (date: Date | undefined) => {
+    hasDate.current = Boolean(date);
     setSelectedDate(date);
     setInputValue(date ? format(date, "dd.MM.yyyy", { locale: de }) : "");
     onChange?.(date);
@@ -96,6 +102,7 @@ export function DatePicker({
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const rawValue = event.target.value;
     setInputValue(rawValue);
+    hasDate.current = false;
 
     // Try to parse the input value
     try {
@@ -103,6 +110,7 @@ export function DatePicker({
       if (!isNaN(parsedDate.getTime()) && rawValue.length >= 8) { // Basic check for valid format length
         // Check if the formatted date matches the input to avoid partial matches like "01.01.2"
         if (format(parsedDate, "dd.MM.yyyy", { locale: de }) === rawValue) {
+          hasDate.current = true;
           setSelectedDate(parsedDate);
           onChange?.(parsedDate);
         } else {

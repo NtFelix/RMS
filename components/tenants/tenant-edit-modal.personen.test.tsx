@@ -17,7 +17,7 @@ jest.mock('@/lib/kautionen-loeschen', () => ({
 }));
 
 jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: { getState: () => ({ completeStep: jest.fn() }) },
+  useOnboardingStore: { getState: () => ({ refresh: jest.fn() }) },
 }));
 
 jest.mock('posthog-js/react', () => ({

@@ -15,7 +15,7 @@ jest.mock('@/lib/kautionen-loeschen', () => ({
 }));
 
 jest.mock('@/hooks/use-onboarding-store', () => ({
-  useOnboardingStore: { getState: () => ({ completeStep: jest.fn() }) },
+  useOnboardingStore: { getState: () => ({ refresh: jest.fn() }) },
 }));
 
 // Dropdown ohne Popover rendern, damit der Löschen-Eintrag direkt klickbar ist

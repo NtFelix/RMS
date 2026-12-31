@@ -9,7 +9,7 @@ import { LazyOnFirstOpen, usePreloadWhenIdle } from "@/components/common/lazy-on
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
 import dynamic from 'next/dynamic'
 import { GlobalModals } from "./global-modals"
-import { OnboardingTourGate } from "@/components/onboarding/onboarding-tour-gate"
+import { OnboardingGate } from "@/components/onboarding/onboarding-gate"
 import { AIChatLauncher } from "@/components/ai-chat/ai-chat-launcher"
 import { NestedDialogProvider } from "@/components/ui/nested-dialog"; // Added
 // The search (cmdk, useSearch with its listeners and server actions) opens from the search entry of the rail; it
@@ -48,7 +48,7 @@ export default function DashboardInnerLayout({
         {/* Render modals: They control their own open/close state via the store */}
         <GlobalModals />
       </NestedDialogProvider>
-      <OnboardingTourGate />
+      <OnboardingGate allowedModules={sidebarData.modulePermissions} />
       <AIChatLauncher />
     </AuthProvider>
   )

@@ -50,6 +50,7 @@ export function SecondaryRail({
     <>
       {header}
       <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3", className)}>{children}</div>
+      {shell.footer}
     </>,
     shell.hostNode,
   )

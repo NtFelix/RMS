@@ -601,7 +601,7 @@ export function HouseEditModal(props: HouseEditModalProps) {
         }
 
         setHouseModalDirty(false);
-        useOnboardingStore.getState().completeStep('create-house-form');
+        useOnboardingStore.getState().refresh();
         closeHouseModal();
       } else {
         throw new Error(result.error?.message || "Ein unbekannter Fehler ist aufgetreten.");

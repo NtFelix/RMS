@@ -1083,7 +1083,7 @@ export function TenantEditModal({ serverAction }: TenantEditModalProps) {
           variant: "success",
         })
         setTenantModalDirty(false)
-        useOnboardingStore.getState().completeStep('assign-tenant-form')
+        useOnboardingStore.getState().refresh()
         closeTenantModal()
         router.refresh()
       } else {

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { useState } from "react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { format } from "date-fns"
 
@@ -31,5 +32,26 @@ describe("DatePicker", () => {
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(format(onChange.mock.calls[0][0], "yyyy-MM-dd")).toBe(format(dayInCurrentMonth(20), "yyyy-MM-dd"))
+  })
+
+  it("behält beim Ändern eines Datums, was noch im Feld steht, und leert es beim Zurücksetzen von außen", async () => {
+    const user = userEvent.setup()
+    const Formular = () => {
+      const [value, setValue] = useState("2024-01-01")
+      return (
+        <>
+          <DatePicker value={value} onChange={(date) => setValue(date ? format(date, "yyyy-MM-dd") : "")} />
+          <button onClick={() => setValue("")}>Zurücksetzen</button>
+        </>
+      )
+    }
+    render(<Formular />)
+    const field = screen.getByRole("textbox")
+    fireEvent.change(field, { target: { value: "01.01.202" } })
+    expect(field).toHaveValue("01.01.202")
+    fireEvent.change(field, { target: { value: "01.01.2025" } })
+    expect(field).toHaveValue("01.01.2025")
+    await user.click(screen.getByRole("button", { name: "Zurücksetzen" }))
+    expect(field).toHaveValue("")
   })
 })
