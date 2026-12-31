@@ -145,8 +145,7 @@ export function pruefeSchritt(schritt: QuickStartStep, felder: Felder, status: O
       if (!felder.mieterVorname.trim() && !felder.mieterNachname.trim()) {
         fehler.mieterNachname = "Bitte geben Sie einen Vor- oder Nachnamen ein.";
       }
-      // While a year is being typed the date field already reports dates like 0002-03-01
-      if (!felder.mieterEinzug || felder.mieterEinzug < "1900") fehler.mieterEinzug = "Bitte geben Sie das Einzugsdatum ein.";
+      if (!felder.mieterEinzug || felder.mieterEinzug < "1900") fehler.mieterEinzug = "Bitte geben Sie das Einzugsdatum ein, zum Beispiel 01.03.2024.";
       pruefeZahl(fehler, "mieterVorauszahlung", felder.mieterVorauszahlung, {});
       break;
     case "kosten": {

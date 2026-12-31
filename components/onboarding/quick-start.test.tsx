@@ -130,7 +130,7 @@ it("Mieter: speichert Einzug und Vorauszahlung ab Einzug", async () => {
   open(statusMit(WOHNUNG_FERTIG));
   type("Vorname", "Alex");
   type("Nachname", "Beispiel");
-  type("Eingezogen am", "2024-01-01");
+  type("Eingezogen am", "01.01.2024");
   type("Vorauszahlung im Monat", "60");
   (saveTenant as jest.Mock).mockResolvedValue({ success: true });
   nachher(statusMit(MIETER_FERTIG));
@@ -182,7 +182,7 @@ const wohnungAusfuellen = () => {
   type("Größe", "72");
   type("Kaltmiete im Monat", "850");
 };
-const mieterAusfuellen = (einzug = "2024-01-01") => {
+const mieterAusfuellen = (einzug = "01.01.2024") => {
   type("Nachname", "Beispiel");
   type("Eingezogen am", einzug);
 };
@@ -355,7 +355,7 @@ it("speichert beim Zurück- und Weitergehen ohne Änderung nichts", async () => 
 
 it("schlägt das Einzugsjahr vor, auch solange der Mieter noch gespeichert wird", async () => {
   open(statusMit(WOHNUNG_FERTIG));
-  mieterAusfuellen(`${JAHR + 1}-01-01`);
+  mieterAusfuellen(`01.01.${JAHR + 1}`);
   spaeter(saveTenant);
   await weiter();
   await frage(`Welche Kosten hatte das Haus ${JAHR + 1}?`);
@@ -446,7 +446,7 @@ const pauseUndOeffnen = async (status?: OnboardingStatus) => {
 it("bietet nach einer Pause kein „Zurück“ an: im Formular ergänzte Daten gingen sonst verloren", async () => {
   open(statusMit(WOHNUNG_FERTIG));
   type("Nachname", "Beispiel");
-  type("Eingezogen am", "2024-01-01");
+  type("Eingezogen am", "01.01.2024");
   (saveTenant as jest.Mock).mockResolvedValue({ success: true });
   nachher(statusMit(MIETER_FERTIG));
   await weiter();

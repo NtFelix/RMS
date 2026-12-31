@@ -16,8 +16,11 @@ export function useTourStation() {
 
   // Only when the station changes: whoever looks around on another page in between is not brought back
   useEffect(() => {
-    if (station) router.push(station.path);
+    if (station && station.path !== window.location.pathname) router.push(station.path);
   }, [station, router]);
+
+  // Only when the page changes: right after „Weiter“ the old page is still open
+  useEffect(() => useOnboardingStore.getState().followPage(pathname), [pathname]);
 
   const isOnPage = station !== null && pathname === station.path;
   useEffect(() => {

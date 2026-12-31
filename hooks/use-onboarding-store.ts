@@ -10,6 +10,8 @@ interface OnboardingState {
     isQuickStartOpen: boolean;
     /** Current stop of the short tour, null while it is not running. */
     stationIndex: number | null;
+    /** The user has left the pages of the tour. */
+    isTourPaused: boolean;
     stations: TourStation[];
     /** Persisted: status container reduced to one line. */
     isCollapsed: boolean;
@@ -24,6 +26,8 @@ interface OnboardingState {
     pauseQuickStart: () => void;
     startTour: () => void;
     goToStation: (index: number) => void;
+    /** The user opened another page: the tour continues at its station there, or pauses if it has none. */
+    followPage: (pathname: string) => void;
     /** Ends the onboarding for good: tour finished, declined or container hidden. */
     finish: (mode: 'completed' | 'partial' | 'declined') => void;
     /** Settings: offers the onboarding again. Returns false if the status could not be loaded. */
@@ -77,6 +81,7 @@ export const useOnboardingStore = create<OnboardingState>()(
             status: null,
             isQuickStartOpen: false,
             stationIndex: null,
+            isTourPaused: false,
             stations: TOUR_STATIONS,
             isCollapsed: false,
 
@@ -129,11 +134,18 @@ export const useOnboardingStore = create<OnboardingState>()(
             startTour: () => {
                 const { stations } = get();
                 captureGuideEvent('started', 0, stations.length, 'onboarding_tour');
-                set({ stationIndex: 0, isQuickStartOpen: false });
+                set({ stationIndex: 0, isTourPaused: false, isQuickStartOpen: false });
             },
 
             goToStation: (index) => {
-                if (index >= 0 && index < get().stations.length) set({ stationIndex: index });
+                if (index >= 0 && index < get().stations.length) set({ stationIndex: index, isTourPaused: false });
+            },
+
+            followPage: (pathname) => {
+                const { stationIndex, stations } = get();
+                if (stationIndex === null) return;
+                const index = stations.findIndex(({ path }) => path === pathname);
+                set(index >= 0 ? { stationIndex: index, isTourPaused: false } : { isTourPaused: true });
             },
 
             finish: (mode) => {

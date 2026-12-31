@@ -20,7 +20,7 @@ beforeEach(() => {
   pathname = "/dashboard";
   setWidth(1280);
   Element.prototype.getClientRects = () => [{}] as never;
-  useOnboardingStore.setState({ status: statusMit(), isQuickStartOpen: false, stationIndex: null, stations: TOUR_STATIONS, load });
+  useOnboardingStore.setState({ status: statusMit(), isQuickStartOpen: false, stationIndex: null, isTourPaused: false, stations: TOUR_STATIONS, load });
 });
 afterEach(() => {
   setWidth(originalWidth);
@@ -78,11 +78,18 @@ it("Rundgang: öffnet die Seite, markiert die Zeile, sobald sie da ist, und räu
   seite.remove();
 });
 
-it("Rundgang: holt niemanden zurück, der sich zwischendurch umsieht", () => {
+it("Rundgang: folgt dem Nutzer auf die Seite einer Station und pausiert auf anderen, ohne ihn zurückzuholen", () => {
   load.mockResolvedValue(null);
   const { rerender } = render(<OnboardingGate allowedModules={null} />);
+  const oeffne = (seite: string) => {
+    pathname = seite;
+    rerender(<OnboardingGate allowedModules={null} />);
+    return useOnboardingStore.getState();
+  };
   act(() => useOnboardingStore.getState().startTour());
-  pathname = "/haeuser";
-  rerender(<OnboardingGate allowedModules={null} />);
+  expect(useOnboardingStore.getState()).toMatchObject({ stationIndex: 0, isTourPaused: false });
+  expect(oeffne("/mieter")).toMatchObject({ stationIndex: 0, isTourPaused: false });
+  expect(oeffne("/haeuser")).toMatchObject({ stationIndex: 0, isTourPaused: true });
   expect(push).toHaveBeenCalledTimes(1);
+  expect(oeffne("/betriebskosten")).toMatchObject({ stationIndex: 1, isTourPaused: false });
 });

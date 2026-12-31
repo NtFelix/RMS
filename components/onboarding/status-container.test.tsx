@@ -12,7 +12,7 @@ jest.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => isDrawer }));
 
 const FERTIG = statusMit({ haus: HAUS, wohnung: WOHNUNG, mieter: MIETER, hatAbrechnung: true });
 const show = (state: Partial<ReturnType<typeof useOnboardingStore.getState>>) => {
-  useOnboardingStore.setState({ status: null, isQuickStartOpen: false, stationIndex: null, stations: TOUR_STATIONS, isCollapsed: false, ...state });
+  useOnboardingStore.setState({ status: null, isQuickStartOpen: false, stationIndex: null, isTourPaused: false, stations: TOUR_STATIONS, isCollapsed: false, ...state });
   return render(<><OnboardingStatusContainer /><FloatingTour /></>);
 };
 const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
@@ -80,4 +80,11 @@ it("zeigt den laufenden Rundgang genau einmal, auch wenn die Leiste eingeklappt 
   show({ status: FERTIG });
   act(() => useOnboardingStore.getState().startTour());
   expect(screen.getAllByText("Rundgang, 1 von 3")).toHaveLength(1);
+});
+
+it("zeigt abseits des Rundgangs nicht den Text der Station, sondern den Weg zurück", () => {
+  show({ status: FERTIG, stationIndex: 0, isTourPaused: true });
+  expect(screen.getByText("Rundgang pausiert")).toBeInTheDocument();
+  expect(screen.queryByText(/Hier stehen alle Mieter/)).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Rundgang fortsetzen" })).toHaveAttribute("href", "/mieter");
 });

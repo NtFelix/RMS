@@ -3,9 +3,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { format } from "date-fns";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Plus, Trash2 } from "lucide-react";
 import { createAbrechnungCalculationAction } from "@/app/betriebskosten-actions";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { captureGuideEvent, useOnboardingStore } from "@/hooks/use-onboarding-store";
@@ -263,7 +265,6 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
             className={cn(
               "h-11 md:text-[15px]",
               suffix && "pr-10 tabular-nums",
-              input.type === "date" && "block [&::-webkit-calendar-picker-indicator]:float-right [&::-webkit-calendar-picker-indicator]:cursor-pointer",
             )}
             value={felder[feld]}
             onChange={(event) => setFeld(feld, event.target.value)}
@@ -375,7 +376,23 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
                     <Grid>
                       {text("mieterVorname", "Vorname", { maxLength: 100, className: "sm:col-span-3" })}
                       {text("mieterNachname", "Nachname", { maxLength: 100, className: "sm:col-span-3" })}
-                      {text("mieterEinzug", "Eingezogen am", { type: "date", min: "1900-01-01", className: "sm:col-span-3" })}
+                      <Field id={`${formId}-mieterEinzug`} label="Eingezogen am" error={fehler.mieterEinzug} className="sm:col-span-3">
+                        {(aria) => (
+                          <div onFocus={() => setAktivesFeld("mieterEinzug")}>
+                            <DatePicker
+                              {...aria}
+                              value={felder.mieterEinzug}
+                              onChange={(datum) => setFeld("mieterEinzug", datum ? format(datum, "yyyy-MM-dd") : "")}
+                              placeholder="TT.MM.JJJJ"
+                              toYear={heute.getFullYear() + 1}
+                              showClearButton={false}
+                              closeOnSelect
+                              disabled={isSaving}
+                              className="[&_input]:h-11 md:[&_input]:text-[15px]"
+                            />
+                          </div>
+                        )}
+                      </Field>
                       {text("mieterVorauszahlung", "Vorauszahlung im Monat", { suffix: "€", className: "sm:col-span-3" })}
                     </Grid>
                   )}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -135,6 +136,7 @@ function TourOfferCard({ status }: { status: OnboardingStatus }) {
 function TourCard() {
   const stations = useOnboardingStore((s) => s.stations);
   const index = useOnboardingStore((s) => s.stationIndex) ?? 0;
+  const isPaused = useOnboardingStore((s) => s.isTourPaused);
   const { goToStation, finish } = useOnboardingStore.getState();
   const station = stations[index];
   const isLast = index === stations.length - 1;
@@ -149,19 +151,27 @@ function TourCard() {
       </div>
       {/* The page changes with the station: screen readers hear the new text without losing the focus on „Weiter“ */}
       <div aria-live="polite">
-        <p className="mt-1 font-semibold">{station.title}</p>
-        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{station.description}</p>
+        <p className="mt-1 font-semibold">{isPaused ? "Rundgang pausiert" : station.title}</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+          {isPaused ? `Sehen Sie sich in Ruhe um. Weiter geht es bei „${station.title}“.` : station.description}
+        </p>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        {index > 0 ? (
-          <Button size="sm" variant="ghost" className="-ml-3 font-normal text-muted-foreground hover:shadow-none" onClick={() => goToStation(index - 1)}>
-            Zurück
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button size="sm" onClick={() => (isLast ? finish("completed") : goToStation(index + 1))}>{isLast ? "Fertig" : "Weiter"}</Button>
-      </div>
+      {isPaused ? (
+        <Button size="sm" className="mt-3 w-full" asChild>
+          <Link href={station.path}>Rundgang fortsetzen</Link>
+        </Button>
+      ) : (
+        <div className="mt-3 flex items-center justify-between gap-2">
+          {index > 0 ? (
+            <Button size="sm" variant="ghost" className="-ml-3 font-normal text-muted-foreground hover:shadow-none" onClick={() => goToStation(index - 1)}>
+              Zurück
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button size="sm" onClick={() => (isLast ? finish("completed") : goToStation(index + 1))}>{isLast ? "Fertig" : "Weiter"}</Button>
+        </div>
+      )}
     </Card>
   );
 }
