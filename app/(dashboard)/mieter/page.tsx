@@ -38,17 +38,28 @@ async function MieterContent() {
     ladeCanViewKautionen(),
     supabase.rpc('get_accessible_haeuser_ids'),
   ]);
-  // Fail-closed wie lib/object-scope: ohne bekannten Objekt-Umfang kein Haus statt aller Häuser der Organisation
+  // Fail-closed wie getAccessibleHaeuserIds (lib/object-scope): ohne bekannten Objekt-Umfang kein Haus statt aller Häuser der Organisation
   if (accessibleIdsResult.error) console.error('get_accessible_haeuser_ids fehlgeschlagen:', accessibleIdsResult.error);
   const accessibleIds = accessibleIdsResult.error ? [] : accessibleIdsResult.data;
   if (!canView) {
     redirect('/unauthorized');
   }
 
+  // Wohnungen im Objekt-Umfang (null = uneingeschränkt), einmal für Fallback-Abfrage und Nachfilter. Ein Fehler zählt
+  // als "keine Wohnung", damit nie ungefiltert geladen wird.
+  const ladeWohnungIdsImUmfang = async (): Promise<string[] | null> => {
+    if (accessibleIds === null) return null;
+    const { data, error } = await supabase.from('Wohnungen').select('id').in('haus_id', accessibleIds);
+    if (error) console.error('Wohnungen im Objekt-Umfang konnten nicht geladen werden:', error);
+    return data?.map(w => w.id) ?? [];
+  };
+  const wohnungIdsPromise = ladeWohnungIdsImUmfang();
+
   // Load data in parallel to eliminate waterfalls
   const [
     rawWohnungen,
-    rawMieter
+    rawMieter,
+    wohnungIds
   ] = await Promise.all([
     fetchWithRpcFallback(
       supabase,
@@ -78,9 +89,9 @@ async function MieterContent() {
         // umgehen und eingefrorene Altwerte anzeigen (GH-6). Name, E-Mail und Telefon kommen aus der eingebetteten
         // Person (GH-30); Bewerber werden hier nicht geladen (eigene Tabelle "Bewerber").
         let q = supabase.from('Mieter').select(`id,wohnung_id,person_id,einzug,auszug,nebenkosten,notiz,${MIETER_PERSON_EMBED}`);
-        if (accessibleIds !== null) {
-          const { data: whgIds } = await supabase.from('Wohnungen').select('id').in('haus_id', accessibleIds);
-          q = q.in('wohnung_id', whgIds?.map(w => w.id) ?? []);
+        const erlaubt = await wohnungIdsPromise;
+        if (erlaubt !== null) {
+          q = q.in('wohnung_id', erlaubt);
         }
         const { data, error } = await q;
         if (error) {
@@ -90,7 +101,8 @@ async function MieterContent() {
         return data;
       },
       'mieter_details_overview'
-    )
+    ),
+    wohnungIdsPromise
   ]);
 
   // Name, E-Mail und Telefon: Der RPC liefert sie bereits als Felder; die Fallback-Abfrage liefert die eingebettete
@@ -105,9 +117,8 @@ async function MieterContent() {
   let filteredMieter: any[] = mieterMitFeldern;
   let filteredWohnungen = rawWohnungen || [];
 
-  if (accessibleIds !== null) {
-    const { data: whgIds } = await supabase.from('Wohnungen').select('id').in('haus_id', accessibleIds);
-    const ids = new Set(whgIds?.map(w => w.id) ?? []);
+  if (wohnungIds !== null) {
+    const ids = new Set(wohnungIds);
     filteredMieter = mieterMitFeldern.filter((m: any) => !m.wohnung_id || ids.has(m.wohnung_id));
     filteredWohnungen = (rawWohnungen || []).filter((w: any) => ids.has(w.id));
   }

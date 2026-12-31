@@ -243,6 +243,26 @@ describe("MieterPage - Objekt-Umfang", () => {
     expect(await lade()).toEqual({ seite: NICHTS, abfrage: NICHTS });
   });
 
+  it("lädt keine Mieter und protokolliert es, wenn die Wohnungen im Umfang nicht geladen werden können", async () => {
+    mockRpc.mockResolvedValue({ data: ["h1"], error: null });
+    const error = { message: "Abfrage kaputt" };
+    let umfangsAbfragen = 0;
+    mockFrom.mockImplementation((table: string) => ({
+      select: (columns: string) => {
+        if (table !== "Wohnungen" || columns !== "id") return filterbar(DATEN[table]);
+        umfangsAbfragen += 1;
+        return { in: () => Promise.resolve({ data: null, error }) };
+      },
+    }));
+
+    const { seite, abfrage } = await lade();
+
+    expect(seite).toEqual(NICHTS);
+    expect(abfrage.mieter).toEqual([]);
+    expect(umfangsAbfragen).toBe(1);
+    expect(consoleError).toHaveBeenCalledWith("Wohnungen im Objekt-Umfang konnten nicht geladen werden:", error);
+  });
+
   it("lädt bei null alle Häuser", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
 
