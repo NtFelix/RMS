@@ -40,7 +40,7 @@ export function BalkenListe({ werte, vergleich, leer }: { werte: BalkenWert[]; v
     <ul className={cn(KACHEL_CLASS, "@container flex flex-1 flex-col justify-around px-4 py-2")}>
       {werte.map((w) => (
         <li key={w.id} className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-x-3 gap-y-1 py-2 text-sm @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4rem]">
-          <span className="truncate max-@md:col-span-2" title={w.name}>{w.name}</span>
+          <span className="truncate @max-md:col-span-2" title={w.name}>{w.name}</span>
           <div aria-hidden="true" className="relative h-2.5">
             <div className="absolute inset-0 rounded-full bg-muted" />
             <div className={cn("absolute inset-y-0 left-0 rounded-full", BALKEN_FLAECHE)} style={{ width: anteil(w.wert, max) }} />

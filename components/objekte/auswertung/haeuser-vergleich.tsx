@@ -51,9 +51,9 @@ function Einheiten({ haus }: { haus: AuswertungHaus }) {
     <tr key={w.id} className="bg-muted/40 text-[13px]">
       <td className="max-w-0 py-1.5 pl-7 pr-3">
         {haus.id ? (
-          <Link href={`/haeuser/${haus.id}/wohnungen/${w.id}`} className="block break-words hover:underline @2xl:truncate">{w.name}</Link>
+          <Link href={`/haeuser/${haus.id}/wohnungen/${w.id}`} className="block wrap-break-word hyphens-auto hover:underline @2xl:truncate">{w.name}</Link>
         ) : (
-          <span className="block break-words @2xl:truncate">{w.name}</span>
+          <span className="block wrap-break-word hyphens-auto @2xl:truncate">{w.name}</span>
         )}
         <span className={cn("text-xs @2xl:hidden", w.belegt ? "text-muted-foreground" : LEERSTAND_TEXT)}>{w.belegt ? "vermietet" : "frei"}</span>
       </td>
@@ -127,13 +127,13 @@ export function HaeuserVergleich({ haeuser }: { haeuser: AuswertungHaus[] }) {
                   <tr className="border-t border-border-subtle first:border-t-0">
                     <td className="max-w-0 py-2.5 pl-3 pr-3">
                       {h.id ? (
-                        <Link href={`/haeuser/${h.id}`} className="block font-semibold break-words hover:underline @2xl:truncate">{h.name}</Link>
+                        <Link href={`/haeuser/${h.id}`} className="block font-semibold wrap-break-word hyphens-auto @max-md:text-[13px] hover:underline @2xl:truncate">{h.name}</Link>
                       ) : (
-                        <span className="block font-semibold break-words @2xl:truncate">{h.name}</span>
+                        <span className="block font-semibold wrap-break-word hyphens-auto @max-md:text-[13px] @2xl:truncate">{h.name}</span>
                       )}
                       <span className="block text-xs text-muted-foreground @2xl:truncate">
                         {h.ort}
-                        <span className="@2xl:hidden">{h.ort ? " · " : ""}{h.belegt}/{h.wohnungen} belegt</span>
+                        <span className="block @2xl:hidden">{h.belegt}/{h.wohnungen} belegt</span>
                       </span>
                     </td>
                     <td className={cn("px-3", AB_MITTEL)}>
