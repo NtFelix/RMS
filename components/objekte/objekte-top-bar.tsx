@@ -23,7 +23,7 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /** Breadcrumb aus Pfad und Ansicht: Objekte › Häuser|Wohnungen › [Übersicht | Haus › Wohnung]. */
-export function objekteBreadcrumbs(pathname: string, zeigtUebersicht: boolean): PageBreadcrumb[] {
+function objekteBreadcrumbs(pathname: string, zeigtUebersicht: boolean): PageBreadcrumb[] {
   const teile = pathname.split("/").filter(Boolean);
   const wurzel: PageBreadcrumb = { label: "Objekte" };
 

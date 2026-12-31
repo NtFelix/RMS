@@ -3,7 +3,8 @@ import { ladeHausDetail } from "@/lib/server/haus-detail";
 import { ladeHausEinnahmen } from "@/lib/server/haus-einnahmen";
 import { ladeHausVerbrauch } from "@/lib/server/haus-verbrauch";
 import { HausUebersicht } from "@/components/houses/detail/haus-uebersicht";
-import { HausDetailFehler, hausDetailOderAbbruch } from "./haus-detail-status";
+import { hausDetailOderAbbruch } from "./haus-detail-abbruch";
+import { HausDetailFehler } from "./haus-detail-status";
 import { HausDetailSkeleton } from "./skeleton";
 
 export default function HausPage({ params }: { params: Promise<{ id: string }> }) {

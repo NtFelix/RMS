@@ -1,16 +1,16 @@
 "use client";
 
 import { Suspense, use } from "react";
-import { Bar, BarChart, ReferenceLine, XAxis } from "recharts";
-import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { HausDetail } from "@/lib/server/haus-detail";
 import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
 import type { VerlaufMonat } from "@/lib/haus-verlauf";
 import { euro, euroKurz } from "./format";
 import { DetailKarte } from "./haus-detail-ui";
-import { SERIEN_FARBE, VerlaufKarte, VerlaufKarteSkeleton, useAktiverIndex } from "./haus-verlauf-bausteine";
+import { VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { EinnahmenDiagramm } from "./haus-verlauf-diagramme-lazy";
 import { VerbrauchKarte } from "./haus-verbrauch-karte";
+import { useAktiverIndex } from "./use-aktiver-index";
 
 const kurzFormat = new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" });
 const langFormat = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -46,7 +46,6 @@ function EinnahmenKarteInhalt({
   const gesamt = summen.reduce((summe, wert) => summe + wert, 0);
   const punkte = monate.map((m, i) => ({ monat: monatKurz(m), betrag: summen[i] }));
   const hatEinnahmen = gesamt !== 0;
-  const config = { betrag: { label: "Einnahmen", theme: SERIEN_FARBE } } satisfies ChartConfig;
 
   return (
     <VerlaufKarte
@@ -64,30 +63,7 @@ function EinnahmenKarteInhalt({
       }
       chart={
         hatEinnahmen ? (
-          <ChartContainer config={config} className="aspect-auto h-28 w-full">
-            <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
-              {/* Alle zwölf Monate, wenn sie passen; auf schmalen Karten jeder zweite statt ineinanderlaufender Namen */}
-              <XAxis
-                dataKey="monat"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={6}
-                interval="equidistantPreserveStart"
-                minTickGap={4}
-                fontSize={11}
-              />
-              <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
-              {/* extendDomain: die Soll-Linie liegt immer im Plot, auch über der höchsten Säule */}
-              <ReferenceLine
-                y={sollMiete}
-                stroke="hsl(var(--muted-foreground))"
-                strokeDasharray="4 4"
-                strokeOpacity={0.6}
-                ifOverflow="extendDomain"
-              />
-              <Bar dataKey="betrag" fill="var(--color-betrag)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-            </BarChart>
-          </ChartContainer>
+          <EinnahmenDiagramm punkte={punkte} sollMiete={sollMiete} handlers={handlers} />
         ) : (
           <p className="flex h-28 items-center justify-center rounded-xl bg-surface-container px-4 text-center text-sm text-muted-foreground">
             In den letzten 12 Monaten sind für dieses Haus noch keine Einnahmen gebucht.

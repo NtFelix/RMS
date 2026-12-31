@@ -12,13 +12,110 @@ import { DATEN_FLAECHE_CLASS, DatenGruppe, DatenZeile, DetailKarte, DetailKopf, 
 import { WohnungStatusBadge } from "./wohnung-status-badge";
 import { hausPfad, useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
 
+function AktuellerMieterKarte({ mieter, rechte }: { mieter: HausDetailWohnung["mieter"]; rechte: HausDetail["rechte"] }) {
+  return (
+    <DetailKarte titel="Aktueller Mieter">
+      {!rechte.mieterAnsehen ? (
+        <p className="text-sm text-muted-foreground">
+          {rechte.mieterPruefungFehlgeschlagen ? TENANT_CHECK_FAILED_MESSAGE : "Keine Berechtigung, Mieter zu sehen."}
+        </p>
+      ) : mieter ? (
+        <>
+          <DatenGruppe titel="Mieter" icon={<User aria-hidden="true" />}>
+            <DatenZeile label="Name">{mieter.name}</DatenZeile>
+            {mieter.email && (
+              <DatenZeile label="E-Mail">
+                <span className="font-normal" title={mieter.email}>
+                  {mieter.email}
+                </span>
+              </DatenZeile>
+            )}
+            <DatenZeile label="Eingezogen">{datum(mieter.einzug)}</DatenZeile>
+            <DatenZeile label="Auszug">{mieter.auszug ? datum(mieter.auszug) : "–"}</DatenZeile>
+          </DatenGruppe>
+          <Button variant="secondary" size="sm" className="mb-1 ml-3 w-fit cursor-pointer gap-1 rounded-full" asChild>
+            <Link href="/mieter">
+              Zu den Mietern
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        </>
+      ) : (
+        <div className={cn(DATEN_FLAECHE_CLASS, "flex flex-col items-center gap-1.5 px-4 py-6 text-center")}>
+          <DoorOpen className="size-5 text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm font-medium">Derzeit nicht vermietet</p>
+        </div>
+      )}
+    </DetailKarte>
+  );
+}
+
+function MieterverlaufKarte({ verlauf, aktuellerMieterId }: { verlauf: HausDetailWohnung["mieterVerlauf"]; aktuellerMieterId?: string }) {
+  return (
+    <DetailKarte titel="Mieterverlauf">
+      {verlauf.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Für diese Wohnung ist noch kein Mieter erfasst.</p>
+      ) : (
+        <ol className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5")}>
+          {verlauf.map((m) => {
+            const aktuell = aktuellerMieterId === m.id;
+            return (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                <span className="flex items-center gap-2 font-medium">
+                  {m.name}
+                  {aktuell && (
+                    <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                      aktuell
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums text-muted-foreground">
+                  {datum(m.einzug)} – {m.auszug ? datum(m.auszug) : "heute"}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </DetailKarte>
+  );
+}
+
+/** Vorherige und nächste Wohnung in der Reihenfolge des Hauses. */
+function NachbarWohnungen({ hausId, wohnungen, wohnungId }: { hausId: string; wohnungen: HausDetailWohnung[]; wohnungId: string }) {
+  const index = wohnungen.findIndex((w) => w.id === wohnungId);
+  const vorherige = index > 0 ? wohnungen[index - 1] : undefined;
+  const naechste = index >= 0 ? wohnungen[index + 1] : undefined;
+  if (!vorherige && !naechste) return null;
+
+  return (
+    <nav aria-label="Weitere Wohnungen im Haus" className="flex items-center justify-between gap-2">
+      {vorherige ? (
+        <Button variant="ghost" size="sm" className="cursor-pointer gap-1.5 rounded-full" asChild>
+          <Link href={wohnungPfad(hausId, vorherige.id)}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {vorherige.name}
+          </Link>
+        </Button>
+      ) : (
+        <span />
+      )}
+      {naechste && (
+        <Button variant="ghost" size="sm" className="cursor-pointer gap-1.5 rounded-full" asChild>
+          <Link href={wohnungPfad(hausId, naechste.id)}>
+            {naechste.name}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      )}
+    </nav>
+  );
+}
+
 /** Inhalt von /haeuser/[id]/wohnungen/[wohnungId]: eine Wohnung mit Mieter, Kennzahlen und Mieterverlauf. */
 export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung: HausDetailWohnung }) {
   const { haus, wohnungen, rechte } = detail;
   const { wohnungBearbeiten, zaehlerVerwalten } = useHausDetailAktionen(detail);
-  const index = wohnungen.findIndex((w) => w.id === wohnung.id);
-  const vorherige = index > 0 ? wohnungen[index - 1] : undefined;
-  const naechste = index >= 0 && index < wohnungen.length - 1 ? wohnungen[index + 1] : undefined;
   const mieteProQm = wohnung.groesse > 0 ? wohnung.miete / wohnung.groesse : 0;
   const mieter = wohnung.status === "vermietet" ? wohnung.mieter : undefined;
   const sollMiete = detail.kennzahlen.sollMiete;
@@ -102,92 +199,12 @@ export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung
             </div>
           </DetailKarte>
 
-          <DetailKarte titel="Aktueller Mieter">
-            {!rechte.mieterAnsehen ? (
-              <p className="text-sm text-muted-foreground">
-                {rechte.mieterPruefungFehlgeschlagen ? TENANT_CHECK_FAILED_MESSAGE : "Keine Berechtigung, Mieter zu sehen."}
-              </p>
-            ) : mieter ? (
-              <>
-                <DatenGruppe titel="Mieter" icon={<User aria-hidden="true" />}>
-                  <DatenZeile label="Name">{mieter.name}</DatenZeile>
-                  {mieter.email && (
-                    <DatenZeile label="E-Mail">
-                      <span className="font-normal" title={mieter.email}>
-                        {mieter.email}
-                      </span>
-                    </DatenZeile>
-                  )}
-                  <DatenZeile label="Eingezogen">{datum(mieter.einzug)}</DatenZeile>
-                  <DatenZeile label="Auszug">{mieter.auszug ? datum(mieter.auszug) : "–"}</DatenZeile>
-                </DatenGruppe>
-                <Button variant="secondary" size="sm" className="mb-1 ml-3 w-fit cursor-pointer gap-1 rounded-full" asChild>
-                  <Link href="/mieter">
-                    Zu den Mietern
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </>
-            ) : (
-              <div className={cn(DATEN_FLAECHE_CLASS, "flex flex-col items-center gap-1.5 px-4 py-6 text-center")}>
-                <DoorOpen className="size-5 text-muted-foreground" aria-hidden="true" />
-                <p className="text-sm font-medium">Derzeit nicht vermietet</p>
-              </div>
-            )}
-          </DetailKarte>
+          <AktuellerMieterKarte mieter={mieter} rechte={rechte} />
         </div>
 
-        {rechte.mieterAnsehen && (
-          <DetailKarte titel="Mieterverlauf">
-            {wohnung.mieterVerlauf.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Für diese Wohnung ist noch kein Mieter erfasst.</p>
-            ) : (
-              <ol className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5")}>
-                {wohnung.mieterVerlauf.map((m) => {
-                  const aktuell = mieter?.id === m.id;
-                  return (
-                    <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                      <span className="flex items-center gap-2 font-medium">
-                        {m.name}
-                        {aktuell && (
-                          <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                            aktuell
-                          </span>
-                        )}
-                      </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {datum(m.einzug)} – {m.auszug ? datum(m.auszug) : "heute"}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </DetailKarte>
-        )}
+        {rechte.mieterAnsehen && <MieterverlaufKarte verlauf={wohnung.mieterVerlauf} aktuellerMieterId={mieter?.id} />}
 
-        {(vorherige || naechste) && (
-          <nav aria-label="Weitere Wohnungen im Haus" className="flex items-center justify-between gap-2">
-            {vorherige ? (
-              <Button variant="ghost" size="sm" className="cursor-pointer gap-1.5 rounded-full" asChild>
-                <Link href={wohnungPfad(haus.id, vorherige.id)}>
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  {vorherige.name}
-                </Link>
-              </Button>
-            ) : (
-              <span />
-            )}
-            {naechste && (
-              <Button variant="ghost" size="sm" className="cursor-pointer gap-1.5 rounded-full" asChild>
-                <Link href={wohnungPfad(haus.id, naechste.id)}>
-                  {naechste.name}
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            )}
-          </nav>
-        )}
+        <NachbarWohnungen hausId={haus.id} wohnungen={wohnungen} wohnungId={wohnung.id} />
       </div>
     </>
   );

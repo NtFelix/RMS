@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ladeHausDetail } from "@/lib/server/haus-detail";
 import { WohnungDetail } from "@/components/houses/detail/wohnung-detail";
-import { HausDetailFehler, hausDetailOderAbbruch } from "../../haus-detail-status";
+import { hausDetailOderAbbruch } from "../../haus-detail-abbruch";
+import { HausDetailFehler } from "../../haus-detail-status";
 import { HausDetailSkeleton } from "../../skeleton";
 
 export default function WohnungPage({ params }: { params: Promise<{ id: string; wohnungId: string }> }) {

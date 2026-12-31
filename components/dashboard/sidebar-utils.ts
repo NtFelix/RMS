@@ -1,6 +1,7 @@
 import type React from "react"
 import { ROUTES } from "@/lib/constants"
 import type { OrganisationItem } from "@/components/common/user-settings"
+import type { SidebarNavItemType } from "@/components/dashboard/sidebar-nav-config"
 import { useOnboardingStore } from "@/hooks/use-onboarding-store"
 
 // Plain helpers shared by the global navigation of the dashboard (PrimaryRail and DashboardSidebar); they live
@@ -15,6 +16,14 @@ export function getRoleLabel(role?: string): string {
 // Safe hyphenated HTML id instead of raw slashes; the onboarding tour finds the entries by it (#sidebar-nav-<path>).
 export function getNavItemId(href: string): string {
   return `sidebar-nav-${href.replace(/^\//, "").replace(/\//g, "-") || "home"}`
+}
+
+// An entry is active on its own route and on the further routes that belong to it (activePaths).
+export function isNavItemActive(
+  item: Pick<SidebarNavItemType, "href" | "activePaths">,
+  isRouteActive: (href: string) => boolean,
+): boolean {
+  return [item.href, ...(item.activePaths ?? [])].some((href) => isRouteActive(href))
 }
 
 // Side effects of a click on an entry: "Suche" opens the command menu instead of navigating.
