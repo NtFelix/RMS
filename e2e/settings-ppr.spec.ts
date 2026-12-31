@@ -85,7 +85,7 @@ test.describe('Settings Pages PPR & Navigation', () => {
 
       // Neben dem Knopf wäre der Text auf dem Handy zu schmal
       const [text, restart] = await Promise.all([
-        content.getByText('Startet die interaktive Einführungstour erneut.').boundingBox(),
+        content.getByText('Führt Sie zur ersten Abrechnung oder zeigt in einem kurzen Rundgang, wo alles liegt.').boundingBox(),
         content.getByRole('button', { name: 'Neustart' }).boundingBox(),
       ]);
       expect(restart!.y).toBeGreaterThanOrEqual(text!.y + text!.height);

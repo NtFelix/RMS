@@ -111,3 +111,27 @@ it("speichert im Browser nur, ob der Container eingeklappt ist", () => {
   store().setCollapsed(true);
   expect(JSON.parse(localStorage.getItem("onboarding-storage")!).state).toEqual({ isCollapsed: true });
 });
+
+it("eine ältere Antwort überschreibt weder das Beenden noch einen neueren Stand", async () => {
+  useOnboardingStore.setState({ status: statusMit() });
+  serve(statusMit({ haus: HAUS }));
+  const vorDemBeenden = store().load();
+  store().finish("declined");
+  await vorDemBeenden;
+  expect(store().status?.completed).toBe(true);
+
+  const antworten: (() => void)[] = [];
+  const spaeter = (status: ReturnType<typeof statusMit>) =>
+    fetchMock.mockImplementation((url: string) => new Promise((resolve) => {
+      antworten.push(() => resolve({ ok: true, json: async () => (url === "/api/user/setup" ? status.setup : { completed: false, progress: status.progress }) }));
+    }));
+  spaeter(statusMit());
+  const alt = store().load();
+  spaeter(statusMit({ haus: HAUS }));
+  const neu = store().load();
+  antworten.slice(2).forEach((antworte) => antworte());
+  await neu;
+  antworten.slice(0, 2).forEach((antworte) => antworte());
+  await alt;
+  expect(store().status?.progress?.haus).toEqual(HAUS);
+});

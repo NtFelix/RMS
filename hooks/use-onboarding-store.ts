@@ -68,6 +68,9 @@ async function postJson(url: string, body: object): Promise<void> {
 
 const saveCompleted = (completed: boolean) => postJson('/api/user/onboarding', { completed });
 
+/** Number of the latest `load`; `finish` counts as well, so an answer from before it does not bring the onboarding back. */
+let latestLoad = 0;
+
 export const useOnboardingStore = create<OnboardingState>()(
     persist(
         (set, get) => ({
@@ -83,6 +86,7 @@ export const useOnboardingStore = create<OnboardingState>()(
             },
 
             load: async ({ always = false, signal } = {}) => {
+                const current = ++latestLoad;
                 try {
                     const [setup, onboarding] = await Promise.all([
                         getJson<SetupData>('/api/user/setup', signal),
@@ -93,7 +97,7 @@ export const useOnboardingStore = create<OnboardingState>()(
                     ]);
                     if (signal?.aborted) return null;
                     const status = { setup, ...onboarding };
-                    set({ status });
+                    if (current === latestLoad) set({ status });
                     return status;
                 } catch (error) {
                     if (!signal?.aborted) console.error('Failed to load the onboarding status:', error);
@@ -133,6 +137,7 @@ export const useOnboardingStore = create<OnboardingState>()(
             },
 
             finish: (mode) => {
+                latestLoad++;
                 const { status, stationIndex, stations } = get();
                 captureGuideEvent(mode, mode === 'completed' ? stations.length : (stationIndex ?? 0), stations.length, 'onboarding_tour');
                 set({ stationIndex: null, isQuickStartOpen: false, status: status && { ...status, completed: true } });

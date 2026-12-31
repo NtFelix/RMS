@@ -243,3 +243,37 @@ it("rechnet bei mehreren Mietern in der Wohnung keine Anteile vor", () => {
   expect(within(vorschau()).queryByText(/^240,00/)).not.toBeInTheDocument();
   expect(within(vorschau()).getByText(/mehrere Mieter/)).toBeInTheDocument();
 });
+
+const pauseUndOeffnen = async (status?: OnboardingStatus) => {
+  await userEvent.click(screen.getByRole("button", { name: "Später weitermachen" }));
+  act(() => useOnboardingStore.setState({ isQuickStartOpen: true, ...(status && { status }) }));
+};
+
+it("bietet nach einer Pause kein „Zurück“ an: im Formular ergänzte Daten gingen sonst verloren", async () => {
+  open(statusMit(WOHNUNG_FERTIG));
+  type("Nachname", "Beispiel");
+  type("Eingezogen am", "2024-01-01");
+  (saveTenant as jest.Mock).mockResolvedValue({ success: true });
+  nachher(statusMit(MIETER_FERTIG));
+  await weiter();
+  await frage(/Welche Kosten/);
+  expect(screen.getByRole("button", { name: "Zurück" })).toBeInTheDocument();
+  await pauseUndOeffnen();
+  await frage(/Welche Kosten/);
+  expect(screen.queryByRole("button", { name: "Zurück" })).not.toBeInTheDocument();
+});
+
+it.each([
+  ["geladen: weiter mit der nächsten Frage", MIETER_FERTIG, "Speichern und ansehen"],
+  ["noch nicht geladen: erst erneut laden", undefined, "Erneut laden"],
+])("nach fehlgeschlagenem Laden und Pause, Stand inzwischen %s", async (_, progress, knopf) => {
+  open(statusMit(WOHNUNG_FERTIG));
+  type("Nachname", "Beispiel");
+  type("Eingezogen am", "2024-01-01");
+  (saveTenant as jest.Mock).mockResolvedValue({ success: true });
+  nachher(null);
+  await weiter();
+  await screen.findByRole("button", { name: "Erneut laden" });
+  await pauseUndOeffnen(progress && statusMit(progress));
+  expect(await screen.findByRole("button", { name: knopf })).toBeInTheDocument();
+});

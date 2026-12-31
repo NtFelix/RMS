@@ -102,7 +102,7 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
   const [isSaving, setIsSaving] = useState(false);
   /** Saved, but the new state could not be loaded: saving again would create the record twice. */
   const [mussNeuLaden, setMussNeuLaden] = useState(false);
-  /** Steps answered since the page was loaded; only these can be changed here again. */
+  /** Steps answered since the quick start was opened; only these can be changed here again. */
   const [beantwortet, setBeantwortet] = useState<QuickStartStep[]>([]);
   const [abschluss, setAbschluss] = useState<Abschluss | null>(null);
 
@@ -111,6 +111,10 @@ function QuickStartDialog({ status, isOpen }: { status: OnboardingStatus; isOpen
   if (isOpen !== warOffen) {
     setWarOffen(isOpen);
     if (isOpen) {
+      // While it was closed, the records may have got more data in the normal forms, which saving a step again would drop
+      setBeantwortet([]);
+      // The state has been loaded in the meantime, so there is nothing left to load for the step saved last
+      if (isStepDone(status, schritt)) setMussNeuLaden(false);
       setSchritt(nextOpenStep(status) ?? "absender");
       setAbschluss(null);
       setFehler({});
