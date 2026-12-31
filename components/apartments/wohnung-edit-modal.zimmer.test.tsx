@@ -4,7 +4,7 @@ import { WohnungEditModal } from '@/components/apartments/wohnung-edit-modal';
 import { useModalStore } from '@/hooks/use-modal-store';
 import { useFeatureFlagEnabled } from 'posthog-js/react';
 
-jest.mock('@/app/(dashboard)/wohnungen/actions', () => ({ loescheWohnung: jest.fn() }));
+jest.mock('@/app/(dashboard)/(objekte)/wohnungen/actions', () => ({ loescheWohnung: jest.fn() }));
 jest.mock('@/lib/kautionen-loeschen', () => ({ starteLoeschenMitKautionen: jest.fn() }));
 jest.mock('@/hooks/use-onboarding-store', () => ({
   useOnboardingStore: { getState: () => ({ completeStep: jest.fn() }) },

@@ -1,11 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HouseEditModal } from './house-edit-modal';
-import { deleteHouseAction } from '@/app/(dashboard)/haeuser/actions';
+import { deleteHouseAction } from '@/app/(dashboard)/(objekte)/haeuser/actions';
 import { starteLoeschenMitKautionen } from '@/lib/kautionen-loeschen';
 import { useModalStore } from '@/hooks/use-modal-store';
 
-jest.mock('@/app/(dashboard)/haeuser/actions', () => ({
+jest.mock('@/app/(dashboard)/(objekte)/haeuser/actions', () => ({
   deleteHouseAction: jest.fn(),
 }));
 jest.mock('@/lib/kautionen-loeschen', () => ({

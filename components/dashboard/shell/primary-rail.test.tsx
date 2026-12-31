@@ -64,7 +64,7 @@ describe('PrimaryRail', () => {
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/dashboard', '/suche', '/organisation',
-      '/haeuser', '/wohnungen', '/mieter', '/kontakte',
+      '/haeuser', '/mieter', '/kontakte',
       '/finanzen', '/betriebskosten',
       '/todos', '/dateien', '/mails', '/agenten',
     ])
@@ -126,7 +126,23 @@ describe('PrimaryRail', () => {
 
     expect(container.querySelector('#sidebar-nav-dashboard')).toHaveAttribute('href', '/dashboard')
     expect(container.querySelector('#sidebar-nav-haeuser')).toHaveAttribute('href', '/haeuser')
-    expect(container.querySelector('#sidebar-nav-wohnungen')).toHaveAttribute('href', '/wohnungen')
+  })
+
+  it('has no own entry for apartments: the houses entry covers /wohnungen and stays active there', () => {
+    mockUsePathname.mockReturnValue('/wohnungen')
+    const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+
+    expect(container.querySelector('a[href="/wohnungen"]')).toBeNull()
+    expect(container.querySelector('a[href="/haeuser"]')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('leads to /wohnungen when only the apartments module is granted', () => {
+    const { container } = render(
+      <PrimaryRail sidebarData={{ ...sidebarData, modulePermissions: new Set(['wohnungen', 'mieter']) }} />,
+    )
+
+    expect(container.querySelector('a[href="/haeuser"]')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/wohnungen')
   })
 
   it('marks only the current route as active, with the primary pill', () => {
@@ -242,7 +258,7 @@ describe('PrimaryRail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' }))
       const more = Array.from(screen.getByRole('navigation', { name: 'Weitere Bereiche' }).querySelectorAll('a'))
       expect(more.map((a) => a.getAttribute('href'))).toEqual([
-        '/suche', '/organisation', '/wohnungen', '/kontakte', '/betriebskosten', '/todos', '/dateien', '/mails', '/agenten',
+        '/suche', '/organisation', '/kontakte', '/betriebskosten', '/todos', '/dateien', '/mails', '/agenten',
       ])
       expect(screen.getByRole('button', { name: 'Benachrichtigungen' })).toBeInTheDocument()
     })
@@ -257,9 +273,16 @@ describe('PrimaryRail', () => {
     })
 
     it('marks "Mehr" as active when the current page has no tab', () => {
-      mockUsePathname.mockReturnValue('/wohnungen')
+      mockUsePathname.mockReturnValue('/kontakte')
       render(<PrimaryRail sidebarData={sidebarData} />)
       expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'true')
+    })
+
+    it('keeps the houses tab active on /wohnungen, which has no entry of its own', () => {
+      mockUsePathname.mockReturnValue('/wohnungen')
+      const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
+      expect(container.querySelector('nav a[href="/haeuser"]')).toHaveAttribute('data-active', 'true')
+      expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'false')
     })
 
     it('floats over the page without swallowing taps next to the pill, and <main> keeps the covered height free', () => {

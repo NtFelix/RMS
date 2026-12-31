@@ -61,7 +61,7 @@ describe('DashboardSidebar Navigation', () => {
     const { container } = render(<DashboardSidebar sidebarData={mockSidebarData} />)
 
     // Verify all primary route links exist in the desktop navigation strip
-    const hrefs = ['/dashboard', '/haeuser', '/wohnungen', '/mieter', '/finanzen', '/betriebskosten', '/todos', '/dateien', '/mails']
+    const hrefs = ['/dashboard', '/haeuser', '/mieter', '/finanzen', '/betriebskosten', '/todos', '/dateien', '/mails']
     hrefs.forEach(href => {
       const link = container.querySelector(`a[href="${href}"]`)
       expect(link).toBeInTheDocument()
@@ -125,7 +125,6 @@ describe('DashboardSidebar Navigation', () => {
       '/suche',
       '/organisation',
       '/haeuser',
-      '/wohnungen',
       '/mieter',
       '/kontakte',
       '/finanzen',

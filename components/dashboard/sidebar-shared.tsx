@@ -60,12 +60,19 @@ export function useVisibleNavGroups(
       sidebarNavGroups
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => {
-            if (featureFlags.has(item.href) && !featureFlags.get(item.href)) return false
-            if (item.href === "/organisation" && isOrganisationHidden) return false
+          items: group.items.flatMap((item) => {
+            if (featureFlags.has(item.href) && !featureFlags.get(item.href)) return []
+            if (item.href === "/organisation" && isOrganisationHidden) return []
             const requiredModule = SIDEBAR_MODULE_MAP[item.href]
-            if (requiredModule && modulePermissions !== null && !modulePermissions.has(requiredModule)) return false
-            return true
+            if (requiredModule && modulePermissions !== null && !modulePermissions.has(requiredModule)) {
+              // Without the entry's own module, it may still lead to a merged route the user can open
+              const fallbackModule = item.fallbackHref ? SIDEBAR_MODULE_MAP[item.fallbackHref] : undefined
+              if (item.fallbackHref && fallbackModule && modulePermissions.has(fallbackModule)) {
+                return [{ ...item, href: item.fallbackHref }]
+              }
+              return []
+            }
+            return [item]
           }),
         }))
         .filter((group) => group.items.length > 0),

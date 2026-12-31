@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { act } from 'react';
-import WohnungenClientView from '@/app/(dashboard)/wohnungen/client';
-import HaeuserClientView from '@/app/(dashboard)/haeuser/client-wrapper';
+import WohnungenClientView from '@/app/(dashboard)/(objekte)/wohnungen/client';
+import HaeuserClientView from '@/app/(dashboard)/(objekte)/haeuser/client-wrapper';
 import MieterClientView from '@/app/(dashboard)/mieter/client-wrapper';
 import FinanzenClientWrapper from '@/app/(dashboard)/finanzen/client-wrapper';
 import BetriebskostenClientView from '@/app/(dashboard)/betriebskosten/client-wrapper';
@@ -121,7 +121,7 @@ describe('Responsive Layout Tests', () => {
 
       // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Wohnung hinzufügen/i });
@@ -134,7 +134,7 @@ describe('Responsive Layout Tests', () => {
 
       // Rail-Layout: Seite füllt den Hauptbereich, Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
 
       // Auf dem Handy nur das Icon, der Name bleibt über aria-label erhalten
       const addButton = screen.getByRole('button', { name: /Haus hinzufügen/i });
@@ -288,7 +288,7 @@ describe('Responsive Layout Tests', () => {
 
       // Rail-Layout: Abstände kommen aus dem Arbeitsbereich unter der Top-Bar
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
     });
 
     it('Finanzen keeps the rail layout on desktop', () => {
@@ -327,7 +327,9 @@ describe('Responsive Layout Tests', () => {
       components.forEach(({ component: Component, props }) => {
         const { container, unmount } = render(<Component {...(props as any)} />);
 
-        expect(container.firstChild).toHaveClass('flex', 'flex-col', 'min-h-full');
+        // Wohnungen teilt sich die Höhe mit der Top-Bar des gemeinsamen Layouts, die anderen Seiten füllen sie selbst
+        const hoehe = Component === WohnungenClientView ? 'flex-1' : 'min-h-full';
+        expect(container.firstChild).toHaveClass('flex', 'flex-col', hoehe);
         unmount();
       });
     });
@@ -395,10 +397,10 @@ describe('Responsive Layout Tests', () => {
         <WohnungenClientView {...props} />
       );
 
-      // Rail-Layout: Seite füllt den Hauptbereich, Titel steht in der Secondary Rail, Breadcrumb in der Top-Bar
+      // Rail-Layout: Seite füllt den Hauptbereich, Breadcrumb in der Top-Bar; die Secondary Rail gehört zum Layout (objekte)
       const mainContainer = container.firstChild;
-      expect(mainContainer).toHaveClass('flex', 'flex-col', 'min-h-full');
-      expect(screen.getByRole('heading', { level: 2, name: 'Wohnungen' })).toBeInTheDocument();
+      expect(mainContainer).toHaveClass('flex', 'flex-col', 'flex-1');
+      expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
       expect(screen.getByRole('banner')).toHaveTextContent('Wohnungen');
       expect(screen.queryByText('Wohnungsverwaltung')).not.toBeInTheDocument();
 

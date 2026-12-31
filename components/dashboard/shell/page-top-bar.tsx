@@ -18,9 +18,15 @@ import { useSecondaryRail } from "./secondary-rail-context"
 import { SECONDARY_RAIL_ID } from "./secondary-rail-context-value"
 
 export interface PageBreadcrumb {
-  label: string
+  /** Text, or e.g. a name that streams in later (Suspense with a placeholder). */
+  label: React.ReactNode
   href?: string
+  /** View-Transition-Typen des Links (next/link). */
+  transitionTypes?: string[]
 }
+
+/** Only the current page (last crumb) has neither a link nor a plain text label. */
+const breadcrumbKey = ({ href, label }: PageBreadcrumb) => href ?? (typeof label === "string" ? label : "current-page")
 
 /**
  * Slim bar on top of the work area: breadcrumb on the left, table tools (filter, sort, search) and the primary
@@ -85,13 +91,13 @@ export function PageTopBar({
             // Below sm only the page and its parent fit
             const isDistant = index < breadcrumbs.length - 2
             return (
-              <Fragment key={crumb.href ?? crumb.label}>
+              <Fragment key={breadcrumbKey(crumb)}>
                 <BreadcrumbItem className={cn("min-w-0", isDistant && "max-sm:hidden")}>
                   {isLast ? (
                     <BreadcrumbPage className="truncate font-medium">{crumb.label}</BreadcrumbPage>
                   ) : crumb.href ? (
                     <BreadcrumbLink asChild className="truncate">
-                      <Link href={crumb.href}>{crumb.label}</Link>
+                      <Link href={crumb.href} transitionTypes={crumb.transitionTypes}>{crumb.label}</Link>
                     </BreadcrumbLink>
                   ) : (
                     <span className="truncate">{crumb.label}</span>

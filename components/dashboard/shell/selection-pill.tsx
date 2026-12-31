@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * Floating pill with the actions for the current table selection, centred at the bottom of the work area.
- * Render it as the last child of a `flex flex-col min-h-full` page root: `mt-auto` keeps it at the bottom for short
+ * Render it as the last child of a `flex flex-col` page root that fills `main`: `mt-auto` keeps it at the bottom for short
  * tables, `sticky` for long ones. Geometry: 6px padding around 2rem actions plus 1px border, so the action radius
  * (16px) is concentric to the pill (outer 23px, inner 22px).
  */
