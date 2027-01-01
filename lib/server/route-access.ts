@@ -132,6 +132,13 @@ export async function requireActiveSubscription() {
     throw new Error("Failed to fetch subscription for subscription check. Please try again.")
   }
 
+  // Vorgemerkte Konten haben keine aktive Organisation mehr und damit kein Abo. Lässt sich die Vormerkung nicht lesen,
+  // bleibt es bei der Sperrseite.
+  if (!profile) {
+    const { data: vormerkung } = await supabase.from("Konto_Loeschungen").select("loeschen_ab").maybeSingle()
+    if (vormerkung) redirect(ROUTES.ACCOUNT_DELETION)
+  }
+
   if (!profile || !isAboAktiv(profile.stripe_subscription_status)) {
     const params = new URLSearchParams()
 

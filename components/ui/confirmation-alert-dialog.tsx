@@ -25,6 +25,9 @@ interface ConfirmationAlertDialogProps {
   cancelButtonText?: string;
   confirmButtonVariant?: "default" | "destructive"; // Retained for logic, applied via className
   isDeleting?: boolean;
+  confirmDisabled?: boolean;
+  /** Eingaben zwischen Beschreibung und Knöpfen */
+  children?: React.ReactNode;
 }
 
 export function ConfirmationAlertDialog({
@@ -38,6 +41,8 @@ export function ConfirmationAlertDialog({
   cancelButtonText,
   confirmButtonVariant = "default", // Default to 'default'
   isDeleting = false,
+  confirmDisabled = false,
+  children,
 }: ConfirmationAlertDialogProps) {
 
   const handleConfirm = () => {
@@ -58,13 +63,14 @@ export function ConfirmationAlertDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel onClick={handleCancel}>
             {cancelButtonText || "Abbrechen"}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleConfirm}
-            disabled={isDeleting}
+            disabled={isDeleting || confirmDisabled}
             // Apply destructive styling if variant is 'destructive'
             // This uses buttonVariants from ui/button to get the correct classes
             className={confirmButtonVariant === 'destructive' ? buttonVariants({ variant: 'destructive' }) : ''}

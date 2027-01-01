@@ -18,11 +18,13 @@ jest.mock('lucide-react', () => {
 
 // Mock Supabase client
 const mockGetUser = jest.fn().mockResolvedValue({ data: { user: { id: 'test-user', email: 'test@example.com' } } });
+const mockGesperrte = jest.fn().mockResolvedValue({ data: [], error: null });
 jest.mock('@/utils/supabase/client', () => ({
   createClient: () => ({
     auth: {
       getUser: mockGetUser,
     },
+    rpc: mockGesperrte,
   }),
 }));
 
@@ -228,5 +230,12 @@ describe('SubscriptionLockedPage', () => {
       expect(screen.queryByRole('button', { name: KAUFEN })).not.toBeInTheDocument();
       consoleSpy.mockRestore();
     });
+  });
+
+  it('nennt einem gesperrten Mitglied Grund und Datum', async () => {
+    mockGesperrte.mockResolvedValueOnce({ data: [{ organisation_name: 'Testverwaltung', loeschen_ab: '2027-01-29T12:00:00Z' }], error: null });
+    render(<SubscriptionLockedPage />);
+
+    expect(await screen.findByText(/Der Inhaber von „Testverwaltung“ hat die Löschung beauftragt/)).toHaveTextContent('29. Januar 2027');
   });
 });

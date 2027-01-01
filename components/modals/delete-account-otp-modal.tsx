@@ -11,6 +11,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { EinmalcodeFeld, MIN_CODE_LAENGE } from "@/components/ui/einmalcode-feld"
+import { KONTO_LOESCHFRIST_TAGE } from "@/lib/constants"
 import { AlertCircle, Trash2 } from "lucide-react"
 
 type DeleteAccountOtpModalProps = {
@@ -45,7 +46,7 @@ export function DeleteAccountOtpModal({
                     <DialogTitle className="text-center text-xl">Kontolöschung bestätigen</DialogTitle>
                     <DialogDescription className="text-center text-muted-foreground">
                         Zur Bestätigung wurde ein Sicherheitscode an Ihre E-Mail-Adresse gesendet.
-                        Bitte geben Sie diesen Code ein, um Ihr Konto dauerhaft zu löschen.
+                        Bitte geben Sie diesen Code ein, um die Löschung zu starten.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -57,7 +58,7 @@ export function DeleteAccountOtpModal({
                     <div className="w-full flex items-start gap-3 p-4 rounded-xl bg-destructive/5 border border-destructive/10 text-destructive text-sm leading-relaxed">
                         <AlertCircle className="h-5 w-5 mt-0.5 shrink-0" />
                         <p>
-                            <strong>Achtung:</strong> Diese Aktion ist unwiderruflich. Alle Ihre Immobilien, Mieter und Finanzdaten werden sofort und dauerhaft gelöscht.
+                            <strong>Achtung:</strong> Ihr Zugang wird sofort gesperrt und Ihr Abo beendet. Nach {KONTO_LOESCHFRIST_TAGE} Tagen werden Ihre Daten endgültig gelöscht.
                         </p>
                     </div>
                 </div>

@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { CONTACT_EMAIL, WEBSITE_DOMAIN } from '@/lib/constants';
+import { CONTACT_EMAIL, KONTO_LOESCHFRIST_TAGE, WEBSITE_DOMAIN } from '@/lib/constants';
 
 // Essential cookies that should not be deleted (authentication, security)
 const ESSENTIAL_COOKIES = [
@@ -287,7 +287,7 @@ export default function DatenschutzPage() {
           <p>Sie haben das Recht, die Berichtigung unrichtiger Daten zu verlangen. Dies können Sie direkt in Ihrem Nutzerkonto vornehmen.</p>
 
           <h3 className="text-xl font-semibold mt-6 mb-2">8.3 Löschungsrecht (Art. 17 DSGVO)</h3>
-          <p>Sie haben das Recht auf Löschung Ihrer personenbezogenen Daten. Die Kontolöschung können Sie in den Kontoeinstellungen vornehmen.</p>
+          <p>Sie haben das Recht auf Löschung Ihrer personenbezogenen Daten. Die Kontolöschung können Sie in den Kontoeinstellungen vornehmen. Ihr Zugang wird dann sofort gesperrt. Nach {KONTO_LOESCHFRIST_TAGE} Tagen werden Ihre Daten endgültig gelöscht; bis dahin können Sie sich anmelden und die Löschung zurücknehmen.</p>
 
           <h3 className="text-xl font-semibold mt-6 mb-2">8.4 Einschränkungsrecht (Art. 18 DSGVO)</h3>
           <p>Sie haben das Recht, die Einschränkung der Verarbeitung zu verlangen.</p>

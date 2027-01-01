@@ -1,20 +1,20 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useRouter } from 'next/navigation'
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { ConfirmationAlertDialog } from "@/components/ui/confirmation-alert-dialog";
 import { FunctionsHttpError } from "@supabase/supabase-js"
 import { createClient } from "@/utils/supabase/client"
 import { Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DeleteAccountOtpModal } from "@/components/modals/delete-account-otp-modal";
+import { KontoLoeschenDialog, type LoeschEntscheidungen } from "@/components/settings/konto-loeschen-dialog";
 import type { UserProfileWithSubscription } from '@/types/user';
 import { getUserProfileForSettings, getBillingAddress, updateBillingAddress } from '@/app/user-profile-actions';
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectSeparator } from "@/components/ui/select";
-import { BILLING_COUNTRIES } from "@/lib/constants";
+import { BILLING_COUNTRIES, KONTO_LOESCHFRIST_TAGE, ROUTES } from "@/lib/constants";
 import { SettingsCard, SettingsSection } from "@/components/settings/shared";
 
 const ProfileSection = () => {
@@ -49,6 +49,7 @@ const ProfileSection = () => {
   const [isDeleting, setIsDeleting] = useState<boolean>(false)
   const [showDeleteAccountConfirmModal, setShowDeleteAccountConfirmModal] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
+  const entscheidungen = useRef<LoeschEntscheidungen>({});
   const [codeAbgelehnt, setCodeAbgelehnt] = useState(false);
   const [profile, setProfile] = useState<UserProfileWithSubscription | null>(null);
   const [isFetchingStatus, setIsFetchingStatus] = useState(true);
@@ -146,11 +147,19 @@ const ProfileSection = () => {
   const handleConfirmDeleteAccount = async (otp: string) => {
     setIsDeleting(true);
     try {
-      // Den Code prüft die Edge Function unmittelbar vor dem Löschen (403 = falsch oder abgelaufen)
-      const { error: functionError } = await supabase.functions.invoke("delete-user-account", { body: { code: otp } });
+      // 403 = Code falsch oder abgelaufen, 409 = Mitglieder haben sich seit der Auswahl geändert
+      const { error: functionError } = await supabase.functions.invoke("delete-user-account", { body: { code: otp, entscheidungen: entscheidungen.current } });
 
       if (functionError instanceof FunctionsHttpError && functionError.context.status === 403) {
         setCodeAbgelehnt(true);
+      } else if (functionError instanceof FunctionsHttpError && functionError.context.status === 409) {
+        toast({
+          title: "Mitglieder haben sich geändert",
+          description: "Ihr Konto wurde nicht gelöscht. Bitte wählen Sie noch einmal, was mit Ihrer Organisation geschieht.",
+          variant: "destructive",
+        });
+        setShowOtpModal(false);
+        setShowDeleteAccountConfirmModal(true);
       } else if (functionError) {
         console.error("Error deleting account:", functionError);
         toast({
@@ -161,8 +170,8 @@ const ProfileSection = () => {
         setShowOtpModal(false);
       } else {
         toast({
-          title: "Erfolg",
-          description: "Ihr Konto wurde erfolgreich gelöscht. Sie werden abgemeldet.",
+          title: "Löschung vorgemerkt",
+          description: `Ihr Konto wird in ${KONTO_LOESCHFRIST_TAGE} Tagen endgültig gelöscht. Bis dahin können Sie sich anmelden und die Löschung zurücknehmen.`,
           variant: "success",
         });
         const { error: signOutError } = await supabase.auth.signOut();
@@ -170,7 +179,7 @@ const ProfileSection = () => {
           console.error("Error signing out after account deletion:", signOutError);
         }
         setShowOtpModal(false);
-        router.push("/auth/login");
+        router.push(ROUTES.LOGIN);
       }
     } catch (error) {
       console.error("Delete account exception:", error);
@@ -184,8 +193,9 @@ const ProfileSection = () => {
     }
   };
 
-  const handleDeleteAccountInitiation = async () => {
+  const handleDeleteAccountInitiation = async (gewaehlt: LoeschEntscheidungen) => {
     if (isDeleting) return;
+    entscheidungen.current = gewaehlt;
     setIsDeleting(true);
     setShowOtpModal(false);
     try {
@@ -552,7 +562,7 @@ const ProfileSection = () => {
 
         <SettingsSection
           title="Gefährliche Aktionen"
-          description="Irreversible Aktionen, die Ihr Konto dauerhaft beeinträchtigen."
+          description="Aktionen, die Ihr Konto dauerhaft beeinträchtigen."
         >
           <SettingsCard className="@container border-destructive/20 bg-destructive/5 hover:bg-destructive/10">
             <div className="space-y-4">
@@ -563,7 +573,7 @@ const ProfileSection = () => {
                 <div className="flex-1 space-y-2">
                   <h4 className="text-sm font-medium text-destructive">Konto löschen</h4>
                   <p className="text-sm text-muted-foreground">
-                    Alle Ihre Daten, einschließlich Häuser, Wohnungen, Mieter und Finanzdaten, werden unwiderruflich entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.
+                    Ihr Zugang wird sofort gesperrt. Nach {KONTO_LOESCHFRIST_TAGE} Tagen werden alle Ihre Daten, einschließlich Häuser, Wohnungen, Mieter und Finanzdaten, endgültig gelöscht. Bis dahin können Sie die Löschung zurücknehmen.
                   </p>
                   <Button
                     variant="destructive"
@@ -587,16 +597,11 @@ const ProfileSection = () => {
         isDeleting={isDeleting}
         codeAbgelehnt={codeAbgelehnt}
       />
-      <ConfirmationAlertDialog
+      <KontoLoeschenDialog
         isOpen={showDeleteAccountConfirmModal}
         onOpenChange={setShowDeleteAccountConfirmModal}
-        title="Konto wirklich löschen?"
-        description="Sind Sie sicher, dass Sie Ihr Konto endgültig löschen möchten? Dieser Schritt startet den Prozess zur sicheren Entfernung Ihrer Daten. Sie erhalten anschließend eine E-Mail zur Bestätigung."
         onConfirm={handleDeleteAccountInitiation}
         isDeleting={isDeleting}
-        confirmButtonText="Löschen einleiten"
-        cancelButtonText="Abbrechen"
-        confirmButtonVariant="destructive"
       />
     </>
   )
