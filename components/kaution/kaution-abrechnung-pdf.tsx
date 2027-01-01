@@ -28,9 +28,11 @@ interface KautionAbrechnungPdfProps {
   darfAnsehen: boolean;
   /** The tab "Dokumente" exists (function flag `dokumente`): only then the note about the receipt makes sense. */
   dokumenteAktiv: boolean;
+  /** Step 3 of the settlement tab; `false` in a dialog of its own. */
+  nummeriert?: boolean;
 }
 
-export function KautionAbrechnungPdf({ tenantId, kautionId, stichtag, darfAnsehen, dokumenteAktiv }: KautionAbrechnungPdfProps) {
+export function KautionAbrechnungPdf({ tenantId, kautionId, stichtag, darfAnsehen, dokumenteAktiv, nummeriert = true }: KautionAbrechnungPdfProps) {
   const basisId = useId();
   const [laeuft, setLaeuft] = useState<KautionAbrechnungArt | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function KautionAbrechnungPdf({ tenantId, kautionId, stichtag, darfAnsehe
   return (
     <section aria-labelledby={`${basisId}-titel`} className="space-y-3 rounded-xl border p-4 sm:p-6">
       <h3 id={`${basisId}-titel`} className="text-base font-semibold">
-        3. PDF
+        {nummeriert ? "3. PDF" : "PDF"}
       </h3>
       <p className="text-sm text-muted-foreground">
         {stichtag === null
@@ -86,7 +88,7 @@ export function KautionAbrechnungPdf({ tenantId, kautionId, stichtag, darfAnsehe
 
       <p id={`${basisId}-hinweis`} className="text-xs text-muted-foreground">
         {dokumenteAktiv
-          ? "Das PDF wird nicht gespeichert. Zum Aufbewahren laden Sie es als Beleg an der Auszahlung im Tab Dokumente hoch."
+          ? `Das PDF wird nicht gespeichert. Zum Aufbewahren laden Sie es als Beleg an der Auszahlung ${nummeriert ? "im Tab Dokumente" : "unter „Belege“"} hoch.`
           : "Das PDF wird nicht gespeichert."}
       </p>
     </section>

@@ -8,14 +8,12 @@ import type { BereichErgebnis } from "@/lib/server/haus-bereiche";
 import type { HausDetailMieter, HausDetailRechte, HausDetailWohnung } from "@/lib/server/haus-detail";
 import { cn } from "@/lib/utils";
 import { datum, euro } from "./format";
-import { DATEN_FLAECHE_CLASS, DatenZeile, DetailKarte, FussLink } from "./haus-detail-ui";
+import { DatenZeile, DetailKarte, FussLink, KartenFehler, ZEILEN_CLASS } from "./haus-detail-ui";
 import { MehrereVertraege } from "./mietvertrag-liste";
 import { NeuerMietvertragDialog } from "./mietvertrag-dialoge";
 import { vertragPfad } from "./pfade";
 import { PersonZeile } from "./person-zeile";
 import { VertragsStandPille } from "./vertrags-stand";
-
-const LISTE_CLASS = cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5");
 
 function MieteZeile({ vertrag, wohnungsmiete, heute }: { vertrag: HausVertrag; wohnungsmiete: number; heute: string }) {
   const [aktuell, vorher] = vertrag.mieten.filter((m) => m.gueltigAb <= heute);
@@ -40,12 +38,12 @@ function EinVertrag({ vertrag, wohnungsmiete, href, heute }: { vertrag: HausVert
   return (
     <>
       <MieteZeile vertrag={vertrag} wohnungsmiete={wohnungsmiete} heute={heute} />
-      <ul className={LISTE_CLASS} aria-label="Mieter im Vertrag">
+      <ul className={ZEILEN_CLASS} aria-label="Mieter im Vertrag">
         {mieterAm(vertrag, heute).map((m) => (
           <PersonZeile key={m.id} name={m.name} zusatz={m.bis ? `seit ${datum(m.seit)}, bis ${datum(m.bis)}` : `seit ${datum(m.seit)}`} />
         ))}
       </ul>
-      <dl className={cn(LISTE_CLASS, "py-1")}>
+      <dl className={cn(ZEILEN_CLASS, "py-1")}>
         <DatenZeile label="Vertragsbeginn">{datum(vertrag.beginn)}</DatenZeile>
         {vertrag.miete !== null && vertrag.miete !== wohnungsmiete && <DatenZeile label="Miete der Wohnung">{euro(wohnungsmiete)}</DatenZeile>}
         <DatenZeile label="Dokument">{vertrag.dokumentId ? "verknüpft" : "keines"}</DatenZeile>
@@ -75,7 +73,7 @@ function OhneVertrag({
     <>
       <div className="flex flex-col gap-2">
         {!allein && <h3 className="text-xs font-medium text-muted-foreground">Ohne Vertrag</h3>}
-        <ul className={LISTE_CLASS} aria-label="Mieter ohne Vertrag">
+        <ul className={ZEILEN_CLASS} aria-label="Mieter ohne Vertrag">
           {mieter.map((m) => (
             <PersonZeile key={m.id} name={m.name} zusatz={m.einzug ? `seit ${datum(m.einzug)}` : "ohne Einzugsdatum"} />
           ))}
@@ -114,11 +112,9 @@ export function MietvertragKarte({
   if (ergebnis.status === "keinZugriff") return null;
   if (ergebnis.status === "fehler") {
     return (
-      <DetailKarte titel="Mietvertrag" icon={icon}>
-        <p role="alert" className="text-sm text-muted-foreground">
-          Der Mietvertrag konnte nicht geladen werden.
-        </p>
-      </DetailKarte>
+      <KartenFehler titel="Mietvertrag" icon={icon}>
+        Der Mietvertrag konnte nicht geladen werden.
+      </KartenFehler>
     );
   }
 

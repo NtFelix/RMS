@@ -74,6 +74,15 @@ describe("ladeHausDetail: Objekt-Umfang", () => {
     expect(mock.from).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("gibt Kautionen nur zusammen mit mieter:ansehen frei (%s)", async (canViewTenants) => {
+    (checkTenantViewAccess as jest.Mock).mockResolvedValue({ canViewTenants, permissionCheckFailed: false });
+    anmelden(supabaseMock({ rpc: { data: null, error: null }, tabellen: { Haeuser: { data: HAUS, error: null }, Wohnungen: { data: [], error: null, count: 0 }, Mieter: { data: [], error: null } } }));
+
+    const ergebnis = await ladeHausDetail(HAUS_ID);
+    if (ergebnis.status !== "ok") throw new Error(ergebnis.status);
+    expect(ergebnis.detail.rechte.kautionenAnsehen).toBe(canViewTenants);
+  });
+
   it("leitet ohne haeuser:ansehen auf keinZugriff", async () => {
     (hasPermission as jest.Mock).mockImplementation(async (modul: string, aktion: string) => !(modul === "haeuser" && aktion === "ansehen"));
     const mock = supabaseMock({ rpc: { data: null, error: null }, tabellen: {} });

@@ -5,8 +5,8 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { PageTopBar, type PageBreadcrumb } from "@/components/dashboard/shell";
 import { Skeleton } from "@/components/ui/skeleton";
-import { bereichLabel } from "@/components/houses/detail/haus-bereiche";
-import { wohnungPfad } from "@/components/houses/detail/pfade";
+import { bereichLabel, bereichPfad } from "@/components/houses/detail/haus-bereiche";
+import { hausPfad, wohnungPfad } from "@/components/houses/detail/pfade";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
 import { useObjekteDaten, useObjekteRahmen, type ObjekteTab } from "./objekte-rahmen";
 
@@ -27,7 +27,7 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 
 /**
  * Breadcrumb aus dem Pfad. "Objekte" ist die Karte, darunter liegen Häuser, Wohnungen und Übersicht, in einem Haus
- * Objekte › Häuser › Haus › Wohnung (› Mietvertrag) oder Bereich (Finanzen, Abrechnungen, Zähler). Aus einem Haus wandert das Gebäude auf
+ * Objekte › Häuser › Haus › Wohnung (› Mietvertrag) oder Bereich (Finanzen, Kautionen › Kaution, Abrechnungen, Zähler). Aus einem Haus wandert das Gebäude auf
  * die Karte zurück.
  */
 function objekteBreadcrumbs(pathname: string, tab: ObjekteTab | null | undefined): PageBreadcrumb[] {
@@ -41,9 +41,12 @@ function objekteBreadcrumbs(pathname: string, tab: ObjekteTab | null | undefined
 
   const pfad: PageBreadcrumb[] = [wurzel, { label: "Häuser", href: "/haeuser" }];
   const hausName = <NamensCrumb art="haus" id={hausId} />;
+  if (unterseite === "kautionen" && wohnungId) {
+    return [...pfad, { label: hausName, href: hausPfad(hausId) }, { label: bereichLabel(unterseite), href: bereichPfad(hausId, unterseite) }, { label: "Kaution" }];
+  }
   const letzter = wohnungId ? <NamensCrumb art="wohnung" id={wohnungId} /> : bereichLabel(unterseite);
   if (!letzter) return [...pfad, { label: hausName }];
-  const ohneSeite: PageBreadcrumb[] = [...pfad, { label: hausName, href: `/haeuser/${hausId}` }];
+  const ohneSeite: PageBreadcrumb[] = [...pfad, { label: hausName, href: hausPfad(hausId) }];
   if (wohnungsSeite === "vertrag") return [...ohneSeite, { label: letzter, href: wohnungPfad(hausId, wohnungId) }, { label: "Mietvertrag" }];
   return [...ohneSeite, { label: letzter }];
 }

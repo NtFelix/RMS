@@ -1,28 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, CalendarX, Euro, FileText, History, Loader2, Pencil, UserPlus, Users } from "lucide-react";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { VertragsdokumentSection } from "@/components/tenants/mietverhaeltnis/vertragsdokument-section";
 import { Button } from "@/components/ui/button";
 import { MIETVERHAELTNIS_FLAG_KEY } from "@/hooks/use-mietverhaeltnis-flag";
+import { useKautionenSichtbar } from "@/hooks/use-kaution-flag";
 import { useFeatureFlagRedirect } from "@/hooks/use-feature-flag-redirect";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { toast } from "@/hooks/use-toast";
+import type { HausKaution } from "@/lib/haus-kautionen";
 import { mieterAm, vertragsVerlauf, type HausVertrag } from "@/lib/mietvertrag";
+import type { BereichErgebnis } from "@/lib/server/haus-bereiche";
 import type { HausDetailHaus, HausDetailMieter, HausDetailWohnung } from "@/lib/server/haus-detail";
 import { cn } from "@/lib/utils";
 import { datum, euro, qm } from "./format";
-import { DATEN_FLAECHE_CLASS, DatenZeile, DetailKarte } from "./haus-detail-ui";
+import { DATEN_FLAECHE_CLASS, DatenZeile, DetailKarte, KartenKnopf, ZEILEN_CLASS } from "./haus-detail-ui";
+import { VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { KautionKarte } from "./kaution-karte";
 import { mieterZuordnen } from "./mieter-zuordnen";
 import { MieteAendernDialog, VertragsdatenDialog } from "./mietvertrag-dialoge";
 import { MehrereVertraege } from "./mietvertrag-liste";
 import { PersonZeile } from "./person-zeile";
 import { hausPfad, vertragPfad, wohnungPfad } from "./pfade";
 import { VertragsStandPille } from "./vertrags-stand";
-
-const LISTE_CLASS = cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5");
 
 /** Zeitleiste: am Handy von oben nach unten, sonst nebeneinander (lange Verläufe scrollen). Kommendes steht blasser. */
 function Verlauf({ vertrag, heute }: { vertrag: HausVertrag; heute: string }) {
@@ -81,7 +84,7 @@ function MieterKarte({ vertrag, ohneVertrag, heute, darfZuordnen }: { vertrag: H
   return (
     <DetailKarte titel={vertrag.mieter.length > 1 ? `Mieter (${vertrag.mieter.length})` : "Mieter"} icon={<Users aria-hidden="true" />}>
       {vertrag.mieter.length > 0 ? (
-        <ul className={LISTE_CLASS}>
+        <ul className={ZEILEN_CLASS}>
           {[...heutige, ...frueher].map((m) => (
             <PersonZeile key={m.id} name={m.name} zusatz={m.bis ? `${datum(m.seit)} bis ${datum(m.bis)}` : `seit ${datum(m.seit)}`} />
           ))}
@@ -92,7 +95,7 @@ function MieterKarte({ vertrag, ohneVertrag, heute, darfZuordnen }: { vertrag: H
       {ohneVertrag.length > 0 && vertrag.stand.art !== "beendet" && (
         <div className="flex flex-col gap-2">
           <h3 className="text-xs font-medium text-muted-foreground">In der Wohnung, aber ohne Vertrag</h3>
-          <ul className={LISTE_CLASS}>
+          <ul className={ZEILEN_CLASS}>
             {ohneVertrag.map((m) => (
               <PersonZeile key={m.id} name={m.name} zusatz={m.einzug ? `seit ${datum(m.einzug)}` : "ohne Einzugsdatum"}>
                 {darfZuordnen && (
@@ -108,15 +111,6 @@ function MieterKarte({ vertrag, ohneVertrag, heute, darfZuordnen }: { vertrag: H
         </div>
       )}
     </DetailKarte>
-  );
-}
-
-function KartenKnopf({ icon, onClick, children }: { icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Button variant="outline" size="sm" className="h-8 shrink-0 cursor-pointer gap-1.5 rounded-full [&_svg]:size-4" onClick={onClick}>
-      {icon}
-      {children}
-    </Button>
   );
 }
 
@@ -137,7 +131,7 @@ function MieteKarte({ vertrag, wohnungsmiete, heute, onAendern }: { vertrag: Hau
       {vertrag.mieten.length === 0 ? (
         <p className="text-sm text-muted-foreground">Im Vertrag ist keine Miete erfasst. Es gilt die Miete der Wohnung ({euro(wohnungsmiete)}).</p>
       ) : (
-        <ol className={LISTE_CLASS} aria-label="Mieten, neueste zuerst">
+        <ol className={ZEILEN_CLASS} aria-label="Mieten, neueste zuerst">
           {vertrag.mieten.map((m) => (
             <li key={m.gueltigAb} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span className="flex min-w-0 flex-col">
@@ -173,7 +167,7 @@ function LaufzeitKarte({ vertrag, onBearbeiten }: { vertrag: HausVertrag; onBear
         )
       }
     >
-      <dl className={cn(LISTE_CLASS, "py-1")}>
+      <dl className={cn(ZEILEN_CLASS, "py-1")}>
         <DatenZeile label="Vertragsbeginn">{datum(vertrag.beginn)}</DatenZeile>
         <DatenZeile label="Befristet bis">{vertrag.befristetBis ? datum(vertrag.befristetBis) : "unbefristet"}</DatenZeile>
         <DatenZeile label="Kündigung">
@@ -205,6 +199,16 @@ function DokumentKarte({ vertrag, ueber, darfBearbeiten }: { vertrag: HausVertra
   );
 }
 
+/** Kaution des Vertrags, erst mit dem Feature-Flag der Kautionen. */
+function VertragsKaution(props: React.ComponentProps<typeof KautionKarte>) {
+  if (!useKautionenSichtbar(true)) return null;
+  return (
+    <Suspense fallback={<VerlaufKarteSkeleton className="min-h-32" />}>
+      <KautionKarte {...props} />
+    </Suspense>
+  );
+}
+
 /** /haeuser/[id]/wohnungen/[wohnungId]/vertrag/[vertragId]: ein Mietvertrag mit Verlauf, Mietern, Miete, Laufzeit und Dokument. */
 export function MietvertragDetail({
   haus,
@@ -213,6 +217,8 @@ export function MietvertragDetail({
   fruehere,
   heute,
   darfBearbeiten,
+  kautionen,
+  darfKautionAnlegen,
 }: {
   haus: Pick<HausDetailHaus, "id" | "name">;
   wohnung: HausDetailWohnung;
@@ -221,6 +227,9 @@ export function MietvertragDetail({
   fruehere: HausVertrag[];
   heute: string;
   darfBearbeiten: boolean;
+  /** null ohne Leserecht, dann fehlt die Karte. */
+  kautionen: Promise<BereichErgebnis<HausKaution[]>> | null;
+  darfKautionAnlegen: boolean;
 }) {
   const [dialog, setDialog] = useState<"miete" | "vertragsdaten" | null>(null);
   // Der Einstieg ist ohne das Flag ausgeblendet, die Adresse führt dann zur Wohnung zurück
@@ -261,6 +270,7 @@ export function MietvertragDetail({
           <div className="flex min-w-0 flex-col gap-4">
             <MieterKarte vertrag={vertrag} ohneVertrag={wohnung.aktuelleMieter.filter((m) => !m.mietverhaeltnisId)} heute={heute} darfZuordnen={darfBearbeiten} />
             <DokumentKarte vertrag={vertrag} ueber={ueber} darfBearbeiten={darfBearbeiten} />
+            {kautionen && <VertragsKaution hausId={haus.id} wohnung={wohnung} vertragId={vertrag.id} kautionen={kautionen} darfAnlegen={darfKautionAnlegen} />}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <MieteKarte vertrag={vertrag} wohnungsmiete={wohnung.miete} heute={heute} onAendern={schreibbar ? () => setDialog("miete") : undefined} />

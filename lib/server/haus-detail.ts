@@ -67,6 +67,9 @@ export interface HausDetailRechte {
   finanzenAnsehen: boolean;
   /** betriebskosten:ansehen: zeigt den Bereich „Abrechnungen“ des Hauses. */
   betriebskostenAnsehen: boolean;
+  /** kautionen:ansehen und mieter:ansehen: zeigt den Bereich „Kautionen“ des Hauses. */
+  kautionenAnsehen: boolean;
+  kautionenErstellen: boolean;
   mieterAnsehen: boolean;
   mieterErstellen: boolean;
   /** mieter:bearbeiten: Miete, Vertragsdaten und Mieter eines Vertrags ändern. */
@@ -132,6 +135,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     zaehlerAnsehen,
     finanzenAnsehen,
     betriebskostenAnsehen,
+    kautionenAnsehen,
+    kautionenErstellen,
     mieterErstellen,
     mieterBearbeiten,
     tenantAccess,
@@ -147,6 +152,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     hasPermission("zaehler", "ansehen"),
     hasPermission("finanzen", "ansehen"),
     hasPermission("betriebskosten", "ansehen"),
+    hasPermission("kautionen", "ansehen"),
+    hasPermission("kautionen", "erstellen"),
     hasPermission("mieter", "erstellen"),
     hasPermission("mieter", "bearbeiten"),
     checkTenantViewAccess(),
@@ -290,6 +297,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
         zaehlerAnsehen,
         finanzenAnsehen,
         betriebskostenAnsehen,
+        kautionenAnsehen: kautionenAnsehen && tenantAccess.canViewTenants,
+        kautionenErstellen,
         mieterAnsehen: tenantAccess.canViewTenants,
         mieterErstellen,
         mieterBearbeiten,

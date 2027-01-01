@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/permissions";
 import { MIETER_PERSON_EMBED } from "@/lib/personen";
 import { getTodayISOString } from "@/utils/date-calculations";
 import { einnahmenProMonat, letzteMonate, verlaufBeginn, type VerlaufMonat } from "@/lib/haus-verlauf";
+import type { HausKaution } from "@/lib/haus-kautionen";
 import { zuHausVertrag, type HausVertrag, type VertragZeile } from "@/lib/mietvertrag";
 import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
 
@@ -50,7 +51,7 @@ export interface HausZaehler {
  * Listen zu liefern. Den Zugriff auf das Haus selbst (Objekt-Umfang) prüft der Aufrufer vorher über ladeHausDetail.
  */
 async function ladeBereich<T>(
-  modul: "finanzen" | "betriebskosten" | "zaehler" | "mieter",
+  modul: "finanzen" | "betriebskosten" | "zaehler" | "mieter" | "kautionen",
   laden: (supabase: SupabaseClient) => Promise<T>,
 ): Promise<BereichErgebnis<T>> {
   try {
@@ -218,4 +219,21 @@ export const ladeHausVertraege = (hausId: string, wohnungId?: string) =>
     if (error) throw error;
     const heute = getTodayISOString();
     return Object.fromEntries(data.map((zeile) => [zeile.id, zuHausVertrag(zeile, heute)]));
+  });
+
+type KautionZeile = Omit<HausKaution, "mieterName" | "wohnung"> & { mieterName: string | null; wohnungId: string; wohnungName: string };
+
+/** Alle Kautionen eines Hauses, auch ausgezogener Mieter. Die RPC prüft kautionen:ansehen und mieter:ansehen selbst. */
+export const ladeHausKautionen = (hausId: string) =>
+  ladeBereich<HausKaution[]>("kautionen", async (supabase) => {
+    const [mitWohnung, { data, error }] = await Promise.all([
+      hasPermission("wohnungen", "ansehen"),
+      supabase.rpc("get_haus_kautionen", { p_haus_id: hausId }),
+    ]);
+    if (error) throw error;
+    return ((data ?? []) as KautionZeile[]).map(({ wohnungId, wohnungName, mieterName, ...kaution }) => ({
+      ...kaution,
+      mieterName: mieterName || "Ohne Namen",
+      wohnung: mitWohnung ? { id: wohnungId, name: wohnungName } : null,
+    }));
   });

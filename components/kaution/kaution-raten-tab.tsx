@@ -54,7 +54,7 @@ const STATUS_FARBEN: Record<KautionRateStatus, string> = {
 };
 
 /** Status of a rate as text and icon (never colour alone). An unexpected value must not break the tab. */
-function KautionRateStatusBadge({ status }: { status: KautionRateStatus }) {
+export function KautionRateStatusBadge({ status }: { status: KautionRateStatus }) {
   const bekannt = status in STATUS_ICONS;
   const Icon = bekannt ? STATUS_ICONS[status] : Circle;
   const label = bekannt ? KAUTION_RATE_STATUS_LABELS[status] : "Unbekannt";

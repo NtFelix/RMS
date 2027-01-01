@@ -43,16 +43,46 @@ interface KautionAbrechnungEinbehaltProps {
   onBuchungErfassen: (vorgabe: KautionBuchungVorgabe) => void;
 }
 
-export function KautionAbrechnungEinbehalt({
+export function KautionAbrechnungEinbehalt({ onBuchungErfassen, ...einbehalt }: KautionAbrechnungEinbehaltProps) {
+  const basisId = useId();
+  const { bewegungsarten } = useKautionFlag();
+  const { rechte } = einbehalt;
+
+  return (
+    <section aria-labelledby={`${basisId}-titel`} className="space-y-4 rounded-xl border p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={`${basisId}-titel`} className="text-base font-semibold">
+          4. Auszahlung und Einbehalt
+        </h3>
+        {bewegungsarten.includes("auszahlung") ? (
+          <ButtonWithTooltip
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!rechte.erstellen}
+            tooltip={KEINE_BERECHTIGUNG_TEXT}
+            showTooltip={!rechte.erstellen}
+            onClick={() => onBuchungErfassen({ art: "auszahlung" })}
+          >
+            <ArrowUpFromLine aria-hidden="true" />
+            Auszahlung erfassen
+          </ButtonWithTooltip>
+        ) : null}
+      </div>
+
+      <KautionEinbehalt {...einbehalt} />
+    </section>
+  );
+}
+
+/** The hold of a deposit: shown, set, changed and removed. Without a balance a stored hold can only be removed. */
+export function KautionEinbehalt({
   details,
   rechte,
   onGeaendert,
   onFehler,
   onEinbehaltDirtyChange,
-  onBuchungErfassen,
-}: KautionAbrechnungEinbehaltProps) {
-  const basisId = useId();
-  const { bewegungsarten } = useKautionFlag();
+}: Omit<KautionAbrechnungEinbehaltProps, "onBuchungErfassen">) {
   const { kaution, konto, einbehalt } = details;
   // Comparison in exact cents (no float): a balance above 0 allows a hold and a payout.
   const hatGuthaben = (parseMoneyToCents(konto.kontostand) ?? 0) > 0;
@@ -87,105 +117,83 @@ export function KautionAbrechnungEinbehalt({
   };
 
   return (
-    <section aria-labelledby={`${basisId}-titel`} className="space-y-4 rounded-xl border p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`${basisId}-titel`} className="text-base font-semibold">
-          4. Auszahlung und Einbehalt
-        </h3>
-        {bewegungsarten.includes("auszahlung") ? (
-          <ButtonWithTooltip
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!rechte.erstellen}
-            tooltip={KEINE_BERECHTIGUNG_TEXT}
-            showTooltip={!rechte.erstellen}
-            onClick={() => onBuchungErfassen({ art: "auszahlung" })}
-          >
-            <ArrowUpFromLine aria-hidden="true" />
-            Auszahlung erfassen
-          </ButtonWithTooltip>
-        ) : null}
-      </div>
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold">Einbehalt</h4>
 
-      <div className="space-y-3">
-        <h4 className="text-sm font-semibold">Einbehalt</h4>
-
-        {einbehalt ? (
-          <div className="space-y-3">
+      {einbehalt ? (
+        <div className="space-y-3">
+          {hatGuthaben ? (
+            <p className="text-sm" data-testid="kaution-einbehalt-zeile">
+              Noch einbehalten: <span className="font-medium tabular-nums">{formatBetrag(konto.kontostand)}</span> – {einbehalt.grund}, seit{" "}
+              {formatDatum(einbehalt.seit)} ({einbehalt.liegedauer_tage} Tage)
+            </p>
+          ) : (
+            <p className="text-sm" data-testid="kaution-einbehalt-ohne-guthaben">
+              Es liegt kein Guthaben auf dem Konto, es ist aber noch ein Einbehalt gespeichert: {einbehalt.grund}, seit{" "}
+              {formatDatum(einbehalt.seit)}. Er gilt wieder, sobald Guthaben auf dem Konto liegt. Heben Sie ihn auf, wenn er erledigt ist.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
             {hatGuthaben ? (
-              <p className="text-sm" data-testid="kaution-einbehalt-zeile">
-                Noch einbehalten: <span className="font-medium tabular-nums">{formatBetrag(konto.kontostand)}</span> – {einbehalt.grund}, seit{" "}
-                {formatDatum(einbehalt.seit)} ({einbehalt.liegedauer_tage} Tage)
-              </p>
-            ) : (
-              <p className="text-sm" data-testid="kaution-einbehalt-ohne-guthaben">
-                Es liegt kein Guthaben auf dem Konto, es ist aber noch ein Einbehalt gespeichert: {einbehalt.grund}, seit{" "}
-                {formatDatum(einbehalt.seit)}. Er gilt wieder, sobald Guthaben auf dem Konto liegt. Heben Sie ihn auf, wenn er erledigt ist.
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {hatGuthaben ? (
-                <ButtonWithTooltip
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={aendernOffen}
-                  disabled={!rechte.bearbeiten || aufhebenLaeuft}
-                  tooltip={KEINE_BERECHTIGUNG_TEXT}
-                  showTooltip={!rechte.bearbeiten}
-                  onClick={() => setAendernOffen((offen) => !offen)}
-                >
-                  Einbehalt ändern
-                </ButtonWithTooltip>
-              ) : null}
               <ButtonWithTooltip
                 type="button"
                 variant="outline"
                 size="sm"
+                aria-expanded={aendernOffen}
                 disabled={!rechte.bearbeiten || aufhebenLaeuft}
                 tooltip={KEINE_BERECHTIGUNG_TEXT}
                 showTooltip={!rechte.bearbeiten}
-                onClick={() => void handleAufheben()}
+                onClick={() => setAendernOffen((offen) => !offen)}
               >
-                {aufhebenLaeuft ? "Wird aufgehoben..." : "Einbehalt aufheben"}
+                Einbehalt ändern
               </ButtonWithTooltip>
-            </div>
+            ) : null}
+            <ButtonWithTooltip
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!rechte.bearbeiten || aufhebenLaeuft}
+              tooltip={KEINE_BERECHTIGUNG_TEXT}
+              showTooltip={!rechte.bearbeiten}
+              onClick={() => void handleAufheben()}
+            >
+              {aufhebenLaeuft ? "Wird aufgehoben..." : "Einbehalt aufheben"}
+            </ButtonWithTooltip>
           </div>
-        ) : null}
+        </div>
+      ) : null}
 
-        {!einbehalt && !hatGuthaben ? (
-          <p className="text-sm text-muted-foreground" data-testid="kaution-einbehalt-kein-guthaben">
-            Es liegt kein Guthaben auf dem Konto.
-          </p>
-        ) : null}
+      {!einbehalt && !hatGuthaben ? (
+        <p className="text-sm text-muted-foreground" data-testid="kaution-einbehalt-kein-guthaben">
+          Es liegt kein Guthaben auf dem Konto.
+        </p>
+      ) : null}
 
-        {!einbehalt && hatGuthaben ? (
-          <p className="text-sm text-muted-foreground">Dokumentieren Sie, warum und seit wann ein Teil des Guthabens einbehalten wird.</p>
-        ) : null}
+      {!einbehalt && hatGuthaben ? (
+        <p className="text-sm text-muted-foreground">Dokumentieren Sie, warum und seit wann ein Teil des Guthabens einbehalten wird.</p>
+      ) : null}
 
-        <KautionFormularFehler message={serverFehler} />
+      <KautionFormularFehler message={serverFehler} />
 
-        {formularSichtbar ? (
-          <KautionEinbehaltForm
-            // New start values after every saved change of the hold.
-            key={einbehalt ? `aendern-${einbehalt.seit}-${einbehalt.grund}` : "neu"}
-            kautionId={kaution.id}
-            startGrund={einbehalt?.grund ?? ""}
-            startSeit={einbehalt?.seit ?? ""}
-            titel={einbehalt ? "Einbehalt ändern" : "Einbehalt dokumentieren"}
-            darfBearbeiten={rechte.bearbeiten}
-            onGespeichert={async () => {
-              setAendernOffen(false);
-              await onGeaendert();
-            }}
-            onAbbrechen={einbehalt ? () => setAendernOffen(false) : undefined}
-            onFehler={onFehler}
-            onDirtyChange={onEinbehaltDirtyChange}
-          />
-        ) : null}
-      </div>
-    </section>
+      {formularSichtbar ? (
+        <KautionEinbehaltForm
+          // New start values after every saved change of the hold.
+          key={einbehalt ? `aendern-${einbehalt.seit}-${einbehalt.grund}` : "neu"}
+          kautionId={kaution.id}
+          startGrund={einbehalt?.grund ?? ""}
+          startSeit={einbehalt?.seit ?? ""}
+          titel={einbehalt ? "Einbehalt ändern" : "Einbehalt dokumentieren"}
+          darfBearbeiten={rechte.bearbeiten}
+          onGespeichert={async () => {
+            setAendernOffen(false);
+            await onGeaendert();
+          }}
+          onAbbrechen={einbehalt ? () => setAendernOffen(false) : undefined}
+          onFehler={onFehler}
+          onDirtyChange={onEinbehaltDirtyChange}
+        />
+      ) : null}
+    </div>
   );
 }
 

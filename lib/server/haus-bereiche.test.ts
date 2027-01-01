@@ -2,7 +2,7 @@
 
 import { hasPermission } from "@/lib/permissions";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
-import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausFinanzverlauf, ladeHausVertraege, ladeHausZaehler, ladeWohnungFinanzen } from "./haus-bereiche";
+import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausFinanzverlauf, ladeHausKautionen, ladeHausVertraege, ladeHausZaehler, ladeWohnungFinanzen } from "./haus-bereiche";
 
 jest.mock("@/lib/server/route-access", () => ({ requireAuthenticatedUser: jest.fn() }));
 jest.mock("@/utils/date-calculations", () => ({
@@ -139,5 +139,31 @@ describe("Inhalte", () => {
     expect(JSON.stringify(await ladeHausZaehler(HAUS))).not.toMatch(/OG|w1/);
     anmelden({ data: buchungen, error: null });
     expect(JSON.stringify(await ladeHausFinanzen(HAUS))).not.toContain("EG");
+  });
+});
+
+describe("ladeHausKautionen", () => {
+  const zeile = { kautionId: "k1", mieterId: "m1", mieterName: null, wohnungId: "w1", wohnungName: "EG", zustand: "offen" };
+
+  it("fragt ohne kautionen:ansehen nichts ab", async () => {
+    nurOhne("kautionen");
+    const db = anmelden({ data: [zeile], error: null });
+    await expect(ladeHausKautionen(HAUS)).resolves.toEqual({ status: "keinZugriff" });
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("lädt die Kautionen des Hauses und nennt die Wohnung nur mit deren Leserecht", async () => {
+    const db = anmelden({ data: [zeile], error: null });
+    const rest = { kautionId: "k1", mieterId: "m1", mieterName: "Ohne Namen", zustand: "offen" };
+    await expect(ladeHausKautionen(HAUS)).resolves.toEqual({ status: "ok", daten: [{ ...rest, wohnung: { id: "w1", name: "EG" } }] });
+    expect(db.rpc).toHaveBeenCalledWith("get_haus_kautionen", { p_haus_id: HAUS });
+    nurOhne("wohnungen");
+    await expect(ladeHausKautionen(HAUS)).resolves.toEqual({ status: "ok", daten: [{ ...rest, wohnung: null }] });
+  });
+
+  it("meldet einen Ladefehler statt leerer Daten", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    anmelden({ data: null, error: { code: "42501" } });
+    await expect(ladeHausKautionen(HAUS)).resolves.toEqual({ status: "fehler" });
   });
 });
