@@ -20,7 +20,8 @@ import {
   calculateProFlächeDistribution,
   calculateProMieterDistribution,
   calculateProWohnungDistribution,
-  sumUniqueApartmentAreas
+  sumUniqueApartmentAreas,
+  type MieterDistribution
 } from "./cost-calculations";
 import {
   OperatingCostBreakdown,
@@ -205,6 +206,46 @@ export function calculateVacancyCosts(
   return { total: result.reduce((sum, apartment) => sum + apartment.amount, 0), apartments: result };
 }
 
+const formatZahl = (value: number): string => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+/**
+ * Verteiler for 'pro Mieter'. A head count ("1 von 4 Mietern") only matches the calculation when
+ * every counted person lived there for the whole period; otherwise the cost is split by the days
+ * each person lived there, so the Verteiler names those (Rechentage on the 360-day basis).
+ */
+function formatMieterVerteiler(distribution: MieterDistribution, tenantId: string, periodDays: number): string {
+  const sum = (days: number[]) => days.reduce((total, value) => total + value, 0);
+  const own = (distribution[tenantId]?.personDays ?? []).filter(days => days > 0);
+  const all = Object.values(distribution).flatMap(entry => entry.personDays).filter(days => days > 0);
+
+  if (own.length > 0 && all.every(days => days === periodDays)) {
+    return `${own.length} von ${formatZahl(all.length)} ${all.length === 1 ? 'Mieter' : 'Mietern'}`;
+  }
+  return `${formatZahl(sum(own))} von ${formatZahl(sum(all))} Miettagen`;
+}
+
+/**
+ * Verteiler for 'pro Wohnung': one of the house's apartments, times the tenant's part of it
+ * (wgFactor) unless that is the whole period. A tenant alone in the apartment bears it by days;
+ * co-tenants (WG, contract areas) get the percentage, which no day count would reproduce.
+ */
+function formatWohnungVerteiler(
+  apartmentCount: number,
+  wgFactor: number,
+  daysOccupied: number,
+  periodDays: number
+): string {
+  const isSame = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  if (isSame(wgFactor, 1)) {
+    return `1 von ${formatZahl(apartmentCount)} ${apartmentCount === 1 ? 'Wohnung' : 'Wohnungen'}`;
+  }
+  const part = periodDays > 0 && isSame(wgFactor, daysOccupied / periodDays)
+    ? `${daysOccupied}/${periodDays} Tage`
+    : `${formatZahl(wgFactor * 100)} %`;
+  // One line: a second line per row would push the totals of a long settlement off the page
+  return `1 von ${formatZahl(apartmentCount)} Whg. × ${part}`;
+}
+
 /**
  * Calculate operating costs for a tenant (excluding water costs)
  */
@@ -288,7 +329,7 @@ export function calculateTenantCosts(
             rechenbasis
           );
           tenantShare = mieterDistribution[tenant.id]?.amount || 0;
-          distributionBasis = '1 Mieter';
+          distributionBasis = formatMieterVerteiler(mieterDistribution, tenant.id, occupancy.daysInPeriod);
           break;
 
         case 'pro Wohnung':
@@ -302,7 +343,12 @@ export function calculateTenantCosts(
             rechenbasis
           );
           tenantShare = wohnungDistribution[tenant.id]?.amount || 0;
-          distributionBasis = '1 Wohnung';
+          distributionBasis = formatWohnungVerteiler(
+            effectiveApartmentCount(nebenkosten.anzahlWohnungen, tenants),
+            tenant.wohnung_id ? getWgFactors()[tenant.id] || 0 : 0,
+            occupancy.daysOccupied,
+            occupancy.daysInPeriod
+          );
           break;
 
         case 'nach Rechnung': {

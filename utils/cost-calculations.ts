@@ -9,6 +9,9 @@ import { isRechenbasis360, calculateTenantRechentage, type Rechenbasis } from ".
 
 type AmountDistribution = Record<string, { amount: number }>;
 
+/** 'pro Mieter' shares with the days each counted person lived there (the numbers the split uses) */
+export type MieterDistribution = Record<string, { amount: number; personDays: number[] }>;
+
 /**
  * Sum of physical apartment areas, counting each apartment once even when it has
  * several (WG or sequential) tenants. Fallback when the house area (gesamtFlaeche) is unknown.
@@ -93,14 +96,15 @@ export function calculateProMieterDistribution(
   startdatum: string,
   enddatum: string,
   rechenbasis?: Rechenbasis
-): AmountDistribution {
-  const distribution: AmountDistribution = {};
+): MieterDistribution {
+  const distribution: MieterDistribution = {};
   const is360 = isRechenbasis360({ rechenbasis });
 
   // Calculate total occupancy days (Rechentage on the 360-day basis) across all tenants
   let totalOccupancyDays = 0;
   const tenantOccupancies: Array<{
     tenant: Mieter;
+    personDays: number[];
     occupancyDays: number;
   }> = [];
 
@@ -110,17 +114,18 @@ export function calculateProMieterDistribution(
 
   tenants.forEach(tenant => {
     // A merged tenancy (couple with one contract) counts every person, i.e. the days of each merged row
-    const occupancyDays = tenant.personen_zeitraeume?.length
-      ? tenant.personen_zeitraeume.reduce((sum, stay) => sum + daysOf({ ...tenant, einzug: stay.einzug, auszug: stay.auszug }), 0)
-      : daysOf(tenant);
+    const personDays = tenant.personen_zeitraeume?.length
+      ? tenant.personen_zeitraeume.map(stay => daysOf({ ...tenant, einzug: stay.einzug, auszug: stay.auszug }))
+      : [daysOf(tenant)];
+    const occupancyDays = personDays.reduce((sum, days) => sum + days, 0);
     totalOccupancyDays += occupancyDays;
-    tenantOccupancies.push({ tenant, occupancyDays });
+    tenantOccupancies.push({ tenant, personDays, occupancyDays });
   });
 
-  tenantOccupancies.forEach(({ tenant, occupancyDays }) => {
+  tenantOccupancies.forEach(({ tenant, personDays, occupancyDays }) => {
     const amount = totalOccupancyDays > 0 ? (occupancyDays / totalOccupancyDays) * totalCost : 0;
 
-    distribution[tenant.id] = { amount };
+    distribution[tenant.id] = { amount, personDays };
   });
 
   return distribution;
