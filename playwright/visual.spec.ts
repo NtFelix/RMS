@@ -196,6 +196,7 @@ async function enableFlag(page: Page, key: string) {
 // Array of authenticated dashboard pages to screenshot
 const dashboardPages = [
   '/dashboard',
+  '/objekte',
   '/haeuser',
   '/wohnungen',
   '/mieter',
@@ -207,12 +208,8 @@ const dashboardPages = [
 ];
 
 const pagesWithTabs: Record<string, Array<{ tabKey: string; tabText: string }>> = {
-  '/haeuser': [
-    { tabKey: 'haeuser', tabText: 'Häuser' },
-    { tabKey: 'uebersicht', tabText: 'Übersicht' },
-  ],
-  '/wohnungen': [
-    { tabKey: 'wohnungen', tabText: 'Wohnungen' },
+  '/objekte': [
+    { tabKey: 'karte', tabText: 'Karte' },
     { tabKey: 'uebersicht', tabText: 'Übersicht' },
   ],
   '/mieter': [

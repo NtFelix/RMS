@@ -45,7 +45,7 @@ type RevalidationTarget = string | readonly [pattern: string, type: 'page' | 'la
  * `/betriebskosten` steht bei allen Tabellen, deren Actions diese Seite ebenfalls revalidieren.
  */
 const TABLE_REVALIDATION_PATHS: Record<string, readonly RevalidationTarget[]> = {
-  Haeuser: ['/haeuser', '/wohnungen', '/mieter', '/betriebskosten'],
+  Haeuser: ['/objekte', '/haeuser', '/wohnungen', '/mieter', '/betriebskosten'],
   Wohnungen: ['/wohnungen', '/mieter'],
   Mieter: ['/mieter', '/wohnungen'],
   Kautionen: ['/mieter'],

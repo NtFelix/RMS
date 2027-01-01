@@ -64,7 +64,7 @@ describe('PrimaryRail', () => {
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/dashboard', '/suche', '/organisation',
-      '/haeuser', '/mieter', '/kontakte',
+      '/objekte', '/mieter', '/kontakte',
       '/finanzen', '/betriebskosten',
       '/todos', '/dateien', '/mails', '/agenten',
     ])
@@ -125,7 +125,7 @@ describe('PrimaryRail', () => {
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
     expect(container.querySelector('#sidebar-nav-dashboard')).toHaveAttribute('href', '/dashboard')
-    expect(container.querySelector('#sidebar-nav-haeuser')).toHaveAttribute('href', '/haeuser')
+    expect(container.querySelector('#sidebar-nav-objekte')).toHaveAttribute('href', '/objekte')
   })
 
   it('has no own entry for apartments: the houses entry covers /wohnungen and stays active there', () => {
@@ -133,7 +133,7 @@ describe('PrimaryRail', () => {
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
     expect(container.querySelector('a[href="/wohnungen"]')).toBeNull()
-    expect(container.querySelector('a[href="/haeuser"]')).toHaveAttribute('aria-current', 'page')
+    expect(container.querySelector('a[href="/objekte"]')).toHaveAttribute('aria-current', 'page')
   })
 
   it('leads to /wohnungen when only the apartments module is granted', () => {
@@ -141,14 +141,14 @@ describe('PrimaryRail', () => {
       <PrimaryRail sidebarData={{ ...sidebarData, modulePermissions: new Set(['wohnungen', 'mieter']) }} />,
     )
 
-    expect(container.querySelector('a[href="/haeuser"]')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/wohnungen')
+    expect(container.querySelector('a[href="/objekte"]')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Objekte' })).toHaveAttribute('href', '/wohnungen')
   })
 
   it('marks only the current route as active, with the primary pill', () => {
     mockUsePathname.mockReturnValue('/haeuser')
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
-    const haeuser = container.querySelector('a[href="/haeuser"]') as HTMLElement
+    const haeuser = container.querySelector('a[href="/objekte"]') as HTMLElement
     const mieter = container.querySelector('a[href="/mieter"]') as HTMLElement
 
     expect(haeuser).toHaveAttribute('aria-current', 'page')
@@ -165,7 +165,7 @@ describe('PrimaryRail', () => {
     mockUsePathname.mockReturnValue('/haeuser/abc')
     const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
 
-    expect(container.querySelector('a[href="/haeuser"]')).toHaveAttribute('aria-current', 'page')
+    expect(container.querySelector('a[href="/objekte"]')).toHaveAttribute('aria-current', 'page')
   })
 
   it('hides entries without module permission', () => {
@@ -177,7 +177,7 @@ describe('PrimaryRail', () => {
 
     const hrefs = Array.from(container.querySelectorAll('nav a')).map((a) => a.getAttribute('href'))
     // E-Mails has no module and stays
-    expect(hrefs).toEqual(['/dashboard', '/suche', '/haeuser', '/mails'])
+    expect(hrefs).toEqual(['/dashboard', '/suche', '/objekte', '/mails'])
   })
 
   it('opens the command menu instead of navigating for "Suche"', () => {
@@ -253,7 +253,7 @@ describe('PrimaryRail', () => {
 
     it('keeps four entries as tabs and offers all others under "Mehr"', () => {
       const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
-      expect(tabs(container)).toEqual(['/dashboard', '/haeuser', '/mieter', '/finanzen'])
+      expect(tabs(container)).toEqual(['/dashboard', '/objekte', '/mieter', '/finanzen'])
 
       fireEvent.click(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' }))
       const more = Array.from(screen.getByRole('navigation', { name: 'Weitere Bereiche' }).querySelectorAll('a'))
@@ -281,7 +281,7 @@ describe('PrimaryRail', () => {
     it('keeps the houses tab active on /wohnungen, which has no entry of its own', () => {
       mockUsePathname.mockReturnValue('/wohnungen')
       const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
-      expect(container.querySelector('nav a[href="/haeuser"]')).toHaveAttribute('data-active', 'true')
+      expect(container.querySelector('nav a[href="/objekte"]')).toHaveAttribute('data-active', 'true')
       expect(screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })).toHaveAttribute('data-active', 'false')
     })
 
@@ -306,7 +306,7 @@ describe('PrimaryRail', () => {
     it('marks the current tab with the capsule around the entry instead of the tile', () => {
       mockUsePathname.mockReturnValue('/haeuser')
       const { container } = render(<PrimaryRail sidebarData={sidebarData} />)
-      const active = container.querySelector('a[href="/haeuser"]')!
+      const active = container.querySelector('a[href="/objekte"]')!
       expect(active).toHaveAttribute('data-active', 'true')
       expect(active).toHaveClass('max-md:data-[active=true]:bg-foreground/[0.08]')
       expect(active.querySelector('[data-slot="rail-tile"]')).toHaveClass('max-md:bg-transparent')
@@ -317,8 +317,8 @@ describe('PrimaryRail', () => {
       const more = () => screen.getByRole('button', { name: 'Weitere Bereiche öffnen' })
       const { unmount } = render(<PrimaryRail sidebarData={sidebarData} />)
       // Gone below md (a hidden text would give VoiceOver a misplaced target there), so the link itself carries the name
-      expect(labelOf('Häuser')).toHaveClass('sr-only', 'max-md:hidden')
-      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('aria-label', 'Häuser')
+      expect(labelOf('Objekte')).toHaveClass('sr-only', 'max-md:hidden')
+      expect(screen.getByRole('link', { name: 'Objekte' })).toHaveAttribute('aria-label', 'Objekte')
       expect(more()).not.toHaveTextContent('Mehr')
       expect(more().querySelector('svg')).toHaveClass('max-md:size-6')
       expect(screen.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveClass('max-md:h-14')
@@ -326,8 +326,8 @@ describe('PrimaryRail', () => {
 
       useRailLabelsStore.setState({ showLabels: true })
       render(<PrimaryRail sidebarData={sidebarData} />)
-      expect(labelOf('Häuser')).not.toHaveClass('sr-only')
-      expect(screen.getByRole('link', { name: 'Häuser' })).not.toHaveAttribute('aria-label')
+      expect(labelOf('Objekte')).not.toHaveClass('sr-only')
+      expect(screen.getByRole('link', { name: 'Objekte' })).not.toHaveAttribute('aria-label')
       expect(more()).toHaveTextContent('Mehr')
       const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' })
       expect(nav).toHaveClass('max-md:h-15')

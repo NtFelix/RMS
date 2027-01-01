@@ -222,8 +222,9 @@ export async function wohnungServerAction(id: string | null, data: WohnungPayloa
 
     if (dbResponse.error) throw dbResponse.error;
 
-    // /haeuser lists the apartments of each house, /dashboard shows the apartment count
+    // /objekte and /haeuser list the apartments of each house, /dashboard shows the apartment count
     revalidatePath('/wohnungen');
+    revalidatePath('/objekte');
     revalidatePath('/haeuser');
     revalidatePath('/dashboard');
 

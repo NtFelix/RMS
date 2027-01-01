@@ -61,7 +61,7 @@ describe('DashboardSidebar Navigation', () => {
     const { container } = render(<DashboardSidebar sidebarData={mockSidebarData} />)
 
     // Verify all primary route links exist in the desktop navigation strip
-    const hrefs = ['/dashboard', '/haeuser', '/mieter', '/finanzen', '/betriebskosten', '/todos', '/dateien', '/mails']
+    const hrefs = ['/dashboard', '/objekte', '/mieter', '/finanzen', '/betriebskosten', '/todos', '/dateien', '/mails']
     hrefs.forEach(href => {
       const link = container.querySelector(`a[href="${href}"]`)
       expect(link).toBeInTheDocument()
@@ -96,7 +96,7 @@ describe('DashboardSidebar Navigation', () => {
     mockUsePathname.mockReturnValue('/mieter')
     const { container, rerender } = render(<DashboardSidebar sidebarData={mockSidebarData} />)
     const mieter = container.querySelector('a[href="/mieter"]') as HTMLElement
-    const haeuser = container.querySelector('a[href="/haeuser"]') as HTMLElement
+    const haeuser = container.querySelector('a[href="/objekte"]') as HTMLElement
     expect(mieter).toHaveAttribute('data-active', 'true')
 
     mockUsePathname.mockReturnValue('/haeuser')
@@ -124,7 +124,7 @@ describe('DashboardSidebar Navigation', () => {
       '/dashboard',
       '/suche',
       '/organisation',
-      '/haeuser',
+      '/objekte',
       '/mieter',
       '/kontakte',
       '/finanzen',

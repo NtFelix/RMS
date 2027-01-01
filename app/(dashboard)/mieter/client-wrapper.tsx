@@ -875,7 +875,7 @@ export default function MieterClientView({
 
       <PageTopBar
         breadcrumbs={[
-          { label: "Objekte" },
+          { label: "Verwaltung" },
           { label: "Mieter" },
           ...(isApplicants ? [{ label: "Bewerber" }] : isOverview ? [{ label: "Übersicht" }] : []),
         ]}

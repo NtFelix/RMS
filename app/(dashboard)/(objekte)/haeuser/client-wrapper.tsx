@@ -1,18 +1,11 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo } from "react";
-import { useTabParams } from "@/hooks/use-tab-params";
-import { House, type SortKey, type SortDirection } from "@/components/tables/house-table";
-import { useModalStore } from "@/hooks/use-modal-store";
-import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
-import { useHausVorschau, useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
-import { Portfolio } from "@/components/houses/gebaeude/portfolio";
-import { filterHaeuser } from "@/components/houses/filter-haeuser";
-import { formatPlzOrt } from "@/lib/address";
-import { AddHouseButton, HaeuserWerkzeuge, HousesTab } from "./components/haeuser-houses-tab";
-import { OverviewTab } from "./components/haeuser-overview-tab";
+import { useCallback, useRef, useState } from "react";
+import type { House, SortDirection, SortKey } from "@/components/tables/house-table";
+import { useObjekteSteuerung } from "@/components/objekte/objekte-rahmen";
+import { HousesTab } from "./components/haeuser-houses-tab";
 import { HouseBulkDeleteDialog } from "./components/house-bulk-delete-dialog";
-import { useHaeuserMetrics } from "./components/use-haeuser-metrics";
+import { useHaeuserListe } from "./components/use-haeuser-liste";
 import { useHouseBulkActions } from "./components/use-house-bulk-actions";
 
 interface HaeuserClientViewProps {
@@ -22,25 +15,18 @@ interface HaeuserClientViewProps {
   canDelete?: boolean;
 }
 
-type HaeuserTab = "houses" | "portfolio" | "overview";
-const VALID_HAEUSER_TABS = ["houses", "portfolio", "overview"] as const;
-
-export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, canEdit = true, canDelete = true }: HaeuserClientViewProps) {
-  const [currentTab, setCurrentTab] = useTabParams<HaeuserTab>("houses", VALID_HAEUSER_TABS);
-  const [filter, setFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [cityFilter, setCityFilter] = useState<string[]>([]);
+export default function HaeuserClientView({
+  enrichedHaeuser,
+  canCreate = true,
+  canEdit = true,
+  canDelete = true,
+}: HaeuserClientViewProps) {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const tableReloadRef = useRef<() => void>(null);
-  const openHouseModal = useModalStore((s) => s.openHouseModal);
+  const refreshTable = useCallback(() => tableReloadRef.current?.(), []);
 
-  const refreshTable = useCallback(() => {
-    if (tableReloadRef.current) {
-      tableReloadRef.current();
-    }
-  }, []);
-
+  const { werkzeuge, steuerung, bearbeiten } = useHaeuserListe(enrichedHaeuser, { canCreate, canDelete }, refreshTable);
   const {
     selectedHouses,
     showBulkDeleteConfirm,
@@ -50,124 +36,29 @@ export default function HaeuserClientView({ enrichedHaeuser, canCreate = true, c
     handleBulkDelete,
     handleBulkDeleteClick,
   } = useHouseBulkActions(enrichedHaeuser, refreshTable);
-  const { summary, financialMetrics, efficiencyMetrics, filterCounts } = useHaeuserMetrics(enrichedHaeuser);
 
-  const handleAdd = useCallback(() => {
-    try {
-      openHouseModal(undefined, refreshTable);
-    } catch (error) {
-      console.error('Error opening house modal:', error);
-    }
-  }, [openHouseModal, refreshTable]);
-
-  const handleEdit = useCallback(
-    (house: House) => {
-      try {
-        openHouseModal(house, refreshTable, canDelete);
-      } catch (error) {
-        console.error('Error opening house modal:', error);
-      }
-    },
-    [openHouseModal, refreshTable, canDelete]
-  );
-
-  // Rail und Top-Bar gehören zum Layout (objekte): Ansicht und Filter dorthin melden
-  useObjekteSteuerung({
-    liste: "haeuser",
-    tab: currentTab,
-    setTab: setCurrentTab as (tab: string) => void,
-    filter,
-    setFilter,
-    filterCounts: { ...filterCounts },
-  });
-
-  // Für den Übergang ins Haus: das Gebäude steht dort schon, bevor die Daten des Hauses da sind
-  const vorschau = useMemo(
-    () =>
-      enrichedHaeuser.map((h) => ({
-        id: h.id,
-        name: h.name,
-        anschrift: [h.strasse, formatPlzOrt(h.plz, h.ort)].filter(Boolean).join(", "),
-        belegung: h.belegung ?? [],
-      })),
-    [enrichedHaeuser],
-  );
-
-  const portfolioHaeuser = useMemo(
-    () =>
-      filterHaeuser(enrichedHaeuser, { filter, cityFilter, searchQuery }).map((h) => ({
-        id: h.id,
-        name: h.name,
-        ort: h.ort,
-        belegung: h.belegung ?? [],
-      })),
-    [enrichedHaeuser, filter, cityFilter, searchQuery],
-  );
-  useHausVorschau(vorschau, portfolioHaeuser);
+  // Rail und Top-Bar gehören zum Layout (objekte): die Filter dorthin melden
+  useObjekteSteuerung({ seite: "haeuser", ...steuerung });
 
   return (
     <div className="flex flex-1 flex-col">
-      {currentTab === "houses" ? (
-        <HousesTab
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          filter={filter}
-          onFilterChange={setFilter}
-          filterCounts={filterCounts}
-          cityFilter={cityFilter}
-          onCityFilterChange={setCityFilter}
-          sortKey={sortKey}
-          sortDirection={sortDirection}
-          onSortChange={(key, direction) => {
-            setSortKey(key);
-            setSortDirection(direction);
-          }}
-          selectedHouses={selectedHouses}
-          onSelectionChange={(selected) => dispatchBulk({ type: "SET_SELECTED", payload: selected })}
-          onClearSelection={() => dispatchBulk({ type: "SET_SELECTED", payload: new Set() })}
-          onBulkExport={handleBulkExport}
-          onBulkDeleteClick={handleBulkDeleteClick}
-          flags={{ isBulkDeleting, canCreate, canEdit, canDelete }}
-          onAdd={handleAdd}
-          onEdit={handleEdit}
-          enrichedHaeuser={enrichedHaeuser}
-          tableReloadRef={tableReloadRef}
-        />
-      ) : currentTab === "portfolio" ? (
-        <>
-          <HaeuserWerkzeuge
-            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Portfolio" }]}
-            enrichedHaeuser={enrichedHaeuser}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            filter={filter}
-            onFilterChange={setFilter}
-            filterCounts={filterCounts}
-            cityFilter={cityFilter}
-            onCityFilterChange={setCityFilter}
-            onAdd={handleAdd}
-            canCreate={canCreate}
-          />
-          <div className="flex flex-1 flex-col p-4 sm:p-6">
-            <Portfolio haeuser={portfolioHaeuser} gefiltert={enrichedHaeuser.length > 0} />
-          </div>
-        </>
-      ) : (
-        <>
-          <ObjektePageBar
-            breadcrumbs={[{ label: "Objekte" }, { label: "Häuser" }, { label: "Übersicht" }]}
-            actions={<AddHouseButton onAdd={handleAdd} canCreate={canCreate} />}
-          />
-          <div className="flex flex-col gap-4 p-4 sm:p-6">
-            <OverviewTab
-              enrichedHaeuser={enrichedHaeuser}
-              summary={summary}
-              financialMetrics={financialMetrics}
-              efficiencyMetrics={efficiencyMetrics}
-            />
-          </div>
-        </>
-      )}
+      <HousesTab
+        {...werkzeuge}
+        sortKey={sortKey}
+        sortDirection={sortDirection}
+        onSortChange={(key, direction) => {
+          setSortKey(key);
+          setSortDirection(direction);
+        }}
+        selectedHouses={selectedHouses}
+        onSelectionChange={(selected) => dispatchBulk({ type: "SET_SELECTED", payload: selected })}
+        onClearSelection={() => dispatchBulk({ type: "SET_SELECTED", payload: new Set() })}
+        onBulkExport={handleBulkExport}
+        onBulkDeleteClick={handleBulkDeleteClick}
+        flags={{ isBulkDeleting, canCreate, canEdit, canDelete }}
+        onEdit={bearbeiten}
+        tableReloadRef={tableReloadRef}
+      />
 
       <HouseBulkDeleteDialog
         open={showBulkDeleteConfirm}

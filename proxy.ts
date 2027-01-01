@@ -15,6 +15,8 @@ const MANAGED_ROUTE_PREFIXES = [
   "/finanzen",
   "/haeuser",
   "/wohnungen",
+  // Ohne Eintrag in ROUTE_PERMISSIONS: haeuser oder wohnungen genügt, das prüft die Seite
+  "/objekte",
   "/mieter",
   "/kontakte",
   "/todos",
@@ -276,6 +278,8 @@ export const config = {
     "/haeuser/:path*",
     "/wohnungen",
     "/wohnungen/:path*",
+    "/objekte",
+    "/objekte/:path*",
     "/mieter",
     "/mieter/:path*",
     "/kontakte",

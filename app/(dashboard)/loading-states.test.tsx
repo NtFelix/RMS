@@ -66,7 +66,7 @@ describe('list route skeletons', () => {
   // Neues Layout: Kennzahlen stehen in der Secondary Rail, das Skeleton zeigt Top-Bar und Tabellenzeilen ohne KPI-Reihe
   // (Häuser: nur der Inhalt, Rail und Top-Bar stehen im Layout (objekte))
   it.each([
-    ['Häuser', HaeuserSkeleton, 'Häuser werden geladen', 'Häuser gesamt'],
+    ['Häuser', HaeuserSkeleton, 'Häuser werden geladen', 'Ø Miete pro m²'],
     ['Mieter', MieterSkeleton, 'Mieter werden geladen', 'Mieter gesamt'],
   ])('%s (neues Layout) announces itself without the old KPI row', (_name, Skeleton, label, kpi) => {
     render(<Skeleton />);
@@ -116,7 +116,7 @@ describe('list route skeletons', () => {
     render(<WohnungenSkeleton />);
 
     expect(screen.getByRole('status', { name: 'Wohnungen werden geladen' })).toHaveAttribute('aria-busy', 'true');
-    expect(screen.queryByText('Wohnungen gesamt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ø Miete pro m²')).not.toBeInTheDocument();
     // Rail und Top-Bar stehen im Layout (objekte), der Skeleton zeigt nur den Inhalt
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();

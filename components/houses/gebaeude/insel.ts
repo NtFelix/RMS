@@ -8,6 +8,11 @@ export interface PortfolioHaus {
   ort: string | null;
   /** Je Wohnung: vermietet? In der Reihenfolge von sortiereFuerGebaeude. */
   belegung: readonly boolean[];
+  anschrift?: string;
+  /** Quadratmeter; 0 oder leer, wenn unbekannt. */
+  flaeche?: number;
+  /** Monatlich in Euro; `leerstand` ist die Miete der leeren Wohnungen und in `soll` enthalten. */
+  mieten?: { soll: number; proQm: number; leerstand: number };
 }
 
 export interface InselHaus {
