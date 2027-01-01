@@ -119,6 +119,22 @@ describe('mieter-import-actions', () => {
       expect(global.fetch).toHaveBeenCalled();
     });
 
+    it('should fail fast without calling worker when WORKER_AUTH_KEY is missing in development', async () => {
+      delete process.env.WORKER_AUTH_KEY;
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
+
+      const mails = [{ id: '1', absender: 'sender1@example.com', dateipfad: '/path/1' }];
+      const result = await createApplicantsFromMails(mails);
+
+      expect(result.success).toBe(true);
+      expect(result.message).toContain('with some warnings');
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(posthogLogger.error).toHaveBeenCalledWith(
+        'Queueing AI processing failed',
+        expect.objectContaining({ error: expect.stringContaining('WORKER_AUTH_KEY') })
+      );
+    });
+
     it('creates applicants through bewerber_anlegen and never writes to "Mieter"', async () => {
       const mails = [{ id: 'mail-1', absender: 'sender1@example.com' }];
       const result = await createApplicantsFromMails(mails);
@@ -167,6 +183,15 @@ describe('mieter-import-actions', () => {
       const result = await checkWorkerQueueStatus('test-user-id');
       expect(result).toEqual({ hasMore: true, success: true });
       expect(global.fetch).toHaveBeenCalled();
+    });
+
+    it('should fail fast with Configuration Error when WORKER_AUTH_KEY is missing in development', async () => {
+      delete process.env.WORKER_AUTH_KEY;
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
+
+      const result = await checkWorkerQueueStatus('test-user-id');
+      expect(result).toEqual({ hasMore: false, error: 'Configuration Error' });
+      expect(global.fetch).not.toHaveBeenCalled();
     });
   });
 });
