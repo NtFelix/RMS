@@ -198,7 +198,7 @@ const dashboardPages = [
   '/dashboard',
   '/haeuser',
   '/wohnungen',
-  '/objekte/auswertung',
+  '/objekte/uebersicht',
   '/mieter',
   '/finanzen',
   '/betriebskosten',

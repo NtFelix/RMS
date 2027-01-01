@@ -25,7 +25,7 @@ const hausZeilen = () =>
 describe("AuswertungAnsicht", () => {
   it("zeigt Soll-Miete, vermieteten Teil und Leerstand, die zusammenpassen", () => {
     zeige();
-    const kennzahlen = screen.getByRole("region", { name: "Kennzahlen" });
+    const kennzahlen = screen.getByRole("region", { name: "Miete und Leerstand" });
     expect(kennzahlen).toHaveTextContent(/2\.700\s€Soll-Miete im Monat/);
     expect(kennzahlen).toHaveTextContent(/1\.900\s€davon vermietet70 % der Soll-Miete/);
     expect(kennzahlen).toHaveTextContent(/800\s€entgeht durch Leerstand2 freie Wohnungen/);

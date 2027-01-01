@@ -8,7 +8,7 @@ import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
 import { ObjekteKennzahlen } from "./objekte-kennzahlen";
 import { useObjekteRahmen, type ObjekteListe, type ObjekteSteuerung } from "./objekte-rahmen";
 
-const AUSWERTUNG_PFAD = "/objekte/auswertung";
+const UEBERSICHT_PFAD = "/objekte/uebersicht";
 
 const FILTER: Record<ObjekteListe, { value: string; label: string }[]> = {
   haeuser: [
@@ -65,7 +65,7 @@ export function ObjekteRail() {
       {/* In Haus und Wohnung steht das Gebäude schon groß im Kopf der Seite */}
       <ObjekteKennzahlen mitHaus={!imHaus} />
 
-      <RailSection label="Ansicht">
+      <RailSection label="Ansichten">
         {HAEUSER_EINTRAEGE.map(({ tab, label, icon }) => (
           <RailNavItem
             key={tab}
@@ -84,7 +84,7 @@ export function ObjekteRail() {
           />
         ))}
         <RailNavItem icon={Home} label="Wohnungen" active={liste === "wohnungen"} href="/wohnungen" />
-        <RailNavItem icon={BarChart3} label="Auswertung" active={pathname === AUSWERTUNG_PFAD} href={AUSWERTUNG_PFAD} />
+        <RailNavItem icon={BarChart3} label="Übersicht" active={pathname === UEBERSICHT_PFAD} href={UEBERSICHT_PFAD} />
       </RailSection>
 
       {steuerung && <FilterAbschnitt steuerung={steuerung} />}

@@ -22,7 +22,7 @@ beforeEach(() => {
   });
 });
 
-describe("/objekte/auswertung", () => {
+describe("/objekte/uebersicht", () => {
   it("reserviert die Spalte der Rail", () => expect(RAIL_ROUTES).toContain("/objekte"));
 
   it("weist ohne haeuser:ansehen und wohnungen:ansehen ab", async () => {

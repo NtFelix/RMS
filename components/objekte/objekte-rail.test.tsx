@@ -69,12 +69,12 @@ describe("ObjekteRail: Kennzahlen", () => {
   });
 });
 
-describe("ObjekteRail: Ansicht", () => {
+describe("ObjekteRail: Ansichten", () => {
   const ZIELE = {
     Karte: "/haeuser?tab=portfolio",
     Häuser: "/haeuser?tab=houses",
     Wohnungen: "/wohnungen",
-    Auswertung: "/objekte/auswertung",
+    Übersicht: "/objekte/uebersicht",
   };
   // "Häuser" steht in einem Haus auch in der Breadcrumb
   const eintrag = (name: string) => within(screen.getByRole("link", { name: "Karte" }).parentElement!).getByRole("link", { name });
@@ -82,7 +82,7 @@ describe("ObjekteRail: Ansicht", () => {
   it.each([
     ["/haeuser", "Karte"],
     ["/wohnungen", "Wohnungen"],
-    ["/objekte/auswertung", "Auswertung"],
+    ["/objekte/uebersicht", "Übersicht"],
     ["/haeuser/h1", "Karte"],
     ["/haeuser/h1/wohnungen/w1", "Karte"],
   ])("%s: %s ist markiert, alle Einträge führen an ihr Ziel", (pathname, aktiv) => {
@@ -95,7 +95,7 @@ describe("ObjekteRail: Ansicht", () => {
   });
 
   it("markiert die gewählte Ansicht der Häuser schon, bevor ihre Seite geladen ist", async () => {
-    const pfad = mockPathname("/objekte/auswertung");
+    const pfad = mockPathname("/objekte/uebersicht");
     const rahmen = () => (
       <ObjekteRahmenProvider daten={createObjekteUebersicht()}>
         <ObjekteRail />
@@ -109,10 +109,10 @@ describe("ObjekteRail: Ansicht", () => {
     expect(eintrag("Karte")).not.toHaveAttribute("aria-current");
   });
 
-  it("zeigt in der Auswertung keine Filter und die kurze Breadcrumb", () => {
-    zeige({}, "/objekte/auswertung");
+  it("zeigt in der Übersicht keine Filter und die kurze Breadcrumb", () => {
+    zeige({}, "/objekte/uebersicht");
     expect(screen.queryByTestId("filter-all")).not.toBeInTheDocument();
-    expect(screen.getByRole("banner")).toHaveTextContent(/Objekte.*Auswertung/);
+    expect(screen.getByRole("banner")).toHaveTextContent(/Objekte.*Übersicht/);
     expect(screen.getByRole("banner")).not.toHaveTextContent("Häuser");
   });
 });

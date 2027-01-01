@@ -1,6 +1,6 @@
 import type { BestandWohnung, ObjekteRechte } from "@/lib/server/objekte-bestand";
 
-/** Auswertung über Häuser und Wohnungen (/objekte/auswertung), auf dem Server berechnet und fertig zum Anzeigen. */
+/** Auswertung über Häuser und Wohnungen (/objekte/uebersicht), auf dem Server berechnet und fertig zum Anzeigen. */
 export interface Auswertung {
   gesamt: Summe;
   /** null ohne haeuser:ansehen */

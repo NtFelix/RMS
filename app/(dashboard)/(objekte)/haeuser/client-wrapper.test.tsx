@@ -117,7 +117,7 @@ describe('HaeuserClientView', () => {
 
       expect(screen.getByRole('button', { name: 'Häuser' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: 'Karte' })).toHaveAttribute('aria-pressed', 'false');
-      expect(screen.getByRole('link', { name: 'Auswertung' })).toHaveAttribute('href', '/objekte/auswertung');
+      expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('href', '/objekte/uebersicht');
     });
 
     it('renders the KPIs in the rail', () => {

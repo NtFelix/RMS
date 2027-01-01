@@ -150,7 +150,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Wohnungen' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser?tab=houses');
-      expect(screen.getByRole('link', { name: 'Auswertung' })).toHaveAttribute('href', '/objekte/auswertung');
+      expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('href', '/objekte/uebersicht');
 
       expect(screen.getByTestId('objekte-kennzahlen')).toBeInTheDocument();
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');
@@ -161,7 +161,7 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(screen.getByTestId('filter-rented')).toHaveTextContent('1');
     });
 
-    it('takes the key figures from the server data of the frame and no longer has the "Kennzahlen" section', () => {
+    it('takes the key figures from the server data of the frame instead of its own "Kennzahlen" section', () => {
       renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
       const kennzahlen = screen.getByTestId('objekte-kennzahlen');
@@ -169,8 +169,8 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(kennzahlen).toHaveTextContent('1freifreie Wohnungen');
       expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('16,67 €');
 
-      // Die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr
-      expect(screen.queryByText('Kennzahlen')).not.toBeInTheDocument();
+      // Nur der gemeinsame Bereich, die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr
+      expect(screen.getAllByText('Kennzahlen')).toHaveLength(1);
       expect(screen.queryByText('Frei / Vermietet')).not.toBeInTheDocument();
       expect(screen.queryByText('Ø Miete')).not.toBeInTheDocument();
       expect(screen.queryByText('Ø Preis pro m²')).not.toBeInTheDocument();

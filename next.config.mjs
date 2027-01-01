@@ -135,7 +135,7 @@ const nextConfig = {
       ...['/haeuser', '/wohnungen'].map((source) => ({
         source,
         has: [{ type: 'query', key: 'tab', value: 'overview' }],
-        destination: '/objekte/auswertung',
+        destination: '/objekte/uebersicht',
         permanent: false,
       })),
       {

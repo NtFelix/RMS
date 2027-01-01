@@ -86,7 +86,7 @@ export function AuswertungAnsicht({ auswertung: { gesamt, haeuser, wohnungen } }
 
   return (
     <div data-testid="objekte-auswertung" className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-6">
-      <section aria-label="Kennzahlen" className="@container rounded-3xl border border-border-subtle bg-surface-outer p-2">
+      <section aria-label="Miete und Leerstand" className="@container rounded-3xl border border-border-subtle bg-surface-outer p-2">
         <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
           <Kennzahl wert={euro(gesamt.soll)} label="Soll-Miete im Monat" zusatz="wenn alles vermietet ist" />
           <Kennzahl

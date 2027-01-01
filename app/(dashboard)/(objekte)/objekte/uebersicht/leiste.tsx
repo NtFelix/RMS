@@ -11,7 +11,7 @@ export function AuswertungLeiste({ darfAnlegen }: { darfAnlegen: boolean }) {
   const openHouseModal = useModalStore((s) => s.openHouseModal);
   return (
     <ObjektePageBar
-      breadcrumbs={[{ label: "Objekte" }, { label: "Auswertung" }]}
+      breadcrumbs={[{ label: "Objekte" }, { label: "Übersicht" }]}
       actions={<AddHouseButton canCreate={darfAnlegen} onAdd={() => openHouseModal(undefined, () => router.refresh())} />}
     />
   );

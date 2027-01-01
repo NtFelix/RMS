@@ -25,7 +25,7 @@ async function AuswertungContent() {
   if (bestand.status === "fehler") {
     return (
       <div role="alert" className="p-8 text-center text-muted-foreground">
-        Fehler beim Laden der Auswertung. Bitte versuchen Sie es später erneut.
+        Fehler beim Laden der Übersicht. Bitte versuchen Sie es später erneut.
       </div>
     );
   }

@@ -5,7 +5,7 @@ const BLOCK_CLASS = "rounded-3xl border border-border-subtle bg-surface-outer p-
 /** Platzhalter der Auswertung: dieselben Blöcke in etwa derselben Höhe. */
 export function AuswertungSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="Auswertung wird geladen" className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-6">
+    <div role="status" aria-busy="true" aria-label="Übersicht wird geladen" className="flex flex-col gap-4 p-4 sm:gap-5 sm:p-6">
       <div className={`${BLOCK_CLASS} @container`}>
         <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
           {["a", "b", "c", "d"].map((k) => <Skeleton key={k} className="h-25 rounded-2xl" />)}

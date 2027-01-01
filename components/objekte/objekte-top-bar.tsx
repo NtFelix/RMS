@@ -24,7 +24,7 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /**
- * Breadcrumb aus dem Pfad: Objekte › Häuser | Wohnungen | Auswertung, in einem Haus Objekte › Häuser › Haus › Wohnung.
+ * Breadcrumb aus dem Pfad: Objekte › Häuser | Wohnungen | Übersicht, in einem Haus Objekte › Häuser › Haus › Wohnung.
  * Karte und Tabelle zeigen beide die Häuser und stehen deshalb nicht darin. Aus einem Haus führt "Häuser" in die
  * Ansicht zurück, aus der man kam.
  */
@@ -36,7 +36,7 @@ function objekteBreadcrumbs(pathname: string, haeuserTab: string | null = null):
   const teile = pathname.split("/").filter(Boolean);
   const wurzel: PageBreadcrumb = { label: "Objekte" };
 
-  if (teile[0] === "objekte") return [wurzel, { label: "Auswertung" }];
+  if (teile[0] === "objekte") return [wurzel, { label: "Übersicht" }];
   if (teile[0] === "wohnungen") return [wurzel, { label: "Wohnungen" }];
   if (teile[0] === "haeuser" && teile[1]) {
     const hausId = teile[1];

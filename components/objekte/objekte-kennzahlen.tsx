@@ -83,7 +83,7 @@ function Karte({ label, className, children }: { label: React.ReactNode; classNa
  */
 export function ObjekteKennzahlen({ mitHaus = true }: { mitHaus?: boolean }) {
   return (
-    <RailSection label="Übersicht">
+    <RailSection label="Kennzahlen">
       <div data-testid="objekte-kennzahlen" className="mx-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-outer p-[7px]">
         <div
           className={cn(

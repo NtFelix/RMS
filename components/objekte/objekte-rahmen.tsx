@@ -5,7 +5,7 @@ import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import type { PortfolioHaus } from "@/components/houses/gebaeude/insel";
 
 /**
- * Gemeinsamer Rahmen von /haeuser, /wohnungen und /objekte/auswertung (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
+ * Gemeinsamer Rahmen von /haeuser, /wohnungen und /objekte/uebersicht (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
  * am Layout und bleiben beim Seitenwechsel stehen. Die Seiten bleiben Eigentümer ihrer Ansicht und ihres Filters und
  * melden beides hier an (useObjekteSteuerung); die Rail liest es und schaltet über die gemeldeten Setter um. Werkzeuge
  * und Aktionen der Seite landen per Portal in der festen Top-Bar (ObjektePageBar).
