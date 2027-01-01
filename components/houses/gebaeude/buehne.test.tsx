@@ -1,5 +1,5 @@
-import { act, render, screen } from "@testing-library/react";
-import { wohnungAusPfad } from "@/components/houses/detail/use-haus-detail-aktionen";
+import { act, render, screen, within } from "@testing-library/react";
+import { wohnungAusPfad } from "@/components/houses/detail/pfade";
 import { HausBuehne, type BuehnenHaus } from "./buehne";
 
 const haus: BuehnenHaus = {
@@ -8,9 +8,9 @@ const haus: BuehnenHaus = {
   anschrift: "Musterweg 1, 12345 Musterstadt",
   flaeche: 180,
   wohnungen: [
-    { id: "w1", name: "EG", groesse: 60, miete: 600, belegt: true },
-    { id: "w2", name: "1. OG", groesse: 60, miete: 650, belegt: false },
-    { id: "w3", name: "2. OG", groesse: 60, miete: 700, belegt: true },
+    { id: "w1", name: "EG", groesse: 60, miete: 600, belegt: true, mieter: 2 },
+    { id: "w2", name: "1. OG", groesse: 60, miete: 650, belegt: false, mieter: 0 },
+    { id: "w3", name: "2. OG", groesse: 60, miete: 700, belegt: true, mieter: 1 },
   ],
 };
 
@@ -31,7 +31,10 @@ describe("HausBuehne", () => {
     aufPfad("/haeuser/h1");
     const { container } = render(<HausBuehne haus={haus} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Musterhaus");
-    expect(screen.getByText("2 von 3 belegt")).toBeInTheDocument();
+    expect(screen.getByText("3 Wohnungen, 1 frei")).toBeInTheDocument();
+    const zeilen = within(screen.getByRole("list", { name: "Wohnungen im Haus" })).getAllByRole("link");
+    expect(zeilen.map((l) => l.getAttribute("href"))).toEqual(["/haeuser/h1/wohnungen/w1", "/haeuser/h1/wohnungen/w2", "/haeuser/h1/wohnungen/w3"]);
+    expect(zeilen.map((l) => l.textContent)).toEqual(["EG60 m² · 2 Mieter600 €", "1. OG60 m² · frei650 €", "2. OG60 m² · 1 Mieter700 €"].map((t) => t.replace(/ €/, "\u00a0€")));
     expect([...container.querySelectorAll("svg.gebaeude a")].map((a) => a.getAttribute("href"))).toEqual([
       "/haeuser/h1/wohnungen/w1",
       "/haeuser/h1/wohnungen/w2",
@@ -60,6 +63,32 @@ describe("HausBuehne", () => {
     act(() => jest.runAllTimers());
     expect(schubladen(container)).toHaveLength(1);
     expect(container.querySelector("svg.gebaeude")).toBe(gebaeude);
+  });
+
+  it("kürzt die Liste eines großen Hauses, freie Wohnungen zuerst, und verweist auf alle", () => {
+    aufPfad("/haeuser/h1");
+    const wohnungen = Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, name: `Whg ${i}`, groesse: 50, miete: 500, belegt: i !== 5, mieter: i === 5 ? 0 : 1 }));
+    render(<HausBuehne haus={{ ...haus, wohnungen }} />);
+    const namen = within(screen.getByRole("list", { name: "Wohnungen im Haus" })).getAllByText(/^Whg/);
+    expect(namen.map((n) => n.textContent)).toEqual(["Whg 5", "Whg 0", "Whg 1", "Whg 2"]);
+    expect(screen.getByRole("link", { name: "Alle 6 Wohnungen" })).toHaveAttribute("href", "/haeuser/h1/wohnungen");
+  });
+
+  it("nennt ohne Recht auf Mieter nur den Status, keine Anzahl", () => {
+    const ohneMieter = { ...haus, wohnungen: haus.wohnungen!.map((w) => ({ ...w, mieter: null })) };
+    aufPfad("/haeuser/h1");
+    const { rerender } = render(<HausBuehne haus={ohneMieter} />);
+    expect(screen.getAllByText(/vermietet$/)).toHaveLength(2);
+    aufPfad("/haeuser/h1/finanzen");
+    rerender(<HausBuehne haus={{ ...ohneMieter }} />);
+    expect(screen.queryByText(/Mieter/)).not.toBeInTheDocument();
+  });
+
+  it("zeigt in einem Bereich die Eckdaten statt der Wohnungsliste", () => {
+    aufPfad("/haeuser/h1/finanzen");
+    render(<HausBuehne haus={haus} />);
+    expect(screen.queryByRole("list", { name: "Wohnungen im Haus" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Eckdaten" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["3 Wohnungen", "3 Mieter", "180 m²"]);
   });
 
   it("verrät ohne Recht auf Wohnungen weder Anzahl noch Belegung", () => {

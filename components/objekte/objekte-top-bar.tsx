@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { PageTopBar, type PageBreadcrumb } from "@/components/dashboard/shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { bereichLabel } from "@/components/houses/detail/haus-bereiche";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
 import { useObjekteDaten, useObjekteRahmen, type ObjekteTab } from "./objekte-rahmen";
 
@@ -25,11 +26,12 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 
 /**
  * Breadcrumb aus dem Pfad. "Objekte" ist die Karte, darunter liegen Häuser, Wohnungen und Übersicht, in einem Haus
- * Objekte › Häuser › Haus › Wohnung. Aus einem Haus wandert das Gebäude auf die Karte zurück.
+ * Objekte › Häuser › Haus › Wohnung oder Bereich (Finanzen, Abrechnungen, Zähler). Aus einem Haus wandert das Gebäude auf
+ * die Karte zurück.
  */
 function objekteBreadcrumbs(pathname: string, tab: ObjekteTab | null | undefined): PageBreadcrumb[] {
   const teile = pathname.split("/").filter(Boolean);
-  const [bereich, hausId, , wohnungId] = teile;
+  const [bereich, hausId, unterseite, wohnungId] = teile;
   if (bereich === "objekte") return tab === "overview" ? [{ label: "Objekte", href: "/objekte" }, { label: "Übersicht" }] : [{ label: "Objekte" }];
 
   const wurzel: PageBreadcrumb = { label: "Objekte", href: "/objekte", transitionTypes: hausId ? HAUS_WANDERT : undefined };
@@ -38,8 +40,9 @@ function objekteBreadcrumbs(pathname: string, tab: ObjekteTab | null | undefined
 
   const pfad: PageBreadcrumb[] = [wurzel, { label: "Häuser", href: "/haeuser" }];
   const hausName = <NamensCrumb art="haus" id={hausId} />;
-  if (!wohnungId) return [...pfad, { label: hausName }];
-  return [...pfad, { label: hausName, href: `/haeuser/${hausId}` }, { label: <NamensCrumb art="wohnung" id={wohnungId} /> }];
+  const letzter = wohnungId ? <NamensCrumb art="wohnung" id={wohnungId} /> : bereichLabel(unterseite);
+  if (!letzter) return [...pfad, { label: hausName }];
+  return [...pfad, { label: hausName, href: `/haeuser/${hausId}` }, { label: letzter }];
 }
 
 /**

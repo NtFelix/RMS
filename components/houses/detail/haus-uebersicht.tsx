@@ -1,32 +1,100 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, DoorOpen, Euro, Home, Pencil, Plus, Ruler } from "lucide-react";
+import { Suspense, use } from "react";
+import { FileText, Gauge, Pencil, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
+import type { BereichErgebnis, HausFinanzverlauf } from "@/lib/server/haus-bereiche";
 import type { HausDetail } from "@/lib/server/haus-detail";
-import type { HausEinnahmen } from "@/lib/server/haus-einnahmen";
 import type { HausVerbrauch } from "@/lib/server/haus-verbrauch";
-import { euro, qm, zahl } from "./format";
-import { DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
-import { VerlaufKarten } from "./haus-verlauf-karten";
-import { WohnungKarte } from "./wohnung-karte";
-import { useHausDetailAktionen, wohnungPfad } from "./use-haus-detail-aktionen";
+import { cn } from "@/lib/utils";
+import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
+import { abrechnungKosten, abrechnungZeitraum } from "./abrechnung-kosten";
+import { euro } from "./format";
+import { bereichPfad } from "./haus-bereiche";
+import { DATEN_FLAECHE_CLASS, DatenZeile, DetailKarte, type Einstieg } from "./haus-detail-ui";
+import { VerlaufFinanzen } from "./haus-finanzen";
+import { VerbrauchKarte } from "./haus-verbrauch-karte";
+import { VerlaufHinweis, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
+import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
 
-/** Inhalt von /haeuser/[id] unter dem Gebäude (Layout): Verläufe, Kennzahlen und die Wohnungen des Hauses mit ihren Bearbeiten-Funktionen. */
+const KARTE_CLASS = "min-h-72";
+
+function KartenFehler({ einstieg, children }: { einstieg: Einstieg; children: React.ReactNode }) {
+  return (
+    <DetailKarte einstieg={einstieg} className={KARTE_CLASS}>
+      <p role="alert" className="text-sm text-muted-foreground">
+        {children}
+      </p>
+    </DetailKarte>
+  );
+}
+
+function FinanzenKarte({ finanzen, einstieg }: { finanzen: Promise<BereichErgebnis<HausFinanzverlauf>>; einstieg: Einstieg }) {
+  const ergebnis = use(finanzen);
+  if (ergebnis.status === "keinZugriff") return null;
+  if (ergebnis.status === "fehler") return <KartenFehler einstieg={einstieg}>Die Finanzen konnten nicht geladen werden.</KartenFehler>;
+  return <VerlaufFinanzen daten={ergebnis.daten} einstieg={einstieg} className={KARTE_CLASS} />;
+}
+
+/** Neueste Abrechnung des Hauses in Kurzform; alle stehen im Bereich. */
+function AbrechnungenKarte({ abrechnungen, einstieg }: { abrechnungen: Promise<BereichErgebnis<OptimizedNebenkosten[]>>; einstieg: Einstieg }) {
+  const ergebnis = use(abrechnungen);
+  if (ergebnis.status === "keinZugriff") return null;
+  if (ergebnis.status === "fehler") return <KartenFehler einstieg={einstieg}>Die Abrechnungen konnten nicht geladen werden.</KartenFehler>;
+
+  const neueste = ergebnis.daten[0];
+  if (!neueste) {
+    return (
+      <DetailKarte einstieg={einstieg} className={KARTE_CLASS}>
+        <VerlaufHinweis>Für dieses Haus gibt es noch keine Betriebskostenabrechnung.</VerlaufHinweis>
+      </DetailKarte>
+    );
+  }
+  const { gesamt, proQm } = abrechnungKosten(neueste);
+  const wohnungen = Number(neueste.anzahl_wohnungen) || 0;
+  const weitere = ergebnis.daten.length - 1;
+  return (
+    <DetailKarte einstieg={einstieg} className={cn(KARTE_CLASS, "gap-3")}>
+      <div className="flex flex-col">
+        <p className="truncate text-2xl font-semibold tabular-nums tracking-tight">{euro(gesamt)}</p>
+        <p className="text-xs tabular-nums text-muted-foreground">{abrechnungZeitraum(neueste)}</p>
+      </div>
+      <dl className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5 py-1")}>
+        <DatenZeile label="Pro m²">{proQm === null ? "–" : euro(proQm)}</DatenZeile>
+        <DatenZeile label="Pro Wohnung">{wohnungen > 0 ? euro(gesamt / wohnungen) : "–"}</DatenZeile>
+        <DatenZeile label="Kostenarten">{neueste.nebenkostenart?.length ?? 0}</DatenZeile>
+      </dl>
+      {weitere > 0 && (
+        <p className="mt-auto text-xs text-muted-foreground">
+          {weitere} ältere {weitere === 1 ? "Abrechnung" : "Abrechnungen"}
+        </p>
+      )}
+    </DetailKarte>
+  );
+}
+
+/**
+ * Inhalt von /haeuser/[id] unter dem Gebäude (Layout): je Bereich eine Karte mit dem Wichtigsten, ihr Kopf führt hinein.
+ * Die Wohnungen stehen schon im Kopf am Haus. Die Daten kommen als Promise (eigene Abfragen) und streamen nach; null ohne
+ * Leserecht, dann fehlt die Karte.
+ */
 export function HausUebersicht({
   detail,
-  einnahmen,
+  finanzen,
+  abrechnungen,
   verbrauch,
 }: {
   detail: HausDetail;
-  einnahmen: Promise<HausEinnahmen> | null;
+  finanzen: Promise<BereichErgebnis<HausFinanzverlauf>> | null;
+  abrechnungen: Promise<BereichErgebnis<OptimizedNebenkosten[]>> | null;
   verbrauch: Promise<HausVerbrauch> | null;
 }) {
-  const { haus, wohnungen, kennzahlen, rechte, wohnungsLimit } = detail;
-  const { hausBearbeiten, wohnungHinzufuegen, wohnungBearbeiten } = useHausDetailAktionen(detail);
-  const belegungsAnteil = kennzahlen.wohnungen > 0 ? kennzahlen.belegt / kennzahlen.wohnungen : 0;
+  const { haus, rechte, wohnungsLimit } = detail;
+  const { hausBearbeiten, wohnungHinzufuegen } = useHausDetailAktionen(detail);
+  const karten = [finanzen, abrechnungen, verbrauch].filter(Boolean).length;
+  const platzhalter = <VerlaufKarteSkeleton className={KARTE_CLASS} />;
 
   return (
     <>
@@ -54,129 +122,40 @@ export function HausUebersicht({
         }
       />
 
-      <div className="flex flex-col gap-4 p-4 sm:px-6 sm:pb-6">
-        <VerlaufKarten detail={detail} einnahmen={einnahmen} verbrauch={verbrauch} />
-
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <DetailKarte className="xl:col-span-2">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-col">
-                <h2 className="text-sm font-medium text-muted-foreground">Soll-Miete pro Monat</h2>
-                <p className="text-3xl font-semibold tabular-nums tracking-tight">{euro(kennzahlen.sollMiete)}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <KennzahlKachel wert={zahl(kennzahlen.wohnungen)} einheit="Wohnungen" icon={<Home aria-hidden="true" />} />
-              <KennzahlKachel wert={qm(kennzahlen.flaeche)} einheit="Fläche" icon={<Ruler aria-hidden="true" />} />
-              <KennzahlKachel
-                wert={`${kennzahlen.mieteProQm.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`}
-                einheit="Miete pro m²"
-                icon={<Euro aria-hidden="true" />}
+      {karten > 0 && (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4 p-4 sm:px-6 sm:pb-6",
+            karten === 2 && "md:grid-cols-2",
+            // Zu dritt: das Jahr der Finanzen braucht am meisten Breite
+            karten === 3 && "md:grid-cols-2 md:*:first:col-span-2 xl:grid-cols-[1.35fr_1fr_1fr] xl:*:first:col-span-1",
+          )}
+        >
+          {finanzen && (
+            <Suspense fallback={platzhalter}>
+              <FinanzenKarte
+                finanzen={finanzen}
+                einstieg={{ label: "Finanzen", href: bereichPfad(haus.id, "finanzen"), icon: <Wallet aria-hidden="true" /> }}
               />
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              <DatenGruppe titel="Flächen" icon={<Ruler aria-hidden="true" />}>
-                <DatenZeile label="Hausgröße">
-                  {qm(kennzahlen.flaeche)}
-                  {haus.groesse === null && <span className="ml-1 font-normal text-muted-foreground">(Whg.)</span>}
-                </DatenZeile>
-                <DatenZeile label="Wohnfläche">{qm(kennzahlen.wohnflaeche)}</DatenZeile>
-                <DatenZeile label="Ø Wohnung">
-                  {kennzahlen.wohnungen > 0 ? qm(kennzahlen.wohnflaeche / kennzahlen.wohnungen) : "–"}
-                </DatenZeile>
-              </DatenGruppe>
-              <DatenGruppe titel="Miete" icon={<Euro aria-hidden="true" />}>
-                <DatenZeile label="Soll">{euro(kennzahlen.sollMiete)}</DatenZeile>
-                <DatenZeile label="Ist">{euro(kennzahlen.istMiete)}</DatenZeile>
-                <DatenZeile label="Leerstand">
-                  <span className={kennzahlen.leerstandMiete > 0 ? "text-amber-700 dark:text-amber-400" : undefined}>
-                    {euro(kennzahlen.leerstandMiete)}
-                  </span>
-                </DatenZeile>
-              </DatenGruppe>
-            </div>
-          </DetailKarte>
-
-          <DetailKarte titel="Belegung">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium">
-                  {kennzahlen.wohnungen === 0
-                    ? "Keine Wohnungen"
-                    : `${kennzahlen.belegt} von ${kennzahlen.wohnungen} Wohnungen belegt`}
-                </span>
-                <span className="font-semibold tabular-nums">{Math.round(belegungsAnteil * 100)} %</span>
-              </div>
-              {/* Wie RailMeter: ein natives <meter> lässt sich nicht browserübergreifend gleich gestalten */}
-              <div
-                className="h-2 overflow-hidden rounded-full bg-surface-container"
-                // react-doctor-disable-next-line react-doctor/prefer-tag-over-role
-                role="meter"
-                aria-label="Belegung"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(belegungsAnteil * 100)}
-              >
-                <div className="h-full rounded-full bg-primary" style={{ width: `${belegungsAnteil * 100}%` }} />
-              </div>
-            </div>
-            {kennzahlen.frei > 0 && (
-              <DatenGruppe titel={`Freie Wohnungen (${kennzahlen.frei})`} icon={<DoorOpen aria-hidden="true" />} als="ul">
-                {wohnungen
-                  .filter((w) => w.status === "frei")
-                  .map((w) => (
-                    <li key={w.id} className="py-0.5">
-                        <Link
-                          href={wohnungPfad(haus.id, w.id)}
-                          className="-mx-2 flex items-center justify-between gap-2 rounded-[14px] px-2 py-1.5 text-sm transition-colors hover:bg-surface-outer"
-                        >
-                          <span className="truncate font-medium">{w.name}</span>
-                          <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                            {euro(w.miete)}
-                            <ArrowRight className="size-3.5" aria-hidden="true" />
-                          </span>
-                        </Link>
-                    </li>
-                  ))}
-              </DatenGruppe>
-            )}
-          </DetailKarte>
+            </Suspense>
+          )}
+          {abrechnungen && (
+            <Suspense fallback={platzhalter}>
+              <AbrechnungenKarte
+                abrechnungen={abrechnungen}
+                einstieg={{ label: "Abrechnungen", href: bereichPfad(haus.id, "abrechnungen"), icon: <FileText aria-hidden="true" /> }}
+              />
+            </Suspense>
+          )}
+          {verbrauch && (
+            <VerbrauchKarte
+              verbrauch={verbrauch}
+              className={KARTE_CLASS}
+              einstieg={{ label: "Zähler", href: bereichPfad(haus.id, "zaehler"), icon: <Gauge aria-hidden="true" /> }}
+            />
+          )}
         </div>
-
-        {rechte.wohnungenAnsehen && (
-          <DetailKarte titel={`Wohnungen (${wohnungen.length})`}>
-            {wohnungen.length === 0 && (
-              <p className="text-sm text-muted-foreground">In diesem Haus sind noch keine Wohnungen angelegt.</p>
-            )}
-            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3" aria-label="Wohnungen im Haus">
-              {wohnungen.map((w) => (
-                <li key={w.id}>
-                  <WohnungKarte
-                    wohnung={w}
-                    href={wohnungPfad(haus.id, w.id)}
-                    rechte={rechte}
-                    onBearbeiten={() => wohnungBearbeiten(w)}
-                  />
-                </li>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={wohnungHinzufuegen}
-                  disabled={!!wohnungsLimit.sperrgrund}
-                  title={wohnungsLimit.sperrgrund || undefined}
-                  className="flex h-full min-h-32 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[32px] border border-dashed border-muted-foreground/30 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-container hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <Plus className="size-5" aria-hidden="true" />
-                  Wohnung hinzufügen
-                </button>
-              </li>
-            </ul>
-          </DetailKarte>
-        )}
-      </div>
+      )}
     </>
   );
 }

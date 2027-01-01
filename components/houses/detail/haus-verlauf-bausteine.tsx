@@ -2,7 +2,7 @@
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { DATEN_FLAECHE_CLASS, DetailKarte } from "./haus-detail-ui";
+import { DATEN_FLAECHE_CLASS, DetailKarte, type Einstieg } from "./haus-detail-ui";
 
 /**
  * Rahmen einer Verlaufskarte: Titel, großer Wert (bei Hover der des Monats unter dem Zeiger), Diagramm und eine
@@ -16,6 +16,7 @@ export function VerlaufKarte({
   chart,
   tabellenTitel,
   tabelle,
+  einstieg,
   className,
 }: {
   titel: string;
@@ -27,13 +28,19 @@ export function VerlaufKarte({
   /** Feste Beschriftung der Tabelle; `titel` wechselt mit dem Zeiger und taugt dafür nicht. */
   tabellenTitel: string;
   tabelle: React.ReactNode;
+  /** Auf der Übersicht führt die Karte in ihren Bereich; `titel` steht dann klein unter dem Wert. */
+  einstieg?: Einstieg;
   className?: string;
 }) {
   return (
-    <DetailKarte className={cn("gap-3", className)}>
+    <DetailKarte einstieg={einstieg} className={cn("gap-3", className)}>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-        <div className="flex min-w-0 flex-col">
-          <h2 className="text-sm font-medium text-muted-foreground">{titel}</h2>
+        <div className={cn("flex min-w-0", einstieg ? "flex-col-reverse" : "flex-col")}>
+          {einstieg ? (
+            <p className="text-xs text-muted-foreground">{titel}</p>
+          ) : (
+            <h2 className="text-sm font-medium text-muted-foreground">{titel}</h2>
+          )}
           {/* aria-live bewusst aus: der Wert wechselt mit dem Zeiger, das soll nicht vorgelesen werden */}
           <p className="truncate text-2xl font-semibold tabular-nums tracking-tight">{wert}</p>
         </div>

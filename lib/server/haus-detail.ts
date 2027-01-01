@@ -22,10 +22,10 @@ export interface HausDetailWohnung {
   miete: number;
   haus_id: string | null;
   status: "frei" | "vermietet";
-  /** Current (or last) tenant; absent without tenant access or without any tenant. */
-  mieter?: HausDetailMieter;
   /** All tenants of the apartment, newest move-in first; empty without tenant access. */
   mieterVerlauf: HausDetailMieter[];
+  /** Everyone living there now (a shared flat has several), newest move-in first; empty without tenant access. */
+  aktuelleMieter: HausDetailMieter[];
 }
 
 export interface HausDetailHaus {
@@ -63,7 +63,10 @@ export interface HausDetailRechte {
   zaehlerAnsehen: boolean;
   /** finanzen:ansehen: zeigt die Einnahmen-Karte der Haus-Übersicht. */
   finanzenAnsehen: boolean;
+  /** betriebskosten:ansehen: zeigt den Bereich „Abrechnungen“ des Hauses. */
+  betriebskostenAnsehen: boolean;
   mieterAnsehen: boolean;
+  mieterErstellen: boolean;
   /** The `mieter:ansehen` check failed twice: tenants are hidden, but the right may be there. */
   mieterPruefungFehlgeschlagen: boolean;
 }
@@ -123,6 +126,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     wohnungLoeschen,
     zaehlerAnsehen,
     finanzenAnsehen,
+    betriebskostenAnsehen,
+    mieterErstellen,
     tenantAccess,
     accessibleIdsResult,
   ] = await Promise.all([
@@ -135,6 +140,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     hasPermission("wohnungen", "loeschen"),
     hasPermission("zaehler", "ansehen"),
     hasPermission("finanzen", "ansehen"),
+    hasPermission("betriebskosten", "ansehen"),
+    hasPermission("mieter", "erstellen"),
     checkTenantViewAccess(),
     supabase.rpc("get_accessible_haeuser_ids"),
   ]);
@@ -228,8 +235,8 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
       miete: Number(w.miete) || 0,
       haus_id: w.haus_id,
       status,
-      mieter: tenantAccess.canViewTenants && aktuell ? zuMieter(aktuell) : undefined,
       mieterVerlauf: verlauf,
+      aktuelleMieter: verlauf.filter((m) => isTenantActive(m.auszug, heute)),
     };
   });
 
@@ -274,7 +281,9 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
         wohnungLoeschen,
         zaehlerAnsehen,
         finanzenAnsehen,
+        betriebskostenAnsehen,
         mieterAnsehen: tenantAccess.canViewTenants,
+        mieterErstellen,
         mieterPruefungFehlgeschlagen: !tenantAccess.canViewTenants && tenantAccess.permissionCheckFailed,
       },
       hausAnzahl: haeuserResult.data?.length ?? 0,

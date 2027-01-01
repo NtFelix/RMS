@@ -3,7 +3,7 @@
 import { Suspense, use, useMemo, useState } from "react";
 import type { HausVerbrauch, VerbrauchArt } from "@/lib/server/haus-verbrauch";
 import { cn } from "@/lib/utils";
-import { DetailKarte } from "./haus-detail-ui";
+import { DetailKarte, type Einstieg } from "./haus-detail-ui";
 import { zahl } from "./format";
 import { VerlaufHinweis, VerlaufKarte, VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
 import { VerbrauchDiagramm } from "./haus-verlauf-diagramme-lazy";
@@ -45,7 +45,21 @@ function EinheitAuswahl({ einheiten, aktiv, onWaehlen }: { einheiten: string[]; 
   );
 }
 
-function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
+interface KartenRahmen {
+  /** Gesetzt auf der Übersicht, siehe VerlaufKarte. */
+  einstieg?: Einstieg;
+  className?: string;
+}
+
+function HinweisKarte({ einstieg, className, children }: KartenRahmen & { children: React.ReactNode }) {
+  return (
+    <DetailKarte titel={einstieg ? undefined : "Verbrauch"} einstieg={einstieg} className={cn("gap-3", className)}>
+      {children}
+    </DetailKarte>
+  );
+}
+
+function VerbrauchKarteInhalt({ daten, ...rahmen }: KartenRahmen & { daten: HausVerbrauch }) {
   const [gewaehlteEinheit, setGewaehlteEinheit] = useState<string | null>(null);
   const { aktiv, handlers } = useAktiverIndex();
   const gruppen = useMemo(() => (daten.status === "ok" ? gruppiereNachEinheit(daten.arten) : []), [daten]);
@@ -53,20 +67,20 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
   if (daten.status === "keinZugriff") return null;
   if (daten.status === "fehler") {
     return (
-      <DetailKarte titel="Verbrauch">
+      <HinweisKarte {...rahmen}>
         <p role="alert" className="text-sm text-muted-foreground">
           Der Verbrauch konnte nicht geladen werden.
         </p>
-      </DetailKarte>
+      </HinweisKarte>
     );
   }
   if (gruppen.length === 0) {
     return (
-      <DetailKarte titel="Verbrauch" className="gap-3">
+      <HinweisKarte {...rahmen}>
         <VerlaufHinweis>
-          In diesem Haus sind noch keine Zähler angelegt. Zähler verwaltest du über das Menü einer Wohnung.
+          In diesem Haus sind noch keine Zähler angelegt. Du legst sie unter „Wohnungen & Mieter“ über das Zähler-Symbol einer Wohnung an.
         </VerlaufHinweis>
-      </DetailKarte>
+      </HinweisKarte>
     );
   }
 
@@ -83,6 +97,7 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
 
   return (
     <VerlaufKarte
+      {...rahmen}
       titel={`Verbrauch ${jahre[index]}`}
       wert={`${zahl(gesamt[index])} ${gruppe.einheit}`}
       zusatz={
@@ -147,15 +162,15 @@ function VerbrauchKarteInhalt({ daten }: { daten: HausVerbrauch }) {
   );
 }
 
-function VerbrauchGeladen({ verbrauch }: { verbrauch: Promise<HausVerbrauch> }) {
-  return <VerbrauchKarteInhalt daten={use(verbrauch)} />;
+function VerbrauchGeladen({ verbrauch, ...rahmen }: KartenRahmen & { verbrauch: Promise<HausVerbrauch> }) {
+  return <VerbrauchKarteInhalt daten={use(verbrauch)} {...rahmen} />;
 }
 
 /** Verbrauch der Zähler im Haus je Zählerart (gestapelt) und Jahr; bis die Daten gestreamt sind ein Platzhalter. */
-export function VerbrauchKarte({ verbrauch }: { verbrauch: Promise<HausVerbrauch> }) {
+export function VerbrauchKarte({ verbrauch, ...rahmen }: KartenRahmen & { verbrauch: Promise<HausVerbrauch> }) {
   return (
-    <Suspense fallback={<VerlaufKarteSkeleton />}>
-      <VerbrauchGeladen verbrauch={verbrauch} />
+    <Suspense fallback={<VerlaufKarteSkeleton className={rahmen.className} />}>
+      <VerbrauchGeladen verbrauch={verbrauch} {...rahmen} />
     </Suspense>
   );
 }
