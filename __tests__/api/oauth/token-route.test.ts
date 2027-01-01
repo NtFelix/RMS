@@ -113,5 +113,126 @@ describe('POST /api/oauth/token logging safety', () => {
     expect(allLogs).not.toContain(rawError);
     expect(allLogs).toContain('400');
     expect(allLogs).toContain('invalid_grant');
+
+    const json = await res.json();
+    expect(json.error).toBe('invalid_grant');
+    expect(json.error_description).not.toContain(FAKE_ERROR_DETAIL);
+  });
+
+  it('never logs redirect_uri query secrets or raw grant_type', async () => {
+    const redirectSentinel = 'https://app.example.com/callback?state=sentinel-state-xyz';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ access_token: FAKE_ACCESS_TOKEN, expires_in: 3600 }),
+    } as unknown as Response);
+
+    const res = await POST(makeRequest({ ...validBody, redirect_uri: redirectSentinel }));
+    expect(res.status).toBe(200);
+
+    const allLogs = collectAllLogs();
+    expect(allLogs).not.toContain('sentinel-state-xyz');
+    expect(allLogs).not.toContain(redirectSentinel);
+    expect(allLogs).not.toContain('authorization_code');
+  });
+
+  it('returns 400 on malformed JSON or non-object request bodies', async () => {
+    const badJsonReq = {
+      json: async () => {
+        throw new SyntaxError('Unexpected token sentinel-bad-json');
+      },
+    } as unknown as NextRequest;
+
+    const res1 = await POST(badJsonReq);
+    expect(res1.status).toBe(400);
+    const json1 = await res1.json();
+    expect(json1.error).toBe('invalid_request');
+    expect(JSON.stringify(json1)).not.toContain('sentinel-bad-json');
+
+    const res2 = await POST({ json: async () => null } as unknown as NextRequest);
+    expect(res2.status).toBe(400);
+
+    const res3 = await POST({ json: async () => ['array'] } as unknown as NextRequest);
+    expect(res3.status).toBe(400);
+  });
+
+  it('returns 400 when required fields are non-strings, whitespace, or code_verifier is missing', async () => {
+    const missingVerifier = { ...validBody, code_verifier: '   ' };
+    expect((await POST(makeRequest(missingVerifier))).status).toBe(400);
+
+    const nonStringClient = { ...validBody, client_id: 12345 };
+    expect((await POST(makeRequest(nonStringClient))).status).toBe(400);
+
+    const blankCode = { ...validBody, code: '   ' };
+    expect((await POST(makeRequest(blankCode))).status).toBe(400);
+  });
+
+  it('rejects prototype property names as client_id and wrong client_secret values', async () => {
+    expect((await POST(makeRequest({ ...validBody, client_id: 'hasOwnProperty' }))).status).toBe(401);
+    expect((await POST(makeRequest({ ...validBody, client_id: 'constructor' }))).status).toBe(401);
+    expect((await POST(makeRequest({ ...validBody, client_secret: 'wrong-secret' }))).status).toBe(401);
+    expect((await POST(makeRequest({ ...validBody, client_secret: 'test-client-secreX' }))).status).toBe(401);
+    expect((await POST(makeRequest({ ...validBody, client_secret: 123 }))).status).toBe(401);
+  });
+
+  it('rejects whitespace-only OAUTH_CLIENT_ID and missing Supabase config', async () => {
+    process.env.OAUTH_CLIENT_ID = '   ';
+    expect((await POST(makeRequest(validBody))).status).toBe(500);
+
+    process.env.OAUTH_CLIENT_ID = 'test-client';
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    expect((await POST(makeRequest(validBody))).status).toBe(500);
+  });
+
+  it('sanitizes unexpected upstream error codes before logging or returning', async () => {
+    const badCode = `leak:${FAKE_ERROR_DETAIL}\nforged-log-line`;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: async () => JSON.stringify({ error: badCode, message: FAKE_ERROR_DETAIL }),
+    } as unknown as Response);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe('token_exchange_failed');
+    expect(json.error_description).not.toContain(FAKE_ERROR_DETAIL);
+
+    const allLogs = collectAllLogs();
+    expect(allLogs).not.toContain(FAKE_ERROR_DETAIL);
+    expect(allLogs).not.toContain('forged-log-line');
+  });
+
+  it('returns 502 without leaking response body when upstream 200 is invalid JSON', async () => {
+    const invalidJson = `{broken ${FAKE_ACCESS_TOKEN}`;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => invalidJson,
+    } as unknown as Response);
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(502);
+    const json = await res.json();
+    expect(json.error).toBe('server_error');
+    expect(JSON.stringify(json)).not.toContain(FAKE_ACCESS_TOKEN);
+
+    const allLogs = collectAllLogs();
+    expect(allLogs).not.toContain(FAKE_ACCESS_TOKEN);
+    expect(allLogs).not.toContain(invalidJson);
+  });
+
+  it('does not leak internal exception messages to callers or logs on fetch failure', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error(`network boom ${FAKE_ERROR_DETAIL}`));
+
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(json.error).toBe('server_error');
+    expect(json.error_description).toBe('Internal server error');
+    expect(JSON.stringify(json)).not.toContain(FAKE_ERROR_DETAIL);
+
+    const allLogs = collectAllLogs();
+    expect(allLogs).not.toContain(FAKE_ERROR_DETAIL);
   });
 });
