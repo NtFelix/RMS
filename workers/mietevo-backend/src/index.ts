@@ -47,6 +47,8 @@ import { formatCurrency, formatNumberDe, isoToGermanDate, isRechenbasis360, form
 
 // --- Constants ---
 const QUEUE_VISIBILITY_TIMEOUT = 60;
+const MAX_AI_MESSAGE_LENGTH = 20_000;
+const MAX_AI_CONTEXT_LENGTH = 50_000;
 
 // --- PDF Generation Functions (Preserved) ---
 
@@ -1006,13 +1008,86 @@ async function fetchDocumentationContext(supabase: SupabaseClient, query: string
     }
 }
 
+export function sanitizeZipEntryName(
+    rawName: unknown,
+    extension: string,
+    fallback: string,
+    usedNames: Set<string>,
+): string {
+    const ext = extension.startsWith('.') ? extension : `.${extension}`;
+    const raw = typeof rawName === 'string' ? rawName : '';
+    const basename = raw.split(/[\\/]/).pop() ?? '';
+    const cleaned = schneideRandpunkteAb(
+        basename
+            .replace(/\.\.+/g, '_')
+            .replace(/[^\p{L}\p{N}._ -]/gu, '_')
+    );
+    const baseChars = Array.from(cleaned);
+    const base = baseChars.length > 0 ? baseChars.slice(0, 100).join('') : fallback;
+
+    let candidate = `${base}${ext}`;
+    let counter = 2;
+    while (usedNames.has(candidate)) {
+        candidate = `${base}_${counter}${ext}`;
+        counter++;
+    }
+    usedNames.add(candidate);
+    return candidate;
+}
+
 export async function handleAIRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const logger = new WorkerLogger(env, ctx);
     const requestStartTime = Date.now();
 
+    if (!isWorkerAuthenticated(request, env)) {
+        logger.warn('Unauthorized /ai request', { workerAuthKeyConfigured: !!env.WORKER_AUTH_KEY });
+        logger.flush();
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
+
     try {
-        const body = await request.json() as AIRequest;
-        const { message, sessionId, context } = body;
+        let body: AIRequest;
+        try {
+            body = await request.json() as AIRequest;
+        } catch {
+            logger.warn('AI request failed: invalid JSON body');
+            logger.flush();
+            return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+        const { message, sessionId, context } = body ?? ({} as AIRequest);
+
+        if (typeof message !== 'string' || message.trim().length === 0) {
+            logger.warn('AI request failed: invalid message');
+            logger.flush();
+            return new Response(JSON.stringify({ error: 'Message must be a non-empty string' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+
+        if (message.length > MAX_AI_MESSAGE_LENGTH) {
+            logger.warn('AI request failed: message exceeds max length', { messageLength: message.length });
+            logger.flush();
+            return new Response(JSON.stringify({ error: 'Message too large' }), {
+                status: 413,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+
+        if (context !== undefined && JSON.stringify(context).length > MAX_AI_CONTEXT_LENGTH) {
+            logger.warn('AI request failed: context exceeds max length');
+            logger.flush();
+            return new Response(JSON.stringify({ error: 'Context too large' }), {
+                status: 413,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
 
         logger.info('AI request received', {
             sessionId,
@@ -1821,15 +1896,18 @@ export async function handleFileGeneration(request: Request, env: Env, ctx: Exec
         try {
             logger.info('Generating CSV ZIP export', { filename, itemCount: Array.isArray(data) ? data.length : 0 });
             const zip = new JSZip();
+            const usedNames = new Set<string>();
             if (Array.isArray(data)) {
-                data.forEach((item: { data: unknown; name: string }) => {
+                data.forEach((item: { data: unknown; name: string }, index: number) => {
                     const csv = Papa.unparse(item.data as unknown[]);
-                    zip.file(`${item.name}.csv`, csv);
+                    const entryName = sanitizeZipEntryName(item.name, 'csv', `export_${index + 1}`, usedNames);
+                    zip.file(entryName, csv);
                 });
             } else {
-                Object.entries(data as Record<string, unknown>).forEach(([name, content]: [string, unknown]) => {
+                Object.entries(data as Record<string, unknown>).forEach(([name, content]: [string, unknown], index: number) => {
                     const csv = Papa.unparse(content as unknown[]);
-                    zip.file(`${name}.csv`, csv);
+                    const entryName = sanitizeZipEntryName(name, 'csv', `export_${index + 1}`, usedNames);
+                    zip.file(entryName, csv);
                 });
             }
             const zipBuffer = await zip.generateAsync({ type: 'uint8array' });
@@ -1866,11 +1944,15 @@ export async function handleFileGeneration(request: Request, env: Env, ctx: Exec
         try {
             logger.info('Generating PDF ZIP export', { filename, itemCount: (data as { data: SingleTenantPayload; name: string }[]).length });
             const zip = new JSZip();
-            for (const item of (data as { data: SingleTenantPayload; name: string }[])) {
+            const usedNames = new Set<string>();
+            const items = data as { data: SingleTenantPayload; name: string }[];
+            for (let index = 0; index < items.length; index++) {
+                const item = items[index];
                 const doc = new jsPDF();
                 generateSingleTenantPDF(doc, item.data);
                 totalPages += doc.getNumberOfPages();
-                zip.file(`${item.name}.pdf`, doc.output('arraybuffer'));
+                const entryName = sanitizeZipEntryName(item.name, 'pdf', `document_${index + 1}`, usedNames);
+                zip.file(entryName, doc.output('arraybuffer'));
             }
             const zipBuffer = await zip.generateAsync({ type: 'uint8array' });
             const endTime = Date.now();

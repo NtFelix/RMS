@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { handleFileGeneration, processQueue, Env } from './index';
+import JSZip from 'jszip';
+import { handleAIRequest, handleFileGeneration, processQueue, Env } from './index';
 import { formatCurrency, isoToGermanDate, sumZaehlerValues, roundToNearest5, isRechenbasis360, formatPlzOrt } from './utils';
 import { ExecutionContext } from './logger';
 
@@ -533,6 +534,7 @@ describe('Backend Worker Tests', () => {
             try {
                 const request = new Request('https://worker.com/ai', {
                     method: 'POST',
+                    headers: { 'x-worker-auth': 'test-auth-key' },
                     body: JSON.stringify({ message: 'Hello' })
                 });
 
@@ -541,9 +543,122 @@ describe('Backend Worker Tests', () => {
                 // handleAIRequest returns 500 if Gemini fails, or starts a stream.
                 // File generation would return 400 for this body because 'type' is missing.
                 expect(response.status).not.toBe(400);
+                expect(response.status).not.toBe(401);
             } finally {
                 globalThis.fetch = originalFetch;
             }
+        });
+
+        it('should reject unauthenticated /ai requests (fail closed)', async () => {
+            const reqNoHeader = new Request('https://worker.com/ai', {
+                method: 'POST',
+                body: JSON.stringify({ message: 'Hello' })
+            });
+            expect((await handleAIRequest(reqNoHeader, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+
+            const reqWrongKey = new Request('https://worker.com/ai', {
+                method: 'POST',
+                headers: { 'x-worker-auth': 'wrong-key' },
+                body: JSON.stringify({ message: 'Hello' })
+            });
+            expect((await handleAIRequest(reqWrongKey, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+
+            const envWithoutKey = { ...mockEnv, WORKER_AUTH_KEY: undefined } as unknown as Env;
+            const reqUnset = new Request('https://worker.com/ai', {
+                method: 'POST',
+                headers: { 'x-worker-auth': 'test-auth-key' },
+                body: JSON.stringify({ message: 'Hello' })
+            });
+            expect((await handleAIRequest(reqUnset, envWithoutKey, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+        });
+
+        it('should reject oversized or invalid /ai messages', async () => {
+            const reqTooLong = new Request('https://worker.com/ai', {
+                method: 'POST',
+                headers: { 'x-worker-auth': 'test-auth-key' },
+                body: JSON.stringify({ message: 'a'.repeat(20001) })
+            });
+            expect((await handleAIRequest(reqTooLong, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)).status).toBe(413);
+
+            const reqEmpty = new Request('https://worker.com/ai', {
+                method: 'POST',
+                headers: { 'x-worker-auth': 'test-auth-key' },
+                body: JSON.stringify({ message: '' })
+            });
+            expect((await handleAIRequest(reqEmpty, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext)).status).toBe(400);
+        });
+
+        it('should sanitize ZIP entry names against Zip Slip (CSV array, CSV object, PDF)', async () => {
+            const csvArrayReq = new Request('https://worker.com/', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'zip',
+                    filename: 'export.zip',
+                    data: [
+                        { name: '../../etc/passwd', data: [{ a: 1 }] },
+                        { name: 'sub\\..\\evil', data: [{ a: 2 }] },
+                        { name: 'evil', data: [{ a: 3 }] },
+                    ]
+                })
+            });
+            const csvArrayRes = await handleFileGeneration(csvArrayReq, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+            expect(csvArrayRes.status).toBe(200);
+            const csvArrayZip = await JSZip.loadAsync(await csvArrayRes.arrayBuffer());
+            const csvArrayNames = Object.keys(csvArrayZip.files);
+            expect(csvArrayNames).toHaveLength(3);
+            for (const n of csvArrayNames) {
+                expect(n).not.toContain('..');
+                expect(n).not.toContain('/');
+                expect(n).not.toContain('\\');
+                expect(n.endsWith('.csv')).toBe(true);
+            }
+
+            const csvObjReq = new Request('https://worker.com/', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'zip',
+                    filename: 'export.zip',
+                    data: {
+                        '../secret': [{ a: 1 }],
+                    }
+                })
+            });
+            const csvObjRes = await handleFileGeneration(csvObjReq, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+            expect(csvObjRes.status).toBe(200);
+            const csvObjZip = await JSZip.loadAsync(await csvObjRes.arrayBuffer());
+            for (const n of Object.keys(csvObjZip.files)) {
+                expect(n).not.toContain('..');
+                expect(n).not.toContain('/');
+                expect(n).not.toContain('\\');
+                expect(n.endsWith('.csv')).toBe(true);
+            }
+
+            const pdfZipReq = new Request('https://worker.com/', {
+                method: 'POST',
+                body: JSON.stringify({
+                    type: 'zip',
+                    template: 'pdf',
+                    filename: 'export.zip',
+                    data: [
+                        {
+                            name: '../../tenant',
+                            data: {
+                                tenantData: { tenantName: 'Max' },
+                                nebenkostenItem: { startdatum: '2024-01-01', enddatum: '2024-12-31' },
+                            }
+                        }
+                    ]
+                })
+            });
+            const pdfZipRes = await handleFileGeneration(pdfZipReq, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+            expect(pdfZipRes.status).toBe(200);
+            const pdfZip = await JSZip.loadAsync(await pdfZipRes.arrayBuffer());
+            const pdfNames = Object.keys(pdfZip.files);
+            expect(pdfNames).toHaveLength(1);
+            expect(pdfNames[0]).not.toContain('..');
+            expect(pdfNames[0]).not.toContain('/');
+            expect(pdfNames[0]).not.toContain('\\');
+            expect(pdfNames[0].endsWith('.pdf')).toBe(true);
         });
 
         it('should route to /process-queue correctly', async () => {
