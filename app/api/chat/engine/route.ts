@@ -67,6 +67,35 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Validate agent scoping before inserting messages or invoking service-role runAgent
+    if (agentId) {
+      const { data: agent, error: agentError } = await userJwtSupabase
+        .from('KI_Agenten')
+        .select('id')
+        .eq('id', agentId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
+        .maybeSingle();
+
+      if (agentError || !agent) {
+        return NextResponse.json({ error: 'Forbidden: Agent does not belong to this organization or does not exist' }, { status: 403 });
+      }
+    }
+
+    if (agentMitgliedId) {
+      const { data: memberAgent, error: memberAgentError } = await userJwtSupabase
+        .from('KI_Agenten')
+        .select('id')
+        .eq('mitglied_id', agentMitgliedId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
+        .maybeSingle();
+
+      if (memberAgentError || !memberAgent) {
+        return NextResponse.json({ error: 'Forbidden: Agent member does not belong to this organization or does not exist' }, { status: 403 });
+      }
+    }
+
     // 2. Idempotency Check — uses same user RLS client as the insert for consistency
     if (idempotencyKey) {
       const { data: existingMsg } = await userJwtSupabase
@@ -122,7 +151,8 @@ export async function POST(req: NextRequest) {
           status: 'conflict'
         }, { status: 409 });
       }
-      return NextResponse.json({ error: `User message creation failed: ${userMsgError.message}` }, { status: 500 });
+      console.error('[POST /api/chat/engine] User message creation failed:', userMsgError.code || 'db_error');
+      return NextResponse.json({ error: 'User message creation failed' }, { status: 500 });
     }
 
     // 4. Create Assistant placeholder message (using RLS user client)
@@ -141,7 +171,8 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (assistantMsgError) {
-      return NextResponse.json({ error: `Assistant message placeholder creation failed: ${assistantMsgError.message}` }, { status: 500 });
+      console.error('[POST /api/chat/engine] Assistant message placeholder creation failed:', assistantMsgError.code || 'db_error');
+      return NextResponse.json({ error: 'Assistant message placeholder creation failed' }, { status: 500 });
     }
 
     // 5. Create Run tracking entry (using RLS user client)
@@ -161,14 +192,17 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (runError) {
-      return NextResponse.json({ error: `Run registration failed: ${runError.message}` }, { status: 500 });
+      console.error('[POST /api/chat/engine] Run registration failed:', runError.code || 'db_error');
+      return NextResponse.json({ error: 'Run registration failed' }, { status: 500 });
     }
 
     // Set run status to laufend (using RLS user client)
     await userJwtSupabase
       .from('KI_Runs')
       .update({ status: 'laufend', gestartet_am: new Date().toISOString() })
-      .eq('id', run.id);
+      .eq('id', run.id)
+      .eq('organisation_id', orgId)
+      .is('geloescht_am', null);
 
     // 6. Open JSON lines stream
     const encoder = new TextEncoder();
@@ -225,7 +259,9 @@ export async function POST(req: NextRequest) {
             beendet_am: new Date().toISOString(),
             ergebnis: result
           })
-          .eq('id', run.id);
+          .eq('id', run.id)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
 
         if (streamController) {
           try {
@@ -238,7 +274,8 @@ export async function POST(req: NextRequest) {
           }
         }
       } catch (runErr: any) {
-        const errMsg = runErr instanceof Error ? runErr.message : String(runErr);
+        const errMsg = (runErr instanceof Error ? runErr.message : String(runErr)).slice(0, 500);
+        console.error('[POST /api/chat/engine] Agent run failed:', runErr instanceof Error ? runErr.name : 'UnknownError');
         await userJwtSupabase
           .from('KI_Runs')
           .update({
@@ -246,11 +283,13 @@ export async function POST(req: NextRequest) {
             beendet_am: new Date().toISOString(),
             fehler_meldung: errMsg
           })
-          .eq('id', run.id);
+          .eq('id', run.id)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
 
         if (streamController) {
           try {
-            streamController.enqueue(encoder.encode(JSON.stringify({ type: 'error', message: errMsg }) + '\n'));
+            streamController.enqueue(encoder.encode(JSON.stringify({ type: 'error', message: 'Agent execution failed' }) + '\n'));
             streamController.close();
           } catch (e) {
             if (e instanceof Error && e.message !== 'Controller is already closed') {

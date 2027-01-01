@@ -11,9 +11,17 @@ interface RecordedQuery {
 
 const recordedQueries: RecordedQuery[] = [];
 
+let mockSingleResult: { data: unknown; error: unknown } = { data: { anweisungen: 'Custom instructions' }, error: null };
+let mockLimitResult: { data: unknown; error: unknown } = { data: [], error: null };
+let mockRpcResult: { data: unknown; error: unknown } = { data: null, error: null };
+let mockToolLoopGenerateImpl: () => Promise<unknown> = async () => ({
+  text: 'ok',
+  usage: { promptTokens: 1, completionTokens: 1 },
+});
+
 function createMockSupabase() {
   return {
-    rpc: jest.fn().mockResolvedValue({ data: null, error: null }),
+    rpc: jest.fn(() => Promise.resolve(mockRpcResult)),
     from: jest.fn((table: string) => {
       const entry: RecordedQuery = { table, op: 'select', eqs: [], isNulls: [] };
       recordedQueries.push(entry);
@@ -36,8 +44,8 @@ function createMockSupabase() {
           return builder;
         }),
         order: jest.fn(() => builder),
-        limit: jest.fn().mockResolvedValue({ data: [], error: null }),
-        single: jest.fn().mockResolvedValue({ data: null, error: null }),
+        limit: jest.fn(() => Promise.resolve(mockLimitResult)),
+        single: jest.fn(() => Promise.resolve(mockSingleResult)),
         then: (resolve: (val: unknown) => unknown) => resolve({ error: null }),
       };
       return builder;
@@ -70,10 +78,7 @@ jest.mock('@ai-sdk/google-vertex', () => ({
 jest.mock('ai', () => ({
   tool: jest.fn((definition) => definition),
   ToolLoopAgent: jest.fn().mockImplementation(() => ({
-    generate: jest.fn().mockResolvedValue({
-      text: 'ok',
-      usage: { promptTokens: 1, completionTokens: 1 },
-    }),
+    generate: jest.fn(() => mockToolLoopGenerateImpl()),
     stream: jest.fn(),
   })),
   isStepCount: jest.fn(),
@@ -90,6 +95,13 @@ describe('runAgent service-role tenant & soft-delete scoping', () => {
 
   beforeEach(() => {
     recordedQueries.length = 0;
+    mockSingleResult = { data: { anweisungen: 'Custom instructions' }, error: null };
+    mockLimitResult = { data: [], error: null };
+    mockRpcResult = { data: null, error: null };
+    mockToolLoopGenerateImpl = async () => ({
+      text: 'ok',
+      usage: { promptTokens: 1, completionTokens: 1 },
+    });
     jest.clearAllMocks();
   });
 
@@ -139,5 +151,78 @@ describe('runAgent service-role tenant & soft-delete scoping', () => {
     expect(agentQuery!.eqs).toContainEqual(['mitglied_id', AGENT_MITGLIED_ID]);
     expect(agentQuery!.eqs).toContainEqual(['organisation_id', ORG_ID]);
     expect(agentQuery!.isNulls).toContain('geloescht_am');
+  });
+
+  it('fails closed when orgId is empty or whitespace', async () => {
+    await expect(
+      runAgent({ runId: 'run-3', authMode: 'user', orgId: '   ', agentId: AGENT_ID }),
+    ).rejects.toThrow();
+    expect(recordedQueries).toHaveLength(0);
+  });
+
+  it('fails closed when set_agent_context RPC returns an error in agent mode', async () => {
+    mockRpcResult = { data: null, error: { message: 'rpc failed' } };
+
+    await expect(
+      runAgent({ runId: 'run-4', authMode: 'agent', orgId: ORG_ID, agentMitgliedId: AGENT_MITGLIED_ID }),
+    ).rejects.toThrow();
+    expect(recordedQueries).toHaveLength(0);
+  });
+
+  it('fails closed when explicit agentId is missing/foreign-org/soft-deleted or lookup errors', async () => {
+    mockSingleResult = { data: null, error: null };
+    await expect(
+      runAgent({ runId: 'run-5', authMode: 'user', orgId: ORG_ID, agentId: AGENT_ID }),
+    ).rejects.toThrow();
+
+    mockSingleResult = { data: null, error: { message: 'db error' } };
+    await expect(
+      runAgent({ runId: 'run-6', authMode: 'user', orgId: ORG_ID, agentId: AGENT_ID }),
+    ).rejects.toThrow();
+  });
+
+  it('fails closed when KI_Agenten lookup by agentMitgliedId returns a DB error', async () => {
+    mockSingleResult = { data: null, error: { message: 'db error' } };
+    await expect(
+      runAgent({ runId: 'run-7', authMode: 'agent', orgId: ORG_ID, agentMitgliedId: AGENT_MITGLIED_ID }),
+    ).rejects.toThrow();
+  });
+
+  it('fails closed when KI_Nachrichten history query returns a DB error', async () => {
+    mockLimitResult = { data: null, error: { message: 'history error' } };
+    await expect(
+      runAgent({ runId: 'run-8', authMode: 'user', orgId: ORG_ID, conversationId: CONVERSATION_ID }),
+    ).rejects.toThrow();
+  });
+
+  it('truncates oversized fehler_meldung on KI_Nachrichten error update', async () => {
+    const longMsg = 'E'.repeat(2000);
+    mockToolLoopGenerateImpl = async () => {
+      throw new Error(longMsg);
+    };
+
+    const capturedUpdates: Array<Record<string, unknown>> = [];
+    const origFrom = mockSupabase.from;
+    mockSupabase.from = jest.fn((table: string) => {
+      const builder = origFrom(table);
+      const origUpdate = builder.update as jest.Mock;
+      builder.update = jest.fn((payload: Record<string, unknown>) => {
+        capturedUpdates.push(payload);
+        return origUpdate(payload);
+      });
+      return builder;
+    });
+
+    try {
+      await expect(
+        runAgent({ runId: 'run-9', authMode: 'user', orgId: ORG_ID, messageId: MESSAGE_ID, userMessage: 'Hi' }),
+      ).rejects.toThrow(longMsg);
+    } finally {
+      mockSupabase.from = origFrom;
+    }
+
+    const errorUpdate = capturedUpdates.find((u) => u.status === 'fehler');
+    expect(errorUpdate).toBeDefined();
+    expect(String(errorUpdate!.fehler_meldung).length).toBeLessThanOrEqual(500);
   });
 });

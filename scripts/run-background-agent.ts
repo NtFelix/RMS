@@ -19,11 +19,12 @@ async function main() {
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-  // 1. Load agent definition
+  // 1. Load active agent definition
   const { data: agent, error: agentError } = await supabase
     .from('KI_Agenten')
     .select('*')
     .eq('id', agentId)
+    .is('geloescht_am', null)
     .single();
 
   if (agentError || !agent) {
@@ -31,16 +32,26 @@ async function main() {
   }
 
   // 2. Update run status
-  await supabase
+  const { error: runStartError } = await supabase
     .from('KI_Runs')
     .update({ status: 'laufend', gestartet_am: new Date().toISOString() })
-    .eq('id', runId);
+    .eq('id', runId)
+    .eq('organisation_id', agent.organisation_id)
+    .is('geloescht_am', null);
+
+  if (runStartError) {
+    throw new Error(`Failed to mark run as running: ${runStartError.code || 'db_error'}`);
+  }
 
   // 3. Set agent context
-  await supabase.rpc('set_agent_context', {
+  const { error: contextError } = await supabase.rpc('set_agent_context', {
     p_organisation_id: agent.organisation_id,
     p_agent_mitglied_id: agent.mitglied_id,
   });
+
+  if (contextError) {
+    throw new Error(`Failed to initialize agent context: ${contextError.code || 'rpc_error'}`);
+  }
 
   // 4. Run agent
   try {
@@ -61,7 +72,9 @@ async function main() {
         beendet_am: new Date().toISOString(),
         ergebnis: result ? (typeof result === 'object' ? result : { result }) : { status: 'success' },
       })
-      .eq('id', runId);
+      .eq('id', runId)
+      .eq('organisation_id', agent.organisation_id)
+      .is('geloescht_am', null);
 
     // 6. Serve notify channels
     await sendNotifications(agent.benachrichtigungs_kanaele, {
@@ -76,9 +89,11 @@ async function main() {
       .update({
         status: 'fehler',
         beendet_am: new Date().toISOString(),
-        fehler_meldung: errorMessage,
+        fehler_meldung: String(errorMessage).slice(0, 500),
       })
-      .eq('id', runId);
+      .eq('id', runId)
+      .eq('organisation_id', agent.organisation_id)
+      .is('geloescht_am', null);
 
     await sendNotifications(agent.benachrichtigungs_kanaele, {
       agentName: agent.name,
