@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { handleFileGeneration, processQueue, Env } from './index';
+import { handleFileGeneration, isWorkerAuthenticated, processQueue, Env } from './index';
 import { formatCurrency, isoToGermanDate, sumZaehlerValues, roundToNearest5, isRechenbasis360, formatPlzOrt } from './utils';
 import { ExecutionContext } from './logger';
 
@@ -524,6 +524,63 @@ describe('Backend Worker Tests', () => {
 
             const response = await processQueue(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
             expect(response.status).toBe(401);
+        });
+
+        it('should return 401 when WORKER_AUTH_KEY is whitespace-only or non-string (fail closed)', async () => {
+            const fetchSpy = vi.spyOn(globalThis, 'fetch');
+            try {
+                for (const badKey of ['   ', '\t\n', 123 as unknown as string]) {
+                    const badEnv = { ...mockEnv, WORKER_AUTH_KEY: badKey } as unknown as Env;
+                    const reqWithSame = new Request('https://worker.com/process-queue', {
+                        method: 'POST',
+                        headers: { 'x-worker-auth': typeof badKey === 'string' ? badKey : '123' },
+                        body: JSON.stringify({ user_id: 'test-user' })
+                    });
+                    expect(isWorkerAuthenticated(reqWithSame, badEnv)).toBe(false);
+                    expect((await processQueue(reqWithSame, badEnv, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+                }
+                expect(fetchSpy).not.toHaveBeenCalled();
+            } finally {
+                fetchSpy.mockRestore();
+            }
+        });
+
+        it('should enforce exact constant-time matching in isWorkerAuthenticated', () => {
+            const env = mockEnv as unknown as Env;
+            const makeReq = (header?: string) => new Request('https://worker.com/process-queue', {
+                method: 'POST',
+                headers: header !== undefined ? { 'x-worker-auth': header } : {}
+            });
+
+            expect(isWorkerAuthenticated(makeReq('test-auth-key'), env)).toBe(true);
+            expect(isWorkerAuthenticated(makeReq('test-auth-kex'), env)).toBe(false);
+            expect(isWorkerAuthenticated(makeReq('test-auth-key-extra'), env)).toBe(false);
+            expect(isWorkerAuthenticated(makeReq('test-auth'), env)).toBe(false);
+            expect(isWorkerAuthenticated(makeReq(''), env)).toBe(false);
+            expect(isWorkerAuthenticated(makeReq(), env)).toBe(false);
+        });
+
+        it('should not leak internal error messages on 500 in processQueue', async () => {
+            const originalFetch = globalThis.fetch;
+            // Returning a malformed queue entry causes an unhandled TypeError inside the try block
+            globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify([{ msg_id: 1 }]), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' }
+            }));
+            try {
+                const request = new Request('https://worker.com/process-queue', {
+                    method: 'POST',
+                    headers: { 'x-worker-auth': 'test-auth-key' },
+                    body: JSON.stringify({ user_id: 'test-user' })
+                });
+                const response = await processQueue(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+                expect(response.status).toBe(500);
+                const body = await response.json() as { error: string; hasMore: boolean };
+                expect(body).toEqual({ error: 'Internal server error', hasMore: false });
+                expect(JSON.stringify(body)).not.toContain('Cannot destructure');
+            } finally {
+                globalThis.fetch = originalFetch;
+            }
         });
 
         it('should proceed if auth key is correct', async () => {

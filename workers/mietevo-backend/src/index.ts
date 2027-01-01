@@ -900,7 +900,7 @@ export function generateKautionAbrechnungPDF(doc: jsPDF, payload: KautionAbrechn
 export function isWorkerAuthenticated(request: Request, env: Env): boolean {
     const expected = env.WORKER_AUTH_KEY;
     const given = request.headers.get('x-worker-auth');
-    if (!expected || given === null) return false;
+    if (typeof expected !== 'string' || expected.trim().length === 0 || given === null) return false;
     const encoder = new TextEncoder();
     const a = encoder.encode(expected);
     const b = encoder.encode(given);
@@ -1743,7 +1743,10 @@ export async function processQueue(request: Request, env: Env, ctx: ExecutionCon
             errorType: (e as Error).name
         });
 
-        return new Response(JSON.stringify({ error: (e as Error).message, hasMore: false }), { status: 500 });
+        return new Response(JSON.stringify({ error: 'Internal server error', hasMore: false }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' }
+        });
     } finally {
         await Promise.all([
             logger.flush(),
