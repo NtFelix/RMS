@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, SearchX } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
@@ -61,6 +61,7 @@ function HausAufInsel({
   const { haus, plan, rahmen, spitze } = eintrag;
   const linkRef = useRef<HTMLAnchorElement>(null);
   const [infoOffen, setInfoOffen] = useState(false);
+  const infoId = useId();
   const menueOffen = () => linkRef.current?.dataset.state === "open";
   const link = (
     <Link
@@ -68,6 +69,7 @@ function HausAufInsel({
       href={hausPfad(haus.id)}
       transitionTypes={HAUS_WANDERT}
       aria-label={`${haus.name}, ${belegungText(haus)}`}
+      aria-describedby={infoOffen ? infoId : undefined}
       // Langes Tippen öffnet das Kontextmenü; das Loslassen danach ist noch ein Klick und würde ins Haus führen
       onClick={(e) => {
         if (menueOffen()) e.preventDefault();
@@ -114,7 +116,7 @@ function HausAufInsel({
       <HoverCard open={infoOffen} onOpenChange={(offen) => setInfoOffen(offen && !menueOffen())} openDelay={VERWEILEN_MS} closeDelay={100}>
         {hausHuelle ? hausHuelle(haus, link) : link}
         {/* Unter dem Haus liegt nur die Straße; daneben stünde die Karte vor dem Nachbarhaus */}
-        <HoverCardContent side="bottom" collisionPadding={12} className="haus-infokarte w-72 rounded-2xl bg-surface-outer p-0">
+        <HoverCardContent id={infoId} side="bottom" collisionPadding={12} className="haus-infokarte w-72 rounded-2xl bg-surface-outer p-0">
           <HausInfokarte haus={haus} />
         </HoverCardContent>
       </HoverCard>

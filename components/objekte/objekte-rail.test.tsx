@@ -32,6 +32,12 @@ describe("ObjekteRail: Kennzahlen", () => {
     expect(screen.getByRole("meter", { name: "Belegung" })).toHaveAttribute("aria-valuetext", "–");
   });
 
+  it("zeigt ohne bekannte Flächen einen Strich statt 0,00 € pro m²", () => {
+    zeige({ haeuser: 1, wohnungen: 2, mieteProQm: 0 });
+    expect(kennzahlen()).toHaveTextContent("–Ø Miete pro m²");
+    expect(kennzahlen()).not.toHaveTextContent("€");
+  });
+
   it("zeigt Striche statt falscher Nullen, wenn die Daten fehlen", () => {
     zeige({ verfuegbar: false });
     expect(kennzahlen()).toHaveTextContent("– Häuser– WohnungenBelegung––freifreie Wohnungen–Ø Miete pro m²");

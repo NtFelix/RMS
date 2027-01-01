@@ -6,6 +6,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import type { House } from "@/components/tables/house-table";
 import { hasPermission } from "@/lib/permissions";
+import { getTodayISOString } from "@/utils/date-calculations";
 import { HaeuserLadefehler } from "./ladefehler";
 import HaeuserPage from "./page";
 
@@ -18,6 +19,10 @@ jest.mock("@/lib/server/route-access", () => ({
     user: { id: "user-1" },
   })),
 }));
+jest.mock("@/utils/date-calculations", () => {
+  const echt = jest.requireActual("@/utils/date-calculations");
+  return { ...echt, getTodayISOString: jest.fn(echt.getTodayISOString) };
+});
 jest.mock("./client-wrapper", () => ({ __esModule: true, default: () => null }));
 jest.mock("./laden", () => ({ HaeuserLaden: () => null }));
 
@@ -34,18 +39,23 @@ const DATEN: Record<string, Zeile[]> = {
   ],
 };
 
-/** Abfrage-Attrappe, die `in` wie PostgREST anwendet; `kaputt` nennt die Tabelle, deren Abfrage fehlschlägt. */
-function datenbank(kaputt?: string) {
+/** Abfrage-Attrappe, die `in` und `range` wie PostgREST anwendet und höchstens 1000 Zeilen liefert; `kaputt` nennt die Tabelle, deren Abfrage fehlschlägt. */
+function datenbank(kaputt?: string, daten = DATEN) {
   mockFrom.mockImplementation((tabelle: string) => {
-    let zeilen = DATEN[tabelle];
+    let zeilen = daten[tabelle];
     const query = {
       select: () => query,
       in: (spalte: string, werte: unknown[]) => {
         zeilen = zeilen.filter((z) => werte.includes(z[spalte]));
         return query;
       },
+      order: () => query,
+      range: (von: number, bis: number) => {
+        zeilen = zeilen.slice(von, bis + 1);
+        return query;
+      },
       then: (ok: (v: unknown) => unknown) =>
-        Promise.resolve(tabelle === kaputt ? { data: null, error: { message: "kaputt" } } : { data: zeilen, error: null }).then(ok),
+        Promise.resolve(tabelle === kaputt ? { data: null, error: { message: "kaputt" } } : { data: zeilen.slice(0, 1000), error: null }).then(ok),
     };
     return query;
   });
@@ -84,9 +94,30 @@ describe("HaeuserPage", () => {
     expect((await renderPage()).props.enrichedHaeuser?.map((h) => h.id)).toEqual(["h1"]);
   });
 
-  it("zeigt kein Haus statt aller, wenn der Objekt-Umfang nicht ermittelt werden kann (fail-closed)", async () => {
+  it("meldet einen Fehler statt aller Häuser oder eines leeren Bestands, wenn der Objekt-Umfang nicht ermittelt werden kann (fail-closed)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "rpc kaputt" } });
-    expect((await renderPage()).props.enrichedHaeuser).toEqual([]);
+    expect((await renderPage()).type).toBe(HaeuserLadefehler);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("findet den aktuellen Mieter auch hinter den ersten 1000 Zeilen", async () => {
+    const frueher = Array.from({ length: 1000 }, () => ({ wohnung_id: "w2", einzug: "2010-01-01", auszug: "2011-01-01" }));
+    datenbank(undefined, { ...DATEN, Mieter: [...frueher, { wohnung_id: "w2", einzug: "2020-01-01", auszug: null }] });
+    expect((await renderPage()).props.enrichedHaeuser?.[0].belegung).toEqual([false, true]);
+  });
+
+  it("rechnet die Miete pro m² wie die Übersicht, also ohne Wohnungen ohne Größe", async () => {
+    datenbank(undefined, { ...DATEN, Wohnungen: [...DATEN.Wohnungen, { id: "w3", name: "Keller", haus_id: "h1", groesse: null, miete: 300 }] });
+    const haus = (await renderPage()).props.enrichedHaeuser?.[0];
+    expect(haus?.mieten).toMatchObject({ soll: 1420, proQm: 11.2 });
+    expect(haus?.pricePerSqm).toBe("11,20");
+  });
+
+  it("nimmt den Tag in Deutschland wie die Übersicht, nicht den des Servers", async () => {
+    datenbank(undefined, { ...DATEN, Mieter: [{ wohnung_id: "w1", einzug: "2020-01-01", auszug: "2100-01-01" }] });
+    expect((await renderPage()).props.enrichedHaeuser?.[0].freeApartments).toBe(1);
+    jest.mocked(getTodayISOString).mockReturnValueOnce("2100-01-01");
+    expect((await renderPage()).props.enrichedHaeuser?.[0].freeApartments).toBe(2);
   });
 
   it("weist ohne haeuser:ansehen ab", async () => {

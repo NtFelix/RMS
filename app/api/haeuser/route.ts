@@ -3,6 +3,9 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { formatNumber } from "@/utils/format"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
 import { parsePlz } from "@/lib/address"
+import { mieteProQm } from "@/lib/objekte-auswertung"
+import { pickCurrentTenantPerApartment } from "@/lib/tenant-access"
+import { getTodayISOString, isTenantActive } from "@/utils/date-calculations"
 
 export async function POST(request: Request) {
   try {
@@ -100,6 +103,10 @@ export async function GET() {
     })
   }
 
+  const todayStr = getTodayISOString()
+  // Nach einem Mieterwechsel hat die Wohnung mehrere Mieter: es zählt der aktuelle, nicht der erste
+  const currentTenants = pickCurrentTenantPerApartment(tenants || [], todayStr)
+
   // Calculate statistics for each house
   const enrichedHouses = houses.map(house => {
     // Filter apartments for this house
@@ -107,30 +114,13 @@ export async function GET() {
     
     // Calculate stats if there are apartments
     if (houseApartments.length > 0) {
-      // Calculate total rent and size
       const totalRent = houseApartments.reduce((sum, apt) => sum + (apt.miete || 0), 0)
       const totalSize = houseApartments.reduce((sum, apt) => sum + (apt.groesse || 0), 0)
-      
-      // Calculate price per sqm (average across all apartments)
-      const pricePerSqm = totalSize > 0 ? (totalRent / totalSize) : 0
-      
-      // Count free apartments (those without a tenant or with a tenant who has moved out)
-      // Get today's date in YYYY-MM-DD format in local time
-      const now = new Date()
-      const todayStr = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, '0'),
-        String(now.getDate()).padStart(2, '0')
-      ].join('-')
-
+      // Dieselben Regeln wie lib/server/haeuser-liste: die Tabelle ersetzt deren Zahlen nach dem Neuladen durch diese
+      const pricePerSqm = mieteProQm(houseApartments.map(apt => ({ groesse: apt.groesse || 0, miete: apt.miete || 0 }))) ?? 0
       const freeApartments = houseApartments.filter(apt => {
-        // Find tenant for this apartment
-        const tenant = (tenants || []).find(t => t.wohnung_id === apt.id)
-        
-        // Apartment is free if:
-        // 1. No tenant is assigned, or
-        // 2. Tenant has a move-out date today or in the past
-        return !tenant || (tenant.auszug && tenant.auszug <= todayStr)
+        const tenant = currentTenants.get(apt.id)
+        return !tenant || !isTenantActive(tenant.auszug, todayStr)
       }).length
       
       return {

@@ -135,7 +135,7 @@ export function ObjekteKennzahlen({ mitHaus = true }: { mitHaus?: boolean }) {
               </Suspense>
             </Karte>
             <Karte label="Ø Miete pro m²">
-              <Kennzahl wert={(d) => `${euroFormat.format(d.mieteProQm)} €`} />
+              <Kennzahl wert={(d) => (d.mieteProQm > 0 ? `${euroFormat.format(d.mieteProQm)} €` : "–")} />
             </Karte>
           </div>
         </div>

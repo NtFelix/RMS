@@ -118,8 +118,11 @@ describe("Infokarte beim Verweilen", () => {
     expect(screen.queryByTestId("haus-infokarte")).not.toBeInTheDocument();
     fireEvent.keyUp(link(), { key: "Tab" });
     expect(screen.getByTestId("haus-infokarte")).toBeInTheDocument();
+    // Auch vorgelesen: die Karte beschreibt den Link, solange sie offen ist
+    expect(link()).toHaveAccessibleDescription(/Soll-Miete/);
     act(() => link().blur());
     expect(screen.queryByTestId("haus-infokarte")).not.toBeInTheDocument();
+    expect(link()).not.toHaveAttribute("aria-describedby");
   });
 
   it("nennt ohne Wohnungen keine Mieten von 0 €", () => {

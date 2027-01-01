@@ -235,6 +235,12 @@
   pointer-events: none;
 }
 
+/* Ist ein Kontextmenü oder Dialog offen, sperrt Radix die Seite über den body. Die Häuser schalten die Maus für sich
+   wieder ein; ohne diese Regel öffnete der Klick, der nur das Menü schließen soll, das Haus darunter. */
+body[style*='pointer-events: none'] .insel-link * {
+  pointer-events: none !important;
+}
+
 /* Insel im Portfolio */
 .insel-haus {
   transform-origin: 50% 90%;

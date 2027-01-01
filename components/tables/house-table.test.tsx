@@ -892,6 +892,15 @@ describe('HouseTable', () => {
 
   // Löschen mehrerer Häuser (GH-6, Kautionsmanagement): Ein Haus kann abgelehnt werden, wenn ein Mieter darin eine
   // hinterlegte Kaution hat. Die Route meldet den Teilerfolg mit den Gründen, die Meldung nennt sie.
+  it('takes over houses that were added or removed elsewhere, e.g. on the map', () => {
+    const { rerender } = render(<HouseTable filter="all" searchQuery="" onEdit={mockOnEdit} initialHouses={mockHouses.slice(0, 2)} />);
+    expect(screen.queryByText(mockHouses[2].name)).not.toBeInTheDocument();
+
+    rerender(<HouseTable filter="all" searchQuery="" onEdit={mockOnEdit} initialHouses={mockHouses.slice(1, 3)} />);
+    expect(screen.getByText(mockHouses[2].name)).toBeInTheDocument();
+    expect(screen.queryByText(mockHouses[0].name)).not.toBeInTheDocument();
+  });
+
   describe('Bulk delete', () => {
     const KAUTION_GRUND = 'Der Mieter hat eine hinterlegte Kaution und kann nicht gelöscht werden. Das Haus wurde nicht gelöscht.';
 
