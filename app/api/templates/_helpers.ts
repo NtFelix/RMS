@@ -3,6 +3,9 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
 import { sanitizeTemplateData, validateTemplate } from "@/lib/template-validation";
 import { TemplatePayload } from "@/types/template";
+import { requireApiPermission } from "@/lib/api-permissions";
+import { PermissionCheckError } from "@/lib/permissions-core";
+import type { Aktion } from "@/lib/permissions";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 type AuthenticatedUser = NonNullable<
@@ -46,8 +49,10 @@ export function validateTemplateId(id: unknown): NextResponse | null {
   return null;
 }
 
+/** Angemeldet UND Recht `vorlagen: <aktion>`; sonst die fertige Antwort (401, 403, 503 bei gescheiterter Prüfung). */
 export async function requireAuthenticatedTemplateClient(
-  routeLabel: string
+  routeLabel: string,
+  aktion: Aktion
 ): Promise<AuthenticatedTemplateClientResult> {
   const supabase = await createSupabaseServerClient();
   const {
@@ -66,6 +71,25 @@ export async function requireAuthenticatedTemplateClient(
         401
       ),
     };
+  }
+
+  try {
+    await requireApiPermission("vorlagen", aktion);
+  } catch (permissionError) {
+    if (permissionError instanceof PermissionCheckError) {
+      return {
+        response: templateJsonResponse(
+          { error: "Die Berechtigung konnte nicht geprüft werden. Bitte versuchen Sie es erneut.", code: "PERMISSION_CHECK_FAILED" },
+          503
+        ),
+      };
+    }
+    if (permissionError instanceof Error && permissionError.message === "Permission denied") {
+      return {
+        response: templateJsonResponse({ error: "Keine Berechtigung für Vorlagen.", code: "ACCESS_DENIED" }, 403),
+      };
+    }
+    throw permissionError;
   }
 
   return { supabase, user };

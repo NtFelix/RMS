@@ -25,8 +25,8 @@ import { deleteTenantAction } from "@/app/mieter-actions"
 import { bewerberLoeschenAction, bewerberAnnehmenAction } from "@/app/bewerber-actions"
 import { starteLoeschenMitKautionen } from "@/lib/kautionen-loeschen"
 import { useModalStore } from "@/hooks/use-modal-store"
+import { useVorlagenSichtbar } from "@/hooks/use-vorlagen-sichtbar"
 import { useKautionOeffnen } from "@/hooks/use-kaution-oeffnen"
-import { useFeatureFlagEnabled } from "posthog-js/react"
 import { tenantActions, getVisibleActions, type TenantActionDef } from "@/components/tenants/tenant-menu-actions"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -79,7 +79,7 @@ export function TenantContextMenu({
 
   const { openTenantMailTemplatesModal, openApplicantScoreModal } = useModalStore()
   const oeffneKaution = useKautionOeffnen()
-  const templatesEnabled = useFeatureFlagEnabled('template-modal-enabled')
+  const templatesEnabled = useVorlagenSichtbar()
 
   const handleKaution = () => {
     // Der Kautionsdialog lädt seine Daten selbst (getKautionDetailsAction); hier wird nur der Mieter übergeben.
@@ -240,7 +240,7 @@ export function TenantContextMenu({
             <Edit className="h-4 w-4" />
             <span>Bearbeiten</span>
           </ContextMenuItem>
-          {getVisibleActions(tenant, { templatesEnabled: !!templatesEnabled, canViewKautionen, canEdit }).map((action) => {
+          {getVisibleActions(tenant, { templatesEnabled, canViewKautionen, canEdit }).map((action) => {
             const handler = actionHandlers[action.key]
             if (!handler) return null
             return (

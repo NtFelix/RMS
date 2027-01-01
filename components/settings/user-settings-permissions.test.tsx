@@ -25,6 +25,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/hooks/use-modal-store', () => ({
   useModalStore: jest.fn((selector?: (s: unknown) => unknown) => { const state = ({
     openTemplatesModal: jest.fn(),
+    vorlagenRechte: { ansehen: true },
     openTrashBinModal: jest.fn(),
   }); return selector ? selector(state) : state }),
 }))

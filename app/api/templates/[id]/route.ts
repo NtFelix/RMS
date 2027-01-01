@@ -17,7 +17,7 @@ export async function GET(
     const invalidIdResponse = validateTemplateId(resolvedParams.id);
     if (invalidIdResponse) return invalidIdResponse;
 
-    const auth = await requireAuthenticatedTemplateClient("GET /api/templates/[id]");
+    const auth = await requireAuthenticatedTemplateClient("GET /api/templates/[id]", "ansehen");
     if (auth.response) return auth.response;
 
     const { data, error } = await auth.supabase
@@ -53,7 +53,7 @@ export async function PUT(
     const invalidIdResponse = validateTemplateId(resolvedParams.id);
     if (invalidIdResponse) return invalidIdResponse;
 
-    const auth = await requireAuthenticatedTemplateClient("PUT /api/templates/[id]");
+    const auth = await requireAuthenticatedTemplateClient("PUT /api/templates/[id]", "bearbeiten");
     if (auth.response) return auth.response;
 
     const payload = await parseAndValidateTemplatePayload(request, "PUT /api/templates/[id]");
@@ -98,7 +98,7 @@ export async function DELETE(
     const invalidIdResponse = validateTemplateId(resolvedParams.id);
     if (invalidIdResponse) return invalidIdResponse;
 
-    const auth = await requireAuthenticatedTemplateClient("DELETE /api/templates/[id]");
+    const auth = await requireAuthenticatedTemplateClient("DELETE /api/templates/[id]", "loeschen");
     if (auth.response) return auth.response;
 
     // First check if template exists and belongs to user

@@ -114,8 +114,11 @@ export function TemplateEditorModal({
   const {
     setTemplateEditorModalDirty,
     isTemplateEditorModalDirty,
-    closeTemplateEditorModal
+    closeTemplateEditorModal,
+    vorlagenRechte
   } = useModalStore();
+  // Vorhandene Vorlage ohne Recht `vorlagen: bearbeiten`: nur lesen
+  const readOnly = !!template && !vorlagenRechte.bearbeiten;
 
   // Accessibility hook
   const {
@@ -127,7 +130,7 @@ export function TemplateEditorModal({
     onKeyboardShortcut: (shortcut) => {
       switch (shortcut) {
         case KEYBOARD_SHORTCUTS.save:
-          if (step === 'editor' && !isLoading) {
+          if (step === 'editor' && !isLoading && !readOnly) {
             templateForm.handleSubmit(handleTemplateSave)();
           }
           break;
@@ -384,7 +387,7 @@ export function TemplateEditorModal({
       >
         {/* Invisible Titles for Screen Readers */}
         <DialogTitle id={`${editorId}-title`} className="sr-only">
-          {template ? 'Vorlage bearbeiten' : 'Neue Vorlage erstellen'}
+          {readOnly ? 'Vorlage ansehen' : template ? 'Vorlage bearbeiten' : 'Neue Vorlage erstellen'}
         </DialogTitle>
         <DialogDescription id={`${editorId}-description`} className="sr-only">
           {template
@@ -427,6 +430,7 @@ export function TemplateEditorModal({
                               field.onChange(e);
                               handleTitleChange(e.target.value);
                             }}
+                            readOnly={readOnly}
                             placeholder="Titel der Vorlage eingeben"
                             className="text-xl font-bold text-foreground bg-transparent border-none outline-hidden focus-visible:ring-2 focus-visible:ring-primary/10 focus-visible:bg-primary/5 rounded-xl px-2 py-1 w-full max-w-md transition-all placeholder:text-muted-foreground/30 h-auto"
                             aria-label="Titel der Vorlage"
@@ -444,6 +448,7 @@ export function TemplateEditorModal({
                       name="kategorie"
                       render={({ field }) => (
                         <Select
+                          disabled={readOnly}
                           onValueChange={(value) => {
                             field.onChange(value);
                             setSelectedCategory(value as TemplateCategory);
@@ -475,7 +480,7 @@ export function TemplateEditorModal({
               ) : (
                 <div>
                   <h2 className="text-xl font-bold tracking-tight text-foreground">
-                    {template ? 'Vorlage bearbeiten' : 'Neue Vorlage'}
+                    {readOnly ? 'Vorlage ansehen' : template ? 'Vorlage bearbeiten' : 'Neue Vorlage'}
                   </h2>
                 </div>
               )}
@@ -599,6 +604,7 @@ export function TemplateEditorModal({
                           <TemplateEditor
                             content={editorContent}
                             onChange={handleEditorChange}
+                            readOnly={readOnly}
                             placeholder="Beginnen Sie mit der Eingabe... Verwenden Sie @ für Variablen wie @Mieter.Name"
                             className="flex-1 border-0 focus-within:ring-0 rounded-none h-full"
                           />
@@ -623,9 +629,9 @@ export function TemplateEditorModal({
                         disabled={isLoading}
                         className="px-6 h-12 rounded-full font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all"
                       >
-                        Abbrechen
+                        {readOnly ? 'Schließen' : 'Abbrechen'}
                       </Button>
-                      <Button
+                      {!readOnly && <Button
                         type="submit"
                         disabled={!isTemplateEditorModalDirty || isLoading}
                         className="flex items-center gap-2 px-10 h-12 rounded-full font-bold bg-primary hover:bg-primary/95 transition-all disabled:opacity-50 group"
@@ -641,7 +647,7 @@ export function TemplateEditorModal({
                             <span>{template ? 'Änderungen speichern' : 'Vorlage erstellen'}</span>
                           </>
                         )}
-                      </Button>
+                      </Button>}
                     </footer>
                   </form>
                 </Form>

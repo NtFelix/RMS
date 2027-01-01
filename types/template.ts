@@ -19,6 +19,14 @@ export interface Template {
   geloescht_von?: string | null;
 }
 
+// Rechte im Modul `vorlagen`
+export interface VorlagenRechte {
+  ansehen: boolean;
+  erstellen: boolean;
+  bearbeiten: boolean;
+  loeschen: boolean;
+}
+
 // Template creation/update payload
 export interface TemplatePayload {
   titel: string;

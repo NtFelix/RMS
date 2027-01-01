@@ -17,6 +17,7 @@ import DashboardRootLayout from "./layout";
 import { DashboardGate } from "./dashboard-gate";
 import { DashboardLayoutSkeleton } from "@/components/dashboard/dashboard-layout-skeleton";
 import { KautionenRechtSync } from "@/components/kaution/kautionen-recht-sync";
+import { VorlagenRechtSync } from "@/components/templates/vorlagen-recht-sync";
 import DashboardInnerLayout from "./layout-inner";
 import { AboUebergabeHinweis } from "@/components/dashboard/abo-uebergabe-hinweis";
 
@@ -38,6 +39,7 @@ jest.mock("@/lib/server/user-data", () => ({
 
 jest.mock("@/components/providers/csp-nonce-sync", () => ({ CSPNonceSync: () => null }));
 jest.mock("./layout-inner", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/components/templates/vorlagen-recht-sync", () => ({ VorlagenRechtSync: () => null }));
 jest.mock("@/components/kaution/kautionen-recht-sync", () => ({ KautionenRechtSync: () => null }));
 
 const mockHasPermission = hasPermission as jest.Mock;
@@ -106,9 +108,11 @@ describe("DashboardGate - Modulrecht Kautionen (GH-6)", () => {
   });
 
   it("berechnet das Recht bei jedem Rendern des Layouts neu (Nutzer- und Organisationswechsel)", async () => {
-    mockHasPermission.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    let recht = true;
+    mockHasPermission.mockImplementation(async () => recht);
 
     expect((await layoutProps()).canViewKautionen).toBe(true);
+    recht = false;
     expect((await layoutProps()).canViewKautionen).toBe(false);
   });
 
@@ -119,6 +123,17 @@ describe("DashboardGate - Modulrecht Kautionen (GH-6)", () => {
 
     expect(mockGetSidebarUserData).toHaveBeenCalledTimes(1);
     expect(mockGetSidebarUserData).toHaveBeenCalledWith({ marker: "supabase" }, { id: "user-1" }, { stripe_subscription_status: "active", stripe_price_id: null });
+  });
+});
+
+describe("DashboardGate - Modulrecht Vorlagen", () => {
+  it("gibt jede Aktion einzeln weiter", async () => {
+    mockHasPermission.mockImplementation(async (modul: string, aktion: string) => modul === "vorlagen" && aktion === "ansehen");
+
+    expect(await childProps(VorlagenRechtSync)).toEqual({
+      rechte: { ansehen: true, erstellen: false, bearbeiten: false, loeschen: false },
+      userId: "user-1",
+    });
   });
 });
 
