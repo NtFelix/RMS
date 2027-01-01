@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { formatNumber } from "@/utils/format"
 import { NO_CACHE_HEADERS } from "@/lib/constants/http"
 import { parsePlz } from "@/lib/address"
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response"
 import { mieteProQm } from "@/lib/objekte-auswertung"
 import { pickCurrentTenantPerApartment } from "@/lib/tenant-access"
 import { getTodayISOString, isTenantActive } from "@/utils/date-calculations"
@@ -52,6 +53,22 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
+  try {
+    // RLS trennt nur Organisationen: Häuser, Mieten und Leerstand nur mit haeuser:ansehen, wie auf /haeuser
+    const { requireApiPermission } = await import("@/lib/api-permissions")
+    await requireApiPermission('haeuser', 'ansehen')
+    return await ladeHaeuser()
+  } catch (e) {
+    console.error("GET /api/haeuser error:", e)
+    // 403 PERMISSION_DENIED (Recht fehlt) oder 503 PERMISSION_CHECK_FAILED (die Prüfung selbst ist gescheitert)
+    return apiPermissionErrorResponse(e) ?? NextResponse.json({ error: "Serverfehler bei Haeuser-Abfrage." }, {
+      status: 500,
+      headers: NO_CACHE_HEADERS
+    })
+  }
+}
+
+async function ladeHaeuser() {
   const supabase = await createSupabaseServerClient()
   const { getAccessibleHaeuserIds } = await import("@/lib/object-scope")
 
@@ -63,12 +80,7 @@ export async function GET() {
   }
   const { data: houses, error: housesError } = await q
   
-  if (housesError) {
-    return NextResponse.json({ error: housesError.message }, { 
-      status: 500,
-      headers: NO_CACHE_HEADERS
-    })
-  }
+  if (housesError) throw housesError
   
   // Get apartments with their related houses
   let aptsQuery = supabase
@@ -79,12 +91,7 @@ export async function GET() {
   }
   const { data: apartments, error: aptsError } = await aptsQuery
   
-  if (aptsError) {
-    return NextResponse.json({ error: aptsError.message }, { 
-      status: 500,
-      headers: NO_CACHE_HEADERS
-    })
-  }
+  if (aptsError) throw aptsError
   
   // Get tenants to check apartment occupancy
   let tenantsQuery = supabase
@@ -96,12 +103,7 @@ export async function GET() {
   }
   const { data: tenants, error: tenantsError } = await tenantsQuery
   
-  if (tenantsError) {
-    return NextResponse.json({ error: tenantsError.message }, { 
-      status: 500,
-      headers: NO_CACHE_HEADERS
-    })
-  }
+  if (tenantsError) throw tenantsError
 
   const todayStr = getTodayISOString()
   // Nach einem Mieterwechsel hat die Wohnung mehrere Mieter: es zählt der aktuelle, nicht der erste

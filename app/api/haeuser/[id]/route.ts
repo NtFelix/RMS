@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from "next/server";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
+import { apiPermissionErrorResponse } from "@/lib/api-permission-response";
 
 // GET specific house by ID
 export async function GET(
@@ -9,8 +10,9 @@ export async function GET(
 ): Promise<NextResponse> {
     try {
         const { id } = await params;
-        const { verifyEntityInScope } = await import("@/lib/api-permissions");
-        
+        const { requireApiPermission, verifyEntityInScope } = await import("@/lib/api-permissions");
+        await requireApiPermission('haeuser', 'ansehen');
+
         if (!(await verifyEntityInScope(id))) {
             return NextResponse.json({ error: 'Permission denied' }, { 
                 status: 403,
@@ -33,7 +35,7 @@ export async function GET(
                     headers: NO_CACHE_HEADERS
                 });
             }
-            return NextResponse.json({ error: error.message }, { 
+            return NextResponse.json({ error: 'Serverfehler bei Haeuser-Abfrage.' }, { 
                 status: 500,
                 headers: NO_CACHE_HEADERS
             });
@@ -45,7 +47,7 @@ export async function GET(
         });
     } catch (e) {
         console.error('Server error GET /api/haeuser/[id]:', e);
-        return NextResponse.json({ error: 'Serverfehler bei Haeuser-Abfrage.' }, { 
+        return apiPermissionErrorResponse(e) ?? NextResponse.json({ error: 'Serverfehler bei Haeuser-Abfrage.' }, { 
             status: 500,
             headers: NO_CACHE_HEADERS
         });

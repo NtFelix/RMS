@@ -92,23 +92,17 @@ export function usePropertyHierarchy() {
       try {
         setState(prev => ({ ...prev, isLoading: true, error: null, errorKind: null }))
 
-        // Fetch houses
-        const housesResponse = await fetch('/api/haeuser')
-        if (!housesResponse.ok) {
-          throw new Error('Failed to fetch houses')
-        }
-        const houses = await housesResponse.json()
-
-        // Apartments and tenants need wohnungen:ansehen / mieter:ansehen (403 otherwise): without the right they
-        // are simply not part of the hierarchy, so the file tree shows neither their names nor their folders
-        const [apartments, tenants] = await Promise.all([
+        // Each list needs the view right of its module (403 otherwise): without the right it is simply not part of the
+        // hierarchy, so the file tree shows neither the names nor the folders
+        const [houses, apartments, tenants] = await Promise.all([
+          fetchOptionalList<House>('/api/haeuser', 'houses'),
           fetchOptionalList<Apartment>('/api/wohnungen', 'apartments'),
           fetchOptionalList<Tenant>('/api/mieter', 'tenants'),
         ])
 
         if (cancelled) return
         setState({
-          houses: houses || [],
+          houses,
           apartments,
           tenants,
           isLoading: false,

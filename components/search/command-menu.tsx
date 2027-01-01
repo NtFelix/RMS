@@ -39,6 +39,8 @@ import {
   getUserApartmentCount,
 } from "@/app/user-actions"
 import { ROUTES } from "@/lib/constants"
+import { haeuserAusWohnungen } from "@/lib/haeuser-aus-wohnungen"
+import { API_PERMISSION_DENIED_CODE } from "@/lib/permissions-core"
 
 // Stelle sicher, dass der Mieter-Link im Command-Menü korrekt ist
 const navigationItems = [
@@ -432,7 +434,10 @@ export function CommandMenu() {
 
     try {
       const response = await fetch(`/api/${entityType}`)
-      if (!response.ok) throw new Error(`Failed to fetch ${entityType}`)
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw Object.assign(new Error(`Failed to fetch ${entityType}`), { code: body?.code })
+      }
 
       const data = await response.json()
 
@@ -444,7 +449,10 @@ export function CommandMenu() {
 
       return data
     } catch (error) {
-      console.error('Error fetching %s:', entityType, error)
+      // Ein fehlendes Leserecht ist ein erwarteter Fall, kein Fehler fürs Protokoll
+      if ((error as { code?: string }).code !== API_PERMISSION_DENIED_CODE) {
+        console.error('Error fetching %s:', entityType, error)
+      }
       throw error
     }
   }, [])
@@ -604,7 +612,11 @@ export function CommandMenu() {
     try {
       const [apartments, houses] = await Promise.all([
         fetchEntityData('wohnungen'),
-        fetchEntityData('haeuser')
+        // Ohne haeuser:ansehen bleibt die Wohnung bearbeitbar, siehe haeuserAusWohnungen
+        fetchEntityData('haeuser').catch((error) => {
+          if (error?.code === API_PERMISSION_DENIED_CODE) return null
+          throw error
+        })
       ])
 
       const apartment = apartments.find((a: any) => a.id === apartmentId)
@@ -624,7 +636,7 @@ export function CommandMenu() {
 
         useModalStore.getState().openWohnungModal(
           apartmentWithContext,
-          houses,
+          houses ?? haeuserAusWohnungen(apartments),
           onSuccess,
           undefined, // apartmentCount
           undefined, // apartmentLimit
