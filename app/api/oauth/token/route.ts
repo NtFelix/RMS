@@ -91,19 +91,24 @@ export async function POST(request: NextRequest) {
 
         const responseText = await tokenResponse.text();
         console.log('Supabase token response status:', tokenResponse.status);
-        console.log('Supabase token response:', responseText);
 
         if (!tokenResponse.ok) {
-            let errorData: any = {};
+            let errorData: { error?: unknown; error_description?: unknown; message?: unknown } = {};
             try {
                 errorData = JSON.parse(responseText);
-            } catch (e) {
-                console.error('Failed to parse error response from Supabase token endpoint:', e);
+            } catch {
+                console.error('Failed to parse error response from Supabase token endpoint', { status: tokenResponse.status });
             }
+
+            const safeErrorCode = typeof errorData.error === 'string' ? errorData.error : 'token_exchange_failed';
+            console.error('Supabase token exchange failed', {
+                status: tokenResponse.status,
+                error: safeErrorCode,
+            });
 
             return NextResponse.json(
                 {
-                    error: errorData.error || 'token_exchange_failed',
+                    error: safeErrorCode,
                     error_description: errorData.error_description || errorData.message || `Token exchange failed: ${tokenResponse.status}`
                 },
                 { status: tokenResponse.status, headers: NO_CACHE_HEADERS }
