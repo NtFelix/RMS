@@ -86,4 +86,55 @@ describe('Mietevo agent tools AI SDK v7 inputSchema', () => {
       'jwt-1',
     );
   });
+
+  it('createAufgabe rejects empty/oversized fields, invalid UUID, and extra keys', () => {
+    const schema = (createAufgabe as unknown as { inputSchema: { safeParse: (v: unknown) => { success: boolean } } }).inputSchema;
+    expect(schema.safeParse({ titel: '   ' }).success).toBe(false);
+    expect(schema.safeParse({ titel: 'x'.repeat(201) }).success).toBe(false);
+    expect(schema.safeParse({ titel: 'OK', beschreibung: 'x'.repeat(4001) }).success).toBe(false);
+    expect(schema.safeParse({ titel: 'OK', hausId: 'not-a-uuid' }).success).toBe(false);
+    expect(schema.safeParse({ titel: 'OK', extra: 'injected' }).success).toBe(false);
+  });
+
+  it.each([
+    { name: 'fetchFinanzen', tool: fetchFinanzen },
+    { name: 'fetchMieter', tool: fetchMieter },
+    { name: 'getHaeuser', tool: getHaeuser },
+  ])('$name rejects out-of-range/non-integer limit and unexpected extra keys', ({ tool }) => {
+    const schema = (tool as unknown as { inputSchema: { safeParse: (v: unknown) => { success: boolean } } }).inputSchema;
+    expect(schema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(schema.safeParse({ limit: -5 }).success).toBe(false);
+    expect(schema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(schema.safeParse({ limit: 1.5 }).success).toBe(false);
+    expect(schema.safeParse({ limit: Number.NaN }).success).toBe(false);
+    expect(schema.safeParse({ limit: Number.POSITIVE_INFINITY }).success).toBe(false);
+    expect(schema.safeParse({ unexpected: true }).success).toBe(false);
+    expect(schema.safeParse({ limit: 1 }).success).toBe(true);
+    expect(schema.safeParse({ limit: 100 }).success).toBe(true);
+  });
+
+  it('fetchMieter rejects oversized search and PostgREST filter injection chars', () => {
+    const schema = (fetchMieter as unknown as { inputSchema: { safeParse: (v: unknown) => { success: boolean } } }).inputSchema;
+    expect(schema.safeParse({ search: '   ' }).success).toBe(false);
+    expect(schema.safeParse({ search: 'a'.repeat(101) }).success).toBe(false);
+    expect(schema.safeParse({ search: 'foo,id.neq.0' }).success).toBe(false);
+    expect(schema.safeParse({ search: 'foo(bar)' }).success).toBe(false);
+    expect(schema.safeParse({ search: 'foo\\bar' }).success).toBe(false);
+    expect(schema.safeParse({ search: 'Max Müller' }).success).toBe(true);
+    expect(schema.safeParse({ search: 'max@example.de' }).success).toBe(true);
+    expect(schema.safeParse({ search: "O'Brien" }).success).toBe(true);
+  });
+
+  it.each([
+    { name: 'createAufgabe', fn: () => createAufgabe.execute!({ titel: 'Test' }, { toolCallId: 'tc1', messages: [] } as never) },
+    { name: 'fetchFinanzen', fn: () => fetchFinanzen.execute!({ limit: 10 }, { toolCallId: 'tc2', messages: [] } as never) },
+    { name: 'fetchMieter', fn: () => fetchMieter.execute!({ limit: 10 }, { toolCallId: 'tc3', messages: [] } as never) },
+    { name: 'getHaeuser', fn: () => getHaeuser.execute!({ limit: 10 }, { toolCallId: 'tc4', messages: [] } as never) },
+  ])('$name fails closed when orgId context is missing or blank', async ({ fn }) => {
+    await expect(fn()).rejects.toThrow();
+    await expect(
+      agentRuntimeLocalStorage.run({ orgId: '   ' }, fn),
+    ).rejects.toThrow();
+    expect(mockedSandboxRpc).not.toHaveBeenCalled();
+  });
 });
