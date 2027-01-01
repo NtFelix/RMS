@@ -50,7 +50,6 @@ export function KautionDokumenteTab({ details, rechte, onGeaendert, onFehler }: 
   const bewegungen = new Map(details.kontoauszug.map((bewegung) => [bewegung.id, bewegung]));
   const [oeffnetId, setOeffnetId] = useState<string | null>(null);
   const [loesenZiel, setLoesenZiel] = useState<KautionBeleg | null>(null);
-  const [loest, setLoest] = useState(false);
 
   // Only bookings that are not cancelled can get a new receipt.
   const auswahl: KautionBelegAuswahl[] = details.kontoauszug
@@ -64,28 +63,6 @@ export function KautionDokumenteTab({ details, rechte, onGeaendert, onFehler }: 
       await oeffneKautionBeleg(beleg.dokument_id, onFehler);
     } finally {
       setOeffnetId(null);
-    }
-  };
-
-  const loesen = async () => {
-    if (!loesenZiel || loest) return;
-    const ziel = loesenZiel;
-    setLoest(true);
-    try {
-      const ergebnis = await entferneKautionBelegAction({ bewegungId: ziel.bewegung_id });
-      setLoesenZiel(null);
-      if (ergebnis.success) {
-        toast({ title: "Beleg von der Buchung gelöst.", variant: "success" });
-        await onGeaendert();
-      } else {
-        const fehler = ergebnis.error ?? { message: KAUTION_FEHLER_FALLBACK_MESSAGE };
-        if (!onFehler(fehler)) toast({ title: "Beleg nicht gelöst", description: fehler.message, variant: "destructive" });
-      }
-    } catch {
-      setLoesenZiel(null);
-      toast({ title: "Beleg nicht gelöst", description: KAUTION_FEHLER_FALLBACK_MESSAGE, variant: "destructive" });
-    } finally {
-      setLoest(false);
     }
   };
 
@@ -133,7 +110,7 @@ export function KautionDokumenteTab({ details, rechte, onGeaendert, onFehler }: 
                       Öffnen<span className="sr-only"> Beleg {name}</span>
                     </Button>
                     {rechte.bearbeiten ? (
-                      <Button type="button" variant="ghost" size="sm" disabled={loest} onClick={() => setLoesenZiel(beleg)}>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setLoesenZiel(beleg)}>
                         Beleg lösen<span className="sr-only"> ({name})</span>
                       </Button>
                     ) : null}
@@ -153,34 +130,75 @@ export function KautionDokumenteTab({ details, rechte, onGeaendert, onFehler }: 
         )}
       </section>
 
-      <AlertDialog
-        open={loesenZiel !== null}
-        onOpenChange={(offen) => {
-          if (!offen && !loest) setLoesenZiel(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Beleg von der Buchung lösen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Die Datei bleibt in der Dokumentenverwaltung erhalten. Sie wird nur nicht mehr dieser Buchung zugeordnet.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={loest}>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={loest}
-              onClick={(event) => {
-                // Stays open until the answer: the dialog closes itself in `loesen`.
-                event.preventDefault();
-                void loesen();
-              }}
-            >
-              Lösen
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <KautionBelegLoesenDialog beleg={loesenZiel} onClose={() => setLoesenZiel(null)} onGeloest={onGeaendert} onFehler={onFehler} />
     </div>
+  );
+}
+
+/** Asks before a receipt is detached from its booking. The file stays in the document management. */
+export function KautionBelegLoesenDialog({
+  beleg,
+  onClose,
+  onGeloest,
+  onFehler,
+}: {
+  /** The receipt to detach; `null` while the dialog is closed. */
+  beleg: KautionBeleg | null;
+  onClose: () => void;
+  onGeloest: () => void | Promise<void>;
+  onFehler: (fehler: KautionActionError) => boolean;
+}) {
+  const [loest, setLoest] = useState(false);
+
+  const loesen = async () => {
+    if (!beleg || loest) return;
+    setLoest(true);
+    try {
+      const ergebnis = await entferneKautionBelegAction({ bewegungId: beleg.bewegung_id });
+      onClose();
+      if (ergebnis.success) {
+        toast({ title: "Beleg von der Buchung gelöst.", variant: "success" });
+        await onGeloest();
+      } else {
+        const fehler = ergebnis.error ?? { message: KAUTION_FEHLER_FALLBACK_MESSAGE };
+        if (!onFehler(fehler)) toast({ title: "Beleg nicht gelöst", description: fehler.message, variant: "destructive" });
+      }
+    } catch {
+      onClose();
+      toast({ title: "Beleg nicht gelöst", description: KAUTION_FEHLER_FALLBACK_MESSAGE, variant: "destructive" });
+    } finally {
+      setLoest(false);
+    }
+  };
+
+  return (
+    <AlertDialog
+      open={beleg !== null}
+      onOpenChange={(offen) => {
+        if (!offen && !loest) onClose();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Beleg von der Buchung lösen?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Die Datei bleibt in der Dokumentenverwaltung erhalten. Sie wird nur nicht mehr dieser Buchung zugeordnet.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loest}>Abbrechen</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={loest}
+            onClick={(event) => {
+              // Stays open until the answer: the dialog closes itself in `loesen`.
+              event.preventDefault();
+              void loesen();
+            }}
+          >
+            Lösen
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

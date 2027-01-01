@@ -26,8 +26,8 @@ import { KautionAbrechnungTab } from "@/components/kaution/kaution-abrechnung-ta
 import { useKautionFlag } from "@/hooks/use-kaution-flag";
 import {
   KAUTION_FEHLER_FALLBACK_MESSAGE,
+  KAUTION_FEHLER_TITEL,
   getKautionFehlerVerhalten,
-  type KautionFehlerVerhalten,
 } from "@/lib/kautionen-errors";
 import { KAUTION_ART_LABELS, kautionHatKonto } from "@/lib/kautionen-constants";
 import type { KautionDetails, KautionListenEintrag, KautionRate, KautionRechte, KautionVorschlag } from "@/types/Kaution";
@@ -84,16 +84,6 @@ type Ansicht =
       /** Earlier deposits of the tenant (only without a deposit at the current tenancy, otherwise empty). */
       fruehere: KautionListenEintrag[];
     };
-
-const FEHLER_TITEL: Record<KautionFehlerVerhalten, string> = {
-  anmelden: "Anmeldung erforderlich",
-  berechtigung: "Keine Berechtigung",
-  dialog_schliessen: "Kein Zugriff",
-  neu_laden: "Daten werden aktualisiert",
-  formular: "Eingabe prüfen",
-  toast: "Aktion nicht möglich",
-  wiederholen: "Bitte erneut versuchen",
-};
 
 /**
  * Unsaved input: several forms can be open at the same time (agreement in the overview, booking in the statement), the
@@ -212,7 +202,7 @@ export function KautionDialog() {
   /** No access (anymore) or session expired: nothing to show, tell the user, (sign in again) and close. */
   const beendeMitHinweis = useCallback(
     (verhalten: "dialog_schliessen" | "anmelden", message: string) => {
-      toast({ title: FEHLER_TITEL[verhalten], description: message, variant: "destructive" });
+      toast({ title: KAUTION_FEHLER_TITEL[verhalten], description: message, variant: "destructive" });
       if (verhalten === "anmelden") routerRef.current.push("/auth/login");
       closeKautionModal({ force: true });
     },
@@ -311,7 +301,7 @@ export function KautionDialog() {
         beendeMitHinweis(verhalten, fehler.message);
         return true;
       }
-      toast({ title: FEHLER_TITEL[verhalten], description: fehler.message, variant: "destructive" });
+      toast({ title: KAUTION_FEHLER_TITEL[verhalten], description: fehler.message, variant: "destructive" });
       // The data changed or the rights changed: show the current state ("berechtigung": buttons get disabled).
       if (verhalten === "neu_laden" || verhalten === "berechtigung") void reload();
       return true;

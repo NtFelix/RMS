@@ -2,10 +2,12 @@
 
 import { Suspense, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Euro, Gauge, History, Pencil, Plus, Users, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Euro, Gauge, History, Pencil, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
+import { useKautionenSichtbar } from "@/hooks/use-kaution-flag";
 import { useMietverhaeltnisSichtbar } from "@/hooks/use-mietverhaeltnis-flag";
+import type { HausKaution } from "@/lib/haus-kautionen";
 import type { HausVertrag } from "@/lib/mietvertrag";
 import type { BereichErgebnis, HausFinanzen, HausZaehler } from "@/lib/server/haus-bereiche";
 import type { HausDetail, HausDetailMieter, HausDetailRechte, HausDetailWohnung } from "@/lib/server/haus-detail";
@@ -13,41 +15,15 @@ import { TENANT_CHECK_FAILED_MESSAGE } from "@/lib/tenant-access";
 import { cn } from "@/lib/utils";
 import { datum, euro, qm } from "./format";
 import { bereichPfad } from "./haus-bereiche";
-import { DATEN_FLAECHE_CLASS, DetailKarte, FussLink, KennzahlKachel } from "./haus-detail-ui";
+import { DetailKarte, FussLink, KartenFehler, KennzahlKachel, PlusKnopf, ZEILEN_CLASS } from "./haus-detail-ui";
 import { BuchungZeilen, VerlaufFinanzen } from "./haus-finanzen";
 import { VerlaufKarteSkeleton } from "./haus-verlauf-bausteine";
 import { ZaehlerZeilen } from "./haus-zaehler";
+import { KautionKarte } from "./kaution-karte";
 import { MietvertragKarte } from "./mietvertrag-karte";
 import { PersonZeile } from "./person-zeile";
 import { hausPfad, wohnungPfad } from "./pfade";
 import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
-
-const LISTE_CLASS = cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5");
-
-/** Gestrichelter Plus-Knopf im Kopf einer Karte, wie in den Zeilen der Wohnungsliste. */
-function PlusKnopf({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground transition-colors hover:border-primary/60 hover:bg-surface-container hover:text-foreground max-md:size-10"
-    >
-      <Plus className="size-4" aria-hidden="true" />
-    </button>
-  );
-}
-
-function KartenFehler({ titel, icon, children }: { titel: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <DetailKarte titel={titel} icon={icon}>
-      <p role="alert" className="text-sm text-muted-foreground">
-        {children}
-      </p>
-    </DetailKarte>
-  );
-}
 
 const zeitraum = (m: HausDetailMieter) =>
   [m.einzug ? `seit ${datum(m.einzug)}` : "ohne Einzugsdatum", m.auszug && `bis ${datum(m.auszug)}`].filter(Boolean).join(", ");
@@ -66,7 +42,7 @@ function MieterKarte({ mieter, rechte, onHinzufuegen }: { mieter: HausDetailMiet
         </p>
       ) : mieter.length > 0 ? (
         <>
-          <ul className={LISTE_CLASS}>
+          <ul className={ZEILEN_CLASS}>
             {mieter.map((m) => (
               <PersonZeile key={m.id} name={m.name} zusatz={[zeitraum(m), m.email].filter(Boolean).join(" · ")} />
             ))}
@@ -154,7 +130,7 @@ function MieteUndGroesse({ wohnung, sollMiete }: { wohnung: HausDetailWohnung; s
 function FruehereMieter({ mieter }: { mieter: HausDetailMieter[] }) {
   return (
     <DetailKarte titel={`Frühere Mieter (${mieter.length})`} icon={<History aria-hidden="true" />}>
-      <ol className={LISTE_CLASS}>
+      <ol className={ZEILEN_CLASS}>
         {mieter.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
             <span className="font-medium">{m.name}</span>
@@ -209,6 +185,7 @@ export function WohnungDetail({
   wohnung,
   heute,
   vertraege,
+  kautionen,
   finanzen,
   zaehler,
 }: {
@@ -217,12 +194,14 @@ export function WohnungDetail({
   /** YYYY-MM-DD vom Server, damit Server und Browser denselben Tag zeigen. */
   heute: string;
   vertraege: Promise<BereichErgebnis<Record<string, HausVertrag>>> | null;
+  kautionen: Promise<BereichErgebnis<HausKaution[]>> | null;
   finanzen: Promise<BereichErgebnis<HausFinanzen>> | null;
   zaehler: Promise<BereichErgebnis<HausZaehler[]>> | null;
 }) {
   const { haus, wohnungen, rechte } = detail;
   const { wohnungBearbeiten, zaehlerVerwalten, mieterHinzufuegen } = useHausDetailAktionen(detail);
   const vertragSichtbar = useMietverhaeltnisSichtbar(rechte.mieterAnsehen);
+  const kautionSichtbar = useKautionenSichtbar(rechte.kautionenAnsehen);
   const frueher = wohnung.mieterVerlauf.filter((m) => !wohnung.aktuelleMieter.some((a) => a.id === m.id));
   const neuerMieter = () => mieterHinzufuegen(wohnung);
   const platzhalter = <VerlaufKarteSkeleton className="min-h-56" />;
@@ -262,6 +241,11 @@ export function WohnungDetail({
               </Suspense>
             ) : (
               <MieterKarte mieter={wohnung.aktuelleMieter} rechte={rechte} onHinzufuegen={neuerMieter} />
+            )}
+            {kautionSichtbar && kautionen && (
+              <Suspense fallback={platzhalter}>
+                <KautionKarte hausId={haus.id} wohnung={wohnung} kautionen={kautionen} darfAnlegen={rechte.kautionenErstellen} />
+              </Suspense>
             )}
             {zaehler && (
               <Suspense fallback={platzhalter}>

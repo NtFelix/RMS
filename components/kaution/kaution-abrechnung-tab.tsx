@@ -71,6 +71,33 @@ export function KautionAbrechnungTab({
   onEinbehaltDirtyChange,
   onBuchungErfassen,
 }: KautionAbrechnungTabProps) {
+  return (
+    <div className="space-y-4">
+      <KautionAbrechnungAbzuege details={details} rechte={rechte} onBuchungErfassen={onBuchungErfassen} />
+
+      <KautionAbrechnungBerechnung tenantId={tenantId} details={details} rechte={rechte} onFehler={onFehler} onBuchungErfassen={onBuchungErfassen} />
+
+      <KautionAbrechnungEinbehalt
+        details={details}
+        rechte={rechte}
+        onGeaendert={onGeaendert}
+        onFehler={onFehler}
+        onEinbehaltDirtyChange={onEinbehaltDirtyChange}
+        onBuchungErfassen={onBuchungErfassen}
+      />
+    </div>
+  );
+}
+
+/** Calculation for a settlement date and the PDF made from it. `nummeriert`: as steps 2 and 3 of the settlement tab. */
+export function KautionAbrechnungBerechnung({
+  tenantId,
+  details,
+  rechte,
+  onFehler,
+  onBuchungErfassen,
+  nummeriert = true,
+}: Omit<KautionAbrechnungTabProps, "onGeaendert" | "onEinbehaltDirtyChange"> & { nummeriert?: boolean }) {
   const basisId = useId();
   const { funktionen, bewegungsarten } = useKautionFlag();
   // Interest credits only with the function flag `zinsen` AND if the flag payload allows the booking type (like the statement).
@@ -140,11 +167,9 @@ export function KautionAbrechnungTab({
 
   return (
     <div className="space-y-4">
-      <KautionAbrechnungAbzuege details={details} rechte={rechte} onBuchungErfassen={onBuchungErfassen} />
-
       <section aria-labelledby={`${basisId}-berechnung`} className="space-y-4 rounded-xl border p-4 sm:p-6">
         <h3 id={`${basisId}-berechnung`} className="text-base font-semibold">
-          2. Berechnung
+          {nummeriert ? "2. Berechnung" : "Berechnung"}
         </h3>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -298,15 +323,7 @@ export function KautionAbrechnungTab({
         stichtag={abrechnung !== null && aktuell !== null ? aktuell.stichtag : null}
         darfAnsehen={rechte.ansehen}
         dokumenteAktiv={funktionen.dokumente}
-      />
-
-      <KautionAbrechnungEinbehalt
-        details={details}
-        rechte={rechte}
-        onGeaendert={onGeaendert}
-        onFehler={onFehler}
-        onEinbehaltDirtyChange={onEinbehaltDirtyChange}
-        onBuchungErfassen={onBuchungErfassen}
+        nummeriert={nummeriert}
       />
     </div>
   );

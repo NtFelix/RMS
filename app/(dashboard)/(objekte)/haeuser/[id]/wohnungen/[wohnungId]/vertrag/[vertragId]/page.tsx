@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { MietvertragDetail } from "@/components/houses/detail/mietvertrag-detail";
-import { ladeHausVertraege } from "@/lib/server/haus-bereiche";
+import { ladeHausKautionen, ladeHausVertraege } from "@/lib/server/haus-bereiche";
 import { ladeHausDetail } from "@/lib/server/haus-detail";
 import { getTodayISOString } from "@/utils/date-calculations";
 import { hausDetailOderAbbruch } from "../../../../haus-detail-abbruch";
@@ -26,6 +26,8 @@ async function VertragInhalt({ params }: { params: Params }) {
   const wohnung = detail.wohnungen.find((w) => w.id === wohnungId);
   if (!wohnung) notFound();
 
+  // Nicht awaiten: die Kaution streamt nach
+  const kautionen = detail.rechte.kautionenAnsehen ? ladeHausKautionen(detail.haus.id) : null;
   const vertraege = await ladeHausVertraege(detail.haus.id, wohnung.id);
   if (vertraege.status === "keinZugriff") redirect("/unauthorized");
   if (vertraege.status === "fehler") return <HausDetailFehler />;
@@ -43,6 +45,8 @@ async function VertragInhalt({ params }: { params: Params }) {
       fruehere={alle.filter((v) => v.id !== vertrag.id && v.stand.art === "beendet").sort((a, b) => b.beginn.localeCompare(a.beginn))}
       heute={getTodayISOString()}
       darfBearbeiten={detail.rechte.mieterBearbeiten}
+      kautionen={kautionen}
+      darfKautionAnlegen={detail.rechte.kautionenErstellen}
     />
   );
 }

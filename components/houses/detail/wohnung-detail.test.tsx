@@ -69,6 +69,7 @@ async function zeigeWohnung(w: HausDetailWohnung, { rechte = ALLE_RECHTE, vertra
             ? ok({ monate: letzteMonate(HEUTE), einnahmen: [...leer.slice(1), 900], ausgaben: leer, hatBuchungen: true, buchungen: [{ id: "f1", name: "Dezembermiete", datum: "2026-12-01", betrag: 900, einnahme: true, wohnung: "EG links" }] })
             : null
         }
+        kautionen={null}
         zaehler={rechte.zaehlerAnsehen ? ok([{ id: "z1", typ: "strom", einheit: "kWh", nummer: "S1", aktiv: true, wohnung: { id: "w1", name: "EG links" }, letzteAblesung: null }]) : null}
       />,
     );
@@ -173,7 +174,7 @@ describe("Neuer Mietvertrag", () => {
 describe("MietvertragDetail", () => {
   const zeige = (props: Partial<React.ComponentProps<typeof MietvertragDetail>> = {}) =>
     act(async () => {
-      render(<MietvertragDetail haus={{ id: "h1", name: "Testhaus" }} wohnung={wohnung([{ ...MAX, mietverhaeltnisId: "v1" }, ERIKA])} vertrag={vertrag()} fruehere={[]} heute={HEUTE} darfBearbeiten {...props} />);
+      render(<MietvertragDetail haus={{ id: "h1", name: "Testhaus" }} wohnung={wohnung([{ ...MAX, mietverhaeltnisId: "v1" }, ERIKA])} vertrag={vertrag()} fruehere={[]} heute={HEUTE} darfBearbeiten kautionen={null} darfKautionAnlegen {...props} />);
     });
 
   it("zeigt Miethistorie und Laufzeit und ordnet fehlende Mieter zu", async () => {

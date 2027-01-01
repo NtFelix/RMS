@@ -5,6 +5,7 @@ import { hausPfad } from "./pfade";
 const BEREICHE = [
   { segment: "wohnungen", label: "Wohnungen & Mieter", recht: "wohnungenAnsehen" },
   { segment: "finanzen", label: "Finanzen", recht: "finanzenAnsehen" },
+  { segment: "kautionen", label: "Kautionen", recht: "kautionenAnsehen" },
   { segment: "abrechnungen", label: "Abrechnungen", recht: "betriebskostenAnsehen" },
   { segment: "zaehler", label: "Zähler", recht: "zaehlerAnsehen" },
 ] as const satisfies readonly { segment: string; label: string; recht: keyof HausDetailRechte }[];

@@ -27,6 +27,8 @@ interface KautionBelegUploadProps {
   /** Errors of the upload: `true` if the deposit dialog handled it (toast, reload, close, sign-in). */
   onFehler: (fehler: KautionActionError) => boolean;
   onAbbrechen?: () => void;
+  /** In its own dialog: without the border around the form. */
+  eingebettet?: boolean;
 }
 
 /**
@@ -37,7 +39,7 @@ interface KautionBelegUploadProps {
  * - Status for assistive technology: `role="status"` with the text "Der Beleg wird hochgeladen." while sending.
  * - No logging here: neither the file name nor the booking leaves the form except as the request itself.
  */
-export function KautionBelegUpload({ auswahl, vorgabeBewegungId, onHochgeladen, onFehler, onAbbrechen }: KautionBelegUploadProps) {
+export function KautionBelegUpload({ auswahl, vorgabeBewegungId, onHochgeladen, onFehler, onAbbrechen, eingebettet = false }: KautionBelegUploadProps) {
   const basisId = useId();
   const [bewegungId, setBewegungId] = useState<string>(vorgabeBewegungId ?? "");
   const [datei, setDatei] = useState<File | null>(null);
@@ -93,7 +95,7 @@ export function KautionBelegUpload({ auswahl, vorgabeBewegungId, onHochgeladen, 
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-labelledby={`${basisId}-titel`} className="space-y-3 rounded-xl border p-4">
+    <form onSubmit={handleSubmit} aria-labelledby={`${basisId}-titel`} className={eingebettet ? "space-y-3" : "space-y-3 rounded-xl border p-4"}>
       <h4 id={`${basisId}-titel`} className="text-sm font-semibold">
         Beleg hinzufügen
       </h4>

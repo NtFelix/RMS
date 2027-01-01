@@ -221,7 +221,7 @@ interface KautionEntfernenDialogProps {
 }
 
 /** Confirmation before a deposit without bookings is moved to the trash bin (`deleteKautionAction`). */
-function KautionEntfernenDialog({ open, onOpenChange, tenantId, kautionId, onEntfernt, onFehler }: KautionEntfernenDialogProps) {
+export function KautionEntfernenDialog({ open, onOpenChange, tenantId, kautionId, onEntfernt, onFehler }: KautionEntfernenDialogProps) {
   const [serverFehler, setServerFehler] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);

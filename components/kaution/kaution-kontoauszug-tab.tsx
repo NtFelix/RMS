@@ -1,8 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronRight, Minus, Paperclip, Plus, Scissors } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Paperclip, Scissors } from "lucide-react";
 import type { KautionActionError } from "@/app/kautionen-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,14 +12,13 @@ import { KautionBuchungForm, type KautionBuchungVorgabe } from "@/components/kau
 import { KEINE_BERECHTIGUNG_TEXT } from "@/components/kaution/kaution-feld";
 import { KautionBelegUpload } from "@/components/kaution/kaution-beleg-upload";
 import { oeffneKautionBeleg } from "@/components/kaution/kaution-beleg-oeffnen";
-import { bewegungBeschreibung, formatBetrag, formatDatum } from "@/components/kaution/kaution-format";
+import { KautionBewegungDetails } from "@/components/kaution/kaution-bewegung-details";
+import { BUCHUNG_ICONS, bewegungBeschreibung, formatBetrag, formatDatum, hatDetails } from "@/components/kaution/kaution-format";
 import { KautionStornoDialog } from "@/components/kaution/kaution-storno-dialog";
-import { KautionZinsSegmenteTabelle } from "@/components/kaution/kaution-zins-segmente";
 import {
   KAUTION_ABZUG_KATEGORIE_LABELS,
   KAUTION_BEWEGUNGSART_LABELS,
   KAUTION_BUCHUNG_TITEL,
-  KAUTION_ZINSMETHODE_LABELS,
 } from "@/lib/kautionen-constants";
 import { endeEinschliessendSicher } from "@/lib/kautionen-zinsen";
 import { cn } from "@/lib/utils";
@@ -29,7 +27,6 @@ import type {
   KautionBewegungsArt,
   KautionDetails,
   KautionRechte,
-  KautionZinsGrundlage,
 } from "@/types/Kaution";
 
 /**
@@ -65,25 +62,6 @@ interface KautionKontoauszugTabProps {
    * form then opens with the rate assigned (after the same confirmation as switching the booking type).
    */
   zahlungsVorgabe?: (KautionBuchungVorgabe & { nonce: number }) | null;
-}
-
-const BUCHUNG_ICONS: Record<KautionBewegungsArt, LucideIcon> = {
-  einzahlung: ArrowDownToLine,
-  zinsgutschrift: Plus,
-  auszahlung: ArrowUpFromLine,
-  abzug: Minus,
-};
-
-/** Details that fit into the expandable row (reason, note, recipient, cancellation, calculation basis of an interest credit). */
-function hatDetails(bewegung: KautionBewegung): boolean {
-  return Boolean(
-    bewegung.grund ||
-      bewegung.interne_notiz ||
-      bewegung.empfaenger ||
-      bewegung.storniert_am ||
-      bewegung.storno_grund ||
-      bewegung.berechnungsgrundlage
-  );
 }
 
 export function KautionKontoauszugTab({
@@ -411,16 +389,7 @@ export function KautionKontoauszugTab({
                       <TableRow id={detailId} className="bg-muted/30">
                         <TableCell />
                         <TableCell colSpan={5}>
-                          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                            {bewegung.grund ? <DetailEintrag label="Grund" wert={bewegung.grund} /> : null}
-                            {bewegung.empfaenger ? <DetailEintrag label="Empfänger" wert={bewegung.empfaenger} /> : null}
-                            {bewegung.interne_notiz ? <DetailEintrag label="Notiz" wert={bewegung.interne_notiz} /> : null}
-                            {storniert ? (
-                              <DetailEintrag label="Storniert am" wert={formatDatum(bewegung.storniert_am)} />
-                            ) : null}
-                            {bewegung.storno_grund ? <DetailEintrag label="Storno-Grund" wert={bewegung.storno_grund} /> : null}
-                          </dl>
-                          {bewegung.berechnungsgrundlage ? <KautionBerechnungsgrundlage grundlage={bewegung.berechnungsgrundlage} /> : null}
+                          <KautionBewegungDetails bewegung={bewegung} />
                         </TableCell>
                       </TableRow>
                     ) : null}
@@ -441,40 +410,6 @@ export function KautionKontoauszugTab({
         onStorniert={onGeaendert}
         onFehler={onFehler}
       />
-    </div>
-  );
-}
-
-function DetailEintrag({ label, wert }: { label: string; wert: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="whitespace-pre-wrap break-words text-sm">{wert}</dd>
-    </div>
-  );
-}
-
-/**
- * "Berechnungsgrundlage" of an interest credit (server snapshot, never recalculated here): method, proposal against
- * the booked amount, the deviation and the sections. A manual credit has no proposal and says so.
- */
-function KautionBerechnungsgrundlage({ grundlage }: { grundlage: KautionZinsGrundlage }) {
-  const manuell = grundlage.manuell || grundlage.methode === "manuell";
-  return (
-    <div className="mt-3 space-y-2" data-testid="kaution-berechnungsgrundlage">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Berechnungsgrundlage</p>
-      {manuell ? <p className="text-sm">Manuell erfasst, kein Zinssatz hinterlegt.</p> : null}
-      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-        {!manuell && grundlage.methode !== "manuell" ? (
-          <DetailEintrag label="Zinsmethode" wert={KAUTION_ZINSMETHODE_LABELS[grundlage.methode]} />
-        ) : null}
-        {grundlage.vorschlag_betrag !== undefined ? (
-          <DetailEintrag label="Vorschlag" wert={formatBetrag(grundlage.vorschlag_betrag)} />
-        ) : null}
-        <DetailEintrag label="Gebucht" wert={formatBetrag(grundlage.gebucht_betrag)} />
-        {grundlage.abweichung !== undefined ? <DetailEintrag label="Abweichung" wert={formatBetrag(grundlage.abweichung)} /> : null}
-      </dl>
-      {grundlage.segmente && grundlage.segmente.length > 0 ? <KautionZinsSegmenteTabelle segmente={grundlage.segmente} /> : null}
     </div>
   );
 }

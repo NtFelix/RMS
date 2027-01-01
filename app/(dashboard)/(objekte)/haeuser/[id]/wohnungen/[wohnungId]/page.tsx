@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { ladeHausVertraege, ladeHausZaehler, ladeWohnungFinanzen } from "@/lib/server/haus-bereiche";
+import { ladeHausKautionen, ladeHausVertraege, ladeHausZaehler, ladeWohnungFinanzen } from "@/lib/server/haus-bereiche";
 import { ladeHausDetail } from "@/lib/server/haus-detail";
 import { getTodayISOString } from "@/utils/date-calculations";
 import { WohnungDetail } from "@/components/houses/detail/wohnung-detail";
@@ -24,7 +24,7 @@ async function WohnungInhalt({ params }: { params: Promise<{ id: string; wohnung
   if (!detail.rechte.wohnungenAnsehen) redirect("/unauthorized");
   const wohnung = detail.wohnungen.find((w) => w.id === wohnungId);
   if (!wohnung) notFound();
-  const { finanzenAnsehen, zaehlerAnsehen, mieterAnsehen } = detail.rechte;
+  const { finanzenAnsehen, kautionenAnsehen, zaehlerAnsehen, mieterAnsehen } = detail.rechte;
   return (
     <WohnungDetail
       detail={detail}
@@ -32,6 +32,7 @@ async function WohnungInhalt({ params }: { params: Promise<{ id: string; wohnung
       heute={getTodayISOString()}
       // Nicht awaiten: die Karten streamen nach
       vertraege={mieterAnsehen ? ladeHausVertraege(detail.haus.id, wohnung.id) : null}
+      kautionen={kautionenAnsehen ? ladeHausKautionen(detail.haus.id) : null}
       finanzen={finanzenAnsehen ? ladeWohnungFinanzen(detail.haus.id, wohnung.id) : null}
       zaehler={zaehlerAnsehen ? ladeHausZaehler(detail.haus.id, wohnung.id) : null}
     />

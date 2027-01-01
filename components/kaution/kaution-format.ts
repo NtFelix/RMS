@@ -7,11 +7,12 @@
  * floating point arithmetic.
  */
 
+import { ArrowDownToLine, ArrowUpFromLine, Minus, Plus, type LucideIcon } from "lucide-react";
 import { formatCurrency } from "@/utils/format";
 import { APP_TIME_ZONE, getTodayISOString } from "@/utils/date-calculations";
 import { centsToDecimalString, parseMoneyToCents } from "@/lib/kautionen-money";
 import { KAUTION_BEWEGUNGSART_LABELS } from "@/lib/kautionen-constants";
-import type { KautionBewegung } from "@/types/Kaution";
+import type { KautionBewegung, KautionBewegungsArt } from "@/types/Kaution";
 
 const ISO_DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -82,4 +83,23 @@ export function neuerIdempotenzSchluessel(): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10xx
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export const BUCHUNG_ICONS: Record<KautionBewegungsArt, LucideIcon> = {
+  einzahlung: ArrowDownToLine,
+  zinsgutschrift: Plus,
+  auszahlung: ArrowUpFromLine,
+  abzug: Minus,
+};
+
+/** Details that fit into the expandable row (reason, note, recipient, cancellation, calculation basis of an interest credit). */
+export function hatDetails(bewegung: KautionBewegung): boolean {
+  return Boolean(
+    bewegung.grund ||
+      bewegung.interne_notiz ||
+      bewegung.empfaenger ||
+      bewegung.storniert_am ||
+      bewegung.storno_grund ||
+      bewegung.berechnungsgrundlage
+  );
 }

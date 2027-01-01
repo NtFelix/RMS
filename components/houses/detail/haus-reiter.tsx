@@ -3,14 +3,16 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartColumn, FileText, Gauge, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, FileText, Gauge, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useKautionenSichtbar } from "@/hooks/use-kaution-flag";
 import { cn } from "@/lib/utils";
 import type { BereichLink, BereichSegment } from "./haus-bereiche";
 
 const BEREICH_ICON: Record<BereichSegment, LucideIcon> = {
   wohnungen: Users,
   finanzen: Wallet,
+  kautionen: ShieldCheck,
   abrechnungen: FileText,
   zaehler: Gauge,
 };
@@ -20,11 +22,13 @@ const LEISTE_CLASS =
   "sticky top-[calc(var(--spacing-shell-bar)+1px)] z-10 flex h-12 shrink-0 items-stretch gap-1 border-b border-border-subtle bg-surface-container px-2 sm:px-4";
 
 /**
- * Reiter eines Hauses zwischen Top-Bar und Gebäude: Übersicht, Wohnungen & Mieter, Finanzen, Abrechnungen, Zähler. Liegen
- * im Layout und stehen in jedem Bereich an derselben Stelle; eine einzelne Wohnung gehört zu „Wohnungen & Mieter“.
- * `bereiche` null: Rechte noch nicht geladen, der Platz ist schon reserviert.
+ * Reiter eines Hauses zwischen Top-Bar und Gebäude: Übersicht, Wohnungen & Mieter, Finanzen, Kautionen, Abrechnungen,
+ * Zähler. Liegen im Layout und stehen in jedem Bereich an derselben Stelle; eine einzelne Wohnung gehört zu „Wohnungen & Mieter“.
+ * „Kautionen“ erscheint erst mit dem Feature-Flag. `bereiche` null: Rechte noch nicht geladen, der Platz ist schon reserviert.
  */
-export function HausReiter({ bereiche }: { bereiche: BereichLink[] | null }) {
+export function HausReiter({ bereiche: erlaubt }: { bereiche: BereichLink[] | null }) {
+  const kautionenSichtbar = useKautionenSichtbar(true);
+  const bereiche = erlaubt?.filter((b) => b.segment !== "kautionen" || kautionenSichtbar) ?? null;
   const pathname = usePathname() ?? "";
   const navRef = useRef<HTMLElement>(null);
 
@@ -33,7 +37,8 @@ export function HausReiter({ bereiche }: { bereiche: BereichLink[] | null }) {
     const nav = navRef.current;
     const offen = nav?.querySelector<HTMLElement>("[aria-current]");
     if (nav && offen) nav.scrollLeft = offen.offsetLeft - (nav.clientWidth - offen.offsetWidth) / 2;
-  }, [pathname]);
+    // Mit „Kautionen“ verschieben sich die Reiter dahinter
+  }, [pathname, kautionenSichtbar]);
 
   if (bereiche === null) {
     return (

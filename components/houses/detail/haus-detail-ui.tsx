@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Macht eine Karte zum Einstieg in einen Bereich: Name mit Icon oben, der ganze Kopf ist der Link. */
@@ -81,8 +82,47 @@ export function FussLink({ href, children }: { href: string; children: React.Rea
   );
 }
 
+/** Aktion mit Text im Kopf einer Karte. */
+export function KartenKnopf({ icon, onClick, disabled, children }: { icon?: React.ReactNode; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <Button variant="outline" size="sm" className="h-8 shrink-0 cursor-pointer gap-1.5 rounded-full [&_svg]:size-4" onClick={onClick} disabled={disabled}>
+      {icon}
+      {children}
+    </Button>
+  );
+}
+
+/** Gestrichelter Plus-Knopf im Kopf einer Karte, wie in den Zeilen der Wohnungsliste. */
+export function PlusKnopf({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground transition-colors hover:border-primary/60 hover:bg-surface-container hover:text-foreground max-md:size-10"
+    >
+      <Plus className="size-4" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Karte, deren Daten nicht geladen werden konnten. */
+export function KartenFehler({ titel, icon, children }: { titel: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <DetailKarte titel={titel} icon={icon}>
+      <p role="alert" className="text-sm text-muted-foreground">
+        {children}
+      </p>
+    </DetailKarte>
+  );
+}
+
 /** Weiße Fläche für Daten innerhalb einer silbernen DetailKarte, wie die Kennzahlen-Box in der Secondary Rail. */
 export const DATEN_FLAECHE_CLASS = "rounded-xl bg-surface-container";
+
+/** Weiße Fläche mit Zeilen und Trennlinien dazwischen. */
+export const ZEILEN_CLASS = `${DATEN_FLAECHE_CLASS} flex flex-col divide-y divide-border-subtle px-3.5`;
 
 /** Kennzahl-Kachel auf Weiß: Wert groß, Einheit mit Icon darunter. */
 export function KennzahlKachel({

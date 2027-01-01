@@ -164,3 +164,14 @@ export function mapKautionError(error: KautionRpcError | null | undefined): Kaut
   // Unknown code (including KA010/KA012, which are deliberately not assigned): never show the raw message or code.
   return generic();
 }
+
+/** Toast titles per behaviour, shared by the deposit dialog and the deposit page. */
+export const KAUTION_FEHLER_TITEL: Record<KautionFehlerVerhalten, string> = {
+  anmelden: "Anmeldung erforderlich",
+  berechtigung: "Keine Berechtigung",
+  dialog_schliessen: "Kein Zugriff",
+  neu_laden: "Daten werden aktualisiert",
+  formular: "Eingabe prüfen",
+  toast: "Aktion nicht möglich",
+  wiederholen: "Bitte erneut versuchen",
+};

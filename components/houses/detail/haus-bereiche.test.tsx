@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useKautionenSichtbar } from "@/hooks/use-kaution-flag";
 import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
 import { letzteMonate } from "@/lib/haus-verlauf";
 import type { HausDetailRechte } from "@/lib/server/haus-detail";
@@ -10,9 +11,11 @@ import { erlaubteBereiche } from "./haus-bereiche";
 import { HausFinanzenBereich } from "./haus-finanzen";
 import { HausReiter } from "./haus-reiter";
 
+jest.mock("@/hooks/use-kaution-flag", () => ({ useKautionenSichtbar: jest.fn(() => false) }));
+
 const HAUS = { id: "h1", name: "Testhaus" };
 const rechte = (an: Partial<HausDetailRechte>) => an as HausDetailRechte;
-const ALLE = rechte({ wohnungenAnsehen: true, finanzenAnsehen: true, betriebskostenAnsehen: true, zaehlerAnsehen: true });
+const ALLE = rechte({ wohnungenAnsehen: true, finanzenAnsehen: true, kautionenAnsehen: true, betriebskostenAnsehen: true, zaehlerAnsehen: true });
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -28,6 +31,14 @@ describe("HausReiter", () => {
       ["Zähler", "/haeuser/h1/zaehler"],
     ]);
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Abrechnungen");
+  });
+
+  it("zeigt Kautionen erst mit dem Schalter, zwischen Finanzen und Abrechnungen", () => {
+    mockPathname("/haeuser/h1/kautionen/k1");
+    jest.mocked(useKautionenSichtbar).mockReturnValueOnce(true);
+    render(<HausReiter bereiche={erlaubteBereiche("h1", ALLE)} />);
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Übersicht", "Wohnungen & Mieter", "Finanzen", "Kautionen", "Abrechnungen", "Zähler"]);
+    expect(screen.getByRole("link", { name: "Kautionen" })).toHaveAttribute("aria-current", "true");
   });
 
   it("zeigt nur Bereiche mit Leserecht, ohne einen einzigen gar keine Reiter", () => {

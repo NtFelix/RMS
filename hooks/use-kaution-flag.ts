@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useFeatureFlagEnabled, useFeatureFlagPayload, usePostHog } from "posthog-js/react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { ermittleKautionFlagKonfig, KAUTION_FLAG_KEY, type KautionFlagKonfig } from "@/lib/kautionen-flag";
 
 /** After this time without delivered flags (blocked request, offline) the flag counts as loaded (= off). */
@@ -44,8 +45,12 @@ export function useKautionFlag(): KautionFlagKonfig {
   return ermittleKautionFlagKonfig(aktiv, payload);
 }
 
-/** Entry points of the deposit module: module right (`kautionen: ansehen`) AND feature flag. */
+/**
+ * Entry points of the deposit module: module right (`kautionen: ansehen`) AND feature flag. PostHog keeps the flag in the
+ * browser cache, so it stays `false` while hydrating: the server cannot know it.
+ */
 export function useKautionenSichtbar(hatModulrecht: boolean): boolean {
   const aktiv = useKautionFlagAktiv();
-  return hatModulrecht && aktiv;
+  const hydriert = useHydrated();
+  return hatModulrecht && aktiv && hydriert;
 }

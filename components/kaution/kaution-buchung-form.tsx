@@ -107,6 +107,8 @@ interface KautionBuchungFormProps {
   onFehler: (error: KautionActionError) => boolean;
   onAbbrechen: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** In its own dialog: without the card around the form. */
+  eingebettet?: boolean;
 }
 
 interface FeldFehler {
@@ -166,6 +168,7 @@ export function KautionBuchungForm({
   onFehler,
   onAbbrechen,
   onDirtyChange,
+  eingebettet = false,
 }: KautionBuchungFormProps) {
   const basisId = useId();
   const istZins = art === "zinsgutschrift";
@@ -442,8 +445,8 @@ export function KautionBuchungForm({
   };
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-6">
+    <Card className={eingebettet ? "border-0 bg-transparent shadow-none" : undefined}>
+      <CardContent className={eingebettet ? "p-0" : "p-4 sm:p-6"}>
         <form
           onSubmit={handleSubmit}
           noValidate
