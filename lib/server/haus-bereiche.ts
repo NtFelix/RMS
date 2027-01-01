@@ -19,10 +19,15 @@ export interface HausBuchung {
   wohnung: string | null;
 }
 
-export interface HausFinanzen {
+/** Einnahmen und Ausgaben je Monat, ohne die einzelnen Buchungen (Karte der Übersicht). */
+export interface HausFinanzverlauf {
   monate: VerlaufMonat[];
   einnahmen: number[];
   ausgaben: number[];
+  hatBuchungen: boolean;
+}
+
+export interface HausFinanzen extends HausFinanzverlauf {
   /** Neueste zuerst. */
   buchungen: HausBuchung[];
 }
@@ -95,6 +100,7 @@ export const ladeHausFinanzen = (hausId: string) =>
       monate,
       einnahmen: einnahmenProMonat(data.filter((z) => z.ist_einnahmen), monate),
       ausgaben: einnahmenProMonat(data.filter((z) => !z.ist_einnahmen), monate),
+      hatBuchungen: data.length > 0,
       buchungen: data.map((z) => ({
         id: z.id,
         name: z.name || "Ohne Bezeichnung",
@@ -105,6 +111,14 @@ export const ladeHausFinanzen = (hausId: string) =>
       })),
     };
   });
+
+/** Wie ladeHausFinanzen, aber ohne die Buchungen: die Übersicht soll sie nicht in den Browser schicken. */
+export async function ladeHausFinanzverlauf(hausId: string): Promise<BereichErgebnis<HausFinanzverlauf>> {
+  const ergebnis = await ladeHausFinanzen(hausId);
+  if (ergebnis.status !== "ok") return ergebnis;
+  const { monate, einnahmen, ausgaben, hatBuchungen } = ergebnis.daten;
+  return { status: "ok", daten: { monate, einnahmen, ausgaben, hatBuchungen } };
+}
 
 /** Betriebskostenabrechnungen eines Hauses, neueste zuerst; dieselbe RPC wie die Betriebskosten-Seite (prüft den Objekt-Umfang selbst). */
 export const ladeHausAbrechnungen = (hausId: string) =>

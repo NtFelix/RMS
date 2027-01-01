@@ -1,19 +1,50 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/** Macht eine Karte zum Einstieg in einen Bereich: Name mit Icon oben, der ganze Kopf ist der Link. */
+export interface Einstieg {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+}
+
+export function EinstiegKopf({ label, href, icon }: Einstieg) {
+  return (
+    <h2 className="text-sm font-medium">
+      <Link
+        href={href}
+        scroll={false}
+        className="group/einstieg -m-2 flex items-center gap-2 rounded-full p-2 text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-4"
+      >
+        {icon}
+        {label}
+        <span className="ml-auto rounded-full p-1 transition-colors group-hover/einstieg:bg-surface-container">
+          <ArrowUpRight aria-hidden="true" />
+        </span>
+      </Link>
+    </h2>
+  );
+}
 
 /** Silberne Karte (surface-outer) für einen Abschnitt; die Daten darin liegen auf weißen Flächen (`DATEN_FLAECHE_CLASS`). */
 export function DetailKarte({
   titel,
   aktion,
+  einstieg,
   children,
   className,
 }: {
   titel?: string;
   aktion?: React.ReactNode;
+  /** Statt `titel`: Kopf, der in einen Bereich führt. */
+  einstieg?: Einstieg;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <section className={cn("flex flex-col gap-4 rounded-[40px] bg-surface-outer p-5", className)}>
+      {einstieg && <EinstiegKopf {...einstieg} />}
       {(titel || aktion) && (
         <div className="flex items-center justify-between gap-3">
           {titel && <h2 className="text-base font-semibold">{titel}</h2>}

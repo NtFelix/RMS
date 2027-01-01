@@ -4,20 +4,17 @@ import { FileText, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalStore } from "@/hooks/use-modal-store";
 import type { BereichErgebnis } from "@/lib/server/haus-bereiche";
-import { sumAllZaehlerValues } from "@/lib/zaehler-utils";
 import { cn } from "@/lib/utils";
 import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
-import { datum, euro } from "./format";
+import { abrechnungKosten, abrechnungZeitraum } from "./abrechnung-kosten";
+import { euro } from "./format";
 import { BereichFehler, BereichSeite } from "./haus-bereich-seite";
 import { DatenGruppe, DatenZeile, DetailKarte } from "./haus-detail-ui";
 
 function AbrechnungKarte({ abrechnung }: { abrechnung: OptimizedNebenkosten }) {
   const openUebersicht = useModalStore((s) => s.openOperatingCostsOverviewModal);
-  const zeitraum = `${datum(abrechnung.startdatum)} – ${datum(abrechnung.enddatum)}`;
-  const betraege = (abrechnung.betrag ?? []).map((b) => Number(b) || 0);
-  const zaehlerkosten = sumAllZaehlerValues(abrechnung.zaehlerkosten);
-  const gesamt = betraege.reduce((summe, b) => summe + b, 0) + zaehlerkosten;
-  const flaeche = Number(abrechnung.gesamt_flaeche) || 0;
+  const zeitraum = abrechnungZeitraum(abrechnung);
+  const { betraege, zaehlerkosten, gesamt, proQm } = abrechnungKosten(abrechnung);
 
   return (
     <DetailKarte className="h-full">
@@ -25,7 +22,7 @@ function AbrechnungKarte({ abrechnung }: { abrechnung: OptimizedNebenkosten }) {
         <div className="flex min-w-0 flex-col">
           <h2 className="text-sm font-medium tabular-nums text-muted-foreground">{zeitraum}</h2>
           <p className="text-2xl font-semibold tabular-nums tracking-tight">{euro(gesamt)}</p>
-          {flaeche > 0 && <p className="text-xs tabular-nums text-muted-foreground">{euro(gesamt / flaeche)} pro m²</p>}
+          {proQm !== null && <p className="text-xs tabular-nums text-muted-foreground">{euro(proQm)} pro m²</p>}
         </div>
         <Button
           variant="outline"

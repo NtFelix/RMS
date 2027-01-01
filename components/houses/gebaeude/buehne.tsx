@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Building2, Euro, Home, KeyRound, MapPin, Ruler } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Euro, Home, MapPin, Ruler, Users } from "lucide-react";
 import { ViewTransition } from "@/components/common/view-transition";
-import { euroKurz, qm, zahl } from "@/components/houses/detail/format";
+import { belegungText, euroKurz, qm, zahl } from "@/components/houses/detail/format";
+import { bereichPfad } from "@/components/houses/detail/haus-bereiche";
 import { hausPfad, wohnungAusPfad, wohnungPfad } from "@/components/houses/detail/pfade";
 import { WohnungStatusBadge } from "@/components/houses/detail/wohnung-status-badge";
 import { useObjekteRahmen, type HausVorschau } from "@/components/objekte/objekte-rahmen";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { BodenRaster } from "./boden-raster";
 import { planeGebaeude, type Bauplan, type Einheit } from "./bauplan";
 import { Gebaeude, type Schublade } from "./gebaeude";
@@ -25,6 +27,8 @@ export interface BuehnenWohnung {
   groesse: number;
   miete: number;
   belegt: boolean;
+  /** Wie viele Mieter dort wohnen; null ohne Recht, Mieter zu sehen. */
+  mieter: number | null;
 }
 
 export interface BuehnenHaus {
@@ -140,21 +144,110 @@ function EckdatenPille({ icon, children }: { icon: React.ReactNode; children: Re
   );
 }
 
-const TITEL_CLASS = "text-3xl font-semibold tracking-tight text-balance break-words hyphens-auto sm:text-4xl lg:text-5xl";
+const TITEL_CLASS = "font-semibold tracking-tight text-balance break-words hyphens-auto";
+const TITEL_GROSS_CLASS = "text-3xl sm:text-4xl lg:text-5xl";
 const TEXT_CLASS = "flex min-w-0 flex-col items-start gap-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-2 motion-safe:duration-500";
 
-function HausText({ name, anschrift, children }: { name: string; anschrift: string; children?: React.ReactNode }) {
+function HausText({ name, anschrift, klein = false, children }: { name: string; anschrift: string; klein?: boolean; children?: React.ReactNode }) {
   return (
-    <div className={TEXT_CLASS}>
-      <div className="flex min-w-0 max-w-full flex-col gap-2">
-        <h1 className={TITEL_CLASS}>{name}</h1>
-        <p className="flex min-w-0 items-start gap-1.5 text-base text-muted-foreground">
-          <MapPin className="mt-1 size-4 shrink-0" aria-hidden="true" />
+    <div className={cn(TEXT_CLASS, klein ? "gap-4" : "grow justify-between gap-7")}>
+      <div className={cn("flex min-w-0 max-w-full flex-col", klein ? "gap-1" : "gap-2")}>
+        <h1 className={cn(TITEL_CLASS, klein ? "text-2xl sm:text-3xl" : TITEL_GROSS_CLASS)}>{name}</h1>
+        <p className={cn("flex min-w-0 items-start gap-1.5 text-muted-foreground", klein ? "text-sm" : "text-base")}>
+          <MapPin className={cn("size-4 shrink-0", klein ? "mt-0.5" : "mt-1")} aria-hidden="true" />
           <span className="min-w-0">{anschrift || "Keine Adresse hinterlegt"}</span>
         </p>
       </div>
-      {children}
+      {klein ? (
+        children
+      ) : (
+        // Klappt beim Wechsel aus einem Bereich auf, sonst spränge der Kopf sofort auf die Höhe der Liste
+        <div className="grid w-full grid-rows-[1fr] motion-safe:transition-[grid-template-rows] motion-safe:duration-500 motion-safe:ease-out motion-safe:starting:grid-rows-[0fr]">
+          <div className="min-h-0 overflow-hidden sm:-ml-3 sm:pl-3">{children}</div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** So viele Wohnungen zeigt der Kopf, damit das Haus seine Höhe behält; alle stehen unter „Wohnungen & Mieter“. */
+const LISTE_MAX = 4;
+
+function bewohnt({ belegt, mieter }: BuehnenWohnung): string {
+  if (!belegt) return "frei";
+  return mieter === null ? "vermietet" : `${mieter} Mieter`;
+}
+
+/** Wohnungen im Kopf der Übersicht; passen nicht alle hinein, stehen die freien vorn. */
+function WohnungsListe({ hausId, wohnungen }: { hausId: string; wohnungen: readonly BuehnenWohnung[] }) {
+  const gekuerzt = wohnungen.length > LISTE_MAX;
+  const gezeigt = gekuerzt
+    ? [...wohnungen.filter((w) => !w.belegt), ...wohnungen.filter((w) => w.belegt)].slice(0, LISTE_MAX)
+    : wohnungen;
+  const sollMiete = wohnungen.reduce((summe, w) => summe + w.miete, 0);
+
+  return (
+    <div className="pointer-events-auto flex w-full max-w-[22rem] flex-col gap-2 sm:-ml-3 max-sm:max-w-none">
+      <p className="flex items-baseline justify-between gap-3 px-3 text-sm font-medium text-muted-foreground">
+        <span>{belegungText(wohnungen.length, wohnungen.filter((w) => w.belegt).length)}</span>
+        {wohnungen.length > 0 && (
+          <span className="shrink-0 tabular-nums">
+            {euroKurz(sollMiete)}
+            <span className="sr-only"> Soll-Miete pro Monat</span>
+          </span>
+        )}
+      </p>
+      {wohnungen.length > 0 && (
+        <ul className="flex flex-col gap-1.5" aria-label="Wohnungen im Haus">
+          {gezeigt.map((w) => (
+            <li key={w.id}>
+              <Link
+                href={wohnungPfad(hausId, w.id)}
+                scroll={false}
+                className="flex items-center gap-3.5 rounded-3xl border border-transparent bg-surface-container py-2.5 pr-4 pl-4 transition-colors hover:border-primary/30"
+              >
+                {/* Wie die Fenster am Haus: Licht an, wenn jemand dort wohnt */}
+                <span className={cn("size-2.5 shrink-0 rounded-full ring-3", w.belegt ? "bg-amber-400 ring-amber-400/25" : "bg-muted-foreground/35 ring-muted-foreground/15")} aria-hidden="true" />
+                <span className="flex min-w-0 grow flex-col">
+                  <span className="truncate text-sm font-semibold">{w.name}</span>
+                  <span className="truncate text-xs tabular-nums text-muted-foreground">
+                    {qm(w.groesse)} · {bewohnt(w)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">{euroKurz(w.miete)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {gekuerzt && (
+        <Link
+          href={bereichPfad(hausId, "wohnungen")}
+          scroll={false}
+          className="flex min-h-9 items-center gap-1.5 self-start rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Alle {wohnungen.length} Wohnungen
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** Eckdaten im schmalen Kopf der Bereiche. */
+function HausEckdaten({ haus }: { haus: BuehnenHaus }) {
+  const { wohnungen } = haus;
+  const mieter = wohnungen?.reduce<number | null>((summe, w) => (summe === null || w.mieter === null ? null : summe + w.mieter), 0) ?? null;
+  return (
+    <ul className="flex flex-wrap gap-2 max-sm:gap-1.5 max-sm:*:px-2.5 max-sm:*:py-1 max-sm:*:text-xs" aria-label="Eckdaten">
+      {wohnungen && (
+        <EckdatenPille icon={<Home aria-hidden="true" />}>
+          {zahl(wohnungen.length)} {wohnungen.length === 1 ? "Wohnung" : "Wohnungen"}
+        </EckdatenPille>
+      )}
+      {mieter !== null && <EckdatenPille icon={<Users aria-hidden="true" />}>{zahl(mieter)} Mieter</EckdatenPille>}
+      <EckdatenPille icon={<Ruler aria-hidden="true" />}>{qm(haus.flaeche)}</EckdatenPille>
+    </ul>
   );
 }
 
@@ -170,7 +263,7 @@ function WohnungText({ haus, wohnung }: { haus: BuehnenHaus; wohnung: BuehnenWoh
         Ganzes Haus zeigen
       </Link>
       <div className="flex min-w-0 max-w-full flex-col gap-2">
-        <h1 className={TITEL_CLASS}>{wohnung.name}</h1>
+        <h1 className={cn(TITEL_CLASS, TITEL_GROSS_CLASS)}>{wohnung.name}</h1>
         <div className="flex min-w-0 items-center gap-1.5 text-base text-muted-foreground">
           <Building2 className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 truncate">{haus.name}</span>
@@ -185,15 +278,45 @@ function WohnungText({ haus, wohnung }: { haus: BuehnenHaus; wohnung: BuehnenWoh
   );
 }
 
-function BuehnenRahmen({ szene, children }: { szene: React.ReactNode; children: React.ReactNode }) {
+type Ansicht = "uebersicht" | "bereich" | "wohnung";
+
+/** Übersicht und Wohnung zeigen das Haus groß, die Bereiche nur schmal: dort geht es um die Daten darunter. */
+function useAnsicht(): Ansicht {
+  const pathname = usePathname();
+  if (wohnungAusPfad(pathname)) return "wohnung";
+  return (pathname ?? "").split("/")[3] ? "bereich" : "uebersicht";
+}
+
+const TEXT_SPALTE: Record<Ansicht, string> = {
+  uebersicht: "pt-5 pb-5 max-sm:px-4 sm:min-h-[27rem] sm:w-[46%] sm:py-8 sm:pl-9 lg:min-h-[35rem]",
+  wohnung: "justify-center px-6 pt-5 pb-7 sm:min-h-[27rem] sm:w-[44%] sm:py-8 sm:pl-9 lg:min-h-[31rem]",
+  bereich: "min-h-44 w-[66%] justify-center py-6 pr-2 pl-6 sm:w-[64%] sm:pl-9",
+};
+
+function BuehnenRahmen({ ansicht, szene, children }: { ansicht: Ansicht; szene: React.ReactNode; children: React.ReactNode }) {
+  const schmal = ansicht === "bereich";
   return (
-    <div className="px-4 pt-4 sm:px-6 sm:pt-6">
+    <div className="px-4 pt-4 sm:px-6 sm:pt-5">
       <header className="relative isolate overflow-hidden rounded-[40px] bg-surface-outer">
         <BodenRaster className="[mask-image:radial-gradient(ellipse_55%_70%_at_68%_62%,black_20%,transparent_75%)] max-sm:[mask-image:radial-gradient(ellipse_80%_45%_at_50%_32%,black_20%,transparent_75%)]" />
-        <div className="relative flex h-80 justify-center px-4 pt-8 sm:absolute sm:inset-y-0 sm:right-0 sm:left-[36%] sm:h-auto sm:py-9 sm:[mask-image:linear-gradient(to_right,transparent,black_14%)]">
+        <div
+          className={cn(
+            "flex",
+            schmal
+              ? "absolute inset-y-0 right-0 w-[34%] items-center justify-end py-3 pr-4 sm:w-[36%] sm:pr-9"
+              : "relative h-80 justify-center px-4 pt-8 sm:absolute sm:inset-y-0 sm:right-0 sm:left-[36%] sm:h-auto sm:py-9 sm:[mask-image:linear-gradient(to_right,transparent,black_14%)]",
+            // Neben der Liste rückt das Haus nach rechts, damit es den Text nicht berührt
+            ansicht === "uebersicht" && "sm:justify-end sm:pr-7 sm:max-lg:left-[46%]",
+          )}
+        >
           {szene}
         </div>
-        <div className="pointer-events-none relative flex flex-col justify-center px-6 pt-5 pb-7 sm:min-h-[27rem] sm:w-[44%] sm:py-8 sm:pl-9 lg:min-h-[31rem]">
+        <div
+          className={cn(
+            "pointer-events-none relative flex flex-col motion-safe:transition-[min-height] motion-safe:duration-500 motion-safe:ease-out",
+            TEXT_SPALTE[ansicht],
+          )}
+        >
           {children}
         </div>
       </header>
@@ -214,27 +337,19 @@ export function HausBuehne({ haus }: { haus: BuehnenHaus }) {
   const plan = useMemo(() => planeGebaeude(id, wohnungen ?? NEUTRAL), [id, wohnungen]);
   const liste = wohnungen ?? [];
   const wohnung = liste.find((w) => w.id === wohnungId);
-  const belegt = liste.filter((w) => w.belegt).length;
+  const ansicht = useAnsicht();
 
   return (
-    <BuehnenRahmen szene={<Szene hausId={id} plan={plan} wohnungen={liste} aktivId={wohnung?.id ?? null} />}>
+    <BuehnenRahmen ansicht={ansicht} szene={<Szene hausId={id} plan={plan} wohnungen={liste} aktivId={wohnung?.id ?? null} />}>
       {wohnung ? (
         <WohnungText key={wohnung.id} haus={haus} wohnung={wohnung} />
-      ) : (
+      ) : ansicht === "uebersicht" ? (
         <HausText key="haus" name={haus.name} anschrift={haus.anschrift}>
-          <ul className="flex flex-wrap gap-2" aria-label="Eckdaten">
-            {wohnungen && (
-              <EckdatenPille icon={<Home aria-hidden="true" />}>
-                {zahl(liste.length)} {liste.length === 1 ? "Wohnung" : "Wohnungen"}
-              </EckdatenPille>
-            )}
-            <EckdatenPille icon={<Ruler aria-hidden="true" />}>{qm(haus.flaeche)}</EckdatenPille>
-            {liste.length > 0 && (
-              <EckdatenPille icon={<KeyRound aria-hidden="true" />}>
-                {belegt} von {liste.length} belegt
-              </EckdatenPille>
-            )}
-          </ul>
+          {wohnungen ? <WohnungsListe hausId={id} wohnungen={wohnungen} /> : <HausEckdaten haus={haus} />}
+        </HausText>
+      ) : (
+        <HausText key="bereich" name={haus.name} anschrift={haus.anschrift} klein>
+          <HausEckdaten haus={haus} />
         </HausText>
       )}
     </BuehnenRahmen>
@@ -245,22 +360,28 @@ export function HausBuehne({ haus }: { haus: BuehnenHaus }) {
 export function HausBuehneVorschau() {
   const hausId = (usePathname() ?? "").split("/")[2] ?? "";
   const vorschau = useObjekteRahmen()?.hausVorschau.get(hausId);
+  const ansicht = useAnsicht();
   if (!vorschau) {
     return (
-      <div className="px-4 pt-4 sm:px-6 sm:pt-6" aria-hidden="true">
-        <Skeleton className="h-[30rem] rounded-[40px] sm:h-[27rem] lg:h-[31rem]" />
+      <div className="px-4 pt-4 sm:px-6 sm:pt-5" aria-hidden="true">
+        <Skeleton
+          className={cn(
+            "rounded-[40px]",
+            ansicht === "bereich" ? "h-44" : cn("h-[30rem] sm:h-[27rem]", ansicht === "uebersicht" ? "lg:h-[35rem]" : "lg:h-[31rem]"),
+          )}
+        />
       </div>
     );
   }
-  return <BekanntesHaus vorschau={vorschau} />;
+  return <BekanntesHaus vorschau={vorschau} ansicht={ansicht} />;
 }
 
-function BekanntesHaus({ vorschau }: { vorschau: HausVorschau }) {
+function BekanntesHaus({ vorschau, ansicht }: { vorschau: HausVorschau; ansicht: Ansicht }) {
   const plan = useMemo(() => planVon(vorschau), [vorschau]);
   return (
-    <BuehnenRahmen szene={<Szene hausId={vorschau.id} plan={plan} wohnungen={[]} aktivId={null} />}>
-      <HausText name={vorschau.name} anschrift={vorschau.anschrift}>
-        <Skeleton className="h-8 w-64 max-w-full rounded-full" />
+    <BuehnenRahmen ansicht={ansicht} szene={<Szene hausId={vorschau.id} plan={plan} wohnungen={[]} aktivId={null} />}>
+      <HausText name={vorschau.name} anschrift={vorschau.anschrift} klein={ansicht === "bereich"}>
+        <Skeleton className={cn("max-w-full", ansicht === "uebersicht" ? "h-40 w-80 rounded-3xl" : "h-8 w-64 rounded-full")} />
       </HausText>
     </BuehnenRahmen>
   );

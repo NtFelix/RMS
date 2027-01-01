@@ -126,8 +126,27 @@ describe("ladeHausDetail: Objekt-Umfang", () => {
     );
     if (ergebnis.status !== "ok") return;
     // Ohne mieter:ansehen: Status ja, Name und Verlauf nein
-    expect(ergebnis.detail.wohnungen[0]).toMatchObject({ status: "vermietet", mieterVerlauf: [] });
-    expect(ergebnis.detail.wohnungen[0].mieter).toBeUndefined();
+    expect(ergebnis.detail.wohnungen[0]).toMatchObject({ status: "vermietet", mieterVerlauf: [], aktuelleMieter: [] });
+  });
+
+  it("nennt mit mieter:ansehen alle, die gerade in einer Wohnung wohnen, nicht die Ausgezogenen", async () => {
+    (checkTenantViewAccess as jest.Mock).mockResolvedValue({ canViewTenants: true, permissionCheckFailed: false });
+    const mieter = (id: string, einzug: string, auszug: string | null) => ({ id, wohnung_id: "w1", einzug, auszug, person: { vorname: id, nachname: "Muster" } });
+    anmelden(
+      supabaseMock({
+        rpc: { data: null, error: null },
+        tabellen: {
+          Haeuser: { data: HAUS, error: null },
+          Wohnungen: { data: [{ id: "w1", name: "WG", groesse: 50, miete: 500, haus_id: HAUS_ID }], error: null, count: 1 },
+          Mieter: { data: [mieter("m1", "2020-01-01", null), mieter("m2", "2010-01-01", "2019-12-31"), mieter("m3", "2022-01-01", null)], error: null },
+        },
+      }),
+    );
+
+    const ergebnis = await ladeHausDetail(HAUS_ID);
+    if (ergebnis.status !== "ok") throw new Error(ergebnis.status);
+    expect(ergebnis.detail.wohnungen[0].aktuelleMieter.map((m) => m.id)).toEqual(["m3", "m1"]);
+    expect(ergebnis.detail.wohnungen[0].mieterVerlauf).toHaveLength(3);
   });
 });
 

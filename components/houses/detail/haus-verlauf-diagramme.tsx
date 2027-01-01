@@ -2,51 +2,11 @@
 
 // Wird nur über haus-verlauf-diagramme-lazy.tsx nachgeladen, recharts steckt also schon in einem eigenen Chunk
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import
-import { Bar, BarChart, ReferenceLine, XAxis } from "recharts";
+import { Bar, BarChart, XAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import type { VerbrauchArt } from "@/lib/server/haus-verbrauch";
 import type { ZeigerHandler } from "./use-aktiver-index";
 import { AUSGABEN_FARBE, EINNAHMEN_FARBE, farbeVon } from "./verbrauch-farben";
-
-const EINNAHMEN_CONFIG = { betrag: { label: "Einnahmen", theme: EINNAHMEN_FARBE } } satisfies ChartConfig;
-
-/** Einnahmen je Monat mit der Soll-Miete als gestrichelter Linie. */
-export function EinnahmenDiagramm({
-  punkte,
-  sollMiete,
-  handlers,
-}: {
-  punkte: { monat: string; betrag: number }[];
-  sollMiete: number;
-  handlers: ZeigerHandler;
-}) {
-  return (
-    <ChartContainer config={EINNAHMEN_CONFIG} className="absolute inset-0 aspect-auto">
-      <BarChart data={punkte} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%" {...handlers}>
-        {/* Alle zwölf Monate, wenn sie passen; auf schmalen Karten jeder zweite statt ineinanderlaufender Namen */}
-        <XAxis
-          dataKey="monat"
-          tickLine={false}
-          axisLine={false}
-          tickMargin={6}
-          interval="equidistantPreserveStart"
-          minTickGap={4}
-          fontSize={11}
-        />
-        <ChartTooltip cursor={{ fill: "hsl(var(--muted-foreground) / 0.2)", radius: 6 }} content={() => null} />
-        {/* extendDomain: die Soll-Linie liegt immer im Plot, auch über der höchsten Säule */}
-        <ReferenceLine
-          y={sollMiete}
-          stroke="hsl(var(--muted-foreground))"
-          strokeDasharray="4 4"
-          strokeOpacity={0.6}
-          ifOverflow="extendDomain"
-        />
-        <Bar dataKey="betrag" fill="var(--color-betrag)" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-      </BarChart>
-    </ChartContainer>
-  );
-}
 
 const FINANZEN_CONFIG = {
   einnahmen: { label: "Einnahmen", theme: EINNAHMEN_FARBE },

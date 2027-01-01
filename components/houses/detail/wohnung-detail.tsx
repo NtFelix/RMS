@@ -5,34 +5,37 @@ import { ArrowLeft, ArrowRight, DoorOpen, Euro, Gauge, MapPin, Pencil, PieChart,
 import { Button } from "@/components/ui/button";
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { TENANT_CHECK_FAILED_MESSAGE } from "@/lib/tenant-access";
-import type { HausDetail, HausDetailWohnung } from "@/lib/server/haus-detail";
+import type { HausDetail, HausDetailMieter, HausDetailWohnung } from "@/lib/server/haus-detail";
 import { cn } from "@/lib/utils";
 import { datum, euro, qm } from "./format";
 import { DATEN_FLAECHE_CLASS, DatenGruppe, DatenZeile, DetailKarte, KennzahlKachel } from "./haus-detail-ui";
 import { hausPfad, wohnungPfad } from "./pfade";
 import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
 
-function AktuellerMieterKarte({ mieter, rechte }: { mieter: HausDetailWohnung["mieter"]; rechte: HausDetail["rechte"] }) {
+/** Eine WG hat mehrere Mieter gleichzeitig: jeder bekommt seine Gruppe. */
+function AktuelleMieterKarte({ mieter, rechte }: { mieter: HausDetailMieter[]; rechte: HausDetail["rechte"] }) {
   return (
-    <DetailKarte titel="Aktueller Mieter">
+    <DetailKarte titel={mieter.length > 1 ? `Aktuelle Mieter (${mieter.length})` : "Aktueller Mieter"}>
       {!rechte.mieterAnsehen ? (
         <p className="text-sm text-muted-foreground">
           {rechte.mieterPruefungFehlgeschlagen ? TENANT_CHECK_FAILED_MESSAGE : "Keine Berechtigung, Mieter zu sehen."}
         </p>
-      ) : mieter ? (
+      ) : mieter.length > 0 ? (
         <>
-          <DatenGruppe titel="Mieter" icon={<User aria-hidden="true" />}>
-            <DatenZeile label="Name">{mieter.name}</DatenZeile>
-            {mieter.email && (
-              <DatenZeile label="E-Mail">
-                <span className="font-normal" title={mieter.email}>
-                  {mieter.email}
-                </span>
-              </DatenZeile>
-            )}
-            <DatenZeile label="Eingezogen">{datum(mieter.einzug)}</DatenZeile>
-            <DatenZeile label="Auszug">{mieter.auszug ? datum(mieter.auszug) : "–"}</DatenZeile>
-          </DatenGruppe>
+          {mieter.map((m) => (
+            <DatenGruppe key={m.id} titel="Mieter" icon={<User aria-hidden="true" />}>
+              <DatenZeile label="Name">{m.name}</DatenZeile>
+              {m.email && (
+                <DatenZeile label="E-Mail">
+                  <span className="font-normal" title={m.email}>
+                    {m.email}
+                  </span>
+                </DatenZeile>
+              )}
+              <DatenZeile label="Eingezogen">{datum(m.einzug)}</DatenZeile>
+              <DatenZeile label="Auszug">{m.auszug ? datum(m.auszug) : "–"}</DatenZeile>
+            </DatenGruppe>
+          ))}
           <Button variant="secondary" size="sm" className="mb-1 ml-3 w-fit cursor-pointer gap-1 rounded-full" asChild>
             <Link href="/mieter">
               Zu den Mietern
@@ -50,7 +53,7 @@ function AktuellerMieterKarte({ mieter, rechte }: { mieter: HausDetailWohnung["m
   );
 }
 
-function MieterverlaufKarte({ verlauf, aktuellerMieterId }: { verlauf: HausDetailWohnung["mieterVerlauf"]; aktuellerMieterId?: string }) {
+function MieterverlaufKarte({ verlauf, aktuell }: { verlauf: HausDetailMieter[]; aktuell: HausDetailMieter[] }) {
   return (
     <DetailKarte titel="Mieterverlauf">
       {verlauf.length === 0 ? (
@@ -58,12 +61,12 @@ function MieterverlaufKarte({ verlauf, aktuellerMieterId }: { verlauf: HausDetai
       ) : (
         <ol className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle px-3.5")}>
           {verlauf.map((m) => {
-            const aktuell = aktuellerMieterId === m.id;
+            const wohntDort = aktuell.some((a) => a.id === m.id);
             return (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <span className="flex items-center gap-2 font-medium">
                   {m.name}
-                  {aktuell && (
+                  {wohntDort && (
                     <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
                       aktuell
                     </span>
@@ -117,7 +120,6 @@ export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung
   const { haus, wohnungen, rechte } = detail;
   const { wohnungBearbeiten, zaehlerVerwalten } = useHausDetailAktionen(detail);
   const mieteProQm = wohnung.groesse > 0 ? wohnung.miete / wohnung.groesse : 0;
-  const mieter = wohnung.status === "vermietet" ? wohnung.mieter : undefined;
   const sollMiete = detail.kennzahlen.sollMiete;
   const anteilSoll = sollMiete > 0 ? `${Math.round((wohnung.miete / sollMiete) * 100)} %` : "–";
   const ortZeile = [haus.plz === null ? "" : String(haus.plz).padStart(5, "0"), haus.ort ?? ""].filter(Boolean).join(" ");
@@ -185,10 +187,10 @@ export function WohnungDetail({ detail, wohnung }: { detail: HausDetail; wohnung
             </div>
           </DetailKarte>
 
-          <AktuellerMieterKarte mieter={mieter} rechte={rechte} />
+          <AktuelleMieterKarte mieter={wohnung.aktuelleMieter} rechte={rechte} />
         </div>
 
-        {rechte.mieterAnsehen && <MieterverlaufKarte verlauf={wohnung.mieterVerlauf} aktuellerMieterId={mieter?.id} />}
+        {rechte.mieterAnsehen && <MieterverlaufKarte verlauf={wohnung.mieterVerlauf} aktuell={wohnung.aktuelleMieter} />}
 
         <NachbarWohnungen hausId={haus.id} wohnungen={wohnungen} wohnungId={wohnung.id} />
       </div>

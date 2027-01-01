@@ -2,7 +2,7 @@
 
 import { hasPermission } from "@/lib/permissions";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
-import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausZaehler } from "./haus-bereiche";
+import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausFinanzverlauf, ladeHausZaehler } from "./haus-bereiche";
 
 jest.mock("@/lib/server/route-access", () => ({ requireAuthenticatedUser: jest.fn() }));
 jest.mock("@/utils/date-calculations", () => ({
@@ -39,6 +39,7 @@ afterEach(() => jest.restoreAllMocks());
 
 const LADER = [
   { name: "Finanzen", modul: "finanzen", laden: ladeHausFinanzen, filter: ["eq", "Wohnungen.haus_id", HAUS] },
+  { name: "Finanzverlauf", modul: "finanzen", laden: ladeHausFinanzverlauf, filter: ["eq", "Wohnungen.haus_id", HAUS] },
   { name: "Abrechnungen", modul: "betriebskosten", laden: ladeHausAbrechnungen, filter: ["eq", "haeuser_id", HAUS] },
   { name: "Zähler", modul: "zaehler", laden: ladeHausZaehler, filter: ["eq", "Wohnungen.haus_id", HAUS] },
 ];
@@ -80,6 +81,15 @@ describe("Inhalte", () => {
     expect(ergebnis.daten.buchungen[1]).toMatchObject({ name: "Ohne Bezeichnung", einnahme: false, wohnung: "EG" });
     expect(db.filter).toContainEqual(["gte", "datum", "2026-01-01"]);
     expect(db.filter).toContainEqual(["lte", "datum", "2026-12-31"]);
+  });
+
+  it("gibt der Übersicht nur die Monatssummen, keine einzelnen Buchungen", async () => {
+    anmelden({ data: buchungen, error: null });
+    const ergebnis = await ladeHausFinanzverlauf(HAUS);
+    if (ergebnis.status !== "ok") throw new Error(ergebnis.status);
+    expect(Object.keys(ergebnis.daten).sort()).toEqual(["ausgaben", "einnahmen", "hatBuchungen", "monate"]);
+    expect(ergebnis.daten).toMatchObject({ hatBuchungen: true });
+    expect(ergebnis.daten.einnahmen.at(-1)).toBe(900.5);
   });
 
   const zaehler = [

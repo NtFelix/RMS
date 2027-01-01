@@ -40,6 +40,7 @@ it.each([
   ["/haeuser/h1/finanzen", [...BIS_HAEUSER, ["Musterhaus", "/haeuser/h1"], ["Finanzen", null]]],
   ["/haeuser/h1/abrechnungen", [...BIS_HAEUSER, ["Musterhaus", "/haeuser/h1"], ["Abrechnungen", null]]],
   ["/haeuser/h1/zaehler", [...BIS_HAEUSER, ["Musterhaus", "/haeuser/h1"], ["Zähler", null]]],
+  ["/haeuser/h1/wohnungen", [...BIS_HAEUSER, ["Musterhaus", "/haeuser/h1"], ["Wohnungen & Mieter", null]]],
   ["/haeuser/h1/wohnungen/w1", [...BIS_HAEUSER, ["Musterhaus", "/haeuser/h1"], ["EG links", null]]],
 ])("zeigt auf %s den Weg von der Karte bis hierher", (pathname, erwartet) => {
   expect(pfad(pathname)).toEqual(erwartet);

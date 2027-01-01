@@ -7,17 +7,19 @@ import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 import { DetailKarte } from "./haus-detail-ui";
 import { hausPfad } from "./pfade";
 
-/** Rahmen eines Haus-Bereichs: Breadcrumb, Link zum ganzen Modul und die Karten. */
+/** Rahmen eines Haus-Bereichs: Breadcrumb, rechts eine Aktion oder der Link zum ganzen Modul, darunter die Karten. */
 export function BereichSeite({
   haus,
   titel,
   modul,
+  aktion,
   children,
 }: {
   haus: { id: string; name: string };
   titel: string;
   /** Seite des Moduls über alle Häuser. */
-  modul: { href: string; label: string } | null;
+  modul?: { href: string; label: string };
+  aktion?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -30,14 +32,15 @@ export function BereichSeite({
           { label: titel },
         ]}
         actions={
-          modul && (
+          aktion ??
+          (modul && (
             <Button variant="outline" size="sm" className="h-8 gap-1.5 rounded-full" asChild>
               <Link href={modul.href}>
                 {modul.label}
                 <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
-          )
+          ))
         }
       />
       <div className="flex flex-col gap-4 p-4 sm:px-6 sm:pb-6">{children}</div>

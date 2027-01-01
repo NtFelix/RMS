@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { BereichErgebnis, HausBuchung, HausFinanzen } from "@/lib/server/haus-bereiche";
+import type { BereichErgebnis, HausBuchung, HausFinanzen, HausFinanzverlauf } from "@/lib/server/haus-bereiche";
 import { cn } from "@/lib/utils";
 import { datum, euro, monatKurz, monatLang } from "./format";
 import { BereichFehler, BereichSeite } from "./haus-bereich-seite";
-import { DATEN_FLAECHE_CLASS, DetailKarte } from "./haus-detail-ui";
+import { DATEN_FLAECHE_CLASS, DetailKarte, type Einstieg } from "./haus-detail-ui";
 import { VerlaufHinweis, VerlaufKarte } from "./haus-verlauf-bausteine";
 import { FinanzenDiagramm } from "./haus-verlauf-diagramme-lazy";
 import { useAktiverIndex } from "./use-aktiver-index";
@@ -19,7 +19,16 @@ const summe = (werte: number[]) => werte.reduce((gesamt, wert) => gesamt + wert,
 /** Wirkung auf den Überschuss: eine negative Ausgabe (z. B. eine Erstattung) erhöht ihn, wie in der Summe. */
 const geldfluss = (b: HausBuchung) => (b.einnahme ? b.betrag : -b.betrag);
 
-function VerlaufFinanzen({ daten }: { daten: HausFinanzen }) {
+/** Einnahmen und Ausgaben je Monat mit dem Überschuss im Kopf; auf der Übersicht mit `einstieg`. */
+export function VerlaufFinanzen({
+  daten,
+  einstieg,
+  className = "min-h-80",
+}: {
+  daten: HausFinanzverlauf;
+  einstieg?: Einstieg;
+  className?: string;
+}) {
   const { aktiv, handlers } = useAktiverIndex();
   const { monate, einnahmen, ausgaben } = daten;
   const ein = aktiv === null ? summe(einnahmen) : einnahmen[aktiv];
@@ -45,7 +54,7 @@ function VerlaufFinanzen({ daten }: { daten: HausFinanzen }) {
         </ul>
       }
       chart={
-        daten.buchungen.length > 0 ? (
+        daten.hatBuchungen ? (
           <FinanzenDiagramm
             punkte={monate.map((m, i) => ({ monat: monatKurz(m), einnahmen: einnahmen[i], ausgaben: ausgaben[i] }))}
             handlers={handlers}
@@ -75,7 +84,8 @@ function VerlaufFinanzen({ daten }: { daten: HausFinanzen }) {
           </tbody>
         </>
       }
-      className="min-h-80"
+      einstieg={einstieg}
+      className={className}
     />
   );
 }

@@ -6,22 +6,23 @@ import type { HausDetailRechte } from "@/lib/server/haus-detail";
 import type { HausBuchung } from "@/lib/server/haus-bereiche";
 import type { OptimizedNebenkosten } from "@/types/optimized-betriebskosten";
 import { HausAbrechnungenBereich } from "./haus-abrechnungen";
-import { HausBereichSchalter } from "./haus-bereich-schalter";
 import { erlaubteBereiche } from "./haus-bereiche";
 import { HausFinanzenBereich } from "./haus-finanzen";
+import { HausReiter } from "./haus-reiter";
 
 const HAUS = { id: "h1", name: "Testhaus" };
 const rechte = (an: Partial<HausDetailRechte>) => an as HausDetailRechte;
-const ALLE = rechte({ finanzenAnsehen: true, betriebskostenAnsehen: true, zaehlerAnsehen: true });
+const ALLE = rechte({ wohnungenAnsehen: true, finanzenAnsehen: true, betriebskostenAnsehen: true, zaehlerAnsehen: true });
 
 afterEach(() => jest.restoreAllMocks());
 
-describe("HausBereichSchalter", () => {
+describe("HausReiter", () => {
   it("verlinkt alle erlaubten Bereiche und markiert den offenen", () => {
     mockPathname("/haeuser/h1/abrechnungen");
-    render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", ALLE)} />);
+    render(<HausReiter bereiche={erlaubteBereiche("h1", ALLE)} />);
     expect(screen.getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["Übersicht", "/haeuser/h1"],
+      ["Wohnungen & Mieter", "/haeuser/h1/wohnungen"],
       ["Finanzen", "/haeuser/h1/finanzen"],
       ["Abrechnungen", "/haeuser/h1/abrechnungen"],
       ["Zähler", "/haeuser/h1/zaehler"],
@@ -29,18 +30,20 @@ describe("HausBereichSchalter", () => {
     expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Abrechnungen");
   });
 
-  it("zeigt nur Bereiche mit Leserecht, ohne einen einzigen gar keinen Umschalter", () => {
+  it("zeigt nur Bereiche mit Leserecht, ohne einen einzigen gar keine Reiter", () => {
     mockPathname("/haeuser/h1");
-    const { rerender } = render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", rechte({ zaehlerAnsehen: true }))} />);
+    const { rerender } = render(<HausReiter bereiche={erlaubteBereiche("h1", rechte({ zaehlerAnsehen: true }))} />);
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Übersicht", "Zähler"]);
-    rerender(<HausBereichSchalter bereiche={erlaubteBereiche("h1", rechte({}))} />);
+    rerender(<HausReiter bereiche={erlaubteBereiche("h1", rechte({}))} />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
 
-  it("entfällt in einer Wohnung", () => {
+  it("rechnet eine einzelne Wohnung zu Wohnungen & Mieter, ohne sie als diese Seite auszugeben", () => {
     mockPathname("/haeuser/h1/wohnungen/w1");
-    render(<HausBereichSchalter bereiche={erlaubteBereiche("h1", ALLE)} />);
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    render(<HausReiter bereiche={erlaubteBereiche("h1", ALLE)} />);
+    expect(screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current")).map((l) => [l.textContent, l.getAttribute("aria-current")])).toEqual([
+      ["Wohnungen & Mieter", "true"],
+    ]);
   });
 });
 
@@ -49,7 +52,7 @@ describe("HausFinanzenBereich", () => {
   const buchung = (i: number): HausBuchung => ({ id: `f${i}`, name: `Buchung ${i}`, datum: "2026-12-01", betrag: 10, einnahme: i % 2 === 0, wohnung: "EG" });
   const ergebnis = {
     status: "ok" as const,
-    daten: { monate, einnahmen: [...Array(11).fill(0), 1000], ausgaben: [...Array(11).fill(0), 250], buchungen: Array.from({ length: 30 }, (_, i) => buchung(i)) },
+    daten: { monate, einnahmen: [...Array(11).fill(0), 1000], ausgaben: [...Array(11).fill(0), 250], hatBuchungen: true, buchungen: Array.from({ length: 30 }, (_, i) => buchung(i)) },
   };
 
   it("nennt den Überschuss, lädt weitere Buchungen nach und erklärt, was fehlt", async () => {

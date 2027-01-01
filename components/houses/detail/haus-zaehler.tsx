@@ -46,7 +46,7 @@ function ZaehlerListe({ zaehler }: { zaehler: HausZaehler[] }) {
     <DetailKarte titel={`Zähler (${zaehler.length})`}>
       {zaehler.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          In diesem Haus sind noch keine Zähler angelegt. Zähler verwaltest du über das Menü einer Wohnung.
+          In diesem Haus sind noch keine Zähler angelegt. Du legst sie unter „Wohnungen & Mieter“ über das Zähler-Symbol einer Wohnung an.
         </p>
       ) : (
         <ul className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle overflow-hidden")}>
@@ -88,7 +88,7 @@ export function HausZaehlerBereich({
   verbrauch: Promise<HausVerbrauch>;
 }) {
   return (
-    <BereichSeite haus={haus} titel="Zähler" modul={null}>
+    <BereichSeite haus={haus} titel="Zähler">
       {ergebnis.status === "ok" ? (
         <>
           {ergebnis.daten.length > 0 && <VerbrauchKarte verbrauch={verbrauch} className="min-h-80" />}

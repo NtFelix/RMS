@@ -1,15 +1,15 @@
 import { Suspense } from "react";
 import { HausBuehne, HausBuehneVorschau } from "@/components/houses/gebaeude/buehne";
 import { sortiereFuerGebaeude } from "@/components/houses/gebaeude/bauplan";
-import { HausBereichSchalter } from "@/components/houses/detail/haus-bereich-schalter";
 import { erlaubteBereiche } from "@/components/houses/detail/haus-bereiche";
 import { adresse } from "@/components/houses/detail/format";
+import { HausReiter } from "@/components/houses/detail/haus-reiter";
 import { ladeHausDetail } from "@/lib/server/haus-detail";
 
 type Params = Promise<{ id: string }>;
 
 /**
- * Gemeinsames Layout von Haus, Bereichen und Wohnung: Gebäude und Umschalter bleiben beim Wechsel stehen, nur der Inhalt darunter
+ * Gemeinsames Layout von Haus, Bereichen und Wohnung: Reiter und Gebäude bleiben beim Wechsel stehen, nur der Inhalt darunter
  * lädt neu. ladeHausDetail ist je Request gecacht, Layout und Seite teilen sich also eine Abfrage.
  */
 export default function HausLayout({ children, params }: { children: React.ReactNode; params: Params }) {
@@ -18,8 +18,8 @@ export default function HausLayout({ children, params }: { children: React.React
       <Suspense
         fallback={
           <>
+            <HausReiter bereiche={null} />
             <HausBuehneVorschau />
-            <HausBereichSchalter bereiche={null} />
           </>
         }
       >
@@ -38,6 +38,7 @@ async function Buehne({ params }: { params: Params }) {
   const { haus, wohnungen, kennzahlen, rechte } = ergebnis.detail;
   return (
     <>
+      <HausReiter bereiche={erlaubteBereiche(haus.id, rechte)} />
       <HausBuehne
         haus={{
           id: haus.id,
@@ -51,11 +52,11 @@ async function Buehne({ params }: { params: Params }) {
                 groesse: w.groesse,
                 miete: w.miete,
                 belegt: w.status === "vermietet",
+                mieter: rechte.mieterAnsehen ? w.aktuelleMieter.length : null,
               }))
             : null,
         }}
       />
-      <HausBereichSchalter bereiche={erlaubteBereiche(haus.id, rechte)} />
     </>
   );
 }
