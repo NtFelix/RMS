@@ -47,7 +47,7 @@ export const DASHBOARD_RAIL_LOGO_TILE_CLASS =
 
 // The logo inside that tile: a rounded square like the tiles (radius about the tile's 10px minus the inset), not a
 // circle (the theme's rounded-lg is 16px, which turns 32px into a circle)
-export const DASHBOARD_RAIL_LOGO_CLASS = "relative size-8 shrink-0 overflow-hidden rounded-[6px] shadow-2xs"
+export const DASHBOARD_RAIL_LOGO_CLASS = "relative size-8 shrink-0 overflow-hidden rounded-[7px] shadow-2xs"
 
 export const DASHBOARD_RAIL_NAV_SIZES = {
   iconsOnly: { list: "gap-1", tile: "size-11", icon: "size-[22px] max-md:size-6" },

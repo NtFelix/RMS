@@ -16,7 +16,8 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { BRAND_NAME, LOGO_URL } from '@/lib/constants';
+import { MietevoIcon } from '@/components/brand/mietevo-icon';
+import { BRAND_NAME } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { usePostHog } from 'posthog-js/react';
 import { useOnboardingStore } from '@/hooks/use-onboarding-store';
@@ -293,15 +294,9 @@ export function SetupWizard({ isOpen, onComplete }: SetupWizardProps) {
                             {step === 'welcome' && (
                                 <>
                                     <div>
-                                        <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center mb-5 p-2.5">
-                                            <img
-                                                src={LOGO_URL}
-                                                alt={BRAND_NAME}
-                                                className="w-full h-full object-contain"
-                                            />
-                                        </div>
+                                        <MietevoIcon className="w-14 h-14 mb-5" />
                                         <h2 className="text-2xl font-bold tracking-tight mb-2">
-                                            Willkommen bei <span className="text-primary">{BRAND_NAME}</span>
+                                            Willkommen bei <span className="text-primary dark:text-[#a9c3dd]">{BRAND_NAME}</span>
                                         </h2>
                                         <p className="text-sm text-muted-foreground leading-relaxed">
                                             Legen wir den Grundstein für Ihre professionelle Immobilienverwaltung.

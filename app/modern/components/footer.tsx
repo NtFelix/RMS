@@ -98,7 +98,7 @@ export default function Footer() {
               <div className="flex items-center gap-3">
                 <Image
                   src={LOGO_URL}
-                  alt={`${BRAND_NAME} Mascot`}
+                  alt=""
                   width={32}
                   height={32}
                   className="w-8 h-8 object-contain select-none"

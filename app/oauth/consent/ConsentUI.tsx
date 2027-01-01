@@ -149,7 +149,7 @@ interface ConsentUIProps {
     initialOrganisations?: UserMcpOrganisationItem[];
 }
 
-import { LOGO_URL, BRAND_NAME, OAUTH_CLIENT_IDS } from '@/lib/constants';
+import { LOGO_PNG_URL, LOGO_URL, BRAND_NAME, OAUTH_CLIENT_IDS } from '@/lib/constants';
 
 import { isValidRedirect, isValidSupabaseRedirect } from '@/lib/oauth-utils';
 
@@ -263,8 +263,9 @@ function getSmartClientConfig(
 ): { name: string; icon: string | null } {
     const lowerName = (name || '').toLowerCase();
 
-    if (id === OAUTH_CLIENT_IDS.MIETEVO) return { name: 'Mietevo', icon: LOGO_URL };
-    if (id === OAUTH_CLIENT_IDS.MIETEVO_PUBLIC_MCP) return { name: 'Mietevo Public MCP', icon: LOGO_URL };
+    // Absolute address: the icon is saved with the authorization, and the settings page only shows https icons
+    if (id === OAUTH_CLIENT_IDS.MIETEVO) return { name: 'Mietevo', icon: LOGO_PNG_URL };
+    if (id === OAUTH_CLIENT_IDS.MIETEVO_PUBLIC_MCP) return { name: 'Mietevo Public MCP', icon: LOGO_PNG_URL };
 
     if (providedUri) return { name: name || 'Unbekannte Anwendung', icon: providedUri };
 

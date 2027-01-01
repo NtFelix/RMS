@@ -116,9 +116,7 @@ function EinladungAnnehmenPage() {
           <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-size-[3rem_3rem] transform-[perspective(500px)_rotateX(20deg)_scale(1.2)] origin-top opacity-50" />
 
           <Link href="/" className="relative z-10 flex items-center gap-3 hover:opacity-80 transition-opacity">
-            <div className="p-1 rounded-xl bg-white/10 backdrop-blur-xs">
-              <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
-            </div>
+            <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
             <span className="text-white font-semibold text-lg">Mietevo</span>
           </Link>
 
@@ -152,9 +150,7 @@ function EinladungAnnehmenPage() {
         <div className="lg:w-1/2 p-6 md:p-12 flex flex-col justify-center bg-card">
           <div className="lg:hidden flex justify-center mb-8">
             <Link href="/" className="flex items-center gap-3">
-              <div className="p-1 rounded-xl bg-primary/10">
-                <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
-              </div>
+              <img src={LOGO_URL} alt="Mietevo Logo" className="h-8 w-8 object-contain" />
               <span className="text-foreground font-semibold text-lg">Mietevo</span>
             </Link>
           </div>

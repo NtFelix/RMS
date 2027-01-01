@@ -25,8 +25,8 @@ export function SidebarHeader({
   return (
     <div className="flex items-center justify-between px-6 py-6 bg-transparent z-20">
       <div className="flex items-center gap-3">
-        <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 shadow-inner overflow-hidden">
-          <Image src={LOGO_URL} alt="Mietevo Mascot" width={24} height={24} className="object-contain" />
+        <div className="w-10 h-10">
+          <Image src={LOGO_URL} alt="" width={40} height={40} />
         </div>
         <div>
           <h2 className="font-bold text-lg leading-none bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70 dark:to-white/70">

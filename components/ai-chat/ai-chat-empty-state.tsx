@@ -12,8 +12,8 @@ export function EmptyState() {
       transition={{ delay: 0.1, duration: 0.4 }}
       className="flex flex-col items-center justify-center h-full text-center space-y-6 max-w-[85%] mx-auto pb-10"
     >
-      <div className="relative w-20 h-20 rounded-full bg-muted flex items-center justify-center border border-border shadow-sm overflow-hidden">
-        <Image src={LOGO_URL} alt="Mietevo Mascot" width={50} height={50} className="object-contain" />
+      <div>
+        <Image src={LOGO_URL} alt="" width={72} height={72} />
       </div>
       <div className="space-y-2">
         <h3 className="text-xl font-bold tracking-tight">Wie kann ich helfen?</h3>
