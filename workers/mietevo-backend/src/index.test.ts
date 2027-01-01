@@ -489,6 +489,43 @@ describe('Backend Worker Tests', () => {
             expect(await response.text()).toBe('Unauthorized');
         });
 
+        it('should return 401 when WORKER_AUTH_KEY is unset (fail closed)', async () => {
+            const envWithoutKey = { ...mockEnv, WORKER_AUTH_KEY: undefined } as unknown as Env;
+            const reqNoHeader = new Request('https://worker.com/process-queue', {
+                method: 'POST',
+                body: JSON.stringify({ user_id: 'test-user' })
+            });
+            const reqWithHeader = new Request('https://worker.com/process-queue', {
+                method: 'POST',
+                headers: { 'x-worker-auth': 'anything' },
+                body: JSON.stringify({ user_id: 'test-user' })
+            });
+
+            expect((await processQueue(reqNoHeader, envWithoutKey, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+            expect((await processQueue(reqWithHeader, envWithoutKey, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+        });
+
+        it('should return 401 when WORKER_AUTH_KEY is empty string (fail closed)', async () => {
+            const envEmptyKey = { ...mockEnv, WORKER_AUTH_KEY: '' } as unknown as Env;
+            const req = new Request('https://worker.com/process-queue', {
+                method: 'POST',
+                headers: { 'x-worker-auth': '' },
+                body: JSON.stringify({ user_id: 'test-user' })
+            });
+
+            expect((await processQueue(req, envEmptyKey, mockCtx as unknown as ExecutionContext)).status).toBe(401);
+        });
+
+        it('should return 401 when x-worker-auth header is missing', async () => {
+            const request = new Request('https://worker.com/process-queue', {
+                method: 'POST',
+                body: JSON.stringify({ user_id: 'test-user' })
+            });
+
+            const response = await processQueue(request, mockEnv as unknown as Env, mockCtx as unknown as ExecutionContext);
+            expect(response.status).toBe(401);
+        });
+
         it('should proceed if auth key is correct', async () => {
             // We expect it to fail later because we haven't mocked Supabase RPCs,
             // but we can check if it gets past the auth check.

@@ -1506,9 +1506,8 @@ export function promptOhneEmailInhalt(prompt: string, emailInhalt: string): stri
 export async function processQueue(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const logger = new WorkerLogger(env, ctx);
 
-    // Auth Check
-    const authHeader = request.headers.get('x-worker-auth');
-    if (env.WORKER_AUTH_KEY && authHeader !== env.WORKER_AUTH_KEY) {
+    // Auth Check (fail-closed, constant-time comparison)
+    if (!isWorkerAuthenticated(request, env)) {
         logger.error('Unauthorized access attempt', { workerAuthKeyConfigured: !!env.WORKER_AUTH_KEY });
         logger.flush();
         return new Response('Unauthorized', { status: 401 });
