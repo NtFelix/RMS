@@ -45,9 +45,11 @@ export interface House {
   freeApartments?: number
   /** Je Wohnung: vermietet? In der Reihenfolge der gezeichneten Häuser (sortiereFuerGebaeude). */
   belegung?: boolean[]
+  /** Monatlich in Euro; `leerstand` ist die Miete der leeren Wohnungen und in `soll` enthalten. */
+  mieten?: { soll: number; proQm: number; leerstand: number }
 }
 
-export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung'> | 'status'
+export type SortKey = keyof Omit<House, 'totalApartments' | 'freeApartments' | 'belegung' | 'mieten'> | 'status'
 export type SortDirection = "asc" | "desc"
 
 interface HouseTableProps {
@@ -598,6 +600,12 @@ function useHouseTable({ filter, searchQuery, cityFilter, sortKey: controlledSor
 }) {
   const router = useRouter()
   const [houses, setHouses] = useState<House[]>(initialHouses ?? [])
+  // Next hält die Tabelle beim Wechsel zur Karte am Leben: dort angelegte oder gelöschte Häuser kommen nur über die Props an
+  const [uebernommen, setUebernommen] = useState(initialHouses)
+  if (initialHouses !== uebernommen) {
+    setUebernommen(initialHouses)
+    setHouses(initialHouses ?? [])
+  }
   const [internalSort, dispatchSort] = useReducer(sortReducer, { sortKey: "name" as SortKey, sortDirection: "asc" as SortDirection })
   const isSortControlled = controlledSortKey !== undefined && controlledSortDirection !== undefined && !!onSortChange
   const sortKey = isSortControlled ? controlledSortKey : internalSort.sortKey

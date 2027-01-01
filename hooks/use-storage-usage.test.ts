@@ -7,6 +7,7 @@ const mockAboRpc = jest.fn();
 
 jest.mock('@/lib/supabase-server', () => ({
   createSupabaseServerClient: async () => ({
+    auth: { getUser: async () => ({ data: { user }, error: null }) },
     rpc: (name: string) => (name === 'get_organisation_abo' ? mockAboRpc() : mockRpc(name)),
   }),
 }));

@@ -372,7 +372,7 @@ const getIconClassName = (href: string) => {
     case ROUTES.SEARCH:
       return `${base} group-hover:translate-x-0.5 group-hover:-translate-y-0.5`;
     case "/organisation":
-    case "/haeuser":
+    case "/objekte":
       return `${base} group-hover:rotate-3`;
     case "/wohnungen":
       return `${base} group-hover:-translate-y-0.5 group-hover:rotate-2`;

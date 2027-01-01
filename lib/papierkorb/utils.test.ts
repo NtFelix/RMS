@@ -174,7 +174,7 @@ describe('revalidatePathsForTable', () => {
   });
 
   it.each([
-    ['Haeuser', ['/haeuser', '/wohnungen', '/mieter', '/betriebskosten']],
+    ['Haeuser', ['/objekte', '/haeuser', '/wohnungen', '/mieter', '/betriebskosten']],
     ['Wohnungen', ['/wohnungen', '/mieter']],
     ['Mieter', ['/mieter', '/wohnungen']],
     ['Kautionen', ['/mieter']],

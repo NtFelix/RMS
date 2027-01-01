@@ -3,53 +3,18 @@
 import { ObjektePageBar } from "@/components/objekte/objekte-top-bar";
 
 import { useMemo } from "react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Download, Trash2, Loader2 } from "lucide-react";
+import { Download, Trash2, Loader2 } from "lucide-react";
 import { HouseTable, House, type SortKey, type SortDirection } from "@/components/tables/house-table";
 import {
   ToolbarFilterMenu,
   ToolbarSortMenu,
   ToolbarSearch,
-  ToolbarPrimaryButton,
   SelectionPill,
   SelectionPillAction,
   type PageBreadcrumb,
 } from "@/components/dashboard/shell";
-import { useOnboardingStore } from "@/hooks/use-onboarding-store";
-import type { HouseFilterCounts } from "./use-haeuser-metrics";
-
-export function AddHouseButton({ onAdd, canCreate }: { onAdd: () => void; canCreate: boolean }) {
-  const button = (
-    <ToolbarPrimaryButton
-      id="create-object-btn"
-      icon={Plus}
-      aria-label="Haus hinzufügen"
-      disabled={!canCreate}
-      onClick={() => {
-        useOnboardingStore.getState().completeStep('create-house-start');
-        onAdd();
-      }}
-    >
-      Neues Haus
-    </ToolbarPrimaryButton>
-  );
-
-  if (canCreate) return button;
-
-  // Disabled Buttons feuern keine Pointer-Events: Tooltip hängt am umgebenden span
-  return (
-    <TooltipProvider delayDuration={100}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-block cursor-not-allowed">{button}</span>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="center" sideOffset={5}>
-          Keine Berechtigung zum Erstellen
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
+import { AddHouseButton } from "@/components/houses/add-house-button";
+import type { HouseFilterCounts } from "./use-filter-counts";
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "name", label: "Name" },

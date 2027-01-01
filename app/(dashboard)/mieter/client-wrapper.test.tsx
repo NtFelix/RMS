@@ -208,7 +208,7 @@ describe('MieterClientView - Layout Changes', () => {
       render(<MieterClientView {...defaultProps} />);
 
       const bar = screen.getByRole('banner');
-      expect(bar).toHaveTextContent('Objekte');
+      expect(bar).toHaveTextContent('Verwaltung');
       expect(bar).toHaveTextContent('Mieter');
       expect(within(bar).getByRole('button', { name: 'Filter' })).toBeInTheDocument();
       expect(within(bar).getByRole('button', { name: /Sortiert nach Name/ })).toBeInTheDocument();

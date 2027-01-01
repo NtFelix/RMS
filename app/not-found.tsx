@@ -12,8 +12,8 @@ const quickLinks = [
     description: "Zurück zur Übersicht"
   },
   {
-    title: "Häuser",
-    href: "/haeuser",
+    title: "Objekte",
+    href: "/objekte",
     icon: Building2,
     description: "Immobilien verwalten"
   },

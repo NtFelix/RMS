@@ -78,7 +78,7 @@ export const login = async (
     // Wait for URL change using Playwright's built-in waitForURL for better reliability
     await page.waitForURL(url => {
       const p = url.pathname;
-      return p === '/dashboard' || p === '/' || p === '/haeuser' || p.startsWith('/subscription-locked');
+      return p === '/dashboard' || p === '/' || p === '/objekte' || p === '/haeuser' || p.startsWith('/subscription-locked');
     }, { timeout: 30000 });
 
     // Wait for a key element to appear to ensure Next.js has hydrated and the session is loaded.

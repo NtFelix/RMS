@@ -402,7 +402,7 @@ export function CommandMenu() {
       const currentPath = window.location.pathname
       const shouldRefreshPage = (
         (entityType === 'mieter' && currentPath === '/mieter') ||
-        (entityType === 'haeuser' && currentPath === '/haeuser') ||
+        (entityType === 'haeuser' && (currentPath === '/haeuser' || currentPath === '/objekte')) ||
         (entityType === 'wohnungen' && currentPath === '/wohnungen') ||
         (entityType === 'finanzen' && currentPath === '/finanzen') ||
         (entityType === 'todos' && currentPath === '/todos')

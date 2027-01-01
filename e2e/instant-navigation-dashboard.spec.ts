@@ -18,12 +18,12 @@ import { sharedAuthState } from './auth-state';
  */
 test.skip(process.env.EXPOSE_TESTING_API !== '1', 'needs a build with EXPOSE_TESTING_API=1');
 
-// `daten`: ein Element, das erst mit den Daten der Seite erscheint. Bei /haeuser und /wohnungen taugt die Kennzahl
+// `daten`: ein Element, das erst mit den Daten der Seite erscheint. Bei /objekte und /wohnungen taugt die Kennzahl
 // dafür nicht: ihre Beschriftung gehört zum gemeinsamen Rahmen (Layout "(objekte)") und steht absichtlich sofort da,
 // nur die Zahl streamt nach. Die Filter meldet dagegen erst die geladene Seite an die Rail.
 const ROUTES: { path: string; skeleton: string; daten: (page: Page) => Locator }[] = [
   { path: '/mieter', skeleton: 'Mieter werden geladen', daten: (page) => page.getByText('Mieter gesamt') },
-  { path: '/haeuser', skeleton: 'Häuser werden geladen', daten: (page) => page.getByTestId('filter-all') },
+  { path: '/objekte', skeleton: 'Häuser werden geladen', daten: (page) => page.getByTestId('filter-all') },
   { path: '/wohnungen', skeleton: 'Wohnungen werden geladen', daten: (page) => page.getByTestId('filter-all') },
 ];
 

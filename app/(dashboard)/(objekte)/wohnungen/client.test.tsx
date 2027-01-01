@@ -148,16 +148,11 @@ describe('WohnungenClientView - Layout Changes', () => {
 
       // Die Rail gehört dem Layout und trägt den Titel des Bereichs, nicht der einzelnen Liste
       expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Wohnungen' })).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('button', { name: 'Übersicht' })).toHaveAttribute('aria-pressed', 'false');
-      // Die Häuserliste ist von hier aus ein Link, kein Ansichtsschalter
+      expect(screen.getByRole('link', { name: 'Wohnungen' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser');
+      expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('href', '/objekte?tab=overview');
 
-      ['Häuser gesamt', 'Wohnungen gesamt', 'Ø Miete pro m²'].forEach((label) =>
-        expect(screen.getByText(label)).toBeInTheDocument(),
-      );
-      // "Freie Wohnungen" ist Kennzahl und Filter-Eintrag zugleich
-      expect(screen.getAllByText('Freie Wohnungen')).toHaveLength(2);
+      expect(screen.getByTestId('objekte-kennzahlen')).toBeInTheDocument();
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');
 
       expect(screen.getByTestId('filter-all')).toHaveTextContent('Alle Wohnungen');
@@ -166,16 +161,16 @@ describe('WohnungenClientView - Layout Changes', () => {
       expect(screen.getByTestId('filter-rented')).toHaveTextContent('1');
     });
 
-    it('takes the key figures from the server data of the frame and no longer has the "Kennzahlen" section', () => {
+    it('takes the key figures from the server data of the frame instead of its own "Kennzahlen" section', () => {
       renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
 
-      expect(screen.getByText('Wohnungen gesamt').parentElement).toHaveTextContent('2');
-      // Die Kennzahl steht vor dem gleichnamigen Filter-Eintrag
-      expect(screen.getAllByText('Freie Wohnungen')[0].parentElement).toHaveTextContent('1');
+      const kennzahlen = screen.getByTestId('objekte-kennzahlen');
+      expect(kennzahlen).toHaveTextContent('2 Wohnungen');
+      expect(kennzahlen).toHaveTextContent('1freifreie Wohnungen');
       expect(screen.getByText('Ø Miete pro m²').parentElement).toHaveTextContent('16,67 €');
 
-      // Die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr
-      expect(screen.queryByText('Kennzahlen')).not.toBeInTheDocument();
+      // Nur der gemeinsame Bereich, die gestapelten Kennzahlen der alten Wohnungen-Rail gibt es nicht mehr
+      expect(screen.getAllByText('Kennzahlen')).toHaveLength(1);
       expect(screen.queryByText('Frei / Vermietet')).not.toBeInTheDocument();
       expect(screen.queryByText('Ø Miete')).not.toBeInTheDocument();
       expect(screen.queryByText('Ø Preis pro m²')).not.toBeInTheDocument();
@@ -196,23 +191,6 @@ describe('WohnungenClientView - Layout Changes', () => {
       await user.click(screen.getByTestId('filter-all'));
       expect(screen.getByText('Apartment A')).toBeInTheDocument();
       expect(screen.getByText('Apartment B')).toBeInTheDocument();
-    });
-
-    it('switches to the overview and back', async () => {
-      const user = userEvent.setup();
-      renderMitRahmen(<WohnungenClientView {...defaultProps} initialWohnungenData={mockWohnungen} />);
-
-      await user.click(screen.getByRole('button', { name: 'Übersicht' }));
-      expect(screen.getByRole('banner')).toHaveTextContent('Übersicht');
-      expect(screen.getByText('Leerstandsquote')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-      // Quick filters belong to the list view only
-      expect(screen.queryByTestId('filter-free')).not.toBeInTheDocument();
-      // The add button stays available
-      expect(screen.getByRole('button', { name: /Wohnung hinzufügen/i })).toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: 'Wohnungen' }));
-      expect(screen.getByRole('table')).toBeInTheDocument();
     });
   });
 

@@ -48,14 +48,15 @@ export const sidebarNavGroups: SidebarNavGroupType[] = [
     ]
   },
   {
-    label: "Objekte",
+    label: "Verwaltung",
     items: [
       {
         // Häuser und Wohnungen sind eine Seite (Ansichten in der Rail, Wohnungen im geöffneten Haus)
-        title: "Häuser",
-        href: "/haeuser",
+        title: "Objekte",
+        href: "/objekte",
         icon: Building2,
-        activePaths: ["/wohnungen"],
+        // /objekte auch hier: ohne Recht auf Häuser führt der Eintrag nach fallbackHref
+        activePaths: ["/objekte", "/haeuser", "/wohnungen"],
         fallbackHref: "/wohnungen",
       },
       {
@@ -115,7 +116,8 @@ export const sidebarNavGroups: SidebarNavGroupType[] = [
 ];
 
 export const SIDEBAR_MODULE_MAP: Record<string, string> = {
-  '/haeuser': 'haeuser',
+  // Die Karte; ohne Recht auf Häuser führt der Eintrag zu den Wohnungen (fallbackHref)
+  '/objekte': 'haeuser',
   '/wohnungen': 'wohnungen',
   '/mieter': 'mieter',
   '/kontakte': 'kontakte',
