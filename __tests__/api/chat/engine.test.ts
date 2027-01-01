@@ -122,4 +122,103 @@ describe('POST /api/chat/engine — auth & validation', () => {
     }, { conversationId: 'conv-999' }));
     expect(res.status).toBe(403);
   });
+
+  it('returns 403 when agentId does not belong to org or is soft-deleted', async () => {
+    mockUserClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+    mockUserClient.from = jest.fn((table: string) => {
+      const q = buildQuery();
+      if (table === 'KI_Agenten') {
+        q.maybeSingle = jest.fn().mockResolvedValue({ data: null, error: null });
+      }
+      return q;
+    });
+
+    const res = await POST(engineReq({
+      'X-AI-Service-Auth': 'test-secret',
+      'X-User-Id': 'user-1',
+      'X-Org-Id': 'org-1',
+      'X-User-Jwt': 'valid-jwt',
+    }, { agentId: 'foreign-agent-id', message: 'Hallo' }));
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 403 when agentMitgliedId does not belong to org or is soft-deleted', async () => {
+    mockUserClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+    mockUserClient.from = jest.fn((table: string) => {
+      const q = buildQuery();
+      if (table === 'KI_Agenten') {
+        q.maybeSingle = jest.fn().mockResolvedValue({ data: null, error: null });
+      }
+      return q;
+    });
+
+    const res = await POST(engineReq({
+      'X-AI-Service-Auth': 'test-secret',
+      'X-User-Id': 'user-1',
+      'X-Org-Id': 'org-1',
+      'X-User-Jwt': 'valid-jwt',
+    }, { agentMitgliedId: 'foreign-member-id', message: 'Hallo' }));
+    expect(res.status).toBe(403);
+  });
+
+  it('does not leak raw database error details when KI_Nachrichten insert fails', async () => {
+    mockUserClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+    mockUserClient.from = jest.fn((table: string) => {
+      const q = buildQuery();
+      if (table === 'KI_Nachrichten') {
+        q.single = jest.fn().mockResolvedValue({
+          data: null,
+          error: { code: 'XX000', message: 'sentinel-internal-db-error-details' },
+        });
+      }
+      return q;
+    });
+
+    const res = await POST(engineReq({
+      'X-AI-Service-Auth': 'test-secret',
+      'X-User-Id': 'user-1',
+      'X-Org-Id': 'org-1',
+      'X-User-Jwt': 'valid-jwt',
+    }, { message: 'Hallo' }));
+    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(JSON.stringify(json)).not.toContain('sentinel-internal-db-error-details');
+  });
+
+  it('scopes KI_Runs updates by organisation_id and geloescht_am IS NULL', async () => {
+    mockUserClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+    const runUpdateEqs: Array<[string, unknown]> = [];
+    const runUpdateIs: Array<[string, unknown]> = [];
+    mockUserClient.from = jest.fn((table: string) => {
+      let inUpdate = false;
+      const q = buildQuery();
+      q.update = jest.fn(() => {
+        if (table === 'KI_Runs') inUpdate = true;
+        return q;
+      });
+      q.eq = jest.fn((col: string, val: unknown) => {
+        if (inUpdate) runUpdateEqs.push([col, val]);
+        return q;
+      });
+      q.is = jest.fn((col: string, val: unknown) => {
+        if (inUpdate) runUpdateIs.push([col, val]);
+        return q;
+      });
+      return q;
+    });
+
+    const res = await POST(engineReq({
+      'X-AI-Service-Auth': 'test-secret',
+      'X-User-Id': 'user-1',
+      'X-Org-Id': 'org-1',
+      'X-User-Jwt': 'valid-jwt',
+    }, { message: 'Hallo' }));
+    expect(res.status).toBe(200);
+    expect(runUpdateEqs).toContainEqual(['organisation_id', 'org-1']);
+    expect(runUpdateIs).toContainEqual(['geloescht_am', null]);
+  });
 });

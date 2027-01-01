@@ -54,35 +54,55 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
     model,
   } = params;
 
+  if (!orgId?.trim()) {
+    throw new Error('[mietevo-agent] Missing required orgId');
+  }
+
   return agentRuntimeLocalStorage.run({ orgId, agentMitgliedId, userJwt }, async () => {
     const startTime = Date.now();
     const supabase = createSupabaseServiceClient();
 
     // 1. Set agent context in DB session for safety if executing in agent mode
     if (authMode === 'agent' && agentMitgliedId) {
-      await supabase.rpc('set_agent_context', {
+      const { error: contextError } = await supabase.rpc('set_agent_context', {
         p_organisation_id: orgId,
         p_agent_mitglied_id: agentMitgliedId,
       });
+      if (contextError) {
+        console.error('[mietevo-agent] Failed to set agent context:', contextError.code || 'rpc_error');
+        throw new Error('Failed to initialize agent context');
+      }
     }
 
     // 2. Load agent instructions from database or use default
     let instructions = 'Du bist ein Mietevo-Agent. Verwende die bereitgestellten Tools.';
     if (agentId) {
-      const { data: agentData } = await supabase
+      const { data: agentData, error: agentError } = await supabase
         .from('KI_Agenten')
         .select('anweisungen')
         .eq('id', agentId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .single();
-      if (agentData?.anweisungen) {
+      if (agentError || !agentData) {
+        console.error('[mietevo-agent] Agent lookup failed:', agentError?.code || 'not_found');
+        throw new Error('Agent not found in organisation');
+      }
+      if (agentData.anweisungen) {
         instructions = agentData.anweisungen;
       }
     } else if (agentMitgliedId) {
-      const { data: agentData } = await supabase
+      const { data: agentData, error: agentError } = await supabase
         .from('KI_Agenten')
         .select('anweisungen')
         .eq('mitglied_id', agentMitgliedId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .single();
+      if (agentError) {
+        console.error('[mietevo-agent] Agent lookup by member failed:', agentError.code || 'db_error');
+        throw new Error('Agent lookup failed');
+      }
       if (agentData?.anweisungen) {
         instructions = agentData.anweisungen;
       }
@@ -92,12 +112,19 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
     let formattedMessages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = [];
     if (conversationId) {
       // Order by descending to fetch the 20 newest messages, then reverse in memory
-      const { data: historyData } = await supabase
+      const { data: historyData, error: historyError } = await supabase
         .from('KI_Nachrichten')
         .select('rolle, inhalt')
         .eq('konversation_id', conversationId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .order('erstellt_am', { ascending: false })
         .limit(20);
+
+      if (historyError) {
+        console.error('[mietevo-agent] History fetch failed:', historyError.code || 'db_error');
+        throw new Error('Failed to load conversation history');
+      }
 
       if (historyData) {
         const chronologicalHistory = [...historyData].reverse();
@@ -154,8 +181,10 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
               .from('KI_Nachrichten')
               .update({ inhalt: fullText })
               .eq('id', messageId)
+              .eq('organisation_id', orgId)
+              .is('geloescht_am', null)
               .then(({ error }) => {
-                if (error) console.error('[mietevo-agent] Stream update error:', error.message);
+                if (error) console.error('[mietevo-agent] Stream update error:', error.code || 'update_failed');
               })
           );
         }
@@ -192,7 +221,7 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
 
       // Finalize database assistant message entry
       if (messageId) {
-        await supabase
+        const { error: finalUpdateError } = await supabase
           .from('KI_Nachrichten')
           .update({
             inhalt: fullText,
@@ -200,7 +229,12 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
             token_anzahl: totalTokens,
             latenz_ms: latencyMs,
           })
-          .eq('id', messageId);
+          .eq('id', messageId)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
+        if (finalUpdateError) {
+          console.error('[mietevo-agent] Final message update error:', finalUpdateError.code || 'update_failed');
+        }
       }
 
       // Track execution metrics in PostHog
@@ -238,15 +272,20 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
       };
     } catch (err: any) {
       // Handle runner failure and log details in database
-      const errorMsg = err instanceof Error ? err.message : String(err);
+      const errorMsg = (err instanceof Error ? err.message : String(err)).slice(0, 500);
       if (messageId) {
-        await supabase
+        const { error: errUpdateError } = await supabase
           .from('KI_Nachrichten')
           .update({
             status: 'fehler',
             fehler_meldung: errorMsg,
           })
-          .eq('id', messageId);
+          .eq('id', messageId)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
+        if (errUpdateError) {
+          console.error('[mietevo-agent] Error message update failed:', errUpdateError.code || 'update_failed');
+        }
       }
       throw err;
     }
