@@ -48,6 +48,20 @@ describe('usePropertyHierarchy', () => {
     expect(result.current.tenants).toEqual(TENANTS)
   })
 
+  it('is empty but no error without haeuser:ansehen (403): the rest of the file tree stays usable', async () => {
+    mockFetch({
+      '/api/haeuser': { status: 403, body: { error: 'Permission denied', code: 'PERMISSION_DENIED' } },
+      '/api/wohnungen': { status: 200, body: APARTMENTS },
+      '/api/mieter': { status: 200, body: TENANTS },
+    })
+
+    const { result } = renderHook(() => usePropertyHierarchy())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.houses).toEqual([])
+  })
+
   it('leaves apartments out without wohnungen:ansehen (403), the houses stay', async () => {
     mockFetch({
       '/api/haeuser': { status: 200, body: HOUSES },
@@ -127,9 +141,9 @@ describe('usePropertyHierarchy', () => {
   describe('the permission check of the server failed (503 PERMISSION_CHECK_FAILED)', () => {
     const CHECK_FAILED = { status: 503, body: { error: 'Permission check failed', code: 'PERMISSION_CHECK_FAILED' } }
 
-    it.each(['/api/wohnungen', '/api/mieter'])('%s: sets an error instead of silently leaving the list out', async (url) => {
+    it.each(['/api/haeuser', '/api/wohnungen', '/api/mieter'])('%s: sets an error instead of silently leaving the list out', async (url) => {
       mockFetch({
-        '/api/haeuser': { status: 200, body: HOUSES },
+        '/api/haeuser': url === '/api/haeuser' ? CHECK_FAILED : { status: 200, body: HOUSES },
         '/api/wohnungen': url === '/api/wohnungen' ? CHECK_FAILED : { status: 200, body: APARTMENTS },
         '/api/mieter': url === '/api/mieter' ? CHECK_FAILED : { status: 200, body: TENANTS },
       })
