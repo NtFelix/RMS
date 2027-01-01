@@ -73,6 +73,8 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
         .from('KI_Agenten')
         .select('anweisungen')
         .eq('id', agentId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .single();
       if (agentData?.anweisungen) {
         instructions = agentData.anweisungen;
@@ -82,6 +84,8 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
         .from('KI_Agenten')
         .select('anweisungen')
         .eq('mitglied_id', agentMitgliedId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .single();
       if (agentData?.anweisungen) {
         instructions = agentData.anweisungen;
@@ -96,6 +100,8 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
         .from('KI_Nachrichten')
         .select('rolle, inhalt')
         .eq('konversation_id', conversationId)
+        .eq('organisation_id', orgId)
+        .is('geloescht_am', null)
         .order('erstellt_am', { ascending: false })
         .limit(20);
 
@@ -154,6 +160,8 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
               .from('KI_Nachrichten')
               .update({ inhalt: fullText })
               .eq('id', messageId)
+              .eq('organisation_id', orgId)
+              .is('geloescht_am', null)
               .then(({ error }) => {
                 if (error) console.error('[mietevo-agent] Stream update error:', error.message);
               })
@@ -200,7 +208,9 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
             token_anzahl: totalTokens,
             latenz_ms: latencyMs,
           })
-          .eq('id', messageId);
+          .eq('id', messageId)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
       }
 
       // Track execution metrics in PostHog
@@ -246,7 +256,9 @@ export async function runAgent(params: RunAgentParams): Promise<any> {
             status: 'fehler',
             fehler_meldung: errorMsg,
           })
-          .eq('id', messageId);
+          .eq('id', messageId)
+          .eq('organisation_id', orgId)
+          .is('geloescht_am', null);
       }
       throw err;
     }
