@@ -149,8 +149,8 @@ describe('WohnungenClientView - Layout Changes', () => {
       // Die Rail gehört dem Layout und trägt den Titel des Bereichs, nicht der einzelnen Liste
       expect(screen.getByRole('heading', { level: 2, name: 'Objekte' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Wohnungen' })).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser?tab=houses');
-      expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('href', '/objekte/uebersicht');
+      expect(screen.getByRole('link', { name: 'Häuser' })).toHaveAttribute('href', '/haeuser');
+      expect(screen.getByRole('link', { name: 'Übersicht' })).toHaveAttribute('href', '/objekte?tab=overview');
 
       expect(screen.getByTestId('objekte-kennzahlen')).toBeInTheDocument();
       expect(screen.getByRole('meter', { name: 'Belegung' })).toHaveAttribute('aria-valuenow', '50');

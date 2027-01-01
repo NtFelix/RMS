@@ -373,7 +373,7 @@ export default function WohnungenClientView({
 
   // Rail und Top-Bar gehören zum Layout (objekte): Ansicht und Filter dorthin melden
   useObjekteSteuerung({
-    liste: "wohnungen",
+    seite: "wohnungen",
     filter,
     setFilter,
     filterCounts: { ...filterCounts },

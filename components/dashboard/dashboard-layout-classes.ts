@@ -73,7 +73,7 @@ export const DASHBOARD_RAIL_FOOTER_LABELS_CLASS = "max-md:size-15 max-[22.5rem]:
 /** Entries of the tab bar on phones: the first four of these the user may see; all others are under "Mehr". */
 export const MOBILE_TAB_COUNT = 4
 export const MOBILE_TAB_PREFERENCE = [
-  "/dashboard", "/haeuser", "/mieter", "/finanzen", "/wohnungen", "/betriebskosten", "/todos", "/suche",
+  "/dashboard", "/objekte", "/mieter", "/finanzen", "/wohnungen", "/betriebskosten", "/todos", "/suche",
 ]
 
 // Spacing between the container and the viewport edge: top and right only. Left the rail provides it, at the bottom

@@ -127,6 +127,7 @@ describe('Wohnungen Server Actions', () => {
       expect(mockSupabase.from).toHaveBeenCalledWith('Wohnungen');
       expect(mockInsert).toHaveBeenCalled();
       expect(revalidatePath).toHaveBeenCalled();
+      expect(revalidatePath).toHaveBeenCalledWith('/objekte');
       expect(result.success).toBe(true);
     });
 

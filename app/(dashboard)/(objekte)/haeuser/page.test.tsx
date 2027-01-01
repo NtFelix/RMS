@@ -3,8 +3,10 @@
 /** Häuser-Seite (Server Component): Objekt-Umfang und Ladefehler. Alle Daten sind synthetische Platzhalter. */
 
 import React from "react";
+import { redirect } from "next/navigation";
 import type { House } from "@/components/tables/house-table";
 import { hasPermission } from "@/lib/permissions";
+import { HaeuserLadefehler } from "./ladefehler";
 import HaeuserPage from "./page";
 
 const mockFrom = jest.fn();
@@ -16,8 +18,6 @@ jest.mock("@/lib/server/route-access", () => ({
     user: { id: "user-1" },
   })),
 }));
-const mockCookie = jest.fn();
-jest.mock("next/headers", () => ({ cookies: jest.fn(async () => ({ get: (name: string) => mockCookie(name) })) }));
 jest.mock("./client-wrapper", () => ({ __esModule: true, default: () => null }));
 jest.mock("./laden", () => ({ HaeuserLaden: () => null }));
 
@@ -54,7 +54,7 @@ function datenbank(kaputt?: string) {
 async function renderPage() {
   const suspense = HaeuserPage() as React.ReactElement<{ children: React.ReactElement }>;
   const inhalt = suspense.props.children;
-  return (await (inhalt.type as () => Promise<unknown>)()) as React.ReactElement<{ enrichedHaeuser?: House[]; startAnsicht?: string; role?: string }>;
+  return (await (inhalt.type as () => Promise<unknown>)()) as React.ReactElement<{ enrichedHaeuser?: House[]; role?: string }>;
 }
 
 beforeEach(() => {
@@ -89,19 +89,17 @@ describe("HaeuserPage", () => {
     expect((await renderPage()).props.enrichedHaeuser).toEqual([]);
   });
 
-  it.each([
-    [undefined, undefined],
-    ["houses", "houses"],
-    ["kacheln", undefined],
-  ])("reicht die gemerkte Ansicht weiter: Cookie %s, Start %s", async (value, start) => {
-    mockCookie.mockImplementation((name) => (name === "haeuser_ansicht" && value ? { name, value } : undefined));
-    expect((await renderPage()).props.startAnsicht).toBe(start);
+  it("weist ohne haeuser:ansehen ab", async () => {
+    (hasPermission as jest.Mock).mockResolvedValue(false);
+    await renderPage();
+    expect(redirect).toHaveBeenCalledWith("/unauthorized");
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it.each(["Haeuser", "Wohnungen", "Mieter"])("meldet einen Fehler statt falscher Belegung, wenn %s fehlt", async (tabelle) => {
     datenbank(tabelle);
-    const { props } = await renderPage();
-    expect(props.role).toBe("alert");
-    expect(props.enrichedHaeuser).toBeUndefined();
+    const seite = await renderPage();
+    expect(seite.type).toBe(HaeuserLadefehler);
+    expect(seite.props.enrichedHaeuser).toBeUndefined();
   });
 });

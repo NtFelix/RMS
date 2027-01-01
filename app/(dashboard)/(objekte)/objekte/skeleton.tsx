@@ -19,3 +19,12 @@ export function AuswertungSkeleton() {
     </div>
   );
 }
+
+/** Platzhalter der Karte: dieselbe Fläche wie das Portfolio, Inseln und Häuser wachsen erst mit den Daten. */
+export function KarteSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Häuser werden geladen" className="flex flex-1 flex-col p-4 sm:p-6">
+      <div aria-hidden="true" className="min-h-96 flex-1 rounded-[40px] bg-surface-outer motion-safe:animate-pulse" />
+    </div>
+  );
+}

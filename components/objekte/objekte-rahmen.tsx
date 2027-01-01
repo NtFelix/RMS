@@ -5,27 +5,40 @@ import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import type { PortfolioHaus } from "@/components/houses/gebaeude/insel";
 
 /**
- * Gemeinsamer Rahmen von /haeuser, /wohnungen und /objekte/uebersicht (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
+ * Gemeinsamer Rahmen von /objekte, /haeuser und /wohnungen (Route Group "(objekte)"): Rail und Top-Bar mit Breadcrumb hängen
  * am Layout und bleiben beim Seitenwechsel stehen. Die Seiten bleiben Eigentümer ihrer Ansicht und ihres Filters und
  * melden beides hier an (useObjekteSteuerung); die Rail liest es und schaltet über die gemeldeten Setter um. Werkzeuge
  * und Aktionen der Seite landen per Portal in der festen Top-Bar (ObjektePageBar).
  */
 
-export type ObjekteListe = "haeuser" | "wohnungen";
+export type ObjekteSeite = "objekte" | "haeuser" | "wohnungen";
 
-/** Was eine Listen-Seite (Häuser- oder Wohnungstabelle) der Rail meldet. */
+/** Tabs von /objekte: die Karte ohne Zusatz, die Übersicht mit ?tab=overview wie auf den anderen Seiten. */
+export type ObjekteTab = "karte" | "overview";
+
+/** Was eine Seite der Rail meldet. */
 export interface ObjekteSteuerung {
-  liste: ObjekteListe;
-  /** Nur die Häuserseite hat mehrere Ansichten (Karte, Tabelle). */
-  tab?: string;
-  setTab?: (tab: string) => void;
-  filter: string;
-  setFilter: (filter: string) => void;
+  seite: ObjekteSeite;
+  /** Nur /objekte hat Tabs. */
+  tab?: ObjekteTab;
+  setTab?: (tab: ObjekteTab) => void;
+  /** Filter der Liste; die Übersicht hat keine. */
+  filter?: string;
+  setFilter?: (filter: string) => void;
   /** Zähler der Filter-Einträge, aus den Daten der Seite (gleiche Prädikate wie die Tabelle). */
-  filterCounts: Record<string, number>;
+  filterCounts?: Record<string, number>;
 }
 
-/** Was die Häuserseite schon über ein Haus weiß; die Hausansicht zeigt es, bis ihre eigenen Daten da sind. */
+/** Suche und Filter der Häuser, gemeinsam für Karte und Tabelle. */
+export interface HaeuserSuche {
+  filter: string;
+  searchQuery: string;
+  cityFilter: string[];
+}
+
+const KEINE_SUCHE: HaeuserSuche = { filter: "all", searchQuery: "", cityFilter: [] };
+
+/** Was Karte und Häusertabelle schon über ein Haus wissen; die Hausansicht zeigt es, bis ihre eigenen Daten da sind. */
 export interface HausVorschau {
   id: string;
   name: string;
@@ -40,9 +53,11 @@ interface ObjekteRahmenValue {
   /** Häuser, die das Portfolio zuletzt gezeigt hat (nach Suche und Filter). */
   portfolio: readonly PortfolioHaus[];
   setPortfolio: (haeuser: readonly PortfolioHaus[]) => void;
-  /** Zuletzt offene Ansicht der Häuserseite: dorthin führt "Häuser" in der Breadcrumb zurück. */
-  haeuserTab: string | null;
-  setHaeuserTab: (tab: string) => void;
+  /** Tab, der gerade in der Rail angeklickt wurde und noch lädt: Markierung und Platzhalter stimmen damit sofort. */
+  objekteTab: ObjekteTab | null;
+  setObjekteTab: (tab: ObjekteTab | null) => void;
+  haeuserSuche: HaeuserSuche;
+  setHaeuserSuche: React.Dispatch<React.SetStateAction<HaeuserSuche>>;
   daten: Promise<ObjekteUebersicht> | ObjekteUebersicht;
   steuerung: ObjekteSteuerung | null;
   setSteuerung: (steuerung: ObjekteSteuerung | null) => void;
@@ -63,12 +78,14 @@ export function ObjekteRahmenProvider({
   children: React.ReactNode;
 }) {
   const [steuerung, setSteuerungRoh] = useState<ObjekteSteuerung | null>(null);
-  const [haeuserTab, setHaeuserTab] = useState<string | null>(null);
+  const [objekteTab, setObjekteTab] = useState<ObjekteTab | null>(null);
+  const [haeuserSuche, setHaeuserSuche] = useState(KEINE_SUCHE);
   const [hausVorschau, setHausVorschau] = useState<ReadonlyMap<string, HausVorschau>>(() => new Map());
   const [portfolio, setPortfolio] = useState<readonly PortfolioHaus[]>([]);
   const setSteuerung = useCallback((neu: ObjekteSteuerung | null) => {
     setSteuerungRoh(neu);
-    if (neu?.liste === "haeuser" && neu.tab) setHaeuserTab(neu.tab);
+    // Die Seite ist da und meldet ihren Tab selbst; ein späterer Besuch beginnt wieder mit der Karte
+    if (neu?.tab) setObjekteTab(null);
   }, []);
   const [toolsNode, setToolsNode] = useState<HTMLElement | null>(null);
   const [actionsNode, setActionsNode] = useState<HTMLElement | null>(null);
@@ -86,10 +103,12 @@ export function ObjekteRahmenProvider({
       setHausVorschau,
       portfolio,
       setPortfolio,
-      haeuserTab,
-      setHaeuserTab,
+      objekteTab,
+      setObjekteTab,
+      haeuserSuche,
+      setHaeuserSuche,
     }),
-    [daten, steuerung, setSteuerung, toolsNode, actionsNode, hausVorschau, portfolio, haeuserTab],
+    [daten, steuerung, setSteuerung, toolsNode, actionsNode, hausVorschau, portfolio, objekteTab, haeuserSuche],
   );
   return <ObjekteRahmenContext.Provider value={value}>{children}</ObjekteRahmenContext.Provider>;
 }
@@ -108,24 +127,32 @@ export function useObjekteDaten(): ObjekteUebersicht {
 }
 
 /**
- * Meldet Ansicht und Filter einer Listen-Seite an den Rahmen, solange sie gezeigt wird. Layout-Effekt: die Rail
+ * Meldet Tab und Filter einer Seite an den Rahmen, solange sie gezeigt wird. Layout-Effekt: die Rail
  * zeigt die richtige Ansicht im selben Frame wie die Seite. Ohne Rahmen (Test einer einzelnen Seite) passiert nichts.
  */
 export function useObjekteSteuerung(steuerung: ObjekteSteuerung) {
   const setSteuerung = useContext(ObjekteRahmenContext)?.setSteuerung;
-  const { liste, tab, setTab, filter, setFilter, filterCounts } = steuerung;
+  const { seite, tab, setTab, filter, setFilter, filterCounts } = steuerung;
   const countsKey = JSON.stringify(filterCounts);
 
   useLayoutEffect(() => {
     if (!setSteuerung) return;
-    setSteuerung({ liste, tab, setTab, filter, setFilter, filterCounts: JSON.parse(countsKey) });
-  }, [setSteuerung, liste, tab, setTab, filter, setFilter, countsKey]);
+    setSteuerung({ seite, tab, setTab, filter, setFilter, filterCounts: countsKey && JSON.parse(countsKey) });
+  }, [setSteuerung, seite, tab, setTab, filter, setFilter, countsKey]);
 
   // Beim Verlassen der Seite abmelden: die Rail blendet ihre Filter dann aus
   useLayoutEffect(() => {
     if (!setSteuerung) return;
     return () => setSteuerung(null);
   }, [setSteuerung]);
+}
+
+/** Suche und Filter der Häuser; bleiben beim Wechsel zwischen Karte, Tabelle und einem Haus stehen. */
+export function useHaeuserSuche() {
+  const rahmen = useContext(ObjekteRahmenContext);
+  // Ohne Rahmen (Test einer einzelnen Seite) merkt sich die Seite sie selbst
+  const eigene = useState(KEINE_SUCHE);
+  return rahmen ? ([rahmen.haeuserSuche, rahmen.setHaeuserSuche] as const) : eigene;
 }
 
 /** Hinterlegt die Häuser der Liste als Vorschau für die Hausansicht und das gezeigte Portfolio für die Rückkehr. */

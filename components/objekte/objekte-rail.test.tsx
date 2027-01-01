@@ -1,5 +1,4 @@
 import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { createObjekteUebersicht, mockPathname, renderInObjekteRahmen } from "@/__tests__/utils/objekte-rahmen";
 import type { ObjekteUebersicht } from "@/lib/server/objekte-uebersicht";
 import { leuchtendeWohnungen } from "./bestandshaus";
@@ -59,6 +58,7 @@ describe("ObjekteRail: Kennzahlen", () => {
   });
 
   it.each([
+    ["/objekte", true],
     ["/haeuser", true],
     ["/wohnungen", true],
     ["/haeuser/h1", false],
@@ -70,21 +70,16 @@ describe("ObjekteRail: Kennzahlen", () => {
 });
 
 describe("ObjekteRail: Ansichten", () => {
-  const ZIELE = {
-    Karte: "/haeuser?tab=portfolio",
-    Häuser: "/haeuser?tab=houses",
-    Wohnungen: "/wohnungen",
-    Übersicht: "/objekte/uebersicht",
-  };
+  const ZIELE = { Karte: "/objekte", Häuser: "/haeuser", Wohnungen: "/wohnungen", Übersicht: "/objekte?tab=overview" };
   // "Häuser" steht in einem Haus auch in der Breadcrumb
   const eintrag = (name: string) => within(screen.getByRole("link", { name: "Karte" }).parentElement!).getByRole("link", { name });
 
   it.each([
-    ["/haeuser", "Karte"],
+    ["/objekte", "Karte"],
+    ["/haeuser", "Häuser"],
     ["/wohnungen", "Wohnungen"],
-    ["/objekte/uebersicht", "Übersicht"],
-    ["/haeuser/h1", "Karte"],
-    ["/haeuser/h1/wohnungen/w1", "Karte"],
+    ["/haeuser/h1", "Häuser"],
+    ["/haeuser/h1/wohnungen/w1", "Häuser"],
   ])("%s: %s ist markiert, alle Einträge führen an ihr Ziel", (pathname, aktiv) => {
     zeige({}, pathname);
     for (const [name, href] of Object.entries(ZIELE)) {
@@ -94,26 +89,15 @@ describe("ObjekteRail: Ansichten", () => {
     }
   });
 
-  it("markiert die gewählte Ansicht der Häuser schon, bevor ihre Seite geladen ist", async () => {
-    const pfad = mockPathname("/objekte/uebersicht");
-    const rahmen = () => (
-      <ObjekteRahmenProvider daten={createObjekteUebersicht()}>
-        <ObjekteRail />
-      </ObjekteRahmenProvider>
-    );
-    const { rerender } = render(rahmen());
-    await userEvent.click(eintrag("Häuser"));
-    pfad.mockReturnValue("/haeuser");
-    rerender(rahmen());
-    expect(eintrag("Häuser")).toHaveAttribute("aria-current", "page");
-    expect(eintrag("Karte")).not.toHaveAttribute("aria-current");
-  });
-
-  it("zeigt in der Übersicht keine Filter und die kurze Breadcrumb", () => {
-    zeige({}, "/objekte/uebersicht");
-    expect(screen.queryByTestId("filter-all")).not.toBeInTheDocument();
-    expect(screen.getByRole("banner")).toHaveTextContent(/Objekte.*Übersicht/);
-    expect(screen.getByRole("banner")).not.toHaveTextContent("Häuser");
+  it.each([
+    ["/haeuser", ["/objekte"]],
+    ["/wohnungen", ["/objekte"]],
+    ["/haeuser/h1", ["/objekte", "/haeuser"]],
+    ["/haeuser/h1/wohnungen/w1", ["/objekte", "/haeuser", "/haeuser/h1"]],
+  ])("%s: die Breadcrumb führt über %j zurück", (pathname, ziele) => {
+    zeige({ hausNamen: { h1: "Musterhaus" }, wohnungNamen: { w1: "EG" } }, pathname);
+    const links = within(screen.getByRole("banner")).getAllByRole("link").filter((l) => l.hasAttribute("href"));
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(ziele);
   });
 });
 

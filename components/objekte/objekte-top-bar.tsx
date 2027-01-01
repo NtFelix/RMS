@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { PageTopBar, type PageBreadcrumb } from "@/components/dashboard/shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HAUS_WANDERT } from "@/components/houses/gebaeude/uebergang";
-import { useObjekteDaten, useObjekteRahmen } from "./objekte-rahmen";
+import { useObjekteDaten, useObjekteRahmen, type ObjekteTab } from "./objekte-rahmen";
 
 function Name({ art, id }: { art: "haus" | "wohnung"; id: string }) {
   const daten = useObjekteDaten();
@@ -24,29 +24,22 @@ function NamensCrumb({ art, id }: { art: "haus" | "wohnung"; id: string }) {
 }
 
 /**
- * Breadcrumb aus dem Pfad: Objekte › Häuser | Wohnungen | Übersicht, in einem Haus Objekte › Häuser › Haus › Wohnung.
- * Karte und Tabelle zeigen beide die Häuser und stehen deshalb nicht darin. Aus einem Haus führt "Häuser" in die
- * Ansicht zurück, aus der man kam.
+ * Breadcrumb aus dem Pfad. "Objekte" ist die Karte, darunter liegen Häuser, Wohnungen und Übersicht, in einem Haus
+ * Objekte › Häuser › Haus › Wohnung. Aus einem Haus wandert das Gebäude auf die Karte zurück.
  */
-function objekteBreadcrumbs(pathname: string, haeuserTab: string | null = null): PageBreadcrumb[] {
-  const haeuser: PageBreadcrumb =
-    haeuserTab === "portfolio"
-      ? { label: "Häuser", href: "/haeuser?tab=portfolio", transitionTypes: HAUS_WANDERT }
-      : { label: "Häuser", href: haeuserTab ? `/haeuser?tab=${haeuserTab}` : "/haeuser" };
+function objekteBreadcrumbs(pathname: string, tab: ObjekteTab | null | undefined): PageBreadcrumb[] {
   const teile = pathname.split("/").filter(Boolean);
-  const wurzel: PageBreadcrumb = { label: "Objekte" };
+  const [bereich, hausId, , wohnungId] = teile;
+  if (bereich === "objekte") return tab === "overview" ? [{ label: "Objekte", href: "/objekte" }, { label: "Übersicht" }] : [{ label: "Objekte" }];
 
-  if (teile[0] === "objekte") return [wurzel, { label: "Übersicht" }];
-  if (teile[0] === "wohnungen") return [wurzel, { label: "Wohnungen" }];
-  if (teile[0] === "haeuser" && teile[1]) {
-    const hausId = teile[1];
-    const haus: PageBreadcrumb = { label: <NamensCrumb art="haus" id={hausId} />, href: `/haeuser/${hausId}` };
-    if (teile[2] === "wohnungen" && teile[3]) {
-      return [wurzel, haeuser, haus, { label: <NamensCrumb art="wohnung" id={teile[3]} /> }];
-    }
-    return [wurzel, haeuser, { label: haus.label }];
-  }
-  return [wurzel, { label: "Häuser" }];
+  const wurzel: PageBreadcrumb = { label: "Objekte", href: "/objekte", transitionTypes: hausId ? HAUS_WANDERT : undefined };
+  if (bereich === "wohnungen") return [wurzel, { label: "Wohnungen" }];
+  if (!hausId) return [wurzel, { label: "Häuser" }];
+
+  const pfad: PageBreadcrumb[] = [wurzel, { label: "Häuser", href: "/haeuser" }];
+  const hausName = <NamensCrumb art="haus" id={hausId} />;
+  if (!wohnungId) return [...pfad, { label: hausName }];
+  return [...pfad, { label: hausName, href: `/haeuser/${hausId}` }, { label: <NamensCrumb art="wohnung" id={wohnungId} /> }];
 }
 
 /**
@@ -59,7 +52,7 @@ export function ObjekteTopBar() {
 
   return (
     <PageTopBar
-      breadcrumbs={objekteBreadcrumbs(pathname, rahmen?.haeuserTab)}
+      breadcrumbs={objekteBreadcrumbs(pathname, rahmen?.steuerung?.tab ?? rahmen?.objekteTab)}
       tools={<div ref={rahmen?.setToolsNode} className="contents" />}
       actions={<div ref={rahmen?.setActionsNode} className="contents" />}
     />

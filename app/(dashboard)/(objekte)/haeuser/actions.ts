@@ -122,6 +122,7 @@ export async function handleSubmit(id: string | null, formData: FormData): Promi
         }
       }
     }
+    revalidatePath("/objekte");
     revalidatePath("/haeuser");
     revalidatePath("/betriebskosten");
     revalidatePath("/wohnungen");
@@ -163,6 +164,7 @@ export async function deleteHouseAction(houseId: string): Promise<{ success: boo
       return { success: false, error: { message: errMessage } };
     }
 
+    revalidatePath('/objekte');
     revalidatePath('/haeuser');
     revalidatePath("/betriebskosten");
     revalidatePath("/wohnungen");

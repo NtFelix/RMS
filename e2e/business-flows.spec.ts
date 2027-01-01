@@ -149,7 +149,7 @@ test.describe('Business Logic Flows', () => {
   });
 
   test('Create a House', async ({ page }) => {
-    await safeNavigate(page, '/haeuser?tab=houses');
+    await safeNavigate(page, '/haeuser');
 
     // Wait for the page content to fully load: the loaded page registers its filters in the secondary rail
     // (the KPI labels belong to the shared layout and are there before the data)
@@ -416,7 +416,7 @@ test.describe('Business Logic Flows', () => {
       const entities: CleanupEntity[] = [
         { label: 'Tenant', path: '/mieter', rowLabel: 'Mieter', ownName: tenantName },
         { label: 'Apartment', path: '/wohnungen', rowLabel: 'Wohnung', ownName: aptName },
-        { label: 'House', path: '/haeuser?tab=houses', rowLabel: 'Haus', ownName: houseName },
+        { label: 'House', path: '/haeuser', rowLabel: 'Haus', ownName: houseName },
       ];
 
       for (const entity of entities) {

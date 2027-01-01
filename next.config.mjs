@@ -131,13 +131,20 @@ const nextConfig = {
     // Interne Dokumentation wurde durch Mintlify (docs.mietevo.de) abgelöst.
     // Permanente Weiterleitungen verhindern 404-Fehler für alte Links und Bookmarks.
     return [
-      // Häuser und Wohnungen hatten je eine eigene Auswertung; gespeicherte Links führen zur gemeinsamen
+      // Häuser und Wohnungen hatten je eine eigene Übersicht, das Portfolio ist jetzt die Karte; gespeicherte Links
+      // führen dorthin. ?tab=overview hängt Next selbst wieder an.
       ...['/haeuser', '/wohnungen'].map((source) => ({
         source,
         has: [{ type: 'query', key: 'tab', value: 'overview' }],
-        destination: '/objekte/uebersicht',
+        destination: '/objekte',
         permanent: false,
       })),
+      {
+        source: '/haeuser',
+        has: [{ type: 'query', key: 'tab', value: 'portfolio' }],
+        destination: '/objekte',
+        permanent: false,
+      },
       {
         source: '/hilfe/dokumentation',
         destination: 'https://docs.mietevo.de/',

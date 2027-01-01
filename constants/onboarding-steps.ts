@@ -14,7 +14,7 @@ export const TOUR_STEPS: TourStep[] = [
         element: '#create-object-btn',
         title: 'Objekt anlegen',
         description: 'Beginnen Sie hier, um Ihre erste Immobilie anzulegen.',
-        path: '/haeuser',
+        path: '/objekte',
     },
     {
         id: 'create-house-form',

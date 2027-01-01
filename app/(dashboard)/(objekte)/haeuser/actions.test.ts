@@ -84,6 +84,7 @@ describe('House Actions', () => {
         expect(builder.select).toHaveBeenCalledWith('id');
         expect(builder.single).toHaveBeenCalled();
         expect(mockRevalidatePath).toHaveBeenCalledWith('/haeuser');
+        expect(mockRevalidatePath).toHaveBeenCalledWith('/objekte');
         expect(result).toEqual({ success: true });
       });
 
@@ -177,6 +178,7 @@ describe('House Actions', () => {
         });
         expect(builder.eq).toHaveBeenCalledWith('id', houseId);
         expect(mockRevalidatePath).toHaveBeenCalledWith('/haeuser');
+        expect(mockRevalidatePath).toHaveBeenCalledWith('/objekte');
         expect(result).toEqual({ success: true });
       });
 
