@@ -32,14 +32,10 @@ snapshots:
         hash: v1.k04ffa068.1108bc3de46049f07456e96f232b5e3f28171c2c1fed007ee93e211a2baad5ff.v19fdz78SDz-X2eeLCSmwVuZmjS8sKuRCETlAC3PdwM
     chromium-dashboard-finanzen-uebersicht-light:
         hash: v1.k04ffa068.53957d5842817fff4f5c2da6031d379745da309bb12ccaaf5fd415d07eadba4d.8yjSFYEQf9SaYUrzmz8qDZe-vA7_o80wwVT9xeUhAy4
-    chromium-dashboard-haeuser-haeuser-dark:
-        hash: v1.k04ffa068.ecd12cd264f376c1c8756de59a5ef5278af8432de3acc9199f45698175563ff1.En6jUwexhx7C67Xzx2cPRViqjnsiysF3HjqZ7ZFKtZc
-    chromium-dashboard-haeuser-haeuser-light:
-        hash: v1.k04ffa068.d5679653c74ef1bb9445cf4fe42249c9e2778140cbfd87ab2d1171dda8c3be37._tR_qJAR2VpWqZpoLH-GxCCXGgGB44a1GPeMXbY4miM
-    chromium-dashboard-haeuser-uebersicht-dark:
-        hash: v1.k04ffa068.5b0dec66037f164de7016ff00a6d6084c97b5840dddda2371fcc1caf9b473cb2.B3gu1uYnB-k6LUNaORMR3wWYCsFTWRqEEiKBhCfAEOI
-    chromium-dashboard-haeuser-uebersicht-light:
-        hash: v1.k04ffa068.373f98be99f2af3af6422c533408499e12f8cea131341500b91fd979a12f47bb.lZZIKaeBvV0klZfXqZL6iMN2BiH6Ab8AFYcJiJ07LfY
+    chromium-dashboard-haeuser-dark:
+        hash: v1.k04ffa068.391571c1057abe82b2facffcacbce6e834a61f7f6a1aaeeb36bfd3dcc21aba68.bRbGro5XicrGbUNZiJfWASgMaSnL4sSIO44D6lQxZDY
+    chromium-dashboard-haeuser-light:
+        hash: v1.k04ffa068.2ea98e28a7e3122ef561f53020e9e9ac089a542231e048bcfb940ecc0c8ba3a8.FK9OHJ6SzEIjOzhG7yD5jYLDYfzEV5LaXIuBc8r5c8c
     chromium-dashboard-mails-dark:
         hash: v1.k04ffa068.4d3706816144e01ec2e6e2ca9113a21f8d70e9494a94ad3335fd85574ad6e312._PNG-HGTN2nVS0AfJ_Hfx0DbOIJuQ6bBaO3n783OefE
     chromium-dashboard-mails-light:
@@ -52,18 +48,22 @@ snapshots:
         hash: v1.k04ffa068.26b5e73419a30cfc359104901db0fdac7aac6db802626b402994213bcf1e5c9a.OA0QkNFZDY0QpfGlzcO8asajYxetbaKVaMAXjFevs7s
     chromium-dashboard-mieter-uebersicht-light:
         hash: v1.k04ffa068.b0844da2fcdacbf3f6826aa611e19560fca721300cc8df6065a014cb73f825ce.PovB_nj2iYpFRJRD7U5Fc8SNTnXwX1RZdizbaFV9X7U
+    chromium-dashboard-objekte-karte-dark:
+        hash: v1.k04ffa068.fc34574b1aeaef4574654094804bf6be8f458e352e6725a7828022a379f415ed.mxiGdVCDa506VOXzjmVigg1cZLWKCIfPEUNzK9U9pMI
+    chromium-dashboard-objekte-karte-light:
+        hash: v1.k04ffa068.6790a11f706ebbe8b4989ba1a39b22f223ff322e5dde3e49bd2a60db28c9cab4.JdgcpABUcN2XLhs8T13p1nVNsR4jDzvycJ0X7xgzmY0
+    chromium-dashboard-objekte-uebersicht-dark:
+        hash: v1.k04ffa068.13ec57134d441882bbffe8e01ee1a0903bb307ccc7b2338e467a5dcac8b82cfc.9nJyz2rto_3MHI44XQcjYgvZqXwuOj56EAvT4BHV5Yg
+    chromium-dashboard-objekte-uebersicht-light:
+        hash: v1.k04ffa068.c940a3795fb93aa4edae6266f6d2911dfa30c6312c5dc03badfe609dbadc1301.YPIP6_qFVkrX0_gBH0i21J5-XBjJDVu3oYNeojICySM
     chromium-dashboard-todos-dark:
         hash: v1.k04ffa068.b4000c9d4c591f9cf64dc441defdf5f9a1958d67e8dbc3c54b6f8e0b94082f5a.6uHKx3HUXefbaib_dvul-X8541hQoxxZeD4HKpYId1I
     chromium-dashboard-todos-light:
         hash: v1.k04ffa068.1fab616f2bb146c09df77309e8b928e12de96d3d31c6b0c3988a56e2913a04d8.E_IdY-ZmhiC9wvsnrM_em9L3_kXThNKRgvzOiqRYib0
-    chromium-dashboard-wohnungen-uebersicht-dark:
-        hash: v1.k04ffa068.f39d7b075584bf88573c2f693ea2215b66f64838c6342f7980b52788bae89130.qX90mUO777LRgvW1JnRycU67xaLpY70V90VD0InybZg
-    chromium-dashboard-wohnungen-uebersicht-light:
-        hash: v1.k04ffa068.6c0f97d22553ad8603a537dbb7334e55df6c3b088da9e1d584ad7852ddfe443a.s1uckLQrpYv6nG1MaXjWHAYEjYLiKBg2eDx79lsUE9k
-    chromium-dashboard-wohnungen-wohnungen-dark:
-        hash: v1.k04ffa068.8c59cf4f5d96bc09afe248e6289b06f097482b97e817ea9508fb63fbdd5b0ace.EKIs35IpUkswmPcbOitTL4j2aHhwpJwEsBHxU3VI6-Q
-    chromium-dashboard-wohnungen-wohnungen-light:
-        hash: v1.k04ffa068.473b0b6dfc3daaf3261008e9751c60d7c976890e34f029645e3d48c57ae7d529.4SrJiYmc-w9D15HEU76EjKHlnVz8B88Sd8EK3hATFa8
+    chromium-dashboard-wohnungen-dark:
+        hash: v1.k04ffa068.adab6573b412dd383e314e88ffeb3adb5d3503ccf12413e98b20d543dc458233.Nymh7ViVwSQCfULEZBwvkbOhNbPJmeoI475XwUZpfBA
+    chromium-dashboard-wohnungen-light:
+        hash: v1.k04ffa068.bd430c19aae6e2de7e3f0c5ddbf83754bbe928106ef4815d50864e9871703b5d.62mvFrMDhtRnTnubTSGg0hMY8YhYY6Ne6SWJJSFXHME
     chromium-datenschutz-dark:
         hash: v1.k04ffa068.2efe5a2f5d237c32f2dd7bdf3d544c6ab5559718992dce61be0d89a636735355.phrEmmPRFXvupRcaLbB46nGgsFFBLJiTNygZrsO29So
     chromium-datenschutz-light:
