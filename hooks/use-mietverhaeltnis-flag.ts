@@ -1,6 +1,7 @@
 "use client";
 
 import { useFeatureFlagEnabled } from "posthog-js/react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { POSTHOG_FEATURE_FLAGS } from "@/lib/constants";
 
 /**
@@ -11,9 +12,11 @@ export const MIETVERHAELTNIS_FLAG_KEY = POSTHOG_FEATURE_FLAGS.MIETVERHAELTNIS_MI
 
 /**
  * Entry point of the tenancy section: module right AND feature flag. Fail closed: while PostHog has not delivered
- * the flag, `useFeatureFlagEnabled` returns `undefined`, and only `true` shows the section.
+ * the flag, `useFeatureFlagEnabled` returns `undefined`, and only `true` shows the section. PostHog keeps the flag in
+ * the browser cache, so it stays `false` while hydrating: the server cannot know it.
  */
 export function useMietverhaeltnisSichtbar(hatModulrecht: boolean): boolean {
   const aktiv = useFeatureFlagEnabled(MIETVERHAELTNIS_FLAG_KEY) === true;
-  return hatModulrecht && aktiv;
+  const hydriert = useHydrated();
+  return hatModulrecht && aktiv && hydriert;
 }

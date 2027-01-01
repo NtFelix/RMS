@@ -13,6 +13,8 @@ export interface HausDetailMieter {
   email: string | null;
   einzug: string | null;
   auszug: string | null;
+  /** Vertrag, zu dem der Mieter gehört; null, solange keiner erfasst ist. */
+  mietverhaeltnisId: string | null;
 }
 
 export interface HausDetailWohnung {
@@ -67,6 +69,8 @@ export interface HausDetailRechte {
   betriebskostenAnsehen: boolean;
   mieterAnsehen: boolean;
   mieterErstellen: boolean;
+  /** mieter:bearbeiten: Miete, Vertragsdaten und Mieter eines Vertrags ändern. */
+  mieterBearbeiten: boolean;
   /** The `mieter:ansehen` check failed twice: tenants are hidden, but the right may be there. */
   mieterPruefungFehlgeschlagen: boolean;
 }
@@ -103,6 +107,7 @@ type MieterZeile = {
   wohnung_id: string | null;
   einzug: string | null;
   auszug: string | null;
+  mietverhaeltnis_id?: string | null;
   person?: Person | Person[] | null;
 };
 
@@ -128,6 +133,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     finanzenAnsehen,
     betriebskostenAnsehen,
     mieterErstellen,
+    mieterBearbeiten,
     tenantAccess,
     accessibleIdsResult,
   ] = await Promise.all([
@@ -142,6 +148,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
     hasPermission("finanzen", "ansehen"),
     hasPermission("betriebskosten", "ansehen"),
     hasPermission("mieter", "erstellen"),
+    hasPermission("mieter", "bearbeiten"),
     checkTenantViewAccess(),
     supabase.rpc("get_accessible_haeuser_ids"),
   ]);
@@ -195,7 +202,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
   let mieterZeilen: MieterZeile[] = [];
   if (wohnungIds.length > 0) {
     const mieterResult = tenantAccess.canViewTenants
-      ? await supabase.from("Mieter").select(`id,wohnung_id,einzug,auszug,${MIETER_PERSON_EMBED}`).in("wohnung_id", wohnungIds)
+      ? await supabase.from("Mieter").select(`id,wohnung_id,einzug,auszug,mietverhaeltnis_id,${MIETER_PERSON_EMBED}`).in("wohnung_id", wohnungIds)
       : await supabase.from("Mieter").select("wohnung_id,einzug,auszug").in("wohnung_id", wohnungIds);
     // Ohne Mieterdaten stünde jede Wohnung auf "frei" und die Ist-Miete auf 0: lieber ein Fehler als falsche Zahlen
     if (mieterResult.error) {
@@ -216,6 +223,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
       email: mitPerson.email,
       einzug: zeile.einzug,
       auszug: zeile.auszug,
+      mietverhaeltnisId: zeile.mietverhaeltnis_id ?? null,
     };
   };
 
@@ -284,6 +292,7 @@ export const ladeHausDetail = cache(async (hausId: string): Promise<HausDetailEr
         betriebskostenAnsehen,
         mieterAnsehen: tenantAccess.canViewTenants,
         mieterErstellen,
+        mieterBearbeiten,
         mieterPruefungFehlgeschlagen: !tenantAccess.canViewTenants && tenantAccess.permissionCheckFailed,
       },
       hausAnzahl: haeuserResult.data?.length ?? 0,

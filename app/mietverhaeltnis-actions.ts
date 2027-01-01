@@ -68,6 +68,8 @@ export interface MietverhaeltnisAnlegenInput {
   mieterId: string;
   /** ISO date. Omitted or `null`: the database uses the move-in date of the tenant (`Mieter.einzug`). */
   vertragsbeginn?: string | null;
+  /** ISO date, end of an agreed fixed term. Omitted or `null`: none. */
+  befristetBis?: string | null;
   /** Monthly rent in euro, the first rent entry from the start date. Omitted or `null`: no rent entry. */
   miete?: number | null;
 }
@@ -533,13 +535,16 @@ export async function mietverhaeltnisAnlegenAction(
       if (!istUuid(mieterId)) return fail(mietverhaeltnisFehler("MV004"));
 
       // Only the keys that are set go into p_daten. Omitted and null mean "not set".
-      const daten: { vertragsbeginn?: string; miete?: number } = {};
+      const daten: { vertragsbeginn?: string; befristet_bis?: string; miete?: number } = {};
       const vertragsbeginn = input?.vertragsbeginn;
       if (vertragsbeginn !== undefined && vertragsbeginn !== null) {
         const beginn = pruefeIsoDatum(vertragsbeginn);
         if (!beginn) return fail(mietverhaeltnisFehler("MV004"));
         daten.vertragsbeginn = beginn;
       }
+      const befristetBis = pruefeDatumFeld(input?.befristetBis ?? null);
+      if (befristetBis === undefined) return fail(mietverhaeltnisFehler("MV004"));
+      if (befristetBis !== null) daten.befristet_bis = befristetBis;
       const miete = input?.miete;
       if (miete !== undefined && miete !== null) {
         const betrag = pruefeBetrag(miete);

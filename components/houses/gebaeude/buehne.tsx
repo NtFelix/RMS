@@ -251,40 +251,44 @@ function HausEckdaten({ haus }: { haus: BuehnenHaus }) {
   );
 }
 
-function WohnungText({ haus, wohnung }: { haus: BuehnenHaus; wohnung: BuehnenWohnung }) {
+/** `klein`: schmaler Kopf einer Unterseite der Wohnung (Mietvertrag), von dort geht es zur Wohnung zurück. */
+function WohnungText({ haus, wohnung, klein }: { haus: BuehnenHaus; wohnung: BuehnenWohnung; klein: boolean }) {
   return (
-    <div className={TEXT_CLASS}>
+    <div className={cn(TEXT_CLASS, klein && "gap-3")}>
       <Link
-        href={hausPfad(haus.id)}
+        href={klein ? wohnungPfad(haus.id, wohnung.id) : hausPfad(haus.id)}
         scroll={false}
         className="pointer-events-auto flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container py-1.5 pr-3.5 pl-2.5 text-sm font-medium transition-colors hover:bg-foreground hover:text-background"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        Ganzes Haus zeigen
+        {klein ? "Zur Wohnung" : "Ganzes Haus zeigen"}
       </Link>
       <div className="flex min-w-0 max-w-full flex-col gap-2">
-        <h1 className={cn(TITEL_CLASS, TITEL_GROSS_CLASS)}>{wohnung.name}</h1>
+        <h1 className={cn(TITEL_CLASS, klein ? "text-2xl sm:text-3xl" : TITEL_GROSS_CLASS)}>{wohnung.name}</h1>
         <div className="flex min-w-0 items-center gap-1.5 text-base text-muted-foreground">
           <Building2 className="size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 truncate">{haus.name}</span>
           <WohnungStatusBadge status={wohnung.belegt ? "vermietet" : "frei"} className="ml-1" />
         </div>
       </div>
-      <ul className="flex flex-wrap gap-2" aria-label="Eckdaten">
-        <EckdatenPille icon={<Ruler aria-hidden="true" />}>{qm(wohnung.groesse)}</EckdatenPille>
-        <EckdatenPille icon={<Euro aria-hidden="true" />}>{euroKurz(wohnung.miete)} kalt</EckdatenPille>
-      </ul>
+      {!klein && (
+        <ul className="flex flex-wrap gap-2" aria-label="Eckdaten">
+          <EckdatenPille icon={<Ruler aria-hidden="true" />}>{qm(wohnung.groesse)}</EckdatenPille>
+          <EckdatenPille icon={<Euro aria-hidden="true" />}>{euroKurz(wohnung.miete)} kalt</EckdatenPille>
+        </ul>
+      )}
     </div>
   );
 }
 
 type Ansicht = "uebersicht" | "bereich" | "wohnung";
 
-/** Übersicht und Wohnung zeigen das Haus groß, die Bereiche nur schmal: dort geht es um die Daten darunter. */
+/** Übersicht und Wohnung zeigen das Haus groß, Bereiche und Unterseiten nur schmal: dort geht es um die Daten darunter. */
 function useAnsicht(): Ansicht {
   const pathname = usePathname();
-  if (wohnungAusPfad(pathname)) return "wohnung";
-  return (pathname ?? "").split("/")[3] ? "bereich" : "uebersicht";
+  const teile = (pathname ?? "").split("/");
+  if (wohnungAusPfad(pathname)) return teile[5] ? "bereich" : "wohnung";
+  return teile[3] ? "bereich" : "uebersicht";
 }
 
 const TEXT_SPALTE: Record<Ansicht, string> = {
@@ -340,9 +344,9 @@ export function HausBuehne({ haus }: { haus: BuehnenHaus }) {
   const ansicht = useAnsicht();
 
   return (
-    <BuehnenRahmen ansicht={ansicht} szene={<Szene hausId={id} plan={plan} wohnungen={liste} aktivId={wohnung?.id ?? null} />}>
+    <BuehnenRahmen ansicht={ansicht} szene={<Szene hausId={id} plan={plan} wohnungen={liste} aktivId={ansicht === "wohnung" ? (wohnung?.id ?? null) : null} />}>
       {wohnung ? (
-        <WohnungText key={wohnung.id} haus={haus} wohnung={wohnung} />
+        <WohnungText key={`${wohnung.id}-${ansicht}`} haus={haus} wohnung={wohnung} klein={ansicht === "bereich"} />
       ) : ansicht === "uebersicht" ? (
         <HausText key="haus" name={haus.name} anschrift={haus.anschrift}>
           {wohnungen ? <WohnungsListe hausId={id} wohnungen={wohnungen} /> : <HausEckdaten haus={haus} />}

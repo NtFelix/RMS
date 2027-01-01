@@ -68,6 +68,12 @@ describe("HausFinanzenBereich", () => {
     expect(screen.getAllByText(/^Buchung \d+$/)).toHaveLength(30);
   });
 
+  it("nennt die gefilterte Wohnung und führt zurück zu allen Buchungen des Hauses", () => {
+    render(<HausFinanzenBereich haus={HAUS} wohnung={{ id: "w1", name: "EG links" }} ergebnis={ergebnis} />);
+    expect(screen.getByText("Nur EG links")).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toContain("/haeuser/h1/finanzen");
+  });
+
   it("zeigt eine negative Ausgabe als Zufluss, passend zur Summe", () => {
     const erstattung: HausBuchung = { id: "e", name: "Erstattung", datum: "2026-12-01", betrag: -150, einnahme: false, wohnung: null };
     render(<HausFinanzenBereich haus={HAUS} ergebnis={{ status: "ok", daten: { ...ergebnis.daten, buchungen: [erstattung] } }} />);

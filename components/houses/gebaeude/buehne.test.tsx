@@ -65,6 +65,15 @@ describe("HausBuehne", () => {
     expect(container.querySelector("svg.gebaeude")).toBe(gebaeude);
   });
 
+  it("zeigt auf dem Mietvertrag den schmalen Kopf der Wohnung mit dem Weg zurück zu ihr", () => {
+    aufPfad("/haeuser/h1/wohnungen/w2/vertrag/v1");
+    const { container } = render(<HausBuehne haus={haus} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("1. OG");
+    expect(screen.getByRole("link", { name: "Zur Wohnung" })).toHaveAttribute("href", "/haeuser/h1/wohnungen/w2");
+    expect(screen.queryByRole("link", { name: "Ganzes Haus zeigen" })).not.toBeInTheDocument();
+    expect(schubladen(container)).toHaveLength(0);
+  });
+
   it("kürzt die Liste eines großen Hauses, freie Wohnungen zuerst, und verweist auf alle", () => {
     aufPfad("/haeuser/h1");
     const wohnungen = Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, name: `Whg ${i}`, groesse: 50, miete: 500, belegt: i !== 5, mieter: i === 5 ? 0 : 1 }));
