@@ -1,63 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, RefObject } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 /**
- * Custom hook for debounced window resize events.
- * Calls the callback function after the specified delay when the window is resized.
- * 
- * @param callback - Function to call on resize (debounced)
- * @param delay - Debounce delay in milliseconds (default: 100)
- */
-export function useDebouncedResize(callback: () => void, delay = 100) {
-    const savedCallback = useRef(callback);
-
-    useEffect(() => {
-        savedCallback.current = callback;
-    }, [callback]);
-
-    useEffect(() => {
-        let resizeTimer: ReturnType<typeof setTimeout>;
-
-        const handleResize = () => {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(() => savedCallback.current(), delay);
-        };
-
-        if (typeof window !== 'undefined') {
-            window.addEventListener('resize', handleResize);
-            return () => window.removeEventListener('resize', handleResize);
-        }
-    }, [delay]);
-}
-
-/**
- * Custom hook to check if a container element is overflowing horizontally.
- * Automatically rechecks on window resize (debounced).
- * 
- * @returns Object containing:
- *   - ref: Ref to attach to the container element
- *   - isOverflowing: Boolean indicating if content overflows the container
+ * Prüft, ob der Inhalt eines Elements breiter ist als das Element selbst.
+ *
+ * Gemessen wird, sobald das Element im DOM hängt (auch wenn das erst nach der Hydration passiert),
+ * und danach bei jeder Größenänderung von Element oder erstem Kind: Fenster, Anmeldung, Feature-Flags,
+ * nachgeladene Schrift.
  */
 export function useIsOverflowing(): {
-    ref: RefObject<HTMLDivElement | null>;
+    ref: (element: HTMLDivElement | null) => void;
     isOverflowing: boolean;
 } {
+    const [element, setElement] = useState<HTMLDivElement | null>(null);
     const [isOverflowing, setIsOverflowing] = useState(false);
-    const ref = useRef<HTMLDivElement>(null);
 
-    const checkOverflow = useCallback(() => {
-        if (ref.current) {
-            const { scrollWidth, clientWidth } = ref.current;
-            setIsOverflowing(scrollWidth > clientWidth);
-        }
-    }, []);
+    useLayoutEffect(() => {
+        if (!element) return;
 
-    useDebouncedResize(checkOverflow);
-
-    useEffect(() => {
+        const checkOverflow = () => setIsOverflowing(element.scrollWidth > element.clientWidth);
         checkOverflow();
-    }, [checkOverflow]);
 
-    return { ref, isOverflowing };
+        const observer = new ResizeObserver(checkOverflow);
+        observer.observe(element);
+        if (element.firstElementChild) observer.observe(element.firstElementChild);
+        return () => observer.disconnect();
+    }, [element]);
+
+    return { ref: setElement, isOverflowing };
 }

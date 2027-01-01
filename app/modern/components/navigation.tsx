@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useIsOverflowing } from "@/hooks/use-responsive";
+import { cn } from "@/lib/utils";
 
 import {
   trackNavLinkClicked,
@@ -90,10 +91,8 @@ export default function Navigation({ onLogin }: NavigationProps) {
 
   const checkIfMobile = useCallback(() => {
     if (typeof window === 'undefined' || !hasMounted) return;
-    const isSmallScreen = window.innerWidth < 768;
-    const shouldUseMobile = isSmallScreen || isOverflowing;
-    setIsMobile(shouldUseMobile);
-  }, [isOverflowing, hasMounted]);
+    setIsMobile(window.innerWidth < 768);
+  }, [hasMounted]);
 
   useEffect(() => {
     if (!hasMounted) return;
@@ -221,7 +220,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
 
   return (
     <nav className="fixed top-2 sm:top-4 left-0 right-0 z-50 px-2 sm:px-4">
-      <div className="max-w-7xl mx-auto">
+      <div className="relative max-w-7xl mx-auto">
         {/* Mobile Header with Menu Button and Logo */}
         {(isMobile || isOverflowing) && (
           <div className="flex items-center gap-2">
@@ -259,10 +258,11 @@ export default function Navigation({ onLogin }: NavigationProps) {
         )}
 
         {/* Desktop Navigation */}
-        {!isMobile && !isOverflowing && (
-          <div className="flex justify-center">
+        {/* Bei Überlauf bleibt sie unsichtbar im DOM: Nur so lässt sich messen, wann sie wieder passt. */}
+        {!isMobile && (
+          <div className={cn("flex justify-center", isOverflowing && "invisible absolute inset-x-0 top-0")}>
             <div className="inline-flex w-auto max-w-full" ref={navRef}>
-              <PillContainer className={`${LESBARE_KAPSEL} flex items-center gap-2 w-full`}>
+              <PillContainer className={`${LESBARE_KAPSEL} flex items-center gap-1 lg:gap-2 w-full`}>
                 {/* Logo Section */}
                 <Link href="/" className="flex items-center gap-2 group px-2">
                   <div className="relative size-8 rounded-full group-hover:scale-110 transition-transform overflow-hidden">
@@ -281,7 +281,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                 </Link>
 
                 {/* Divider */}
-                <div className="h-8 w-px bg-border/50 mx-2" />
+                <div className="h-8 w-px bg-border/50 mx-1 lg:mx-2" />
 
                 {/* Navigation Items Section */}
                 <div className="flex items-center gap-1">
@@ -289,7 +289,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                   {showProdukte && (
                     <DropdownMenu onOpenChange={(open) => open && trackNavDropdownOpened('produkte')}>
                       <DropdownMenuTrigger asChild>
-                        <button type="button" className="px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                        <button type="button" className="px-2 lg:px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
                           <Package className="size-4" />
                           <span>Produkte</span>
                           <ChevronDown className="size-3" />
@@ -314,7 +314,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                   {/* Funktionen Dropdown */}
                   <DropdownMenu onOpenChange={(open) => open && trackNavDropdownOpened('funktionen')}>
                     <DropdownMenuTrigger asChild>
-                      <button type="button" className="px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                      <button type="button" className="px-2 lg:px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
                         <Wrench className="size-4" />
                         <span>Funktionen</span>
                         <ChevronDown className="size-3" />
@@ -372,7 +372,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                   {showLoesungen && (
                     <DropdownMenu onOpenChange={(open) => open && trackNavDropdownOpened('loesungen')}>
                       <DropdownMenuTrigger asChild>
-                        <button type="button" className="px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                        <button type="button" className="px-2 lg:px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
                           <Lightbulb className="size-4" />
                           <span>Lösungen</span>
                           <ChevronDown className="size-3" />
@@ -398,7 +398,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                   <Link
                     href="/preise"
                     onClick={() => trackNavLinkClicked('Preise', '/preise')}
-                    className="px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    className="px-2 lg:px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer"
                   >
                     <DollarSign className="size-4" />
                     <span>Preise</span>
@@ -407,7 +407,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                   {/* Hilfe Dropdown */}
                   <DropdownMenu onOpenChange={(open) => open && trackNavDropdownOpened('hilfe')}>
                     <DropdownMenuTrigger asChild>
-                      <button type="button" className="px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                      <button type="button" className="px-2 lg:px-4 py-2 rounded-full text-sm font-medium text-foreground hover:bg-gray-200 hover:text-foreground dark:btn-ghost-hover transition-colors duration-200 flex items-center gap-1 whitespace-nowrap cursor-pointer">
                         <HelpCircle className="size-4" />
                         <span>Hilfe</span>
                         <ChevronDown className="size-3" />
@@ -435,7 +435,7 @@ export default function Navigation({ onLogin }: NavigationProps) {
                 </div>
 
                 {/* Divider */}
-                <div className="h-8 w-px bg-border/50 mx-2" />
+                <div className="h-8 w-px bg-border/50 mx-1 lg:mx-2" />
 
                 {/* Auth Section */}
                 <div className="flex items-center pr-0">
@@ -502,13 +502,13 @@ export default function Navigation({ onLogin }: NavigationProps) {
                       <Button
                         variant="ghost"
                         onClick={handleOpenLoginModal}
-                        className="px-4 py-2 h-9 text-sm font-medium text-foreground hover:bg-muted/50"
+                        className="px-3 lg:px-4 py-2 h-9 text-sm font-medium text-foreground hover:bg-muted/50"
                       >
                         Anmelden
                       </Button>
                       <Button
                         onClick={handleRegisterClick}
-                        className="ml-2 px-4 py-2 h-9 text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground"
+                        className="ml-2 px-3 lg:px-4 py-2 h-9 text-sm font-medium bg-primary hover:bg-primary/90 text-primary-foreground"
                       >
                         Kostenlos testen
                       </Button>
