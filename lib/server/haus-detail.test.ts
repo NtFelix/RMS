@@ -131,7 +131,7 @@ describe("ladeHausDetail: Objekt-Umfang", () => {
 
   it("nennt mit mieter:ansehen alle, die gerade in einer Wohnung wohnen, nicht die Ausgezogenen", async () => {
     (checkTenantViewAccess as jest.Mock).mockResolvedValue({ canViewTenants: true, permissionCheckFailed: false });
-    const mieter = (id: string, einzug: string, auszug: string | null) => ({ id, wohnung_id: "w1", einzug, auszug, person: { vorname: id, nachname: "Muster" } });
+    const mieter = (id: string, einzug: string, auszug: string | null) => ({ id, wohnung_id: "w1", einzug, auszug, mietverhaeltnis_id: `v-${id}`, person: { vorname: id, nachname: "Muster" } });
     anmelden(
       supabaseMock({
         rpc: { data: null, error: null },
@@ -145,7 +145,7 @@ describe("ladeHausDetail: Objekt-Umfang", () => {
 
     const ergebnis = await ladeHausDetail(HAUS_ID);
     if (ergebnis.status !== "ok") throw new Error(ergebnis.status);
-    expect(ergebnis.detail.wohnungen[0].aktuelleMieter.map((m) => m.id)).toEqual(["m3", "m1"]);
+    expect(ergebnis.detail.wohnungen[0].aktuelleMieter.map((m) => [m.id, m.mietverhaeltnisId])).toEqual([["m3", "v-m3"], ["m1", "v-m1"]]);
     expect(ergebnis.detail.wohnungen[0].mieterVerlauf).toHaveLength(3);
   });
 });

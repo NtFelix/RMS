@@ -24,6 +24,10 @@ interface VertragsdokumentSectionProps {
   vertragDokumentId: string | null;
   /** Called after the link was set or removed, so the parent reloads the tenancy. */
   onGeaendert: () => void;
+  /** Inside a card with its own heading (contract page): no heading, white surface. */
+  eingebettet?: boolean;
+  /** Without the right to edit: open the file, but no linking. */
+  nurLesen?: boolean;
 }
 
 const SYSTEMFEHLER = "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.";
@@ -34,7 +38,7 @@ const SUCHE_VERZOEGERUNG_MS = 300;
  * Contract document of the tenancy (GH-17, phase 4). No upload here: a file that lies in the document storage of
  * the house is linked, opened or unlinked. Files are uploaded in the document area ("Dateien").
  */
-export function VertragsdokumentSection({ mieterId, vertragDokumentId, onGeaendert }: VertragsdokumentSectionProps) {
+export function VertragsdokumentSection({ mieterId, vertragDokumentId, onGeaendert, eingebettet = false, nurLesen = false }: VertragsdokumentSectionProps) {
   const id = useId();
   const [dokument, setDokument] = useState<VertragsdokumentInfo | null>(null);
   const [ladeStatus, setLadeStatus] = useState<"laedt" | "bereit" | "fehler">("laedt");
@@ -159,8 +163,8 @@ export function VertragsdokumentSection({ mieterId, vertragDokumentId, onGeaende
 
   return (
     <div className="space-y-3" data-testid="vertragsdokument-section">
-      <h4 className={UEBERSCHRIFT}>Vertragsdokument</h4>
-      <div className={`${KARTE} p-3 sm:p-4 space-y-3`}>
+      {!eingebettet && <h4 className={UEBERSCHRIFT}>Vertragsdokument</h4>}
+      <div className={`${eingebettet ? "rounded-xl bg-surface-container" : KARTE} p-3 sm:p-4 space-y-3`}>
         {ladeStatus === "laedt" && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -171,8 +175,10 @@ export function VertragsdokumentSection({ mieterId, vertragDokumentId, onGeaende
 
         {ladeStatus === "bereit" && (
           <>
-            <div className={ZEILE}>
-              <PropertyHeader icon={FileText} label="Dokument" htmlFor={`${id}-dokument`} infoText="Eine Datei aus der Dokumentenablage des Hauses. Hochgeladen wird im Bereich Dateien." />
+            <div className={eingebettet ? undefined : ZEILE}>
+              {!eingebettet && (
+                <PropertyHeader icon={FileText} label="Dokument" htmlFor={`${id}-dokument`} infoText="Eine Datei aus der Dokumentenablage des Hauses. Hochgeladen wird im Bereich Dateien." />
+              )}
               <p id={`${id}-dokument`} className={WERT}>
                 {dokument ? (
                   <>
@@ -195,15 +201,17 @@ export function VertragsdokumentSection({ mieterId, vertragDokumentId, onGeaende
                     Öffnen
                   </Button>
                 )}
-                {(dokument || verknuepftNichtVerfuegbar) && (
+                {!nurLesen && (dokument || verknuepftNichtVerfuegbar) && (
                   <Button type="button" variant="ghost" size="sm" disabled={isBusy} onClick={() => void handleLoesen()}>
                     <Unlink className="mr-2 size-4" aria-hidden="true" />
                     Verknüpfung lösen
                   </Button>
                 )}
-                <Button type="button" variant="outline" size="sm" disabled={isBusy} onClick={() => void handleAuswahlOeffnen()}>
-                  {dokument ? "Anderes Dokument wählen" : "Dokument auswählen"}
-                </Button>
+                {!nurLesen && (
+                  <Button type="button" variant="outline" size="sm" disabled={isBusy} onClick={() => void handleAuswahlOeffnen()}>
+                    {dokument ? "Anderes Dokument wählen" : "Dokument auswählen"}
+                  </Button>
+                )}
               </div>
             )}
 

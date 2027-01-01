@@ -7,21 +7,26 @@ import { hausDetailOderAbbruch } from "../haus-detail-abbruch";
 import { HausDetailFehler } from "../haus-detail-status";
 import { HausDetailSkeleton } from "../skeleton";
 
-export default function HausFinanzenPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ wohnung?: string | string[] }> };
+
+export default function HausFinanzenPage(props: Props) {
   return (
     <Suspense fallback={<HausDetailSkeleton />}>
-      <FinanzenInhalt params={params} />
+      <FinanzenInhalt {...props} />
     </Suspense>
   );
 }
 
-async function FinanzenInhalt({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function FinanzenInhalt({ params, searchParams }: Props) {
+  const [{ id }, { wohnung: wohnungId }] = await Promise.all([params, searchParams]);
   // Zuerst der Zugriff auf das Haus (Objekt-Umfang), dann der Bereich mit dem Recht seines Moduls
   const detail = hausDetailOderAbbruch(await ladeHausDetail(id));
   if (!detail) return <HausDetailFehler />;
   const haus = { id: detail.haus.id, name: detail.haus.name };
-  const ergebnis = await ladeHausFinanzen(haus.id);
+  // Nur Wohnungen dieses Hauses filtern; eine fremde ID zeigt das ganze Haus
+  const gefiltert = detail.wohnungen.find((w) => w.id === wohnungId);
+  const wohnung = gefiltert && { id: gefiltert.id, name: gefiltert.name };
+  const ergebnis = await ladeHausFinanzen(haus.id, wohnung?.id);
   if (ergebnis.status === "keinZugriff") redirect("/unauthorized");
-  return <HausFinanzenBereich haus={haus} ergebnis={ergebnis} />;
+  return <HausFinanzenBereich haus={haus} wohnung={wohnung} ergebnis={ergebnis} />;
 }

@@ -55,6 +55,13 @@ describe("VertragsdokumentSection", () => {
     expect(screen.queryByRole("button", { name: "Öffnen" })).toBeNull();
   });
 
+  it("read-only: shows the document and how to open it, but no way to change it", async () => {
+    mockGet.mockResolvedValue({ success: true, data: { id: DOK_ID, name: "mietvertrag.pdf" } });
+    render(<VertragsdokumentSection mieterId={MIETER_ID} vertragDokumentId={DOK_ID} onGeaendert={onGeaendert} eingebettet nurLesen />);
+    expect(await screen.findByRole("button", { name: "Öffnen" })).toBeTruthy();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
   it("links a document chosen from the house folder", async () => {
     rendere();
     fireEvent.click(await screen.findByRole("button", { name: "Dokument auswählen" }));

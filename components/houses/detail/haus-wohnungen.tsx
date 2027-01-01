@@ -1,13 +1,17 @@
 "use client";
 
+import { Suspense } from "react";
 import { Euro, Plus, Ruler } from "lucide-react";
 import { ToolbarPrimaryButton } from "@/components/dashboard/shell";
+import { useMietverhaeltnisSichtbar } from "@/hooks/use-mietverhaeltnis-flag";
+import type { VertragsStaende } from "@/lib/mietvertrag";
 import type { HausDetail } from "@/lib/server/haus-detail";
 import { belegungKurz, euro, qm } from "./format";
 import { BereichSeite } from "./haus-bereich-seite";
 import { DatenGruppe, DatenZeile, DetailKarte } from "./haus-detail-ui";
 import { wohnungPfad } from "./pfade";
 import { useHausDetailAktionen } from "./use-haus-detail-aktionen";
+import { VertragInZeile } from "./vertrag-in-zeile";
 import { WohnungZeile } from "./wohnung-zeile";
 
 function MieteUndFlaechen({ haus, kennzahlen }: Pick<HausDetail, "haus" | "kennzahlen">) {
@@ -38,9 +42,17 @@ function MieteUndFlaechen({ haus, kennzahlen }: Pick<HausDetail, "haus" | "kennz
 }
 
 /** /haeuser/[id]/wohnungen: alle Wohnungen des Hauses mit ihren Mietern, anlegen und bearbeiten direkt hier. */
-export function HausWohnungenBereich({ detail }: { detail: HausDetail }) {
+export function HausWohnungenBereich({
+  detail,
+  vertraege = null,
+}: {
+  detail: HausDetail;
+  /** null ohne Leserecht für Mieter. */
+  vertraege?: Promise<VertragsStaende | null> | null;
+}) {
   const { haus, wohnungen, kennzahlen, rechte, wohnungsLimit } = detail;
   const { wohnungHinzufuegen, wohnungBearbeiten, mieterHinzufuegen } = useHausDetailAktionen(detail);
+  const vertraegeSichtbar = useMietverhaeltnisSichtbar(rechte.mieterAnsehen);
 
   return (
     <BereichSeite
@@ -77,6 +89,13 @@ export function HausWohnungenBereich({ detail }: { detail: HausDetail }) {
                   rechte={rechte}
                   onBearbeiten={() => wohnungBearbeiten(w)}
                   onMieterHinzufuegen={() => mieterHinzufuegen(w)}
+                  vertrag={
+                    vertraegeSichtbar && vertraege ? (
+                      <Suspense>
+                        <VertragInZeile hausId={haus.id} wohnung={w} rechte={rechte} vertraege={vertraege} />
+                      </Suspense>
+                    ) : null
+                  }
                 />
               </li>
             ))}

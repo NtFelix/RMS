@@ -11,7 +11,7 @@ import { DATEN_FLAECHE_CLASS, DetailKarte } from "./haus-detail-ui";
 import { VerbrauchKarte } from "./haus-verbrauch-karte";
 import { farbeVon, PUNKT_CLASS, punktStil } from "./verbrauch-farben";
 
-function ZaehlerInhalt({ zaehler }: { zaehler: HausZaehler }) {
+function ZaehlerInhalt({ zaehler, mitWohnung }: { zaehler: HausZaehler; mitWohnung: boolean }) {
   const { letzteAblesung } = zaehler;
   return (
     <>
@@ -23,7 +23,7 @@ function ZaehlerInhalt({ zaehler }: { zaehler: HausZaehler }) {
             {!zaehler.aktiv && <span className="ml-1.5 font-normal text-muted-foreground">(inaktiv)</span>}
           </span>
           <span className="truncate text-xs text-muted-foreground">
-            {[zaehler.wohnung?.name, zaehler.nummer && `Nr. ${zaehler.nummer}`].filter(Boolean).join(" · ") || "Ohne Nummer"}
+            {[mitWohnung && zaehler.wohnung?.name, zaehler.nummer && `Nr. ${zaehler.nummer}`].filter(Boolean).join(" · ") || "Ohne Nummer"}
           </span>
         </span>
       </span>
@@ -39,9 +39,38 @@ function ZaehlerInhalt({ zaehler }: { zaehler: HausZaehler }) {
   );
 }
 
-function ZaehlerListe({ zaehler }: { zaehler: HausZaehler[] }) {
+/** Zähler als Zeilen mit letztem Stand; ein Klick öffnet die Zähler der Wohnung. */
+export function ZaehlerZeilen({ zaehler, mitWohnung = true }: { zaehler: HausZaehler[]; mitWohnung?: boolean }) {
   const openZaehlerModal = useModalStore((s) => s.openZaehlerModal);
   const zeile = "flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm";
+  return (
+    <ul className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle overflow-hidden")}>
+      {zaehler.map((z) => {
+        const { wohnung } = z;
+        return (
+          <li key={z.id}>
+            {wohnung ? (
+              <button
+                type="button"
+                className={cn(zeile, "cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none")}
+                onClick={() => openZaehlerModal(wohnung.id, wohnung.name)}
+                title={`Zähler der Wohnung ${wohnung.name} öffnen`}
+              >
+                <ZaehlerInhalt zaehler={z} mitWohnung={mitWohnung} />
+              </button>
+            ) : (
+              <div className={zeile}>
+                <ZaehlerInhalt zaehler={z} mitWohnung={mitWohnung} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ZaehlerListe({ zaehler }: { zaehler: HausZaehler[] }) {
   return (
     <DetailKarte titel={`Zähler (${zaehler.length})`}>
       {zaehler.length === 0 ? (
@@ -49,29 +78,7 @@ function ZaehlerListe({ zaehler }: { zaehler: HausZaehler[] }) {
           In diesem Haus sind noch keine Zähler angelegt. Du legst sie unter „Wohnungen & Mieter“ über das Zähler-Symbol einer Wohnung an.
         </p>
       ) : (
-        <ul className={cn(DATEN_FLAECHE_CLASS, "flex flex-col divide-y divide-border-subtle overflow-hidden")}>
-          {zaehler.map((z) => {
-            const { wohnung } = z;
-            return (
-              <li key={z.id}>
-                {wohnung ? (
-                  <button
-                    type="button"
-                    className={cn(zeile, "cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none")}
-                    onClick={() => openZaehlerModal(wohnung.id, wohnung.name)}
-                    title={`Zähler der Wohnung ${wohnung.name} öffnen`}
-                  >
-                    <ZaehlerInhalt zaehler={z} />
-                  </button>
-                ) : (
-                  <div className={zeile}>
-                    <ZaehlerInhalt zaehler={z} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <ZaehlerZeilen zaehler={zaehler} />
       )}
     </DetailKarte>
   );

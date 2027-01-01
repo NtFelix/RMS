@@ -262,6 +262,8 @@ describe("input validation (no RPC or update call)", () => {
   it.each([
     ["ungueltiges Vertragsbeginn", { vertragsbeginn: "2026-13-01" }],
     ["Vertragsbeginn im falschen Format", { vertragsbeginn: "01.01.2026" }],
+    ["Befristet bis ungueltig", { befristetBis: "2027-02-30" }],
+    ["Befristet bis als leerer Text", { befristetBis: "" }],
     ["Miete mit drei Nachkommastellen", { miete: 800.123 }],
     ["Miete negativ", { miete: -5 }],
     ["Miete als Text", { miete: "800" }],
@@ -535,6 +537,16 @@ describe("mietverhaeltnisAnlegenAction", () => {
     expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_anlegen", { p_mieter_id: MIETER_ID, p_daten: {} });
 
     await mietverhaeltnisAnlegenAction({ mieterId: MIETER_ID, vertragsbeginn: null, miete: null });
+    expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_anlegen", { p_mieter_id: MIETER_ID, p_daten: {} });
+  });
+
+  it("sends the end of a fixed term", async () => {
+    await mietverhaeltnisAnlegenAction(anlegenEingabe({ befristetBis: "2027-06-30" }));
+    expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_anlegen", {
+      p_mieter_id: MIETER_ID,
+      p_daten: { vertragsbeginn: "2026-01-01", befristet_bis: "2027-06-30", miete: 800 },
+    });
+    await mietverhaeltnisAnlegenAction({ mieterId: MIETER_ID, befristetBis: null });
     expect(mockRpc).toHaveBeenLastCalledWith("mietverhaeltnis_anlegen", { p_mieter_id: MIETER_ID, p_daten: {} });
   });
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Macht eine Karte zum Einstieg in einen Bereich: Name mit Icon oben, der ganze Kopf ist der Link. */
@@ -30,12 +30,15 @@ export function EinstiegKopf({ label, href, icon }: Einstieg) {
 /** Silberne Karte (surface-outer) für einen Abschnitt; die Daten darin liegen auf weißen Flächen (`DATEN_FLAECHE_CLASS`). */
 export function DetailKarte({
   titel,
+  icon,
   aktion,
   einstieg,
   children,
   className,
 }: {
   titel?: string;
+  /** Mit Icon ist der Kopf klein wie der eines Einstiegs: für Karten, in denen die Werte führen. */
+  icon?: React.ReactNode;
   aktion?: React.ReactNode;
   /** Statt `titel`: Kopf, der in einen Bereich führt. */
   einstieg?: Einstieg;
@@ -47,12 +50,34 @@ export function DetailKarte({
       {einstieg && <EinstiegKopf {...einstieg} />}
       {(titel || aktion) && (
         <div className="flex items-center justify-between gap-3">
-          {titel && <h2 className="text-base font-semibold">{titel}</h2>}
+          {titel && (
+            <h2
+              className={
+                icon ? "flex items-center gap-2 text-sm font-medium text-muted-foreground [&_svg]:size-4" : "text-base font-semibold"
+              }
+            >
+              {icon}
+              {titel}
+            </h2>
+          )}
           {aktion}
         </div>
       )}
       {children}
     </section>
+  );
+}
+
+/** Link am Ende einer Karte zu allem, was sie nicht zeigt. */
+export function FussLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="mt-auto -mb-1 flex min-h-9 items-center gap-1.5 self-start rounded-full text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      {children}
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </Link>
   );
 }
 

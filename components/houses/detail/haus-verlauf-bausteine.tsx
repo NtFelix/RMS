@@ -17,6 +17,7 @@ export function VerlaufKarte({
   tabellenTitel,
   tabelle,
   einstieg,
+  fuss,
   className,
 }: {
   titel: string;
@@ -30,6 +31,8 @@ export function VerlaufKarte({
   tabelle: React.ReactNode;
   /** Auf der Übersicht führt die Karte in ihren Bereich; `titel` steht dann klein unter dem Wert. */
   einstieg?: Einstieg;
+  /** Optional: Inhalt unter dem Diagramm. */
+  fuss?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -53,6 +56,7 @@ export function VerlaufKarte({
         <caption>{tabellenTitel}</caption>
         {tabelle}
       </table>
+      {fuss}
     </DetailKarte>
   );
 }

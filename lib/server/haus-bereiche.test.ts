@@ -2,7 +2,7 @@
 
 import { hasPermission } from "@/lib/permissions";
 import { requireAuthenticatedUser } from "@/lib/server/route-access";
-import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausFinanzverlauf, ladeHausZaehler } from "./haus-bereiche";
+import { ladeHausAbrechnungen, ladeHausFinanzen, ladeHausFinanzverlauf, ladeHausVertraege, ladeHausZaehler, ladeWohnungFinanzen } from "./haus-bereiche";
 
 jest.mock("@/lib/server/route-access", () => ({ requireAuthenticatedUser: jest.fn() }));
 jest.mock("@/utils/date-calculations", () => ({
@@ -42,6 +42,7 @@ const LADER = [
   { name: "Finanzverlauf", modul: "finanzen", laden: ladeHausFinanzverlauf, filter: ["eq", "Wohnungen.haus_id", HAUS] },
   { name: "Abrechnungen", modul: "betriebskosten", laden: ladeHausAbrechnungen, filter: ["eq", "haeuser_id", HAUS] },
   { name: "Zähler", modul: "zaehler", laden: ladeHausZaehler, filter: ["eq", "Wohnungen.haus_id", HAUS] },
+  { name: "Verträge", modul: "mieter", laden: ladeHausVertraege, filter: ["eq", "Wohnungen.haus_id", HAUS] },
 ];
 
 describe.each(LADER)("Haus-Bereich $name", ({ modul, laden, filter }) => {
@@ -63,6 +64,31 @@ describe.each(LADER)("Haus-Bereich $name", ({ modul, laden, filter }) => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     anmelden({ data: null, error: { message: "kaputt" } });
     await expect(laden(HAUS)).resolves.toEqual({ status: "fehler" });
+  });
+});
+
+describe("nur eine Wohnung", () => {
+  it.each([
+    ["Finanzen", ladeHausFinanzen],
+    ["Zähler", ladeHausZaehler],
+    ["Verträge", ladeHausVertraege],
+    ["Karte Finanzen", ladeWohnungFinanzen],
+  ])("%s: filtert auf Haus und Wohnung, ohne Wohnung nur auf das Haus", async (_name, laden) => {
+    const db = anmelden({ data: [], error: null });
+    await laden(HAUS, "w1");
+    expect(db.filter).toContainEqual(["eq", "Wohnungen.haus_id", HAUS]);
+    expect(db.filter).toContainEqual(["eq", "wohnung_id", "w1"]);
+  });
+
+  it("gibt der Karte die vier neuesten Buchungen, aber die Summen aller", async () => {
+    anmelden({
+      data: Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, name: "Miete", datum: "2026-12-01", betrag: 100, ist_einnahmen: true, Wohnungen: { name: "EG" } })),
+      error: null,
+    });
+    const ergebnis = await ladeWohnungFinanzen(HAUS, "w1");
+    if (ergebnis.status !== "ok") throw new Error(ergebnis.status);
+    expect(ergebnis.daten.buchungen.map((b) => b.id)).toEqual(["f0", "f1", "f2", "f3"]);
+    expect(ergebnis.daten.einnahmen.at(-1)).toBe(600);
   });
 });
 

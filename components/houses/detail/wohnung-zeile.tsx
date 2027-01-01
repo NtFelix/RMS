@@ -62,12 +62,15 @@ export function WohnungZeile({
   rechte,
   onBearbeiten,
   onMieterHinzufuegen,
+  vertrag,
 }: {
   wohnung: HausDetailWohnung;
   href: string;
   rechte: HausDetailRechte;
   onBearbeiten: () => void;
   onMieterHinzufuegen: () => void;
+  /** Stand des Mietvertrags neben den Mietern. */
+  vertrag?: React.ReactNode;
 }) {
   const router = useRouter();
   const zeileRef = useRef<HTMLElement>(null);
@@ -124,7 +127,7 @@ export function WohnungZeile({
           </div>
         </div>
 
-        <div className="flex min-w-0 items-center gap-1.5 max-lg:order-last max-lg:col-span-2 max-lg:pl-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-lg:order-last max-lg:col-span-2 max-lg:pl-6">
           <Bewohner wohnung={wohnung} rechte={rechte} />
           {rechte.mieterErstellen && (
             <button
@@ -137,6 +140,7 @@ export function WohnungZeile({
               <Plus className="size-4" aria-hidden="true" />
             </button>
           )}
+          {vertrag}
         </div>
 
         <div className="flex items-center gap-3">
