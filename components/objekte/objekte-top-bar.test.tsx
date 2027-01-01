@@ -8,8 +8,8 @@ jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
 jest.mock("@/components/dashboard/shell", () => ({
   PageTopBar: ({ breadcrumbs }: { breadcrumbs: { label: React.ReactNode; href?: string }[] }) => (
     <ol>
-      {breadcrumbs.map((b, i) => (
-        <li key={i} data-href={b.href}>
+      {breadcrumbs.map((b) => (
+        <li key={b.href ?? "aktuell"} data-href={b.href}>
           {b.label}
         </li>
       ))}
