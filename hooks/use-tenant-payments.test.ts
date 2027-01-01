@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { useTenantPayments } from './use-tenant-payments'
+import { createClient } from '@/utils/supabase/client'
+import type { TenantBentoItem } from '@/types/tenant-payment'
 
 /**
  * /api/tenants-data needs mieter:ansehen and finanzen:ansehen: 403 PERMISSION_DENIED is "no access" (no error), a
@@ -110,5 +112,47 @@ describe('useTenantPayments: Zugriff auf /api/tenants-data', () => {
 
     expect(result.current.noAccess).toBe(false)
     expect(result.current.data).toHaveLength(1)
+  })
+})
+
+describe('useTenantPayments: Bezahlt/Unbezahlt umschalten', () => {
+  const tenant = {
+    id: 't1', tenant: 'Erika Beispiel', apartment: 'Wohnung 1', apartmentId: 'a1', mieteRaw: 500, nebenkostenRaw: 100,
+    actualRent: 0, actualNebenkosten: 0, missedPayments: { rentMonths: 0, nebenkostenMonths: 0, totalAmount: 0 }, paid: false,
+  } as unknown as TenantBentoItem
+
+  it('legt Miete und Nebenkosten mit den Tags an, an denen sie erkannt werden', async () => {
+    mockFetch({ status: 200, body: {} })
+    const { result } = renderHook(() => useTenantPayments())
+
+    await act(async () => {
+      await result.current.toggleRentPayment(tenant)
+    })
+
+    const { entries } = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body)
+    expect(entries.map((entry: { tags: string[] }) => entry.tags)).toEqual([['Miete'], ['Nebenkosten', 'Vorauszahlung']])
+  })
+
+  it('entfernt nur Miete und Vorauszahlung dieses Mieters', async () => {
+    const rows = [
+      { id: 'miete', tags: ['Miete'], notiz: 'Mietzahlung von Erika Beispiel' },
+      { id: 'nk', tags: ['Nebenkosten', 'Vorauszahlung'], notiz: 'Nebenkosten-Vorauszahlung von Erika Beispiel' },
+      { id: 'mitbewohner', tags: ['Miete'], notiz: 'Mietzahlung von Max Muster' },
+      { id: 'nachzahlung', tags: ['Nebenkosten', 'Nachzahlung'], notiz: null },
+      { id: 'kaution', tags: ['Kaution'], notiz: null },
+      { id: 'ohne-tags', tags: null, notiz: null },
+    ]
+    const query: Record<string, jest.Mock> = {}
+    for (const method of ['select', 'eq', 'gte']) query[method] = jest.fn(() => query)
+    query.lte = jest.fn(async () => ({ data: rows, error: null }))
+    const rpc = jest.fn(async () => ({ error: null }))
+    ;(createClient as jest.Mock).mockReturnValue({ from: () => query, rpc })
+    const { result } = renderHook(() => useTenantPayments())
+
+    await act(async () => {
+      await result.current.toggleRentPayment({ ...tenant, paid: true })
+    })
+
+    expect((rpc.mock.calls as unknown as [string, { p_record_id: string }][]).map(([, args]) => args.p_record_id)).toEqual(['miete', 'nk'])
   })
 })

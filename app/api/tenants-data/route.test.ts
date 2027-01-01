@@ -4,6 +4,7 @@
 import { GET } from './route';
 import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { getAccessibleWohnungIds } from '@/lib/object-scope';
+import { getTodayISOString } from '@/utils/date-calculations';
 
 /**
  * Leak-Schließung Altfeld "Mieter.kaution" (GH-6): Der Fallback der Route (ohne RPC bzw. bei eingeschränktem
@@ -68,5 +69,32 @@ describe('GET /api/tenants-data (Fallback)', () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(mieterBuilder.in).toHaveBeenCalledWith('wohnung_id', ['wohnung-1']);
     expect(mieterBuilder.select.mock.calls[0][0]).not.toMatch(/\*|kaution/i);
+  });
+});
+
+describe('GET /api/tenants-data (Zahlungsstatus)', () => {
+  it('ordnet Zahlungen nach Tags und bei mehreren Mietern nach der Notiz zu', async () => {
+    const datum = getTodayISOString();
+    const mieter = (id: string, name: string) => ({
+      id, name, wohnung_id: 'w1', einzug: datum, auszug: null, nebenkosten: [], Wohnungen: { id: 'w1', name: 'W1', miete: 500 },
+    });
+    const zahlung = { wohnung_id: 'w1', datum, ist_einnahmen: true };
+    const { rpc } = setupClient();
+    rpc.mockResolvedValue({
+      data: {
+        tenants: [mieter('m1', 'Erika Beispiel'), mieter('m2', 'Max Muster')],
+        finances: [
+          { ...zahlung, id: 'f1', betrag: 500, name: 'Dauerauftrag', tags: ['Miete'], notiz: 'Mietzahlung von Erika Beispiel' },
+          { ...zahlung, id: 'f2', betrag: 100, name: 'Abschlag', tags: ['Vorauszahlung'], notiz: 'Nebenkosten-Vorauszahlung von Erika Beispiel' },
+          { ...zahlung, id: 'f3', betrag: 900, name: 'Mietzahlung W1', tags: ['Kaution'], notiz: null },
+        ],
+      },
+      error: null,
+    });
+
+    const { tenants } = await (await GET(new Request('http://localhost/api/tenants-data'))).json();
+
+    expect(tenants[0]).toMatchObject({ id: 'm1', actualRent: 500, actualNebenkosten: 100, paid: true });
+    expect(tenants[1]).toMatchObject({ id: 'm2', actualRent: 0, actualNebenkosten: 0, paid: false });
   });
 });

@@ -130,7 +130,7 @@ export default function TenantPaymentEditModal() {
           datum: today,
           ist_einnahmen: true,
           notiz: rentNote,
-          tags: [PAYMENT_TAGS.RENT]
+          tags: PAYMENT_TAGS.RENT
         })
       }
 
@@ -147,7 +147,7 @@ export default function TenantPaymentEditModal() {
           datum: today,
           ist_einnahmen: true,
           notiz: nebenkostenNote,
-          tags: [PAYMENT_TAGS.NEBENKOSTEN, PAYMENT_TAGS.VORAUSZAHLUNG]
+          tags: PAYMENT_TAGS.NEBENKOSTEN
         })
       }
 
@@ -204,13 +204,10 @@ export default function TenantPaymentEditModal() {
     try {
       // Use the fetched missing payment details to create entries
       // This avoids creating duplicates for months that are already paid
-      // Back payments (Nachtrag) get the Nachzahlung tag in addition to the appropriate type tag
+      // They are ordinary monthly payments entered late: usual tags, only the note says "Nachtrag". The tag Nachzahlung
+      // is reserved for settling a Nebenkostenabrechnung and would exclude them from the prepayments.
       const paymentEntries = missingPaymentDetails.map(detail => {
         const isRent = detail.type === 'rent'
-        // Back payments get both the type tag and Nachzahlung tag
-        const tags = isRent
-          ? [PAYMENT_TAGS.RENT, PAYMENT_TAGS.NACHZAHLUNG]
-          : [PAYMENT_TAGS.NEBENKOSTEN, PAYMENT_TAGS.NACHZAHLUNG]
 
         return {
           wohnung_id: tenantPaymentEditInitialData.apartmentId,
@@ -223,7 +220,7 @@ export default function TenantPaymentEditModal() {
           notiz: isRent
             ? `${capitalize(PAYMENT_KEYWORDS.RENT)} von ${tenantPaymentEditInitialData.tenant} - Nachtrag`
             : `${capitalize(PAYMENT_KEYWORDS.NEBENKOSTEN)}-Vorauszahlung von ${tenantPaymentEditInitialData.tenant} - Nachtrag`,
-          tags
+          tags: isRent ? PAYMENT_TAGS.RENT : PAYMENT_TAGS.NEBENKOSTEN
         }
       })
 
