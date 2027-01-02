@@ -1,15 +1,19 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { toast } from '@/hooks/use-toast'
 import { TenantBentoItem } from '@/types/tenant-payment'
 import { FinanceEntryPayload } from '@/types/finanzen'
-import { getLatestNebenkostenAmount } from '@/utils/tenant-payment-calculations'
+import { getLatestNebenkostenAmount, zahlungGiltFuer } from '@/utils/tenant-payment-calculations'
 import { PAYMENT_KEYWORDS, PAYMENT_TAGS } from '@/utils/constants'
 import { getTodayISOString, isTenantActive, getCurrentMonthRange } from '@/utils/date-calculations'
-import { mietHistorieQuery } from '@/lib/mietverhaeltnis-historie-query'
+import { useMietHistorieQuery } from '@/hooks/use-miet-historie-query'
 import { API_PERMISSION_CHECK_FAILED_CODE, API_PERMISSION_DENIED_CODE } from '@/lib/permissions-core'
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** One contract owes one rent: paid for one is paid for everyone in it. Without a contract only the tenant itself. */
+const gehoertZurZahlung = (item: TenantBentoItem, tenant: TenantBentoItem) =>
+    item.id === tenant.id || (!!tenant.mietverhaeltnisId && item.mietverhaeltnisId === tenant.mietverhaeltnisId)
 
 export function useTenantPayments() {
     const [data, setData] = useState<TenantBentoItem[]>([])
@@ -20,15 +24,23 @@ export function useTenantPayments() {
     const [noAccess, setNoAccess] = useState(false)
     const [updatingStatus, setUpdatingStatus] = useState<string | null>(null)
 
+    const mietHistorieQuery = useMietHistorieQuery()
+    // Only the latest request may write: the one without the contract rents can answer after the one with them
+    const letzteAnfrage = useRef(0)
+
     const fetchData = useCallback(async () => {
+        const anfrage = ++letzteAnfrage.current
+        const veraltet = () => anfrage !== letzteAnfrage.current
         try {
             setLoading(true)
             setError(null)
             setNoAccess(false)
 
-            const response = await fetch(`/api/tenants-data${mietHistorieQuery()}`)
+            const response = await fetch(`/api/tenants-data${mietHistorieQuery}`)
+            if (veraltet()) return
             if (response.status === 403 || response.status === 503) {
                 const body = await response.json().catch(() => null)
+                if (veraltet()) return
                 if (response.status === 403 && body?.code === API_PERMISSION_DENIED_CODE) {
                     setData([])
                     setNoAccess(true)
@@ -44,6 +56,7 @@ export function useTenantPayments() {
             }
 
             const { tenants } = await response.json()
+            if (veraltet()) return
 
             // Filter for active tenants only
             const todayStr = getTodayISOString()
@@ -52,7 +65,8 @@ export function useTenantPayments() {
             )
 
             const formattedData: TenantBentoItem[] = activeTenants.map((mieter: any) => {
-                const mieteRaw = Number(mieter.Wohnungen?.miete) || 0
+                // The server takes the rent from the contract; without one it is the rent of the apartment
+                const mieteRaw = Number(mieter.sollMiete ?? mieter.Wohnungen?.miete) || 0
                 const nebenkostenRaw = getLatestNebenkostenAmount(mieter.nebenkosten)
 
                 return {
@@ -70,18 +84,21 @@ export function useTenantPayments() {
                         totalAmount: 0
                     },
                     einzug: mieter.einzug,
-                    paid: mieter.paid || false
+                    paid: mieter.paid || false,
+                    mietverhaeltnisId: mieter.mietverhaeltnisId ?? null,
+                    vertragMieter: mieter.vertragMieter ?? []
                 }
             })
 
             setData(formattedData)
         } catch (error) {
+            if (veraltet()) return
             console.error("Fehler beim Laden der Mietdaten:", error)
             setError(error instanceof Error ? error.message : 'Unbekannter Fehler')
         } finally {
-            setLoading(false)
+            if (!veraltet()) setLoading(false)
         }
-    }, [])
+    }, [mietHistorieQuery])
 
     const toggleRentPayment = async (tenant: TenantBentoItem) => {
         if (updatingStatus === tenant.id) return
@@ -102,7 +119,7 @@ export function useTenantPayments() {
             // Optimistic update
             setData(prevData =>
                 prevData.map(item =>
-                    item.id === tenant.id
+                    gehoertZurZahlung(item, tenant)
                         ? { ...item, paid: !tenant.paid }
                         : item
                 )
@@ -113,9 +130,9 @@ export function useTenantPayments() {
 
             if (tenant.paid) {
                 // Remove payment records
-                const { data: financeEntries, error: selectError } = await supabase
+                const { data: apartmentEntries, error: selectError } = await supabase
                     .from('Finanzen')
-                    .select('id')
+                    .select('id, notiz')
                     .eq('wohnung_id', tenant.apartmentId)
                     .eq('ist_einnahmen', true)
                     .gte('datum', start)
@@ -123,6 +140,11 @@ export function useTenantPayments() {
                     .or(`name.ilike.${PAYMENT_KEYWORDS.RENT}%,name.ilike.${PAYMENT_KEYWORDS.NEBENKOSTEN}%`)
 
                 if (selectError) throw selectError
+
+                // With a contract only its own payments, not those of other contracts in the same apartment (flat share)
+                const financeEntries = tenant.mietverhaeltnisId
+                    ? apartmentEntries?.filter(entry => zahlungGiltFuer(entry.notiz, [tenant.tenant, ...(tenant.vertragMieter ?? [])]))
+                    : apartmentEntries
 
                 if (financeEntries && financeEntries.length > 0) {
                     const deletePromises = financeEntries.map(entry =>
@@ -156,14 +178,16 @@ export function useTenantPayments() {
                     }
                 ]
 
-                if (tenant.nebenkostenRaw && tenant.nebenkostenRaw > 0) {
+                // The rent of a contract is booked once, the advance payments for everyone in it: they are stored per tenant
+                for (const mieter of data.filter(item => gehoertZurZahlung(item, tenant))) {
+                    if (!mieter.nebenkostenRaw || mieter.nebenkostenRaw <= 0) continue
                     entries.push({
                         wohnung_id: tenant.apartmentId,
                         name: `${capitalize(PAYMENT_KEYWORDS.NEBENKOSTEN)} ${tenant.apartment}`,
                         datum: getTodayISOString(),
-                        betrag: tenant.nebenkostenRaw,
+                        betrag: mieter.nebenkostenRaw,
                         ist_einnahmen: true,
-                        notiz: `${capitalize(PAYMENT_KEYWORDS.NEBENKOSTEN)}-Vorauszahlung von ${tenant.tenant}`,
+                        notiz: `${capitalize(PAYMENT_KEYWORDS.NEBENKOSTEN)}-Vorauszahlung von ${mieter.tenant}`,
                         tags: [PAYMENT_TAGS.NEBENKOSTEN]
                     })
                 }

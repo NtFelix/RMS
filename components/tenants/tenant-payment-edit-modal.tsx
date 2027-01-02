@@ -1,6 +1,6 @@
 "use client"
 
-import { mietHistorieQuery } from "@/lib/mietverhaeltnis-historie-query"
+import { useMietHistorieQuery } from "@/hooks/use-miet-historie-query"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -37,12 +37,14 @@ export default function TenantPaymentEditModal() {
 
   const [missingPaymentDetails, setMissingPaymentDetails] = useState<any[]>([])
 
+  const mietHistorieQuery = useMietHistorieQuery()
+
   // Check for missing payments
   const checkMissingPayments = async () => {
     if (!tenantPaymentEditInitialData) return
 
     try {
-      const response = await fetch(`/api/tenants/${tenantPaymentEditInitialData.id}/missed-payments${mietHistorieQuery()}`)
+      const response = await fetch(`/api/tenants/${tenantPaymentEditInitialData.id}/missed-payments${mietHistorieQuery}`)
       const data = await response.json()
 
       if (!response.ok) {

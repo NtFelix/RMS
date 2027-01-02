@@ -2,7 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 import { NextResponse } from "next/server"
 import { logger } from "@/utils/logger"
-import { calculateMissedPayments } from "@/utils/tenant-payment-calculations"
+import { calculateMissedPayments, sollMieteAktuellerMonat, zahlungGiltFuer } from "@/utils/tenant-payment-calculations"
 import { ladeMietHistorien, ladeMietverhaeltnisIds } from "@/lib/mietverhaeltnis-mieten-laden"
 import { nutztMietHistorie } from "@/lib/mietverhaeltnis-historie-param"
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
@@ -229,6 +229,14 @@ export async function GET(request: Request) {
       Array.from(new Set(mietverhaeltnisIdByMieterId.values()))
     )
 
+    // Everyone of a contract: it owes its rent once, whoever pays
+    const vertragMieterById = new Map<string, string[]>()
+    for (const tenant of tenantsData) {
+      const mietverhaeltnisId = mietverhaeltnisIdByMieterId.get(tenant.id)
+      if (!mietverhaeltnisId || !tenant.name) continue
+      vertragMieterById.set(mietverhaeltnisId, [...(vertragMieterById.get(mietverhaeltnisId) ?? []), tenant.name])
+    }
+
     // Process tenants to add missed payments calculation
     // This logic is moved from the client to server to improve performance
     const processingStartTime = Date.now()
@@ -254,7 +262,9 @@ export async function GET(request: Request) {
       const mietverhaeltnisId = mietverhaeltnisIdByMieterId.get(tenant.id)
       const mietHistorie = mietverhaeltnisId ? mietHistorienByMietverhaeltnisId.get(mietverhaeltnisId) : undefined
 
-      const missedPayments = calculateMissedPayments(tenant, tenantFinances, false, mietHistorie)
+      const vertragMieter = mietverhaeltnisId ? vertragMieterById.get(mietverhaeltnisId) ?? [] : []
+
+      const missedPayments = calculateMissedPayments(tenant, tenantFinances, false, mietHistorie, vertragMieter)
 
       // Calculate current month payments
       const currentMonthFinances = tenantFinances.filter((f: Finance) =>
@@ -263,10 +273,13 @@ export async function GET(request: Request) {
 
       const actualRent = currentMonthFinances
         .filter((f: Finance) => f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.RENT))
+        // With a contract only its own payments count, not those of other contracts in the same apartment (flat share)
+        .filter((f: Finance) => !mietverhaeltnisId || zahlungGiltFuer(f.notiz, vertragMieter))
         .reduce((sum: number, f: Finance) => sum + (f.betrag || 0), 0)
 
       const actualNebenkosten = currentMonthFinances
         .filter((f: Finance) => f.name?.toLowerCase().includes(PAYMENT_KEYWORDS.NEBENKOSTEN))
+        .filter((f: Finance) => !mietverhaeltnisId || zahlungGiltFuer(f.notiz, [tenant.name ?? ""]))
         .reduce((sum: number, f: Finance) => sum + (f.betrag || 0), 0)
 
       // Determine paid status (if any rent or nebenkosten paid this month)
@@ -276,6 +289,9 @@ export async function GET(request: Request) {
         ...tenant,
         // We don't send the full payments history to client anymore to save bandwidth
         missedPayments,
+        sollMiete: sollMieteAktuellerMonat(tenant, mietHistorie),
+        mietverhaeltnisId: mietverhaeltnisId ?? null,
+        vertragMieter,
         actualRent,
         actualNebenkosten,
         paid

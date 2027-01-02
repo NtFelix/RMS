@@ -1,5 +1,5 @@
 
-import { getLatestNebenkostenAmount, calculateMissedPayments } from '@/utils/tenant-payment-calculations';
+import { getLatestNebenkostenAmount, calculateMissedPayments, sollMieteAktuellerMonat, zahlungGiltFuer } from '@/utils/tenant-payment-calculations';
 import { PAYMENT_KEYWORDS } from "@/utils/constants"
 
 // Mock constants if needed, but they are imported directly.
@@ -242,5 +242,63 @@ describe('calculateMissedPayments mit Miethistorie', () => {
 
         expect(result.details?.[0]).toEqual({ date: '2023-01-15', type: 'rent', amount: 658.06 });
         expect(result.details?.[1]).toEqual(expect.objectContaining({ type: 'rent', amount: 1200 }));
+    });
+});
+
+describe('Ein Vertrag mit mehreren Mietern', () => {
+    // Synthetic data. Keywords are mocked above: "miete", "nebenkosten". Today: 15 March 2023.
+    const erika = {
+        name: 'Erika Beispiel',
+        wohnung_id: 'w1',
+        einzug: '2023-02-01',
+        Wohnungen: { id: 'w1', miete: 1000 },
+        nebenkosten: [{ amount: 100, date: '2023-01-01' }],
+    };
+    const historie = [{ gueltig_ab: '2023-02-01', betrag: 800 }];
+    const zahlung = (art: 'Miete' | 'Nebenkosten', datum: string, betrag: number, von: string) => ({
+        wohnung_id: 'w1',
+        betrag,
+        name: art,
+        datum,
+        notiz: art === 'Miete' ? `Miete von ${von}` : `Nebenkosten-Vorauszahlung von ${von}`,
+    });
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2023-03-15T12:00:00Z'));
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('zählt die Miete, die ein anderer Mieter desselben Vertrags bezahlt hat, aber nicht dessen Nebenkosten', () => {
+        const zahlungen = ['2023-02-01', '2023-03-01'].flatMap((datum) => [
+            zahlung('Miete', datum, 800, 'Max Muster'),
+            zahlung('Nebenkosten', datum, 100, 'Max Muster'),
+        ]);
+
+        expect(calculateMissedPayments(erika, zahlungen, false, historie, ['Erika Beispiel', 'Max Muster'])).toEqual(
+            expect.objectContaining({ rentMonths: 0, nebenkostenMonths: 2 })
+        );
+        // Another contract in the same apartment: his rent does not count for her
+        expect(calculateMissedPayments(erika, zahlungen, false, historie, ['Erika Beispiel'])).toEqual(
+            expect.objectContaining({ rentMonths: 2, nebenkostenMonths: 2 })
+        );
+    });
+
+    it('ordnet Zahlungen nach dem Namen in der Notiz zu, andere Notizen gelten für alle', () => {
+        expect(zahlungGiltFuer('Miete von Max Muster', ['Erika Beispiel', 'Max Muster'])).toBe(true);
+        expect(zahlungGiltFuer('Miete von Max Muster', ['Erika Beispiel'])).toBe(false);
+        expect(zahlungGiltFuer('Dauerauftrag', ['Erika Beispiel'])).toBe(true);
+        expect(zahlungGiltFuer(null, [])).toBe(true);
+    });
+
+    it('nimmt als Sollmiete den Vertrag, ohne Vertrag die Wohnungsmiete', () => {
+        expect(sollMieteAktuellerMonat(erika, historie)).toBe(800);
+        expect(sollMieteAktuellerMonat(erika, [...historie, { gueltig_ab: '2023-04-01', betrag: 900 }])).toBe(800);
+        expect(sollMieteAktuellerMonat(erika, [])).toBe(1000);
+        expect(sollMieteAktuellerMonat(erika)).toBe(1000);
+        // Move-in month: the rent of the move-in day, even if the history starts after the first of the month
+        expect(sollMieteAktuellerMonat({ ...erika, einzug: '2023-03-10' }, [{ gueltig_ab: '2023-03-10', betrag: 850 }])).toBe(850);
     });
 });
