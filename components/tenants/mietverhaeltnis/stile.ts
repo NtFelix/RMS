@@ -1,13 +1,13 @@
 /**
- * Shared class names of the tenancy section (GH-17). They are the same as in the tenant dialog
+ * Shared class names of the tenancy section (GH-17). Apart from the wider label column they are the same as in the tenant dialog
  * (`components/tenants/tenant-edit-modal.tsx`), so the section looks like the rest of the dialog.
  */
 
-/** One row: label column (140px) and value column on desktop, stacked on mobile. */
-export const ZEILE = "sm:grid sm:grid-cols-[140px_1fr] sm:items-center sm:gap-4 space-y-1 sm:space-y-0";
+/** One row: label column (172px, so "Vertragsbeginn" and "Vertragsfläche" fit) and value column on desktop, stacked on mobile. */
+export const ZEILE = "sm:grid sm:grid-cols-[172px_1fr] sm:items-center sm:gap-4 space-y-1 sm:space-y-0";
 
 /** Row whose value is taller than one line (label stays at the top). */
-export const ZEILE_OBEN = "sm:grid sm:grid-cols-[140px_1fr] sm:items-start sm:gap-4 space-y-1 sm:space-y-0";
+export const ZEILE_OBEN = "sm:grid sm:grid-cols-[172px_1fr] sm:items-start sm:gap-4 space-y-1 sm:space-y-0";
 
 /** Borderless inline text or number input. */
 export const FELD =
