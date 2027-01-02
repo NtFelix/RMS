@@ -216,7 +216,7 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
       )}
 
       {ladeStatus === "bereit" && uebersicht && mietverhaeltnis && (
-        <div className="space-y-4 sm:space-y-6">
+        <div className="space-y-4 sm:space-y-6 [--label-spalte:172px]">
           <div className="sm:grid sm:gap-4 space-y-2 sm:space-y-0">
             <div className={ZEILE}>
               <PropertyHeader icon={Euro} label="Miete" htmlFor={`${id}-miete`} infoText="Aktuell gültige Miete aus der Miethistorie. Ohne Eintrag gilt die Miete der Wohnung." />
