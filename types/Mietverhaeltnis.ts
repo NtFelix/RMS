@@ -87,6 +87,8 @@ export type MietverhaeltnisFehlerCode =
   | "MV011"
   | "MV012"
   | "MV013"
+  | "MV014"
+  | "MV015"
   | "42501"
   | "23503"
   | "UNBEKANNT";

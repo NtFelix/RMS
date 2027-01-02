@@ -149,6 +149,7 @@ const setzenEingabe = (overrides: Record<string, unknown> = {}) => ({
 
 const vertragsdatenEingabe = (overrides: Record<string, unknown> = {}) => ({
   mieterId: MIETER_ID,
+  vertragsbeginn: "2020-01-01",
   vertragsende: "2027-12-31",
   befristetBis: "2027-12-31",
   kuendigungEingangAm: "2026-09-01",
@@ -273,6 +274,9 @@ describe("input validation (no RPC or update call)", () => {
   });
 
   it.each([
+    ["Vertragsbeginn leer", { vertragsbeginn: null }],
+    ["Vertragsbeginn fehlt", { vertragsbeginn: undefined }],
+    ["Vertragsbeginn kein Kalendertag", { vertragsbeginn: "2027-02-30" }],
     ["Vertragsende als Datum im falschen Format", { vertragsende: "31.12.2027" }],
     ["Vertragsende als leerer Text", { vertragsende: "" }],
     ["Befristet bis ungueltig", { befristetBis: "2027-02-30" }],
@@ -593,12 +597,13 @@ describe("mietverhaeltnisAnlegenAction", () => {
 });
 
 describe("vertragsdatenSpeichernAction", () => {
-  const UPDATE_SPALTEN = ["vertragsende", "befristet_bis", "kuendigung_eingang_am", "kuendigung_zum", "kuendigung_durch", "notiz", "flaeche"];
+  const UPDATE_SPALTEN = ["vertragsbeginn", "vertragsende", "befristet_bis", "kuendigung_eingang_am", "kuendigung_zum", "kuendigung_durch", "notiz", "flaeche"];
 
   it("updates exactly the seven contract columns of the tenancy of this tenant", async () => {
     const result = await vertragsdatenSpeichernAction(vertragsdatenEingabe());
     expect(result).toEqual({ success: true, data: { flaechen: { hinweise: [], restflaecheVerteilen: null } } });
     expect(mockUpdate).toHaveBeenCalledWith("Mieter_Mietverhaeltnisse", {
+      vertragsbeginn: "2020-01-01",
       vertragsende: "2027-12-31",
       befristet_bis: "2027-12-31",
       kuendigung_eingang_am: "2026-09-01",
@@ -616,6 +621,7 @@ describe("vertragsdatenSpeichernAction", () => {
   it("writes null for every empty field and never touches other columns", async () => {
     const result = await vertragsdatenSpeichernAction({
       mieterId: MIETER_ID,
+      vertragsbeginn: "2019-06-15",
       vertragsende: null,
       befristetBis: null,
       kuendigungEingangAm: null,
@@ -626,6 +632,7 @@ describe("vertragsdatenSpeichernAction", () => {
     });
     expect(result.success).toBe(true);
     expect(mockUpdate).toHaveBeenCalledWith("Mieter_Mietverhaeltnisse", {
+      vertragsbeginn: "2019-06-15",
       vertragsende: null,
       befristet_bis: null,
       kuendigung_eingang_am: null,
@@ -634,6 +641,15 @@ describe("vertragsdatenSpeichernAction", () => {
       notiz: null,
       flaeche: null,
     });
+  });
+
+  it.each([
+    ["MV014", "weitere Miete"],
+    ["MV015", "passt nicht zu den Mietern"],
+  ])("explains why the database refuses the new start (%s)", async (code, text) => {
+    updateErgebnis = { data: null, error: { code, message: "internal" } } as unknown as typeof updateErgebnis;
+    const result = await vertragsdatenSpeichernAction(vertragsdatenEingabe({ vertragsbeginn: "2021-01-01" }));
+    expect(result).toEqual({ success: false, error: { code, message: expect.stringContaining(text) } });
   });
 
   it("writes a contract area with up to two decimals", async () => {

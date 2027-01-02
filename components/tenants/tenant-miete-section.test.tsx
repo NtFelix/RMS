@@ -350,7 +350,7 @@ describe("TenantMieteSection with tenancy", () => {
     expect(eintraege[0]).toHaveTextContent("850,00 € ab 01.06.2024");
     expect(eintraege[0]).toHaveTextContent("Indexierung");
     expect(eintraege[1]).toHaveTextContent("aus Bestand übernommen");
-    expect(feld(container, "beginn")).toHaveTextContent("01.01.2020");
+    expect(feld(container, "vertragsbeginn")).toHaveValue("01.01.2020");
     // Latest entry up to today (2024 is in the past for any test run date)
     expect(feld(container, "miete")).toHaveTextContent("850,00 €");
   });
@@ -399,6 +399,7 @@ describe("TenantMieteSection with tenancy", () => {
     await waitFor(() =>
       expect(mockVertragsdaten).toHaveBeenCalledWith({
         mieterId: MIETER_ID,
+        vertragsbeginn: mietverhaeltnis.vertragsbeginn,
         vertragsende: null,
         befristetBis: "2028-06-30",
         kuendigungEingangAm: "2026-09-01",
@@ -409,6 +410,19 @@ describe("TenantMieteSection with tenancy", () => {
       })
     );
     await waitFor(() => expect(mockUebersicht).toHaveBeenCalledTimes(2));
+  });
+
+  it("changes the start of the contract, but never saves without one", async () => {
+    const { container } = await mitVertrag();
+
+    setze(feld(container, "vertragsbeginn"), "");
+    fireEvent.click(screen.getByRole("button", { name: "Vertragsdaten speichern" }));
+    await waitFor(() => expect(feld(container, "vertragsbeginn")).toHaveAttribute("aria-invalid", "true"));
+    expect(mockVertragsdaten).not.toHaveBeenCalled();
+
+    setze(feld(container, "vertragsbeginn"), "15.06.2019");
+    fireEvent.click(screen.getByRole("button", { name: "Vertragsdaten speichern" }));
+    await waitFor(() => expect(mockVertragsdaten).toHaveBeenCalledWith(expect.objectContaining({ vertragsbeginn: "2019-06-15" })));
   });
 
   it("sends null for 'Keine Angabe' in the termination party", async () => {

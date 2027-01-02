@@ -10,7 +10,7 @@
  * - Tenancy creation and rent entries (including changes of the rent) are written ONLY through RPCs
  *   (`mietverhaeltnis_anlegen`, `mietverhaeltnis_miete_setzen`, `mietverhaeltnis_miete_entfernen`). No `.insert()` or `.delete()` on the tenancy tables here.
  * - The ONLY direct write to a tenancy table is `vertragsdatenSpeichernAction`: a `.update()` on
- *   `"Mieter_Mietverhaeltnisse"` for seven contract columns (RLS applies). Rent history is never written that way.
+ *   `"Mieter_Mietverhaeltnisse"` for eight contract columns (RLS applies). Rent history is never written that way.
  *   `restflaecheVerteilenSetzenAction` writes one column of the apartment (`Wohnungen.restflaeche_verteilen`, RLS applies).
  * - The tenancy ID is never taken from the client: it is read from the tenant row on the server.
  * - Amounts are validated strictly and sent as exact decimal strings (two decimal places, no rounding).
@@ -75,6 +75,8 @@ export interface MietverhaeltnisAnlegenInput {
 /** Contract data of the tenancy. `null` clears a field; every key must be present. */
 export interface VertragsdatenSpeichernInput {
   mieterId: string;
+  /** Start of the contract (ISO date, never empty). The database moves the first rent entry and the assignments of the tenants along. */
+  vertragsbeginn: string;
   vertragsende: string | null;
   befristetBis: string | null;
   kuendigungEingangAm: string | null;
@@ -628,8 +630,8 @@ export async function mieteEntfernenAction(input: MieteEntfernenInput): Promise<
 }
 
 /**
- * Writes the contract data of the tenancy: end, fixed term, termination (date, effective date, party), note and contract area.
- * This is the ONLY direct write to a tenancy table (`.update()`, seven columns, RLS applies). After the save, `flaechen` gives
+ * Writes the contract data of the tenancy: start, end, fixed term, termination (date, effective date, party), note and contract area.
+ * This is the ONLY direct write to a tenancy table (`.update()`, eight columns, RLS applies). After the save, `flaechen` gives
  * the contract area notes of the tenancies running at the same time (areas above the apartment, vacancy of a single area,
  * missing areas); they never refuse the save. The tenancy ID is read from the tenant row. No row back means RLS refused the
  * write (`42501`).
@@ -645,7 +647,9 @@ export async function vertragsdatenSpeichernAction(
       const mieterId = input?.mieterId;
       if (!istUuid(mieterId)) return fail(mietverhaeltnisFehler("MV004"));
 
-      // Every date is null or a valid ISO date. `undefined` (missing key) is invalid, it never clears a value.
+      const vertragsbeginn = pruefeIsoDatum(input?.vertragsbeginn);
+      if (!vertragsbeginn) return fail(mietverhaeltnisFehler("MV004"));
+      // Every other date is null or a valid ISO date. `undefined` (missing key) is invalid, it never clears a value.
       const vertragsende = pruefeDatumFeld(input?.vertragsende);
       const befristetBis = pruefeDatumFeld(input?.befristetBis);
       const kuendigungEingangAm = pruefeDatumFeld(input?.kuendigungEingangAm);
@@ -670,6 +674,7 @@ export async function vertragsdatenSpeichernAction(
       const { data, error } = await supabase
         .from("Mieter_Mietverhaeltnisse")
         .update({
+          vertragsbeginn,
           vertragsende,
           befristet_bis: befristetBis,
           kuendigung_eingang_am: kuendigungEingangAm,
