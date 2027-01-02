@@ -41,6 +41,8 @@ const MESSAGES = new Map<MietverhaeltnisFehlerCode, string>([
   ["MV011", "Das Dokument wurde nicht gefunden oder Sie haben keinen Zugriff darauf."],
   ["MV012", "Der Mieter gehört bereits zu einem Mietverhältnis."],
   ["MV013", "Das Mietverhältnis hat weitere Mieter. Bitte trennen Sie zuerst den Mieter vom gemeinsamen Mietverhältnis."],
+  ["MV014", "Bis zum neuen Vertragsbeginn ist bereits eine weitere Miete eingetragen. Entfernen Sie zuerst diesen Eintrag oder wählen Sie ein früheres Datum."],
+  ["MV015", "Der neue Vertragsbeginn passt nicht zu den Mietern: Jemand gehört in diesem Zeitraum zu einem anderen Mietvertrag oder hat diesen schon vorher verlassen."],
   ["42501", "Für diese Aktion fehlt die Berechtigung (Modul Mieter)."],
   ["23503", "Der Datensatz ist verknüpft und kann nicht geändert werden."],
   ["UNBEKANNT", MIETVERHAELTNIS_FEHLER_FALLBACK_MESSAGE],

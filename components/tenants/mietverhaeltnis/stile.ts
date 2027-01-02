@@ -3,11 +3,11 @@
  * (`components/tenants/tenant-edit-modal.tsx`), so the section looks like the rest of the dialog.
  */
 
-/** One row: label column (140px) and value column on desktop, stacked on mobile. */
-export const ZEILE = "sm:grid sm:grid-cols-[140px_1fr] sm:items-center sm:gap-4 space-y-1 sm:space-y-0";
+/** One row: label column (140px, wider where the surrounding dialog sets `--label-spalte`) and value column on desktop, stacked on mobile. */
+export const ZEILE = "sm:grid sm:grid-cols-[var(--label-spalte,140px)_1fr] sm:items-center sm:gap-4 space-y-1 sm:space-y-0";
 
 /** Row whose value is taller than one line (label stays at the top). */
-export const ZEILE_OBEN = "sm:grid sm:grid-cols-[140px_1fr] sm:items-start sm:gap-4 space-y-1 sm:space-y-0";
+export const ZEILE_OBEN = "sm:grid sm:grid-cols-[var(--label-spalte,140px)_1fr] sm:items-start sm:gap-4 space-y-1 sm:space-y-0";
 
 /** Borderless inline text or number input. */
 export const FELD =

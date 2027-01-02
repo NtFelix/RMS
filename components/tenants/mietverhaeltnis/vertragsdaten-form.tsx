@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { format } from "date-fns";
-import { CalendarCheck, CalendarClock, CalendarX, Info, Loader2, Maximize2, StickyNote, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, CalendarX, Info, Loader2, Maximize2, StickyNote, UserRound } from "lucide-react";
 import { restflaecheVerteilenSetzenAction, vertragsdatenSpeichernAction } from "@/app/mietverhaeltnis-actions";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { FlaechenStand, Mietverhaeltnis } from "@/types/Mietverhaeltnis";
 import { flaechenHinweisText } from "@/utils/vertragsflaeche-hinweise";
 import { PropertyHeader } from "@/components/tenants/property-header";
-import { FEHLER_FLAECHE, NOTIZ_MAX_LAENGE, parseFlaecheEingabe, textOderNull, zeichenZahl } from "@/components/tenants/mietverhaeltnis/miete-format";
+import { FEHLER_DATUM, FEHLER_FLAECHE, NOTIZ_MAX_LAENGE, istGueltigesDatum, parseFlaecheEingabe, textOderNull, zeichenZahl } from "@/components/tenants/mietverhaeltnis/miete-format";
 import { DATUM, FEHLERTEXT, FELD, ZEILE, ZEILE_OBEN } from "@/components/tenants/mietverhaeltnis/stile";
 
 /** Result of saving the contract data. `gespeichert` is false when nothing had changed; `hinweise` are area notes to show. */
@@ -55,7 +55,7 @@ const alsIso = (date: Date | undefined) => (date ? format(date, "yyyy-MM-dd") : 
 const NACH_SPEICHERN = new Set(["summe_zu_gross", "leerstand"]);
 
 /**
- * Contract data of the tenancy: end, fixed term, termination, contract area and note, as rows like the rest of the tenant dialog.
+ * Contract data of the tenancy: start, end, fixed term, termination, contract area and note, as rows like the rest of the tenant dialog.
  * The contract area (optional, flat share with single contracts) includes the share of common areas the user agreed on. Notes
  * on the areas of the contracts running at the same time stay visible below the field (missing areas, vacancy, areas above the
  * apartment); the remaining area option of the apartment can be switched there (off by default, legal question).
@@ -66,6 +66,7 @@ const NACH_SPEICHERN = new Set(["summe_zu_gross", "leerstand"]);
 export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, onGespeichert, onGeaendert, ref }: VertragsdatenFormProps) {
   const id = useId();
   const start = {
+    vertragsbeginn: mietverhaeltnis.vertragsbeginn,
     vertragsende: mietverhaeltnis.vertragsende ?? "",
     befristetBis: mietverhaeltnis.befristet_bis ?? "",
     kuendigungEingangAm: mietverhaeltnis.kuendigung_eingang_am ?? "",
@@ -76,6 +77,7 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
     flaeche: mietverhaeltnis.flaeche === null || mietverhaeltnis.flaeche === undefined ? "" : String(mietverhaeltnis.flaeche),
   };
   const [werte, setWerte] = useState(start);
+  const [beginnFehler, setBeginnFehler] = useState<string | null>(null);
   const [notizFehler, setNotizFehler] = useState<string | null>(null);
   const [flaecheFehler, setFlaecheFehler] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -90,6 +92,11 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
   }, [geaendert, onGeaendert]);
 
   const speichere = async (): Promise<VertragsdatenErgebnis> => {
+    if (!istGueltigesDatum(werte.vertragsbeginn)) {
+      setBeginnFehler(FEHLER_DATUM);
+      return { ok: false, titel: "Validierungsfehler", meldung: `Vertragsbeginn: ${FEHLER_DATUM}` };
+    }
+    setBeginnFehler(null);
     if (zeichenZahl(werte.notiz.trim()) > NOTIZ_MAX_LAENGE) {
       const meldung = `Die Notiz darf höchstens ${NOTIZ_MAX_LAENGE} Zeichen lang sein.`;
       setNotizFehler(meldung);
@@ -107,6 +114,7 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
     try {
       const result = await vertragsdatenSpeichernAction({
         mieterId,
+        vertragsbeginn: werte.vertragsbeginn,
         vertragsende: werte.vertragsende || null,
         befristetBis: werte.befristetBis || null,
         kuendigungEingangAm: werte.kuendigungEingangAm || null,
@@ -182,27 +190,35 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
     flaechen !== null && flaechen.restflaecheVerteilen !== null && (flaechen.restflaecheVerteilen || hinweise.some((h) => h.art === "flaeche_fehlt"));
 
   const datumZeile = (
-    feld: "vertragsende" | "befristetBis" | "kuendigungEingangAm" | "kuendigungZum",
+    feld: "vertragsbeginn" | "vertragsende" | "befristetBis" | "kuendigungEingangAm" | "kuendigungZum",
     label: string,
     icon: typeof CalendarX,
-    infoText: string
+    infoText: string,
+    fehler: string | null = null
   ) => (
     <div className={ZEILE}>
       <PropertyHeader icon={icon} label={label} htmlFor={`${id}-${feld}`} infoText={infoText} />
-      <DatePicker
-        id={`${id}-${feld}`}
-        value={werte[feld]}
-        onChange={(date) => setze(feld, alsIso(date))}
-        placeholder="TT.MM.JJJJ"
-        disabled={isSaving}
-        className={DATUM}
-      />
+      <div>
+        <DatePicker
+          id={`${id}-${feld}`}
+          value={werte[feld]}
+          onChange={(date) => setze(feld, alsIso(date))}
+          placeholder="TT.MM.JJJJ"
+          disabled={isSaving}
+          showClearButton={feld !== "vertragsbeginn"}
+          aria-invalid={fehler ? true : undefined}
+          aria-describedby={fehler ? `${id}-${feld}-fehler` : undefined}
+          className={DATUM}
+        />
+        {fehler && <p id={`${id}-${feld}-fehler`} className={FEHLERTEXT}>{fehler}</p>}
+      </div>
     </div>
   );
 
   return (
     <div className="sm:grid sm:gap-4 space-y-2 sm:space-y-0">
-      {datumZeile("vertragsende", "Vertragsende", CalendarX, "Ende des Mietverhältnisses (optional). Leer lassen, solange das Mietverhältnis läuft.")}
+      {datumZeile("vertragsbeginn", "Vertragsbeginn", CalendarDays, "Ab wann der Mietvertrag gilt. Die erste Miete und die Zuordnung der Mieter wandern mit. Das Einzugsdatum der Mieter bleibt unverändert.", beginnFehler)}
+      {datumZeile("vertragsende", "Vertragsende", CalendarX, "Bis wann der Mietvertrag gilt (optional). Der tatsächliche Auszug steht beim Mieter und kann davon abweichen, zum Beispiel wenn jemand früher oder später auszieht.")}
       {datumZeile("befristetBis", "Befristet bis", CalendarClock, "Ende einer vereinbarten Befristung (optional).")}
       {datumZeile("kuendigungEingangAm", "Kündigung am", CalendarCheck, "Datum, an dem die Kündigung eingegangen ist (optional). Die App berechnet keine Fristen.")}
       {datumZeile("kuendigungZum", "Wirksam zum", CalendarX, "Datum, zu dem die Kündigung wirksam wird (optional). Die App berechnet keine Fristen.")}
@@ -305,7 +321,7 @@ export function VertragsdatenForm({ mieterId, mietverhaeltnis, flaechen = null, 
 
       {geaendert && (
         <div className="flex justify-end gap-2 pt-1 animate-in fade-in slide-in-from-top-1">
-          <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => { setWerte(start); setNotizFehler(null); setFlaecheFehler(null); }}>
+          <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => { setWerte(start); setBeginnFehler(null); setNotizFehler(null); setFlaecheFehler(null); }}>
             Verwerfen
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={isSaving} onClick={() => void handleSpeichern()}>

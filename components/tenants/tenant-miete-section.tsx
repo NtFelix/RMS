@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type Ref } from "react";
-import { Calendar, Euro, Loader2, Trash2 } from "lucide-react";
+import { Euro, Loader2, Trash2 } from "lucide-react";
 import {
   getMietverhaeltnisUebersichtAction,
   mieteEntfernenAction,
@@ -53,7 +53,7 @@ interface TenantMieteSectionProps {
  * another action (rent change, document) keeps typed contract data.
  */
 const vertragsdatenStand = (m: Mietverhaeltnis): string =>
-  JSON.stringify([m.id, m.vertragsende, m.befristet_bis, m.kuendigung_eingang_am, m.kuendigung_zum, m.kuendigung_durch, m.notiz, m.flaeche]);
+  JSON.stringify([m.id, m.vertragsbeginn, m.vertragsende, m.befristet_bis, m.kuendigung_eingang_am, m.kuendigung_zum, m.kuendigung_durch, m.notiz, m.flaeche]);
 
 /** Type of change as shown in the history: first letter capitalised ("vereinbarung" becomes "Vereinbarung"). */
 function artAnzeige(text: string): string {
@@ -216,14 +216,8 @@ export function TenantMieteSection({ mieterId, wohnungen = [], onUmzug, vertrags
       )}
 
       {ladeStatus === "bereit" && uebersicht && mietverhaeltnis && (
-        <div className="space-y-4 sm:space-y-6">
+        <div className="space-y-4 sm:space-y-6 [--label-spalte:172px]">
           <div className="sm:grid sm:gap-4 space-y-2 sm:space-y-0">
-            <div className={ZEILE}>
-              <PropertyHeader icon={Calendar} label="Beginn" htmlFor={`${id}-beginn`} infoText="Beginn des Mietverhältnisses. Er lässt sich hier nicht ändern." />
-              <p id={`${id}-beginn`} className={WERT}>
-                {formatDatum(mietverhaeltnis.vertragsbeginn)}
-              </p>
-            </div>
             <div className={ZEILE}>
               <PropertyHeader icon={Euro} label="Miete" htmlFor={`${id}-miete`} infoText="Aktuell gültige Miete aus der Miethistorie. Ohne Eintrag gilt die Miete der Wohnung." />
               <p id={`${id}-miete`} className={WERT}>
