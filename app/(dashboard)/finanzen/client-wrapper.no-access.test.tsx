@@ -21,6 +21,9 @@ jest.mock('@/hooks/use-tab-params', () => ({
   useTabParams: () => ['overview', jest.fn()],
 }));
 
+const mockFlag = jest.fn<boolean | undefined, []>();
+jest.mock('posthog-js/react', () => ({ ...jest.requireActual('posthog-js/react'), useFeatureFlagEnabled: () => mockFlag() }));
+
 global.fetch = jest.fn();
 
 const NO_ACCESS_TEXT = /Für den Mieteingang fehlt Ihnen die Berechtigung/;
@@ -90,5 +93,29 @@ describe('FinanzenClientWrapper: Mieteingang ohne Berechtigung', () => {
     await waitFor(() => expect(tenantsDataCalls()).toBe(1));
     expect(screen.queryByText(NO_ACCESS_TEXT)).not.toBeInTheDocument();
     consoleSpy.mockRestore();
+  });
+});
+
+describe('FinanzenClientWrapper: Mieteingang aus den Verträgen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useModalStore as unknown as jest.Mock).mockReturnValue({ getState: () => ({ openFinanceModal: jest.fn() }) });
+  });
+  afterEach(() => mockFlag.mockReset());
+
+  it('zählt einen gemeinsamen Vertrag einmal und lädt neu, sobald der Schalter geladen ist', async () => {
+    const mieter = (id: string, mietverhaeltnisId: string, sollMiete: number, paid: boolean) => ({
+      id, mietverhaeltnisId, sollMiete, paid, actualRent: paid ? sollMiete : 0,
+      einzug: '2020-01-01', auszug: null, wohnung_id: 'w1', Wohnungen: { id: 'w1', miete: 1000 },
+    });
+    mockFetch({ status: 200, body: { tenants: [mieter('t1', 'mv-1', 800, true), mieter('t2', 'mv-1', 800, true), mieter('t3', 'mv-2', 300, false)] } });
+    const { rerender } = render(<FinanzenClientWrapper {...props} />);
+    expect(await screen.findByText('1 / 2 Bezahlt')).toBeInTheDocument();
+    expect(screen.getAllByText(/1\.100/).length).toBeGreaterThan(0);
+
+    mockFlag.mockReturnValue(true);
+    rerender(<FinanzenClientWrapper {...props} />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/tenants-data?miethistorie=1'));
+    expect(tenantsDataCalls()).toBe(2);
   });
 });

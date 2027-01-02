@@ -6,7 +6,7 @@
  * payment check would then ignore that change. With the switch, users without the flag keep today's behaviour.
  * This is a calculation mode, not a security boundary: the routes check the rights themselves.
  *
- * Server-safe module (no browser imports). The client part lives in `lib/mietverhaeltnis-historie-query.ts`.
+ * Server-safe module (no browser imports). The client part lives in `hooks/use-miet-historie-query.ts`.
  */
 export const MIETHISTORIE_PARAM = "miethistorie"
 

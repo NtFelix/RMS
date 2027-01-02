@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { personAnzeigename, type Person } from "@/lib/personen"
 import type { MietEintragKurz } from "@/types/Mietverhaeltnis"
 
 /*
@@ -138,4 +139,26 @@ export async function ladeMietverhaeltnisIds(
   }
 
   return ergebnis
+}
+
+type NamensPerson = Pick<Person, "vorname" | "nachname">
+
+/** Names of everyone in a contract (also moved out). Fail-soft: empty on any error, then only the tenant's own payments count. */
+export async function ladeVertragMieter(supabase: SupabaseClient, mietverhaeltnisId: string): Promise<string[]> {
+  try {
+    const { data, error } = await supabase
+      .from("Mieter")
+      .select("id, person:Personen!fk_mieter_person(vorname, nachname)")
+      .eq("mietverhaeltnis_id", mietverhaeltnisId)
+    if (error || !Array.isArray(data)) {
+      warnung("Mieter des Mietverhältnisses konnten nicht geladen werden.", error ?? undefined)
+      return []
+    }
+    return (data as { person?: NamensPerson | NamensPerson[] | null }[])
+      .map(({ person }) => personAnzeigename(Array.isArray(person) ? person[0] : person))
+      .filter(Boolean)
+  } catch {
+    warnung("Mieter des Mietverhältnisses konnten nicht geladen werden.")
+    return []
+  }
 }

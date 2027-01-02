@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import { calculateMissedPayments } from "@/utils/tenant-payment-calculations";
-import { ladeMietHistorien, ladeMietverhaeltnisIds } from "@/lib/mietverhaeltnis-mieten-laden";
+import { ladeMietHistorien, ladeMietverhaeltnisIds, ladeVertragMieter } from "@/lib/mietverhaeltnis-mieten-laden";
 import { nutztMietHistorie } from "@/lib/mietverhaeltnis-historie-param";
 import { logger } from "@/utils/logger";
 import { NO_CACHE_HEADERS } from "@/lib/constants/http";
@@ -65,9 +65,10 @@ export async function GET(
         const mietverhaeltnisId = nutztMietHistorie(request)
             ? (await ladeMietverhaeltnisIds(supabase, [tenantId])).get(tenantId)
             : undefined;
-        const mietHistorie = mietverhaeltnisId
-            ? (await ladeMietHistorien(supabase, [mietverhaeltnisId])).get(mietverhaeltnisId) ?? []
-            : [];
+        const [mietHistorien, vertragMieter] = mietverhaeltnisId
+            ? await Promise.all([ladeMietHistorien(supabase, [mietverhaeltnisId]), ladeVertragMieter(supabase, mietverhaeltnisId)])
+            : [new Map<string, never[]>(), []];
+        const mietHistorie = mietHistorien.get(mietverhaeltnisId ?? "") ?? [];
 
         // Fetch finances for this tenant's apartment
         // We fetch all finances since move-in to be safe
@@ -93,7 +94,7 @@ export async function GET(
             return NextResponse.json({ error: "Failed to fetch finances." }, { status: 500, headers: NO_CACHE_HEADERS });
         }
 
-        const missedPayments = calculateMissedPayments(tenant, finances || [], true, mietHistorie);
+        const missedPayments = calculateMissedPayments(tenant, finances || [], true, mietHistorie, vertragMieter);
 
         return NextResponse.json({
             missedPayments,

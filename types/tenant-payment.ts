@@ -14,6 +14,9 @@ export type TenantBentoItem = {
         totalAmount: number
     }
     einzug?: string | null
+    /** Contract of the tenant and everyone in it: they owe one rent together. Unset without a contract. */
+    mietverhaeltnisId?: string | null
+    vertragMieter?: string[]
 }
 
 export type NebenkostenEntry = {

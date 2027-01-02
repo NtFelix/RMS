@@ -30,6 +30,42 @@ export const getLatestNebenkostenAmount = (entries?: any[] | null): number => {
 }
 
 /**
+ * True if a payment counts for these people. Payments the app creates name the payer in the note ("Mietzahlung von …"); any other
+ * payment of the apartment (no note, or a note typed by hand) counts for everyone living there.
+ */
+export const zahlungGiltFuer = (notiz: string | null | undefined, namen: readonly string[]): boolean => {
+    if (!notiz) return true
+    const text = notiz.toLowerCase()
+    const nenntZahler =
+        text.includes(`${PAYMENT_KEYWORDS.RENT} von`) || text.includes(`${PAYMENT_KEYWORDS.NEBENKOSTEN}-vorauszahlung von`)
+    return !nenntZahler || namen.some((name) => text.includes(name.toLowerCase()))
+}
+
+/** Calendar day of a stored date, without time zone shifts. */
+const alsTag = (datum: unknown): Date => {
+    const [y, m, d] = String(datum).split('T')[0].split('-').map(Number)
+    return new Date(y, m - 1, d)
+}
+
+/**
+ * Rent that is due for the current month: from the rent history of the contract, otherwise `Wohnungen.miete`. Same rule as
+ * `calculateMissedPayments` (first day of the month, in the move-in month the move-in day), so a booked payment leaves no difference.
+ */
+export const sollMieteAktuellerMonat = (
+    tenant: { einzug?: string | null; Wohnungen?: { miete?: number | string | null } | null },
+    mietHistorie?: MietEintragKurz[] | null
+): number => {
+    const wohnungsmiete = Number(tenant.Wohnungen?.miete) || 0
+    const [jahr, monat] = getCurrentMonthRange().startIso.split('-').map(Number)
+    const einzug = tenant.einzug ? alsTag(tenant.einzug) : null
+    return einzug && einzug.getFullYear() === jahr && einzug.getMonth() === monat - 1
+        ? mieteZumDatum(mietHistorie, einzug, wohnungsmiete)
+        : mieteImMonat(mietHistorie, jahr, monat - 1, wohnungsmiete)
+}
+
+/**
+ * @param vertragMieter Names of everyone in the contract of this tenant. One contract owes its rent once, so a rent payment of any of
+ *   them counts. Advance payments for operating costs stay personal: they are stored per tenant.
  * @param mietHistorie Rent history of the tenancy. Without history (undefined, null, []) the apartment rent
  *   `Wohnungen.miete` applies to every month, as before. With history, each month uses the rent of its first day.
  */
@@ -37,29 +73,15 @@ export const calculateMissedPayments = (
     tenant: any,
     finances: any[],
     includeDetails: boolean = false,
-    mietHistorie?: MietEintragKurz[] | null
+    mietHistorie?: MietEintragKurz[] | null,
+    vertragMieter: readonly string[] = []
 ) => {
     const mieteRaw = Number(tenant.Wohnungen?.miete) || 0
     const nebenkostenRaw = getLatestNebenkostenAmount(tenant.nebenkosten)
 
-    // Filter finances for this tenant's apartment and ensure they belong to this tenant
-    const tenantFinances = finances.filter((finance: any) => {
-        const isCorrectApartment = finance.wohnung_id === (tenant.wohnung_id || tenant.Wohnungen?.id)
-        if (!isCorrectApartment) return false
-
-        // Check if payment belongs to this tenant based on the note
-        if (!finance.notiz) return true // No note, assume it's valid (manual entry)
-
-        const noteLower = finance.notiz.toLowerCase()
-        const nameLower = tenant.name.toLowerCase()
-
-        // If it follows the system pattern, strictly check the name
-        if (noteLower.includes(`${PAYMENT_KEYWORDS.RENT} von`) || noteLower.includes(`${PAYMENT_KEYWORDS.NEBENKOSTEN}-vorauszahlung von`)) {
-            return noteLower.includes(nameLower)
-        }
-
-        return true // Note exists but doesn't follow pattern, assume valid
-    })
+    const apartmentFinances = finances.filter((finance: any) => finance.wohnung_id === (tenant.wohnung_id || tenant.Wohnungen?.id))
+    const tenantFinances = apartmentFinances.filter((finance: any) => zahlungGiltFuer(finance.notiz, [tenant.name]))
+    const rentFinances = apartmentFinances.filter((finance: any) => zahlungGiltFuer(finance.notiz, [tenant.name, ...vertragMieter]))
 
     // Calculate missed payments history
     if (!tenant.einzug) {
@@ -71,9 +93,7 @@ export const calculateMissedPayments = (
         }
     }
     // Parse date string manually to prevent timezone issues shifting the date
-    const einzugStr = String(tenant.einzug).split('T')[0]
-    const [y, m, d] = einzugStr.split('-').map(Number)
-    const moveInDate = new Date(y, m - 1, d)
+    const moveInDate = alsTag(tenant.einzug)
     // Current month in the app timezone, so the server (UTC) and browser agree at month boundaries
     const [currentYear, currentMonth] = getCurrentMonthRange().startIso.split('-').map(Number)
 
@@ -118,7 +138,7 @@ export const calculateMissedPayments = (
             }
 
             // Check rent payments for this month
-            const rentPaid = tenantFinances
+            const rentPaid = rentFinances
                 .filter((f: any) =>
                     f.datum >= monthStart &&
                     f.datum <= monthEnd &&

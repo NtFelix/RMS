@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { ladeMietHistorien, ladeMietverhaeltnisIds } from '@/lib/mietverhaeltnis-mieten-laden';
+import { ladeMietHistorien, ladeMietverhaeltnisIds, ladeVertragMieter } from '@/lib/mietverhaeltnis-mieten-laden';
 
 /** Synthetic data only. Handmade Supabase mock: each `from(table)` call returns a chainable builder. */
 
@@ -12,6 +12,7 @@ interface Call {
   select?: string;
   in?: [string, string[]];
   is?: [string, unknown];
+  eq?: [string, unknown];
 }
 
 function setup(resultFor: (table: string, call: Call) => Result | Error) {
@@ -30,6 +31,10 @@ function setup(resultFor: (table: string, call: Call) => Result | Error) {
     });
     builder.is = jest.fn((col: string, val: unknown) => {
       call.is = [col, val];
+      return builder;
+    });
+    builder.eq = jest.fn((col: string, val: unknown) => {
+      call.eq = [col, val];
       return builder;
     });
     builder.then = (resolve: (v: Result) => unknown, reject: (e: unknown) => unknown) => {
@@ -223,5 +228,32 @@ describe('ladeMietverhaeltnisIds', () => {
     const result = await ladeMietverhaeltnisIds(supabase, ['mieter-1']);
 
     expect(result.size).toBe(0);
+  });
+});
+
+describe('ladeVertragMieter', () => {
+  it('liefert die Namen aller Mieter des Vertrags und liest nur Vor- und Nachname', async () => {
+    const { supabase, calls } = setup(() => ({
+      data: [
+        { id: 'm1', person: { vorname: 'Erika', nachname: 'Beispiel' } },
+        { id: 'm2', person: [{ vorname: null, nachname: 'Muster' }] },
+        { id: 'm3', person: null },
+      ],
+      error: null,
+    }));
+
+    await expect(ladeVertragMieter(supabase, 'mv-1')).resolves.toEqual(['Erika Beispiel', 'Muster']);
+    expect(calls[0]).toMatchObject({ table: 'Mieter', eq: ['mietverhaeltnis_id', 'mv-1'] });
+    expect(calls[0].select).not.toMatch(/email|telefon/);
+  });
+
+  it.each([
+    ['einem Fehler', { data: null, error: { message: 'kaputt', code: '42501' } }],
+    ['einem Abbruch', new Error('Netzwerk')],
+  ])('liefert bei %s eine leere Liste', async (_name, ergebnis) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { supabase } = setup(() => ergebnis as Result | Error);
+    await expect(ladeVertragMieter(supabase, 'mv-1')).resolves.toEqual([]);
+    warn.mockRestore();
   });
 });

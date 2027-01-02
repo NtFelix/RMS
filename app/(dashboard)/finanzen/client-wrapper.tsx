@@ -1,6 +1,6 @@
 "use client";
 
-import { mietHistorieQuery } from "@/lib/mietverhaeltnis-historie-query";
+import { useMietHistorieQuery } from "@/hooks/use-miet-historie-query";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { LazyMotion, m } from "framer-motion";
@@ -78,6 +78,9 @@ interface TenantPaymentRecord {
   einzug?: string | null;
   auszug?: string | null;
   actualRent?: number | string;
+  /** Rent due this month, from the contract if there is one. */
+  sollMiete?: number | string;
+  mietverhaeltnisId?: string | null;
   Wohnungen?: { id?: string; miete?: number | string };
   [key: string]: unknown;
 }
@@ -222,6 +225,9 @@ export default function FinanzenClientWrapper({
   // /api/tenants-data answered 403 PERMISSION_DENIED (needs mieter:ansehen and finanzen:ansehen): the rent collection
   // box shows "no access" instead of loading forever
   const [tenantPaymentsNoAccess, setTenantPaymentsNoAccess] = useState<boolean>(false);
+  // Changes once the feature flag has loaded: then the rents of the contracts have to be loaded
+  const mietHistorieQuery = useMietHistorieQuery();
+  const [loadedPaymentsQuery, setLoadedPaymentsQuery] = useState<string | null>(null);
   const [financeTimeframe, setFinanceTimeframe] = useState<"1" | "2" | "5">("1");
   const [chartFinances, setChartFinances] = useState<Finanz[]>([]);
   const [isChartLoading, setIsChartLoading] = useState<boolean>(false);
@@ -266,14 +272,16 @@ export default function FinanzenClientWrapper({
 
   // Fetch tenant payment data using the exact same dashboard RPC backend logic
   useEffect(() => {
-    if (currentTab !== "overview" || tenantPaymentsData.length > 0 || tenantPaymentsNoAccess) return;
+    if (currentTab !== "overview" || loadedPaymentsQuery === mietHistorieQuery || tenantPaymentsNoAccess) return;
 
+    let outdated = false;
     const fetchTenantPayments = async () => {
       try {
         setIsTenantPaymentsLoading(true);
-        const response = await fetch(`/api/tenants-data${mietHistorieQuery()}`);
+        const response = await fetch(`/api/tenants-data${mietHistorieQuery}`);
         if (response.status === 403) {
           const body = await response.json().catch(() => null);
+          if (outdated) return;
           if (body?.code === API_PERMISSION_DENIED_CODE) {
             setTenantPaymentsNoAccess(true);
             return;
@@ -281,16 +289,21 @@ export default function FinanzenClientWrapper({
         }
         if (!response.ok) throw new Error("Failed to fetch tenant payments");
         const data = await response.json();
+        if (outdated) return;
         setTenantPaymentsData(data.tenants || []);
+        setLoadedPaymentsQuery(mietHistorieQuery);
       } catch (err) {
-        console.error("Error loading tenant payments:", err);
+        if (!outdated) console.error("Error loading tenant payments:", err);
       } finally {
-        setIsTenantPaymentsLoading(false);
+        if (!outdated) setIsTenantPaymentsLoading(false);
       }
     };
 
     fetchTenantPayments();
-  }, [currentTab, tenantPaymentsData.length, tenantPaymentsNoAccess]);
+    return () => {
+      outdated = true;
+    };
+  }, [currentTab, loadedPaymentsQuery, mietHistorieQuery, tenantPaymentsNoAccess]);
 
   const monthlyChartSource = chartFinances.length > 0 ? chartFinances : finData;
 
@@ -372,12 +385,13 @@ export default function FinanzenClientWrapper({
       activeTenants: [] as TenantPaymentRecord[]
     };
 
+    const countedContracts = new Set<string>();
     const metrics = tenantPaymentsData.reduce((acc, t) => {
       // 1. Must have a valid apartment assigned (applicants are not in the tenant data: they live in "Bewerber")
       if (!t.wohnung_id && !t.Wohnungen?.id) return acc;
       
       // 2. Must have an expected rent or has paid something
-      const expectedRent = Number(t.Wohnungen?.miete) || 0;
+      const expectedRent = Number(t.sollMiete ?? t.Wohnungen?.miete) || 0;
       if (expectedRent <= 0 && (Number(t.actualRent) || 0) <= 0) return acc;
       
       // 4. Must have already moved in (einzug date is not in the future)
@@ -400,6 +414,12 @@ export default function FinanzenClientWrapper({
         if (moveOutDate < currentMonthStart) {
           return acc;
         }
+      }
+
+      // 6. One contract owes one rent, no matter how many people are in it
+      if (t.mietverhaeltnisId) {
+        if (countedContracts.has(t.mietverhaeltnisId)) return acc;
+        countedContracts.add(t.mietverhaeltnisId);
       }
 
       acc.activeTenantsCount++;

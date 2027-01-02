@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { useTenantPayments } from './use-tenant-payments'
+import { createClient } from '@/utils/supabase/client'
 
 /**
  * /api/tenants-data needs mieter:ansehen and finanzen:ansehen: 403 PERMISSION_DENIED is "no access" (no error), a
@@ -8,6 +9,8 @@ import { useTenantPayments } from './use-tenant-payments'
 
 jest.mock('@/utils/supabase/client', () => ({ createClient: jest.fn() }))
 jest.mock('@/hooks/use-toast', () => ({ toast: jest.fn() }))
+const mockFlag = jest.fn<boolean | undefined, []>()
+jest.mock('posthog-js/react', () => ({ useFeatureFlagEnabled: () => mockFlag() }))
 
 const TENANTS = [
   {
@@ -110,5 +113,87 @@ describe('useTenantPayments: Zugriff auf /api/tenants-data', () => {
 
     expect(result.current.noAccess).toBe(false)
     expect(result.current.data).toHaveLength(1)
+  })
+})
+
+describe('useTenantPayments: Miete aus dem Vertrag', () => {
+  // t1 and t2 share a contract, t3 has its own contract in the same apartment
+  const mieter = (id: string, name: string, mietverhaeltnisId: string | null, sollMiete: number, vertragMieter: string[], nk = 0) => ({
+    ...TENANTS[0],
+    id,
+    name,
+    mietverhaeltnisId,
+    sollMiete,
+    vertragMieter,
+    nebenkosten: nk ? [{ amount: nk, date: '2024-01-01' }] : [],
+  })
+  const ZU_ZWEIT = ['Erika Beispiel', 'Max Muster']
+  const VERTRAEGE = [
+    mieter('t1', 'Erika Beispiel', 'mv-1', 800, ZU_ZWEIT, 50),
+    mieter('t2', 'Max Muster', 'mv-1', 800, ZU_ZWEIT, 60),
+    mieter('t3', 'Kim Probe', 'mv-2', 300, ['Kim Probe'], 30),
+  ]
+
+  beforeEach(() => mockFlag.mockReturnValue(true))
+  afterEach(() => mockFlag.mockReset())
+
+  it('bucht die Vertragsmiete einmal und die Nebenkosten je Mieter des Vertrags', async () => {
+    mockFetch({ status: 200, body: { tenants: VERTRAEGE } })
+    const { result } = await load()
+
+    await act(async () => {
+      await result.current.toggleRentPayment(result.current.data[0])
+    })
+
+    const [url, init] = (global.fetch as jest.Mock).mock.calls.at(-1)
+    expect(url).toBe('/api/finance-entries')
+    expect(JSON.parse(init.body).entries.map((e: { betrag: number; notiz: string }) => [e.betrag, e.notiz])).toEqual([
+      [800, 'Mietzahlung von Erika Beispiel'],
+      [50, 'Nebenkosten-Vorauszahlung von Erika Beispiel'],
+      [60, 'Nebenkosten-Vorauszahlung von Max Muster'],
+    ])
+    expect(result.current.data.map((t) => t.paid)).toEqual([true, true, false])
+  })
+
+  it('entfernt nur Zahlungen dieses Vertrags, nicht die eines anderen Vertrags in der Wohnung', async () => {
+    const rpc = jest.fn().mockResolvedValue({ error: null })
+    const zeilen = [
+      { id: 'f1', notiz: 'Mietzahlung von Erika Beispiel' },
+      { id: 'f2', notiz: 'Nebenkosten-Vorauszahlung von Max Muster' },
+      { id: 'f3', notiz: 'Mietzahlung von Kim Probe' },
+    ]
+    const query: Record<string, unknown> = {}
+    for (const methode of ['select', 'eq', 'gte', 'lte']) query[methode] = () => query
+    query.or = async () => ({ data: zeilen, error: null })
+    ;(createClient as jest.Mock).mockReturnValue({ from: () => query, rpc })
+    mockFetch({ status: 200, body: { tenants: VERTRAEGE.map((t) => ({ ...t, paid: true })) } })
+    const { result } = await load()
+
+    await act(async () => {
+      await result.current.toggleRentPayment(result.current.data[0])
+    })
+
+    expect(rpc.mock.calls.map(([, args]) => args.p_record_id)).toEqual(['f1', 'f2'])
+    expect(result.current.data.map((t) => t.paid)).toEqual([false, false, true])
+  })
+
+  it('lädt nach dem Laden des Schalters neu; eine verspätete alte Antwort überschreibt die neue nicht', async () => {
+    mockFlag.mockReturnValue(undefined)
+    const offen: Record<string, (antwort: unknown) => void> = {}
+    global.fetch = jest.fn((url: string) => new Promise((resolve) => { offen[url] = resolve })) as unknown as typeof fetch
+    const antwort = (sollMiete: number) => ({ ok: true, status: 200, json: async () => ({ tenants: [{ ...VERTRAEGE[0], sollMiete }] }) })
+    const { result, rerender } = renderHook(() => useTenantPayments())
+
+    const alteFunktion = result.current.fetchData
+    await act(async () => { void alteFunktion() })
+    mockFlag.mockReturnValue(true)
+    rerender()
+    expect(result.current.fetchData).not.toBe(alteFunktion) // effects that depend on it run again
+    await act(async () => { void result.current.fetchData() })
+    await act(async () => offen['/api/tenants-data?miethistorie=1'](antwort(800)))
+    await act(async () => offen['/api/tenants-data'](antwort(1000)))
+
+    expect(result.current.data[0].mieteRaw).toBe(800)
+    expect(result.current.loading).toBe(false)
   })
 })
